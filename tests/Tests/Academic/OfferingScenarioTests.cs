@@ -60,7 +60,7 @@ public sealed class OfferingScenarioTests
         var yearId = await _createYear.HandleAsync(ValidYear());
 
         var id = await _createOffering.HandleAsync(
-            new CreateCourseOfferingCommand(_courseId, yearId));
+            new CreateCourseOfferingCommand(new global::Application.Access.UserContext(Guid.NewGuid(), global::Application.Access.UserRole.Administrator),_courseId, yearId));
 
         Assert.That(id, Is.Not.EqualTo(Guid.Empty));
     }
@@ -69,7 +69,7 @@ public sealed class OfferingScenarioTests
     public async Task CreateOffering_RejectsDuplicatePair()
     {
         var yearId = await _createYear.HandleAsync(ValidYear());
-        var command = new CreateCourseOfferingCommand(_courseId, yearId);
+        var command = new CreateCourseOfferingCommand(new global::Application.Access.UserContext(Guid.NewGuid(), global::Application.Access.UserRole.Administrator),_courseId, yearId);
         await _createOffering.HandleAsync(command);
 
         Assert.CatchAsync<InvalidOperationException>(
@@ -79,7 +79,7 @@ public sealed class OfferingScenarioTests
     [Test]
     public void CreateOffering_RejectsUnknownYear()
     {
-        var command = new CreateCourseOfferingCommand(_courseId, Guid.NewGuid());
+        var command = new CreateCourseOfferingCommand(new global::Application.Access.UserContext(Guid.NewGuid(), global::Application.Access.UserRole.Administrator),_courseId, Guid.NewGuid());
 
         Assert.CatchAsync<InvalidOperationException>(
             async () => await _createOffering.HandleAsync(command));
@@ -89,7 +89,7 @@ public sealed class OfferingScenarioTests
     public async Task CreateOffering_RejectsUnknownCourse()
     {
         var yearId = await _createYear.HandleAsync(ValidYear());
-        var command = new CreateCourseOfferingCommand(Guid.NewGuid(), yearId);
+        var command = new CreateCourseOfferingCommand(new global::Application.Access.UserContext(Guid.NewGuid(), global::Application.Access.UserRole.Administrator),Guid.NewGuid(), yearId);
 
         Assert.CatchAsync<InvalidOperationException>(
             async () => await _createOffering.HandleAsync(command));

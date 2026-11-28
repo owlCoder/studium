@@ -50,14 +50,14 @@ public static class St004Demo
         await Step($"4. Otvori izvođenje predmeta {course.Code} u godini 2026/2027", async () =>
         {
             var offeringId = await createOffering.HandleAsync(
-                new CreateCourseOfferingCommand(course.Id, yearId));
+                new CreateCourseOfferingCommand(new global::Application.Access.UserContext(Guid.NewGuid(), global::Application.Access.UserRole.Administrator),course.Id, yearId));
             Console.WriteLine($"   Izvođenje otvoreno (id {offeringId}), stanje: U pripremi.");
         });
 
         await Step("5. Pokušaj otvoriti isto izvođenje ponovo", async () =>
         {
             await createOffering.HandleAsync(
-                new CreateCourseOfferingCommand(course.Id, yearId));
+                new CreateCourseOfferingCommand(new global::Application.Access.UserContext(Guid.NewGuid(), global::Application.Access.UserRole.Administrator),course.Id, yearId));
             Console.WriteLine("   Izvođenje otvoreno.");
         });
     }

@@ -34,7 +34,7 @@ public class CourseOfferingTests
         var (yearHandler, offeringHandler, offerings) = CreateHandlers();
         var yearId = await yearHandler.HandleAsync(Year("2026/2027"));
 
-        var id = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, yearId));
+        var id = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(new global::Application.Access.UserContext(Guid.NewGuid(), global::Application.Access.UserRole.Administrator),ErsId, yearId));
 
         var saved = await offerings.GetByIdAsync(id);
         Assert.That(saved, Is.Not.Null);
@@ -46,10 +46,10 @@ public class CourseOfferingTests
     {
         var (yearHandler, offeringHandler, _) = CreateHandlers();
         var yearId = await yearHandler.HandleAsync(Year("2026/2027"));
-        await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, yearId));
+        await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(new global::Application.Access.UserContext(Guid.NewGuid(), global::Application.Access.UserRole.Administrator),ErsId, yearId));
 
         Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, yearId)));
+            await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(new global::Application.Access.UserContext(Guid.NewGuid(), global::Application.Access.UserRole.Administrator),ErsId, yearId)));
     }
 
     [Test]
@@ -59,8 +59,8 @@ public class CourseOfferingTests
         var y1 = await yearHandler.HandleAsync(Year("2026/2027"));
         var y2 = await yearHandler.HandleAsync(Year("2027/2028"));
 
-        await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, y1));
-        var second = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, y2));
+        await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(new global::Application.Access.UserContext(Guid.NewGuid(), global::Application.Access.UserRole.Administrator),ErsId, y1));
+        var second = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(new global::Application.Access.UserContext(Guid.NewGuid(), global::Application.Access.UserRole.Administrator),ErsId, y2));
 
         Assert.That(second, Is.Not.EqualTo(Guid.Empty));
     }
@@ -115,7 +115,7 @@ public class CourseOfferingTests
         {
             try
             {
-                await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, yearId));
+                await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(new global::Application.Access.UserContext(Guid.NewGuid(), global::Application.Access.UserRole.Administrator),ErsId, yearId));
                 return true;
             }
             catch (InvalidOperationException)
