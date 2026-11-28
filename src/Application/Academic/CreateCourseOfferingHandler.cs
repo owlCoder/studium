@@ -1,3 +1,4 @@
+using Application.Access;
 using Application.Courses;
 using Domain.Academic;
 
@@ -23,6 +24,18 @@ public sealed class CreateCourseOfferingHandler
         CreateCourseOfferingCommand command,
         CancellationToken cancellationToken = default)
     {
+        // ST-002: izvođenje može otvoriti samo prijavljen administrator.
+        if (command.RequestedBy is null || command.RequestedBy.UserId == Guid.Empty)
+        {
+            throw new UnauthorizedAccessException("Korisnik nije prijavljen.");
+        }
+
+        if (command.RequestedBy.Role != UserRole.Administrator)
+        {
+            throw new UnauthorizedAccessException(
+                "Samo administrator može otvoriti izvođenje predmeta.");
+        }
+
         var allCourses = await _courses.ListAsync(cancellationToken);
         var course = allCourses.FirstOrDefault(c => c.Id == command.CourseId)
             ?? throw new InvalidOperationException("Predmet ne postoji.");
@@ -45,6 +58,5 @@ public sealed class CreateCourseOfferingHandler
         }
 
         return offering.Id;
-
     }
 }
