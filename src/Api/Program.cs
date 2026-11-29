@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Api.Home;
 using Api.Identity;
 using Api.Materials;
+using Api.TeachingSessions;
 using Application.Courses;
 using Application.Dashboard;
 using Domain.Dashboard;
@@ -135,6 +136,9 @@ builder.Services.AddScoped<RemoveMaterialAttachmentHandler>();
 // HTTP endpoint za dodavanje veze još nije dodat.
 builder.Services.AddSingleton<IMaterialExternalLinkRepository, InMemoryMaterialExternalLinkRepository>();
 builder.Services.AddScoped<AddMaterialExternalLinkHandler>();
+
+// ST-031 i ST-032: termini nastave i evidencija prisustva (src/Api/TeachingSessions).
+builder.Services.AddTeachingSessionsAndAttendance();
 
 var app = builder.Build();
 
