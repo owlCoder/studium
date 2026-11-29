@@ -40,6 +40,9 @@ public static class TeachingServiceCollectionExtensions
         services.AddScoped<ListEligibleStudentsHandler>();
         services.AddScoped<RecordAttendanceHandler>();
 
+        // Sprint 4: spisak za prisustvo sa brojem unetih i neevidentiranih.
+        services.AddScoped<GetAttendanceSheetHandler>();
+
         return services;
     }
 }
