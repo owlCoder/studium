@@ -207,6 +207,9 @@ app.MapHomeEndpoints();
 // ST-009: endpointi za nastavne materijale i priloge (src/Api/Materials/MaterialEndpoints.cs).
 app.MapMaterialEndpoints();
 
+// ST-031 i ST-032: endpointi za termine i prisustvo (src/Api/TeachingSessions/TeachingEndpoints.cs).
+app.MapTeachingEndpoints();
+
 app.Run();
 
 // US-7.5: omogućava HTTP testove preko WebApplicationFactory<Program>.
