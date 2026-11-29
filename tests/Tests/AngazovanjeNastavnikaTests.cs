@@ -201,5 +201,32 @@ namespace Studium.Tests.Domain
             Assert.Throws<InvalidOperationException>(() =>
                 OdgovorniNastavnikPravila.ProveriPrekid(new[] { a }, a, true));
         }
+
+        // --- Pravilo: odgovorni nastavnik ne može ukloniti sebe ---
+
+        [Test]
+        public void OdgovorniUklanjaSebe_DokNijeOdredjenDrugi_Odbija()
+        {
+            var izvodjenje = Guid.NewGuid();
+            var petar = Novo(izvodjenje); // jedini odgovorni
+
+            Assert.Throws<InvalidOperationException>(() =>
+                OdgovorniNastavnikPravila.ProveriPrekid(new[] { petar }, petar, true));
+            Assert.That(petar.Aktivno, Is.True);
+        }
+
+        [Test]
+        public void OdgovorniUklanjaSebe_NakonDodjeleDrugog_Dozvoljava()
+        {
+            var izvodjenje = Guid.NewGuid();
+            var petar = Novo(izvodjenje);
+            var ana = Novo(izvodjenje); // admin je dodijelio drugog odgovornog
+
+            OdgovorniNastavnikPravila.ProveriPrekid(new[] { petar, ana }, petar, true);
+            petar.Prekini(Pocetak.AddDays(30));
+
+            Assert.That(petar.Aktivno, Is.False);
+            Assert.That(ana.Aktivno, Is.True);
+        }
     }
 }

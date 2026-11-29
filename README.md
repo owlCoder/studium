@@ -24,7 +24,11 @@ dotnet build Solution.sln --configuration Release
 dotnet test Solution.sln --configuration Release --filter "FullyQualifiedName~AngazovanjeNastavnikaTests"
 ```
 
-Ovaj deo nema sopstveni endpoint ni konzolni ulaz, pa se trenutno proverava samo testovima.
+Demo scenario (konzola):
+
+```bash
+dotnet run --project src/ConsoleUi
+```
 Baza nije podešena: šablon za sada koristi memorijski adapter.
 
 ## Dijagrami
@@ -59,3 +63,9 @@ Pokrenuti testove iz odeljka „Pokretanje". Testovi pokazuju:
 1. Pokušaj prekida jedinog odgovornog nastavnika na aktivnom izvođenju se odbija.
 2. Prekid je dozvoljen kada postoji drugi aktivni odgovorni.
 3. Isti korisnik ne može dvaput biti aktivan na istom izvođenju.
+
+## Stanje implementacije (KT2)
+- Dodati testovi koji eksplicitno pokrivaju pravilo „odgovorni nastavnik ne može ukloniti sebe".
+- Demo scenario u `ConsoleUi`: dodjela odgovornog i asistenta, odbijen pokušaj da odgovorni ukloni sebe,
+  odbijen duplikat, dodjela drugog odgovornog, uspješan prekid i spisak u kome prekinuti zapis ostaje sačuvan.
+- Demo radi u memoriji; provjera da dodjelu vrši administrator zavisi od ST-002.
