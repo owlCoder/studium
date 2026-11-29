@@ -77,9 +77,9 @@ Delimična in-memory implementacija. Nije kompletan ST-004 (videti *Ograničenja
 ### Pokretanje
 
 ```bash
-dotnet restore PROJEKAT-ERS.sln
-dotnet build PROJEKAT-ERS.sln --configuration Release
-dotnet test PROJEKAT-ERS.sln --configuration Release
+dotnet restore Solution.sln
+dotnet build Solution.sln --configuration Release
+dotnet test Solution.sln --configuration Release
 
 dotnet run --project src/ConsoleUi                  # katalog + spisak demo scenarija
 dotnet run --project src/ConsoleUi -- --demo-st004  # godina, izvođenje i prelazi stanja
