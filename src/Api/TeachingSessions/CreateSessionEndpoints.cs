@@ -1,9 +1,50 @@
+using Application.TeachingSessions;
+
 namespace Api.TeachingSessions;
 
 /// <summary>
-/// Unos termina (ST-031). Endpoint se dodaje u storyju „Unos termina”.
+/// Unos termina (ST-031). Nov termin je u stanju Planiran.
 /// </summary>
+/// <remarks>
+/// 201: termin je sačuvan; 400: neispravni podaci (završetak nije posle početka,
+/// izvođenje ne postoji, grupa ne pripada izvođenju, nema vrste nastave);
+/// 401: bez prijave. Odbijen termin se ne čuva.
+/// </remarks>
 public static class CreateSessionEndpoints
 {
-    public static RouteGroupBuilder MapCreateSession(this RouteGroupBuilder group) => group;
+    public static RouteGroupBuilder MapCreateSession(this RouteGroupBuilder group)
+    {
+        group.MapPost("/sessions", CreateAsync);
+        return group;
+    }
+
+    private static async Task<IResult> CreateAsync(
+        CreateSessionRequest request,
+        CreateSessionHandler handler,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var session = await handler.HandleAsync(
+                new CreateSessionCommand(
+                    request.Kind ?? string.Empty,
+                    request.OfferingId,
+                    request.GroupId,
+                    request.StartsAt,
+                    request.EndsAt,
+                    request.Location ?? string.Empty),
+                cancellationToken);
+
+            return Results.Created($"/sessions/{session.Id}", SessionResponse.From(session));
+        }
+        catch (ArgumentException exception)
+        {
+            return TeachingProblems.Invalid(exception);
+        }
+        catch (InvalidOperationException exception)
+        {
+            // Izvođenje ne postoji ili grupa ne pripada izvođenju: greška u podacima zahteva.
+            return TeachingProblems.Invalid(exception.Message);
+        }
+    }
 }
