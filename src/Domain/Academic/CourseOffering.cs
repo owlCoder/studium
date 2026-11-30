@@ -3,6 +3,7 @@ namespace Domain.Academic;
 /// <summary>
 /// Izvođenje predmeta u jednoj akademskoj godini (ST-004).
 /// Par (CourseId, AcademicYearId) jednoznačno određuje izvođenje.
+/// Kršenje pravila ne baca izuzetak, nego vraća OfferingResult sa porukom.
 /// </summary>
 public sealed class CourseOffering
 {
@@ -12,23 +13,12 @@ public sealed class CourseOffering
     public OfferingState State { get; private set; }
     public bool IsArchived { get; private set; }
 
+    /// <summary>
+    /// Novo izvođenje uvek počinje u stanju U pripremi i nije arhivirano.
+    /// Postojanje predmeta i godine proverava handler pre kreiranja.
+    /// </summary>
     public CourseOffering(Guid id, Guid courseId, Guid academicYearId)
     {
-        if (id == Guid.Empty)
-        {
-            throw new ArgumentException("Identifikator mora biti zadat.", nameof(id));
-        }
-
-        if (courseId == Guid.Empty)
-        {
-            throw new ArgumentException("Predmet mora biti zadat.", nameof(courseId));
-        }
-
-        if (academicYearId == Guid.Empty)
-        {
-            throw new ArgumentException("Akademska godina mora biti zadata.", nameof(academicYearId));
-        }
-
         Id = id;
         CourseId = courseId;
         AcademicYearId = academicYearId;
@@ -37,40 +27,60 @@ public sealed class CourseOffering
     }
 
     /// <summary>
-    /// Dozvoljeni prelazi: U pripremi → Aktivno → Završeno. Nazad nije dozvoljeno.
+    /// Dozvoljeni prelazi: U pripremi → Aktivno → Završeno. Nazad i preskakanje nisu dozvoljeni.
     /// </summary>
-    public void ChangeState(OfferingState newState)
+    public OfferingResult ChangeState(OfferingState newState)
     {
+        if (newState == State)
+        {
+            return OfferingResult.Failure(
+                $"Izvođenje je već u stanju {Name(State)}.");
+        }
+
         bool allowed =
             (State == OfferingState.InPreparation && newState == OfferingState.Active) ||
             (State == OfferingState.Active && newState == OfferingState.Completed);
 
         if (!allowed)
         {
-            throw new InvalidOperationException(
-                $"Prelaz iz stanja {State} u stanje {newState} nije dozvoljen.");
+            return OfferingResult.Failure(
+                $"Prelaz iz stanja {Name(State)} u stanje {Name(newState)} nije dozvoljen. " +
+                "Dozvoljeno je samo: U pripremi → Aktivno → Završeno.");
         }
 
         State = newState;
+        return OfferingResult.Success();
     }
 
     /// <summary>
-    /// Arhiviranje (ST-004, ST-091): dozvoljeno samo za Završeno izvođenje.
+    /// Arhiviranje (ST-004): dozvoljeno samo za Završeno izvođenje, jednom.
     /// Ništa se ne briše, samo se postavlja oznaka IsArchived.
     /// </summary>
-    public void Archive()
+    public OfferingResult Archive()
     {
         if (State != OfferingState.Completed)
         {
-            throw new InvalidOperationException(
-                "Arhivirati se može samo završeno izvođenje.");
+            return OfferingResult.Failure(
+                $"Arhivirati se može samo završeno izvođenje. Trenutno stanje: {Name(State)}.");
         }
 
         if (IsArchived)
         {
-            throw new InvalidOperationException("Izvođenje je već arhivirano.");
+            return OfferingResult.Failure("Izvođenje je već arhivirano.");
         }
 
         IsArchived = true;
+        return OfferingResult.Success();
     }
+
+    /// <summary>
+    /// Naziv stanja onako kako ga vidi korisnik.
+    /// </summary>
+    private static string Name(OfferingState state) => state switch
+    {
+        OfferingState.InPreparation => "U pripremi",
+        OfferingState.Active => "Aktivno",
+        OfferingState.Completed => "Završeno",
+        _ => state.ToString()
+    };
 }
