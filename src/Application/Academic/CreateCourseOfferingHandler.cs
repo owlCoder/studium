@@ -3,6 +3,10 @@ using Domain.Academic;
 
 namespace Application.Academic;
 
+/// <summary>
+/// Otvaranje izvođenja predmeta u akademskoj godini (ST-004).
+/// Svaka provera vraća OfferingResult sa porukom umesto izuzetka.
+/// </summary>
 public sealed class CreateCourseOfferingHandler
 {
     private readonly ICourseOfferingRepository _offerings;
@@ -19,32 +23,37 @@ public sealed class CreateCourseOfferingHandler
         _courses = courses;
     }
 
-    public async Task<Guid> HandleAsync(
+    public async Task<OfferingResult> HandleAsync(
         CreateCourseOfferingCommand command,
         CancellationToken cancellationToken = default)
     {
         var allCourses = await _courses.ListAsync(cancellationToken);
-        var course = allCourses.FirstOrDefault(c => c.Id == command.CourseId)
-            ?? throw new InvalidOperationException("Predmet ne postoji.");
+        var course = allCourses.FirstOrDefault(c => c.Id == command.CourseId);
+        if (course is null)
+        {
+            return OfferingResult.Failure("Predmet ne postoji.");
+        }
 
         if (!course.IsActive)
         {
-            throw new InvalidOperationException(
-                "Deaktiviran predmet ne može imati novo izvođenje.");
+            return OfferingResult.Failure(
+                $"Predmet {course.Code} je deaktiviran i ne može imati novo izvođenje.");
         }
 
-        var year = await _years.GetByIdAsync(command.AcademicYearId, cancellationToken)
-            ?? throw new InvalidOperationException("Akademska godina ne postoji.");
+        var year = await _years.GetByIdAsync(command.AcademicYearId, cancellationToken);
+        if (year is null)
+        {
+            return OfferingResult.Failure("Akademska godina ne postoji.");
+        }
 
         var offering = new CourseOffering(Guid.NewGuid(), course.Id, year.Id);
 
         if (!await _offerings.TryAddAsync(offering, cancellationToken))
         {
-            throw new InvalidOperationException(
-                "Izvođenje tog predmeta u toj akademskoj godini već postoji.");
+            return OfferingResult.Failure(
+                $"Izvođenje predmeta {course.Code} za godinu {year.Label} već postoji.");
         }
 
-        return offering.Id;
-
+        return OfferingResult.Success(offering.Id);
     }
 }

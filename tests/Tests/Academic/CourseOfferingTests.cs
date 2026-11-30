@@ -34,9 +34,11 @@ public class CourseOfferingTests
         var (yearHandler, offeringHandler, offerings) = CreateHandlers();
         var yearId = await yearHandler.HandleAsync(Year("2026/2027"));
 
-        var id = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, yearId));
+        var result = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, yearId));
 
-        var saved = await offerings.GetByIdAsync(id);
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.OfferingId, Is.Not.Null);
+        var saved = await offerings.GetByIdAsync(result.OfferingId!.Value);
         Assert.That(saved, Is.Not.Null);
         Assert.That(saved!.State, Is.EqualTo(OfferingState.InPreparation));
     }
@@ -48,8 +50,10 @@ public class CourseOfferingTests
         var yearId = await yearHandler.HandleAsync(Year("2026/2027"));
         await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, yearId));
 
-        Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, yearId)));
+        var second = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, yearId));
+
+        Assert.That(second.IsSuccess, Is.False);
+        Assert.That(second.Error, Does.Contain("već postoji"));
     }
 
     [Test]
@@ -62,7 +66,31 @@ public class CourseOfferingTests
         await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, y1));
         var second = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, y2));
 
-        Assert.That(second, Is.Not.EqualTo(Guid.Empty));
+        Assert.That(second.IsSuccess, Is.True);
+        Assert.That(second.OfferingId, Is.Not.Null);
+    }
+
+    [Test]
+    public async Task CreateOffering_NonExistingCourse_IsRejected()
+    {
+        var (yearHandler, offeringHandler, _) = CreateHandlers();
+        var yearId = await yearHandler.HandleAsync(Year("2026/2027"));
+
+        var result = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(Guid.NewGuid(), yearId));
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error, Is.EqualTo("Predmet ne postoji."));
+    }
+
+    [Test]
+    public async Task CreateOffering_NonExistingYear_IsRejected()
+    {
+        var (_, offeringHandler, _) = CreateHandlers();
+
+        var result = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, Guid.NewGuid()));
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error, Is.EqualTo("Akademska godina ne postoji."));
     }
 
     [Test]
@@ -88,12 +116,13 @@ public class CourseOfferingTests
     {
         var offering = new CourseOffering(Guid.NewGuid(), ErsId, Guid.NewGuid());
 
-        offering.ChangeState(OfferingState.Active);
-        offering.ChangeState(OfferingState.Completed);
+        Assert.That(offering.ChangeState(OfferingState.Active).IsSuccess, Is.True);
+        Assert.That(offering.ChangeState(OfferingState.Completed).IsSuccess, Is.True);
+
+        var back = offering.ChangeState(OfferingState.Active);
 
         Assert.That(offering.State, Is.EqualTo(OfferingState.Completed));
-        Assert.Throws<InvalidOperationException>(() =>
-            offering.ChangeState(OfferingState.Active));
+        Assert.That(back.IsSuccess, Is.False);
     }
 
     [Test]
@@ -101,32 +130,26 @@ public class CourseOfferingTests
     {
         var offering = new CourseOffering(Guid.NewGuid(), ErsId, Guid.NewGuid());
 
-        Assert.Throws<InvalidOperationException>(() =>
-            offering.ChangeState(OfferingState.Completed));
+        var result = offering.ChangeState(OfferingState.Completed);
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(offering.State, Is.EqualTo(OfferingState.InPreparation));
     }
 
     [Test]
     public async Task CreateOffering_ParallelRequests_OnlyOneIsSaved()
     {
-        var (yearHandler, offeringHandler, offerings) = CreateHandlers();
+        var (yearHandler, offeringHandler, _) = CreateHandlers();
         var yearId = await yearHandler.HandleAsync(Year("2026/2027"));
 
         var tasks = Enumerable.Range(0, 20).Select(async _ =>
         {
-            try
-            {
-                await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, yearId));
-                return true;
-            }
-            catch (InvalidOperationException)
-            {
-                return false;
-            }
+            var result = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, yearId));
+            return result.IsSuccess;
         });
 
         var results = await Task.WhenAll(tasks);
 
         Assert.That(results.Count(r => r), Is.EqualTo(1));
     }
-
 }
