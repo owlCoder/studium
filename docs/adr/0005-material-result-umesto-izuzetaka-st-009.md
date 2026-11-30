@@ -1,0 +1,130 @@
+# ADR-0005: MaterialResult umesto izuzetaka u ST-009
+
+- **Status:** Predložen
+- **Datum:** 2026-11-30
+- **Vlasnici:** tim 7, ST-009 (prvi deo: US-04, US-07)
+- **Pogođene projektne celine:** ST-009 (`Application.Materials`, `Domain.Materials`, `Infrastructure.Materials`, `Api.Materials`, `ConsoleUi.Materials`)
+
+## Kontekst
+
+Tim je dobio pravilo da se u kodu ne koriste izuzeci za prijavu grešaka, već da se greške vraćaju kroz `Result<TValue>`, po uzoru na referentni projekat (Logger-Bloger).
+
+Do sada je ST-009 greške prijavljivao na više načina istovremeno:
+
+- izuzeci: `MaterialAccessDeniedException`, `AttachmentRejectedException`, `ArgumentException`, `InvalidOperationException`;
+- posebne povratne vrednosti: `null`, `false`, enum ishoda (`RemoveMaterialAttachmentOutcome`, `PublishMaterialOutcome`).
+
+Pozivaoci (API, konzola) su zato morali da kombinuju provere povratne vrednosti i `try/catch` blokove, a iz potpisa metode nije se videlo koje greške su moguće.
+
+## Odluka
+
+### Tipovi
+
+U `src/Application/Materials/Results/` (namespace `Application.Materials`) uvode se:
+
+| Tip | Namena |
+| --- | --- |
+| `MaterialResult<TValue>` | `IsSuccess`, `IsFailure`, `Value`, `Error`; fabrike `Success(value)` i `Failure(code, message, fallback)` |
+| `MaterialResult` | isto bez vrednosti |
+| `MaterialError` | `Code` i `Message`; kod uspeha oba su prazan string, nikad `null` |
+| `Unit` | zamena za `void` (`MaterialResult<Unit>`) |
+
+- `Failure` uvek dobija **fallback** vrednost (prazan objekat odgovarajućeg tipa), pa `Value` nikad nije `null` i čitanje nikad ne baca izuzetak. `Value` se ipak čita tek posle provere `IsSuccess`.
+- Tipovi su namerno ograničeni na Materials (ST-009/ST-010). Nisu zajednički ugovor drugih timova.
+
+### Pravila
+
+- Naš kod ne baca izuzetke za očekivane greške (validacija, zabranjen pristup, nije pronađeno, duplikat, otkazivanje). Umesto `throw` vraća se `Failure`.
+- `ArgumentNullException.ThrowIfNull` čuvari se uklanjaju. Oslanjamo se na nullable reference types (`<Nullable>enable</Nullable>`).
+- `try/catch` je dozvoljen samo na granici prema kodu koji baca izuzetke (.NET, disk, delovi ST-009 koji još nisu prebačeni). Izuzetak se tamo hvata odmah i pretvara u `Failure`.
+- Po uzoru na referentni projekat, Domain modeli ne vraćaju `MaterialResult`, jer Domain ne sme da referencira Application. Zato se **validacija seli iz Domain modela u handlere**, a modeli postaju klase sa podacima i dobijaju prazan konstruktor za fallback. Nijedno poslovno pravilo ne sme da nestane.
+- Poruke grešaka ostaju iste kao u ranijim izuzecima.
+- Redosled provera u handlerima se ne menja (npr. pristup pre provere podataka).
+
+### Kodovi grešaka
+
+Kod je string oblika `oblast.razlog`. Pozivalac odlučuje na osnovu koda, a korisniku prikazuje poruku.
+
+| Kod | Značenje | HTTP |
+| --- | --- | --- |
+| `materijal.nije_pronadjen` | materijal ne postoji | 404 |
+| `materijal.pristup_odbijen` | korisnik nije nastavno osoblje izvođenja | 403 |
+| `materijal.validacija` | neispravni podaci materijala | 400 |
+| `materijal.nije_nacrt` | objava materijala koji nije nacrt | otvoreno pitanje (400/409) |
+| `materijal.duplikat` | materijal sa istim id već postoji | 400 |
+| `prilog.nije_pronadjen` | prilog ne postoji ili pripada drugom materijalu | 404 |
+| `prilog.validacija` | nedostaje naziv, tip ili datoteka | 400 |
+| `prilog.tip_nije_dozvoljen` | US-05, nedozvoljen tip (ranije `AttachmentRejectionReason.UnsupportedType`) | 400 |
+| `prilog.prevelik` | US-05, prevelika datoteka (ranije `AttachmentRejectionReason.TooLarge`) | 400 |
+| `prilog.duplikat` | prilog sa istim id već postoji | 400 |
+| `prilog.cuvanje_neuspesno` | greška skladišta | rezultat po datoteci (US-06) |
+| `veza.validacija` | neispravna spoljna veza (US-03) | 400 |
+| `veza.duplikat` | veza sa istim id već postoji | 400 |
+| `konfiguracija.neispravna` | neispravna podešavanja | greška pri pokretanju |
+| `zahtev.otkazan` | `CancellationToken` je otkazan | otvoreno pitanje (trenutno 400) |
+
+U API-ju kod prevodi `MaterialEndpoints.ToHttp`, a u konzoli svaka forma za sebe (npr. `UploadAttachmentsForm.DescribeFailure`).
+
+### Postepeni prelazak i privremeni mostovi
+
+Svaki član tima refaktoriše svoj deo ST-009. Dok deo koda radi sa `MaterialResult`, a deo još sa izuzecima, na spoju postoji **most**: mala izmena koja čuva staro ponašanje koda koji još nije prebačen. Svaki most je u kodu označen komentarom `TODO(ST-009 Result)`.
+
+| # | Gde | Šta radi | Uklanja se kada |
+| --- | --- | --- | --- |
+| M1 | `AttachFileToMaterialHandler` (poziv `IMaterialAttachmentRepository.AddAsync`) | neuspeh upisa pretvara u isti izuzetak kao ranije (`OperationCanceledException` za `zahtev.otkazan`, inače `InvalidOperationException`), da bi postojeći `catch` obrisao sačuvanu datoteku | `AttachFileToMaterialHandler` pređe na `MaterialResult` |
+| M2 | `UploadMaterialAttachmentsHandler.SaveOneAsync` | hvata `AttachmentRejectedException`, `OperationCanceledException` i ostale izuzetke iz `AttachFileToMaterialHandler` | `AttachFileToMaterialHandler` pređe na `MaterialResult` |
+| M3 | `RemoveMaterialAttachmentHandler.TryDeleteStoredContentAsync` | hvata izuzetke iz `IAttachmentFileStorage.DeleteAsync` | skladište pređe na `MaterialResult` |
+| M4 | `MaterialEndpoints.ExecuteAsync` | prevodi izuzetke u HTTP za endpoint koji još nije prebačen (Create) | `CreateMaterialHandler` pređe na `MaterialResult` |
+| M5 | `St009Scenario` (dodavanje spoljne veze) | hvata `MaterialAccessDeniedException` iz `AddMaterialExternalLinkHandler` | `AddMaterialExternalLinkHandler` pređe na `MaterialResult` |
+
+Klase izuzetaka `MaterialAccessDeniedException` i `AttachmentRejectedException` uklanjaju njihovi vlasnici tek kada ih više niko ne koristi.
+
+### Odnos prema ADR-0002
+
+ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejectedException`. Pravila iz ADR-0002 (dozvoljeni tipovi, maksimalna veličina, tekst poruke) ostaju ista. Menja se samo **način prijave**: u već prebačenim delovima odbijanje se vraća kao `Failure` sa kodom `prilog.tip_nije_dozvoljen` ili `prilog.prevelik` i istom porukom. Sam ADR-0002 se ovim ne menja.
+
+## Posledice
+
+- Potpis metode pokazuje da operacija može da ne uspe. Pozivalac ne mora da zna koje izuzetke treba da hvata, a za sve greške postoji jedan kanal (`IsFailure` + `Error.Code`).
+- Prevod greške u HTTP ili u tekst za konzolu nalazi se na jednom mestu po pozivaocu (`ToHttp`, `DescribeFailure`).
+- Poruke su čist tekst, bez sufiksa ` (Parameter 'x')` koji je `ArgumentException` dodavao.
+- **Rizik:** kompajler ne upozorava kada se `MaterialResult` ignoriše (npr. `await repo.AddAsync(x);` bez provere). Svaki poziv metode koja vraća `MaterialResult` mora se proveriti ručno i pokriti testom.
+- **Rizik:** provere `is null`, `Is.Null` i `Is.Not.Null` nad metodom koja je prešla sa `T?` na `MaterialResult<T>` i dalje se kompajliraju, ali više ne proveravaju ništa korisno. Pri prelasku treba ih pretražiti i zameniti sa `IsSuccess`/`IsFailure`.
+- **Rizik:** kodovi su stringovi, pa greška u kucanju prolazi kompajler. Testovi zato proveravaju tačan kod.
+- Domain modeli ne čuvaju svoja pravila. Model se može napraviti u neispravnom stanju ako neko zaobiđe handler, pa sve izmene moraju ići kroz handlere.
+- Dok traje prelazak, ST-009 ima mešovit model (deo kroz `MaterialResult`, deo kroz izuzetke), uz dokumentovane mostove M1–M5.
+
+## Povezanost sa specifikacijom
+
+- **Pogođeni zahtevi:** ST-009 (US-04, US-05, US-06, US-07 u prvom delu; ostale US prelaze postepeno). Poslovna pravila se ne menjaju.
+- **Promena javnih ugovora i zavisnosti:**
+  - novi tipovi `MaterialResult<TValue>`, `MaterialResult`, `MaterialError`, `Unit`;
+  - `IMaterialAttachmentRepository`: `AddAsync` vraća `Task<MaterialResult<Unit>>`, `GetByIdAsync` vraća `Task<MaterialResult<MaterialAttachment>>`, `RemoveAsync` vraća `Task<MaterialResult<Unit>>`;
+  - `RemoveMaterialAttachmentHandler.HandleAsync` vraća `Task<MaterialResult<Unit>>`; enum `RemoveMaterialAttachmentOutcome` je uklonjen;
+  - `UploadMaterialAttachmentsHandler.HandleAsync` vraća `Task<MaterialResult<IReadOnlyList<AttachmentUploadResult>>>`;
+  - `MaterialAttachment` više ne proverava podatke i ima prazan konstruktor;
+  - HTTP ponašanje endpointa se ne menja (isti statusi, isti ključevi i tekstovi poruka).
+- **Uticaj na čuvanje i migraciju podataka:** nema.
+- **Testovi koji proveravaju odluku:**
+  - `tests/Tests/Application/MaterialResultTests.cs`
+  - `tests/Tests/Domain/MaterialAttachmentTests.cs`
+  - `tests/Tests/Infrastructure/InMemoryMaterialAttachmentRepositoryTests.cs`
+  - `tests/Tests/Application/RemoveMaterialAttachmentHandlerTests.cs`
+  - `tests/Tests/Application/UploadMaterialAttachmentsHandlerTests.cs`
+  - `tests/Tests/Application/UploadMaterialAttachmentsResultTests.cs`
+  - `tests/Tests/Application/AttachFileToMaterialHandlerTests.cs` (most M1)
+  - `tests/Tests/Api/MaterialEndpointsApiTests.cs` i `tests/Tests/ConsoleUi/UploadAttachmentsFormTests.cs` (prolaze bez izmena, što potvrđuje da je ponašanje spolja isto)
+
+## Razmotrene alternative
+
+- **`MaterialResult` u Domain sloju** (`src/Domain/Materials/Results/`): Domain modeli bi mogli da zadrže validaciju i vrate `MaterialResult` preko `Create(...)`. Odbijeno, jer tim prati referentni projekat i ostale timove, kod kojih su result tipovi u Application sloju.
+- **Zajednički `Result<TValue>` za ceo projekat:** odbijeno, jer bi to bio zajednički ugovor svih timova, koji zahteva njihovu saglasnost.
+- **Posebna result klasa po slučaju upotrebe** (kao `PublishAssignmentResult`, `SubmitWorkResult`): odbijeno, jer bi svaki handler imao drugačiji oblik rezultata, što je suprotno uputstvu za jedinstven `Result<TValue>`.
+- **`Value` kao `null` umesto fallback-a:** odbijeno, jer bi svaki pozivalac morao da proverava `null`, a propuštena provera bi dovela do `NullReferenceException`.
+- **Zadržavanje `ThrowIfNull` čuvara kao dozvoljenog izuzetka:** razmatrano, jer `null` zavisnost predstavlja grešku programera, a ne poslovnu grešku. Odbijeno da bi kod pratio referentni projekat. Može se ponovo otvoriti uz odobrenje asistenta.
+
+## Otvorena pitanja
+
+- HTTP status za `zahtev.otkazan` (499 ili 400) i za `materijal.nije_nacrt` (400 ili 409).
+- `ByteCountingStream` u `AttachFileToMaterialHandler` nasleđuje .NET `Stream`, čiji ugovor zahteva `NotSupportedException` za `Seek`/`Write`. Da li je to dozvoljen izuzetak od pravila?
+- Neispravna konfiguracija pri pokretanju (`AttachmentUploadPolicy`, `MaterialAttachments:StorageRootPath` u zajedničkom `src/Api/Program.cs`): kako zaustaviti aplikaciju bez izuzetka, a da se ne promeni ponašanje drugih timova.

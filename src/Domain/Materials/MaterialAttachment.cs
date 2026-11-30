@@ -6,6 +6,7 @@ namespace Domain.Materials;
 /// sadržaj sačuvan u skladištu datoteka. Prilog nema sopstvena prava pristupa:
 /// nasleđuje pravo pristupa materijala kome pripada.
 /// Ograničenja dozvoljenih tipova i maksimalne veličine nisu deo ovog modela (US-05).
+/// Model ne proverava podatke, nego to rade handleri UploadMaterialAttachmentsHandler i AttachFileToMaterialHandler.
 /// </summary>
 public sealed class MaterialAttachment
 {
@@ -17,12 +18,12 @@ public sealed class MaterialAttachment
     /// Naziv datoteke kakav je poslao nastavnik; koristi se za prikaz i preuzimanje,
     /// a ne kao putanja u skladištu.
     /// </summary>
-    public string OriginalFileName { get; }
+    public string OriginalFileName { get; } = string.Empty;
 
     /// <summary>
     /// Tip sadržaja (MIME), npr. <c>application/pdf</c>.
     /// </summary>
-    public string ContentType { get; }
+    public string ContentType { get; } = string.Empty;
 
     /// <summary>
     /// Veličina sadržaja u bajtovima.
@@ -32,7 +33,8 @@ public sealed class MaterialAttachment
     /// <summary>
     /// Ključ sadržaja u skladištu datoteka (<c>IAttachmentFileStorage</c>).
     /// </summary>
-    public string StorageKey { get; }
+    public string StorageKey { get; } = string.Empty;
+    public MaterialAttachment() { }
 
     public MaterialAttachment(
         Guid id,
@@ -42,19 +44,6 @@ public sealed class MaterialAttachment
         long sizeInBytes,
         string storageKey)
     {
-        if (id == Guid.Empty)
-            throw new ArgumentException("Identifikator priloga mora biti zadat.", nameof(id));
-        if (materialId == Guid.Empty)
-            throw new ArgumentException("Materijal mora biti zadat.", nameof(materialId));
-        if (string.IsNullOrWhiteSpace(originalFileName))
-            throw new ArgumentException("Izvorni naziv priloga je obavezan.", nameof(originalFileName));
-        if (string.IsNullOrWhiteSpace(contentType))
-            throw new ArgumentException("Tip priloga je obavezan.", nameof(contentType));
-        if (sizeInBytes < 0)
-            throw new ArgumentOutOfRangeException(nameof(sizeInBytes), "Veličina priloga ne može biti negativna.");
-        if (string.IsNullOrWhiteSpace(storageKey))
-            throw new ArgumentException("Ključ sadržaja u skladištu je obavezan.", nameof(storageKey));
-
         Id = id;
         MaterialId = materialId;
         OriginalFileName = originalFileName.Trim();

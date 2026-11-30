@@ -352,26 +352,4 @@ public sealed class UploadAttachmentsFormTests
             Assert.That(output, Does.Not.Contain("- druga.pdf"));
         });
     }
-
-    [Test]
-    public void Constructor_NullArguments_Throw()
-    {
-        var handler = new UploadMaterialAttachmentsHandler(
-            _materials, _attachments, new InMemoryOfferingStaffChecker(), Policy,
-            new AttachFileToMaterialHandler(_materials, _attachments, new LocalDiskAttachmentFileStorage(_storageDir), Policy));
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(() => new UploadAttachmentsForm(null!, _attachments, Policy, TextReader.Null, TextWriter.Null),
-                Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new UploadAttachmentsForm(handler, null!, Policy, TextReader.Null, TextWriter.Null),
-                Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new UploadAttachmentsForm(handler, _attachments, null!, TextReader.Null, TextWriter.Null),
-                Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new UploadAttachmentsForm(handler, _attachments, Policy, null!, TextWriter.Null),
-                Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new UploadAttachmentsForm(handler, _attachments, Policy, TextReader.Null, null!),
-                Throws.TypeOf<ArgumentNullException>());
-        });
-    }
 }
