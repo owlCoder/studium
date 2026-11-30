@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Api.Authentication;
+using Application.CourseEnrollments;
 using Application.DTOs;
 using Infrastructure.Demo;
 using Microsoft.AspNetCore.Hosting;
@@ -15,7 +16,7 @@ public sealed class EnrollmentsEndpointTests
 {
     private const string Url = "/api/enrollments";
 
-    
+
     private static readonly Guid AlreadyEnrolledStudentId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
     private static readonly Guid TerminatedStudentId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000003");
 
@@ -78,7 +79,7 @@ public sealed class EnrollmentsEndpointTests
             "Demo autentifikacija ne sme raditi van KT1 test hosta.");
     }
 
-   
+
 
     [Test]
     public async Task Post_TeacherNotAssignedToOffering_Returns403()
@@ -125,7 +126,7 @@ public sealed class EnrollmentsEndpointTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }
 
-    
+
 
     [Test]
     public async Task Post_AssignedTeacher_Returns201_AndStudentAppearsInList()
@@ -161,7 +162,11 @@ public sealed class EnrollmentsEndpointTests
         var response = await PostEnrollment(DemoData.ErsId, AlreadyEnrolledStudentId);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        var body = await response.Content.ReadFromJsonAsync<ErrorBody>();
+        Assert.That(body!.Code, Is.EqualTo(EnrollmentErrorCodes.AlreadyActiveEnrollment));
     }
+
+    private sealed record ErrorBody(string Code);
 
     [Test]
     public async Task Post_SameStudentTwice_SecondReturns409()

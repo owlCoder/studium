@@ -16,11 +16,9 @@ public sealed class InMemoryCourseEnrollmentRepository : ICourseEnrollmentReposi
         _enrollments = enrollments?.ToList() ?? new List<Enrollment>();
     }
 
-   
+
     public Task<bool> TryAddActiveEnrollmentAsync(CourseEnrollment enrollment, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
         lock (_lock)
         {
             var alreadyActive = _enrollments.Any(e =>
@@ -44,7 +42,7 @@ public sealed class InMemoryCourseEnrollmentRepository : ICourseEnrollmentReposi
         }
     }
 
-  
+
     public Task<List<StudentEnrollmentDto>> GetEnrollmentsByOfferingAsync(Guid offeringId)
     {
         lock (_lock)
