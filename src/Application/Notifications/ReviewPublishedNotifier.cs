@@ -9,9 +9,9 @@ namespace Application.Notifications;
 /// </summary>
 public sealed class ReviewPublishedNotifier
 {
-    private readonly RecordNotificationHandler _recordNotification;
+    private readonly INotificationRecorder _recordNotification;
 
-    public ReviewPublishedNotifier(RecordNotificationHandler recordNotification)
+    public ReviewPublishedNotifier(INotificationRecorder recordNotification)
     {
         _recordNotification = recordNotification;
     }

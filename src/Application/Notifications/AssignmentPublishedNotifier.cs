@@ -13,12 +13,12 @@ public sealed class AssignmentPublishedNotifier
 {
     private readonly IAssignmentRepository _assignments;
     private readonly INotificationRecipientReader _recipients;
-    private readonly RecordNotificationHandler _recordNotification;
+    private readonly INotificationRecorder _recordNotification;
 
     public AssignmentPublishedNotifier(
         IAssignmentRepository assignments,
         INotificationRecipientReader recipients,
-        RecordNotificationHandler recordNotification)
+        INotificationRecorder recordNotification)
     {
         _assignments = assignments;
         _recipients = recipients;
