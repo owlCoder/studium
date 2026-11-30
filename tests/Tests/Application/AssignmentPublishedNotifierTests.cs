@@ -58,7 +58,7 @@ public sealed class AssignmentPublishedNotifierTests
 
         var recipients = new EnrollmentNotificationRecipientReader(new EnrollmentRepository(enrollments));
         var notifications = new InMemoryNotificationRepository();
-        var record = new RecordNotificationHandler(notifications, notifications, new FixedTimeProvider(Now));
+        var record = new RecordNotificationHandler(notifications, new FixedTimeProvider(Now));
 
         return (new AssignmentPublishedNotifier(assignments.Object, recipients, record), notifications);
     }

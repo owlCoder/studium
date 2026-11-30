@@ -28,7 +28,7 @@ public sealed class RecordNotificationHandlerTests
             "content-published:material-5");
 
     private static RecordNotificationHandler Handler(InMemoryNotificationRepository repository) =>
-        new(repository, repository, new FixedTimeProvider(Now));
+        new(repository, new FixedTimeProvider(Now));
 
     [Test]
     public async Task HandleAsync_NewContent_EveryRecipientGetsOneNotification()
@@ -80,11 +80,40 @@ public sealed class RecordNotificationHandlerTests
     }
 
     [Test]
-    public void HandleAsync_NoRecipients_Throws()
+    public async Task HandleAsync_NoRecipients_RecordsNothingWithoutException()
     {
         var repository = new InMemoryNotificationRepository();
 
-        Assert.ThrowsAsync<ArgumentException>(
-            () => Handler(repository).HandleAsync(Command()));
+        var created = await Handler(repository).HandleAsync(Command());
+
+        Assert.That(created, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task HandleAsync_EmptyRecipientId_IsSkipped()
+    {
+        var repository = new InMemoryNotificationRepository();
+        var ana = Guid.NewGuid();
+
+        var created = await Handler(repository).HandleAsync(Command(ana, Guid.Empty));
+
+        Assert.That(created, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task HandleAsync_BlankSummary_RecordsNothingWithoutException()
+    {
+        var repository = new InMemoryNotificationRepository();
+        var ana = Guid.NewGuid();
+        var command = Command(ana) with { Summary = "   " };
+
+        var created = await Handler(repository).HandleAsync(command);
+
+        var forAna = await repository.ListForRecipientAsync(ana);
+        Assert.Multiple(() =>
+        {
+            Assert.That(created, Is.EqualTo(0));
+            Assert.That(forAna, Is.Empty);
+        });
     }
 }

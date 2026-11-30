@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using Domain.Common;
 using Domain.Notifications;
 
 namespace Tests.Domain;
@@ -12,30 +13,47 @@ public sealed class NotificationTests
     private static SourceReference AnySource() =>
         new(SourceType.Assignment, Guid.NewGuid());
 
-    private static Notification CreateValid(
+    private static Result<Notification> Create(
+        Guid? recipientId = null,
+        NotificationEventType eventType = NotificationEventType.ReviewPublished,
+        SourceReference? source = null,
         string summary = "Objavljen pregled rada: Zadatak 1",
         string eventKey = "review-published:42") =>
         Notification.Create(
             Guid.NewGuid(),
-            Guid.NewGuid(),
-            NotificationEventType.ReviewPublished,
-            AnySource(),
+            recipientId ?? Guid.NewGuid(),
+            eventType,
+            source ?? AnySource(),
             summary,
             eventKey,
             CreatedAt);
 
-    [Test]
-    public void Create_ValidData_IsUnread()
+    private static void AssertFails(Result<Notification> result, string error)
     {
-        var notification = CreateValid();
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.False);
+            Assert.That(result.Value, Is.Null);
+            Assert.That(result.Error, Is.EqualTo(error));
+        });
+    }
 
-        Assert.That(notification.IsRead, Is.False);
+    [Test]
+    public void Create_ValidData_SucceedsAndIsUnread()
+    {
+        var result = Create();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Value!.IsRead, Is.False);
+        });
     }
 
     [Test]
     public void Create_TrimsSummaryAndEventKey()
     {
-        var notification = CreateValid(summary: "  Promenjen rok  ", eventKey: " deadline-changed:7 ");
+        var notification = Create(summary: "  Promenjen rok  ", eventKey: " deadline-changed:7 ").Value!;
 
         Assert.Multiple(() =>
         {
@@ -50,51 +68,60 @@ public sealed class NotificationTests
     [TestCase(NotificationEventType.ReviewPublished)]
     public void Create_AcceptsEachDefinedEventType(NotificationEventType eventType)
     {
-        var notification = Notification.Create(
-            Guid.NewGuid(), Guid.NewGuid(), eventType, AnySource(), "Opis", "kljuc:1", CreatedAt);
+        var result = Create(eventType: eventType);
 
-        Assert.That(notification.EventType, Is.EqualTo(eventType));
+        Assert.That(result.Value!.EventType, Is.EqualTo(eventType));
     }
 
     [Test]
-    public void Create_RejectsUndefinedEventType()
+    public void Create_UndefinedEventType_Fails()
     {
-        Assert.That(
-            () => Notification.Create(
-                Guid.NewGuid(), Guid.NewGuid(), (NotificationEventType)99, AnySource(), "Opis", "kljuc:1", CreatedAt),
-            Throws.TypeOf<ArgumentOutOfRangeException>());
+        AssertFails(Create(eventType: (NotificationEventType)99), "Nepoznata vrsta događaja.");
     }
 
     [TestCase("")]
     [TestCase("   ")]
-    public void Create_RejectsBlankSummary(string summary)
+    public void Create_BlankSummary_Fails(string summary)
     {
-        Assert.That(() => CreateValid(summary: summary), Throws.TypeOf<ArgumentException>());
+        AssertFails(Create(summary: summary), "Kratak opis obaveštenja je obavezan.");
     }
 
     [TestCase("")]
     [TestCase("   ")]
-    public void Create_RejectsBlankEventKey(string eventKey)
+    public void Create_BlankEventKey_Fails(string eventKey)
     {
-        Assert.That(() => CreateValid(eventKey: eventKey), Throws.TypeOf<ArgumentException>());
+        AssertFails(Create(eventKey: eventKey), "Ključ poslovnog događaja je obavezan.");
     }
 
     [Test]
-    public void Create_RejectsEmptyRecipient()
+    public void Create_EmptyRecipient_Fails()
     {
-        Assert.That(
-            () => Notification.Create(
-                Guid.NewGuid(), Guid.Empty, NotificationEventType.ReviewPublished, AnySource(), "Opis", "kljuc:1", CreatedAt),
-            Throws.TypeOf<ArgumentException>());
+        AssertFails(Create(recipientId: Guid.Empty), "Primalac obaveštenja mora biti zadat.");
     }
 
     [Test]
-    public void Create_RejectsMissingSource()
+    public void Create_MissingSource_Fails()
     {
-        Assert.That(
-            () => Notification.Create(
-                Guid.NewGuid(), Guid.NewGuid(), NotificationEventType.ReviewPublished, null!, "Opis", "kljuc:1", CreatedAt),
-            Throws.TypeOf<ArgumentNullException>());
+        var result = Notification.Create(
+            Guid.NewGuid(), Guid.NewGuid(), NotificationEventType.ReviewPublished, null, "Opis", "kljuc:1", CreatedAt);
+
+        AssertFails(result, "Izvor obaveštenja mora biti zadat.");
+    }
+
+    [Test]
+    public void Create_SourceWithEmptyId_Fails()
+    {
+        AssertFails(
+            Create(source: new SourceReference(SourceType.Material, Guid.Empty)),
+            "Identifikator izvora mora biti zadat.");
+    }
+
+    [Test]
+    public void Create_SourceWithUndefinedType_Fails()
+    {
+        AssertFails(
+            Create(source: new SourceReference((SourceType)99, Guid.NewGuid())),
+            "Nepoznata vrsta izvora.");
     }
 
     [Test]
@@ -103,11 +130,5 @@ public sealed class NotificationTests
         var id = Guid.NewGuid();
 
         Assert.That(new SourceReference(SourceType.Material, id), Is.EqualTo(new SourceReference(SourceType.Material, id)));
-    }
-
-    [Test]
-    public void SourceReference_RejectsEmptyId()
-    {
-        Assert.That(() => new SourceReference(SourceType.Material, Guid.Empty), Throws.TypeOf<ArgumentException>());
     }
 }

@@ -1,3 +1,5 @@
+using Domain.Common;
+
 namespace Domain.Notifications;
 
 /// <summary>
@@ -34,38 +36,46 @@ public sealed class Notification
         IsRead = false;
     }
 
-    public static Notification Create(
+    /// <summary>
+    /// Pravi novo, nepročitano obaveštenje. Neispravni podaci ne bacaju izuzetak,
+    /// nego vraćaju neuspeh sa porukom.
+    /// </summary>
+    public static Result<Notification> Create(
         Guid id,
         Guid recipientId,
         NotificationEventType eventType,
-        SourceReference source,
-        string summary,
-        string eventKey,
+        SourceReference? source,
+        string? summary,
+        string? eventKey,
         DateTimeOffset createdAt)
     {
         if (id == Guid.Empty)
-            throw new ArgumentException("Identifikator obaveštenja mora biti zadat.", nameof(id));
+            return Result<Notification>.Failure("Identifikator obaveštenja mora biti zadat.");
         if (recipientId == Guid.Empty)
-            throw new ArgumentException("Primalac obaveštenja mora biti zadat.", nameof(recipientId));
+            return Result<Notification>.Failure("Primalac obaveštenja mora biti zadat.");
         if (!Enum.IsDefined(eventType))
-            throw new ArgumentOutOfRangeException(nameof(eventType), "Nepoznata vrsta događaja.");
+            return Result<Notification>.Failure("Nepoznata vrsta događaja.");
         if (source is null)
-            throw new ArgumentNullException(nameof(source), "Izvor obaveštenja mora biti zadat.");
+            return Result<Notification>.Failure("Izvor obaveštenja mora biti zadat.");
+        if (!Enum.IsDefined(source.Type))
+            return Result<Notification>.Failure("Nepoznata vrsta izvora.");
+        if (source.Id == Guid.Empty)
+            return Result<Notification>.Failure("Identifikator izvora mora biti zadat.");
         if (string.IsNullOrWhiteSpace(summary))
-            throw new ArgumentException("Kratak opis obaveštenja je obavezan.", nameof(summary));
+            return Result<Notification>.Failure("Kratak opis obaveštenja je obavezan.");
         if (string.IsNullOrWhiteSpace(eventKey))
-            throw new ArgumentException("Ključ poslovnog događaja je obavezan.", nameof(eventKey));
+            return Result<Notification>.Failure("Ključ poslovnog događaja je obavezan.");
         if (createdAt == default)
-            throw new ArgumentException("Vreme nastanka mora biti zadato.", nameof(createdAt));
+            return Result<Notification>.Failure("Vreme nastanka mora biti zadato.");
 
-        return new Notification(
+        return Result<Notification>.Success(new Notification(
             id,
             recipientId,
             eventType,
             source,
             summary.Trim(),
             eventKey.Trim(),
-            createdAt);
+            createdAt));
     }
 
     /// <summary>

@@ -15,7 +15,7 @@ public sealed class NotificationListItemDtoTests
             new SourceReference(SourceType.Assignment, Guid.NewGuid()),
             "Promenjen rok za Zadatak 2",
             "deadline-changed:15",
-            createdAt);
+            createdAt).Value!;
 
     [Test]
     public void FromNotification_CopiesVisibleData()

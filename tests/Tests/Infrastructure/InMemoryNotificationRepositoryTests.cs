@@ -18,7 +18,7 @@ public sealed class InMemoryNotificationRepositoryTests
             new SourceReference(SourceType.Submission, Guid.NewGuid()),
             "Objavljen pregled rada",
             eventKey,
-            CreatedAt);
+            CreatedAt).Value!;
 
     [Test]
     public async Task ExistsForEventAsync_ReturnsTrueAfterFirstAdd()

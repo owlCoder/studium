@@ -4,21 +4,18 @@ namespace Application.Notifications;
 
 /// <summary>
 /// Beleži obaveštenje svakom primaocu kada se desi poslovni događaj (ST-017, KT2 US-01).
-/// Primalac koji već ima obaveštenje o istom događaju ne dobija novo.
+/// Primalac koji već ima obaveštenje o istom događaju ne dobija novo: to odlučuje skladište,
+/// koje odbija isti par primalac + ključ događaja, pa je dovoljan jedan poziv po primaocu.
 /// Vreme nastanka daje TimeProvider, da bi u testovima moglo da se zada tačno vreme.
+/// Neispravni podaci ne bacaju izuzetak: za njih se ništa ne upisuje.
 /// </summary>
 public sealed class RecordNotificationHandler
 {
-    private readonly INotificationReader _reader;
     private readonly INotificationWriter _writer;
     private readonly TimeProvider _time;
 
-    public RecordNotificationHandler(
-        INotificationReader reader,
-        INotificationWriter writer,
-        TimeProvider time)
+    public RecordNotificationHandler(INotificationWriter writer, TimeProvider time)
     {
-        _reader = reader;
         _writer = writer;
         _time = time;
     }
@@ -30,18 +27,14 @@ public sealed class RecordNotificationHandler
         RecordNotificationCommand command,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(command);
-        if (command.RecipientIds is null || command.RecipientIds.Count == 0)
-            throw new ArgumentException("Mora postojati bar jedan primalac.", nameof(command));
+        if (command?.RecipientIds is null || command.RecipientIds.Count == 0)
+            return 0;
 
         var createdAt = _time.GetUtcNow();
         var created = 0;
 
         foreach (var recipientId in command.RecipientIds.Distinct())
         {
-            if (await _reader.ExistsForEventAsync(recipientId, command.EventKey, cancellationToken))
-                continue;
-
             var notification = Notification.Create(
                 Guid.NewGuid(),
                 recipientId,
@@ -51,7 +44,10 @@ public sealed class RecordNotificationHandler
                 command.EventKey,
                 createdAt);
 
-            if (await _writer.AddAsync(notification, cancellationToken))
+            if (!notification.IsSuccess)
+                continue;
+
+            if (await _writer.AddAsync(notification.Value!, cancellationToken))
                 created++;
         }
 

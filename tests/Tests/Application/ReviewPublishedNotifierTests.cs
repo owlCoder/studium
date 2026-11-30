@@ -26,7 +26,7 @@ public sealed class ReviewPublishedNotifierTests
     public void SetUp()
     {
         _repository = new InMemoryNotificationRepository();
-        var record = new RecordNotificationHandler(_repository, _repository, new FixedTimeProvider(Now));
+        var record = new RecordNotificationHandler(_repository, new FixedTimeProvider(Now));
         _notifier = new ReviewPublishedNotifier(record);
     }
 

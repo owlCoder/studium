@@ -16,7 +16,7 @@ public sealed class MarkNotificationReadHandlerTests
             new SourceReference(SourceType.Submission, Guid.NewGuid()),
             "Objavljen pregled rada",
             $"review-published:{Guid.NewGuid()}",
-            new DateTimeOffset(2026, 11, 10, 12, 0, 0, TimeSpan.Zero));
+            new DateTimeOffset(2026, 11, 10, 12, 0, 0, TimeSpan.Zero)).Value!;
 
     [Test]
     public async Task HandleAsync_OwnNotification_MarksAsReadAndSaves()

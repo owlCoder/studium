@@ -16,7 +16,7 @@ public sealed class ListMyNotificationsHandlerTests
             new SourceReference(SourceType.Material, Guid.NewGuid()),
             summary,
             $"content-published:{Guid.NewGuid()}",
-            createdAt);
+            createdAt).Value!;
 
     [Test]
     public async Task HandleAsync_ReturnsOnlyRecipientsNotifications()
