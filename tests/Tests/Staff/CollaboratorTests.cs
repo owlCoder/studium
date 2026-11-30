@@ -308,4 +308,26 @@ public class CollaboratorTests
         Assert.ThrowsAsync<NotFoundException>(
             () => Remove().HandleAsync(new(_petar.Id, Guid.NewGuid(), _asistent.Id)));
     }
+
+
+    [Test]
+    public async Task Removed_assignment_keeps_record_and_author()
+    {
+        var offering = await CreateOfferingAsync();
+        await SeedResponsibleAsync(offering, _petar);
+        await Add().HandleAsync(new(_petar.Id, offering, _asistent.Id, Responsibility.Assistant));
+        var assignment = await _assignments.GetActiveAsync(offering, _asistent.Id);
+        Assert.That(assignment, Is.Not.Null);
+
+        await Remove().HandleAsync(new(_petar.Id, offering, _asistent.Id));
+
+        // red nije obrisan: ostaje sa podacima ko je i kada uklonjen
+        Assert.That(assignment!.IsActive, Is.False);
+        Assert.That(assignment.RemovedBy, Is.EqualTo(_petar.Id));
+        Assert.That(assignment.RemovedAt, Is.Not.Null);
+        Assert.That(assignment.UserId, Is.EqualTo(_asistent.Id));
+        Assert.That(assignment.OfferingId, Is.EqualTo(offering));
+        // nalog uklonjenog saradnika i dalje postoji u imeniku (autorstvo ostaje čitljivo)
+        Assert.That(await _users.GetByIdAsync(_asistent.Id), Is.Not.Null);
+    }
 }
