@@ -1,7 +1,7 @@
 using System;
+using System.Threading.Tasks;
 using Xunit;
 using Studium.Application;
-using Studium.Domain.Models;
 using Studium.Domain.Enums;
 using Studium.Infrastructure;
 
@@ -10,55 +10,77 @@ namespace Studium.Tests.Infrastructure
     public class ReviewDraftIntegrationTests
     {
         [Fact]
-        public void FullFlow_SaveDraft_UpdateByOwner_ReadUpdatedFromRepository()
+        public async Task FullFlow_SaveDraft_UpdateDraft_PublishReview_BlocksSubsequentEdits()
         {
-            // Arrange: pravo in-memory skladište i pravi handler
             var repository = new InMemoryReviewRepository();
-            var handler = new SaveReviewDraftHandler(repository);
+            var saveDraftHandler = new SaveReviewDraftHandler(repository);
+            var publishHandler = new PublishReviewHandler(repository);
 
             var radId = Guid.NewGuid();
-            var ownerAutorId = "nastavnik-1";
-            var strangerAutorId = "nastavnik-2";
+            var ownerAutorId = Guid.NewGuid().ToString();
+            var strangerAutorId = Guid.NewGuid().ToString();
 
-            // Act 1: Vlasnik čuva početni nacrt
-            var initialCommand = new SaveReviewDraftCommand
+            // 1. Nastavnik čuva početni nacrt
+            var createCmd = new SaveReviewDraftCommand
             {
                 RadId = radId,
-                Komentar = "Početni komentar",
+                Komentar = "Početni nacrt komentara",
                 AutorId = ownerAutorId,
                 Outcome = ReviewOutcome.PotrebnaDorada
             };
-            var created = handler.Handle(initialCommand);
-            Assert.True(created);
+            Assert.True(await saveDraftHandler.HandleAsync(createCmd));
 
-            // Act & Assert 2: Neovlašćeni nastavnik ne može da izmeni tuđi nacrt
-            var unauthorizedCommand = new SaveReviewDraftCommand
+            // 2. Drugi nastavnik ne može da izmeni tuđi nacrt
+            var strangerUpdateCmd = new SaveReviewDraftCommand
             {
                 RadId = radId,
-                Komentar = "Hakovani komentar",
+                Komentar = "Neovlašćena izmena",
                 AutorId = strangerAutorId,
                 Outcome = ReviewOutcome.Prihvacen
             };
-            var unauthorizedResult = handler.Handle(unauthorizedCommand);
-            Assert.False(unauthorizedResult);
+            Assert.False(await saveDraftHandler.HandleAsync(strangerUpdateCmd));
 
-            // Act 3: Vlasnik nacrta vrši izmenu
-            var updateCommand = new SaveReviewDraftCommand
+            // 3. Vlasnik menja svoj nacrt
+            var ownerUpdateCmd = new SaveReviewDraftCommand
             {
                 RadId = radId,
-                Komentar = "Ispravljen komentar",
+                Komentar = "Doradjen komentar pre objave",
                 AutorId = ownerAutorId,
                 Outcome = ReviewOutcome.Prihvacen
             };
-            var updated = handler.Handle(updateCommand);
-            Assert.True(updated);
+            Assert.True(await saveDraftHandler.HandleAsync(ownerUpdateCmd));
 
-            // Assert 3: Čitanje nazad iz repozitorijuma potvrđuje da su izmene sačuvane i da neovlašćena izmena nije prošla
-            var savedDraft = repository.GetByRadId(radId);
-            Assert.NotNull(savedDraft);
-            Assert.Equal("Ispravljen komentar", savedDraft!.Komentar);
-            Assert.Equal(ReviewOutcome.Prihvacen, savedDraft.Outcome);
-            Assert.Equal(ownerAutorId, savedDraft.AutorId);
+            var draftBeforePublish = await repository.GetByRadIdAsync(radId);
+            Assert.NotNull(draftBeforePublish);
+            Assert.Equal(ReviewState.Nacrt, draftBeforePublish!.State);
+            Assert.Equal("Doradjen komentar pre objave", draftBeforePublish.Komentar);
+
+            // 4. Drugi nastavnik ne može da objavi tuđi nacrt
+            var strangerPublishCmd = new PublishReviewCommand
+            {
+                RadId = radId,
+                AutorId = strangerAutorId,
+                Outcome = ReviewOutcome.Prihvacen
+            };
+            Assert.False(await publishHandler.HandleAsync(strangerPublishCmd));
+
+            // 5. Vlasnik objavljuje pregled i završava ocenjivanje
+            var ownerPublishCmd = new PublishReviewCommand
+            {
+                RadId = radId,
+                AutorId = ownerAutorId,
+                Outcome = ReviewOutcome.Prihvacen
+            };
+            Assert.True(await publishHandler.HandleAsync(ownerPublishCmd));
+
+            var publishedReview = await repository.GetByRadIdAsync(radId);
+            Assert.NotNull(publishedReview);
+            Assert.Equal(ReviewState.Objavljen, publishedReview!.State);
+            Assert.Equal(ReviewOutcome.Prihvacen, publishedReview.Outcome);
+
+            // 6. Nakon objave više nije moguća izmena niti ponovno objavljivanje
+            Assert.False(await saveDraftHandler.HandleAsync(ownerUpdateCmd));
+            Assert.False(await publishHandler.HandleAsync(ownerPublishCmd));
         }
     }
 }

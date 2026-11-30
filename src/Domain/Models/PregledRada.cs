@@ -47,6 +47,11 @@ namespace Studium.Domain.Models
 
         public void Objavi(ReviewOutcome outcome, DateTime? noviRok = null)
         {
+            if (State == ReviewState.Objavljen)
+            {
+                throw new InvalidOperationException("Pregled je već objavljen.");
+            }
+
             if (outcome == ReviewOutcome.PotrebnaDorada && (!noviRok.HasValue || noviRok.Value <= DateTime.UtcNow))
             {
                 throw new InvalidOperationException("Za ishod 'Potrebna dorada' mora biti definisan novi rok u budućnosti.");

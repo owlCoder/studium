@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Studium.Application;
+using System.Threading;
+using System.Threading.Tasks;
+using Studium.Application.Interfaces.Repositories;
 using Studium.Domain.Models;
 
 namespace Studium.Infrastructure
@@ -10,19 +12,36 @@ namespace Studium.Infrastructure
     {
         private readonly List<PregledRada> _pregledi = new();
 
-        public void Save(PregledRada pregled)
+        public Task<PregledRada?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         {
-            var postojeci = GetByRadId(pregled.RadId);
-            if (postojeci != null)
-            {
-                _pregledi.Remove(postojeci);
-            }
-            _pregledi.Add(pregled);
+            return Task.FromResult(_pregledi.FirstOrDefault(p => p.Id == id));
         }
 
-        public PregledRada? GetByRadId(Guid radId)
+        public Task<PregledRada?> GetByRadIdAsync(Guid radId, CancellationToken cancellationToken = default)
         {
-            return _pregledi.FirstOrDefault(p => p.RadId == radId);
+            return Task.FromResult(_pregledi.FirstOrDefault(p => p.RadId == radId));
+        }
+
+        public Task<IReadOnlyList<PregledRada>> GetAllByRadIdAsync(Guid radId, CancellationToken cancellationToken = default)
+        {
+            IReadOnlyList<PregledRada> result = _pregledi.Where(p => p.RadId == radId).ToList();
+            return Task.FromResult(result);
+        }
+
+        public Task AddAsync(PregledRada pregled, CancellationToken cancellationToken = default)
+        {
+            _pregledi.Add(pregled);
+            return Task.CompletedTask;
+        }
+
+        public Task UpdateAsync(PregledRada pregled, CancellationToken cancellationToken = default)
+        {
+            var index = _pregledi.FindIndex(p => p.Id == pregled.Id);
+            if (index >= 0)
+            {
+                _pregledi[index] = pregled;
+            }
+            return Task.CompletedTask;
         }
     }
 }

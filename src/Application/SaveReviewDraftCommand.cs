@@ -1,5 +1,4 @@
 using System;
-using Studium.Domain.Models; 
 using Studium.Domain.Enums;
 
 namespace Studium.Application
@@ -8,7 +7,7 @@ namespace Studium.Application
     {
         public Guid RadId { get; set; }
         public string? Komentar { get; set; }
-        public string? AutorId { get; set; }// Autor pregleda se beleži
+        public string? AutorId { get; set; }
         public ReviewOutcome? Outcome { get; set; }
     }
 }
