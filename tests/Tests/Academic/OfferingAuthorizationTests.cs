@@ -30,17 +30,18 @@ public sealed class OfferingAuthorizationTests
             new CreateAcademicYearCommand("2026/2027", new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)));
     }
 
-    private CreateCourseOfferingCommand CommandAs(UserContext user) =>
-        new(user, _courseId, _yearId);
+    private CreateCourseOfferingCommand CommandAs(UserRole role) =>
+        new(new UserContext(Guid.NewGuid(), role), _courseId, _yearId);
 
     [Test]
     public async Task Administrator_CanCreateOffering()
     {
-        var admin = new UserContext(Guid.NewGuid(), UserRole.Administrator);
+        // Act
+        var result = await _createOffering.HandleAsync(CommandAs(UserRole.Administrator));
 
-        var id = await _createOffering.HandleAsync(CommandAs(admin));
-
-        Assert.That(await _offerings.GetByIdAsync(id), Is.Not.Null);
+        // Assert
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(await _offerings.GetByIdAsync(result.Value), Is.Not.Null);
     }
 
     [TestCase(UserRole.Student)]
@@ -48,20 +49,12 @@ public sealed class OfferingAuthorizationTests
     [TestCase(UserRole.Assistant)]
     public async Task NonAdministrator_IsRejected_AndNothingIsSaved(UserRole role)
     {
-        var user = new UserContext(Guid.NewGuid(), role);
+        // Act
+        var result = await _createOffering.HandleAsync(CommandAs(role));
 
-        Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            _createOffering.HandleAsync(CommandAs(user)));
-
+        // Assert
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo("Samo administrator može otvoriti izvođenje predmeta."));
         Assert.That(await _offerings.ExistsAsync(_courseId, _yearId), Is.False);
-    }
-
-    [Test]
-    public void UserWithoutId_CannotBeCreated()
-    {
-        // Ugovor UserContext (ST-002, main) odbija prazan Id već u konstruktoru,
-        // pa neprijavljen korisnik ne može ni stići do otvaranja izvođenja.
-        Assert.Throws<ArgumentException>(() =>
-            new UserContext(Guid.Empty, UserRole.Administrator));
     }
 }

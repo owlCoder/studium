@@ -22,7 +22,7 @@ public sealed class IntegrationContractsTests
 
     private async Task<CourseOffering> AddOffering(Guid? courseId = null)
     {
-        var offering = new CourseOffering(Guid.NewGuid(), courseId ?? CourseId, Guid.NewGuid());
+        var offering = CourseOffering.Create(Guid.NewGuid(), courseId ?? CourseId, Guid.NewGuid()).Value!;
         await _repository.TryAddAsync(offering);
         return offering;
     }
