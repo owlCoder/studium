@@ -114,8 +114,6 @@ public sealed class UploadAttachmentsForm
                 () => File.OpenRead(p)))
             .ToArray();
 
-        IReadOnlyList<AttachmentUploadResult>? results;
-
         var result = await _handler.HandleAsync(
             new UploadMaterialAttachmentsCommand(requestingUserId, materialId, files), cancellationToken);
 
