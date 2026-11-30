@@ -57,13 +57,11 @@ public sealed class OfferingAuthorizationTests
     }
 
     [Test]
-    public async Task UserWithoutId_IsRejected_AndNothingIsSaved()
+    public void UserWithoutId_CannotBeCreated()
     {
-        var anonymous = new UserContext(Guid.Empty, UserRole.Administrator);
-
-        Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            _createOffering.HandleAsync(CommandAs(anonymous)));
-
-        Assert.That(await _offerings.ExistsAsync(_courseId, _yearId), Is.False);
+        // Ugovor UserContext (ST-002, main) odbija prazan Id već u konstruktoru,
+        // pa neprijavljen korisnik ne može ni stići do otvaranja izvođenja.
+        Assert.Throws<ArgumentException>(() =>
+            new UserContext(Guid.Empty, UserRole.Administrator));
     }
 }

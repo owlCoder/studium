@@ -1,7 +1,7 @@
 namespace Application.Access;
 
 /// <summary>
-/// Uloga korisnika (zajednički ugovor sa grane main).
+/// Uloga prijavljenog korisnika (ST-018, US-6).
 /// </summary>
 public enum UserRole
 {
