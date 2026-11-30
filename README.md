@@ -203,5 +203,5 @@ U Visual Studio-u: desni klik na `ConsoleUi` → *Properties* → *Debug* → *C
 
 ### Dijagrami
 
-- Izvođenja: [arhitektura](docs/st-004-arhitektura.drawio.png) ([izvor](docs/st-004-arhitektura.drawio)), [tok podataka (DFD)](docs/st-004-dfd.drawio%20.png) ([izvor](docs/st-004-dfd%20.drawio))
+- Izvođenja: [arhitektura](docs/st-004-arhitektura.drawio.png) ([izvor](docs/st-004-arhitektura.drawio)), [tok podataka (DFD)](docs/st-004-dfd.drawio.png) ([izvor](docs/st-004-dfd.drawio))
 - Akademske godine: [arhitektura](docs/5/st-004-akademske-godine-arhitektura.png) ([izvor](docs/5/st-004-akademske-godine-arhitektura.drawio)), [tok podataka (DFD)](docs/5/st-004-akademske-godine-dfd.png) ([izvor](docs/5/st-004-akademske-godine-dfd.drawio))
