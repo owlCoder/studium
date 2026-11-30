@@ -1,12 +1,15 @@
 using Application.Academic;
+using Application.Access;
+using Domain.Common;
 using Infrastructure.Academic;
 using Infrastructure.Demo;
 
 namespace ConsoleUi;
 
 /// <summary>
-/// Demo scenario za ST-004 (KT1): otvaranje akademske godine i izvođenja predmeta.
-/// Koristi handlere i repozitorijume u memoriji koje je napisao tim 5.
+/// Demo scenario za ST-004: otvaranje akademske godine i izvođenja predmeta.
+/// Greške se prikazuju iz Result-a, bez try/catch.
+/// Pokretanje: dotnet run --project src/ConsoleUi -- --demo-st004
 /// </summary>
 public static class St004Demo
 {
@@ -23,55 +26,36 @@ public static class St004Demo
         var createOffering = new CreateCourseOfferingHandler(
             offeringRepository, yearRepository, courseReader);
 
+        var admin = new UserContext(Guid.NewGuid(), UserRole.Administrator);
+        var student = new UserContext(Guid.NewGuid(), UserRole.Student);
+
         var course = (await courseReader.ListAsync()).First(c => c.IsActive);
-        var yearId = Guid.Empty;
 
-        await Step("1. Otvori akademsku godinu 2026/2027", async () =>
-        {
-            yearId = await createYear.HandleAsync(new CreateAcademicYearCommand(
-                "2026/2027", new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)));
-            Console.WriteLine($"   Godina otvorena (id {yearId}).");
-        });
+        Console.WriteLine("1. Otvori akademsku godinu 2026/2027");
+        var yearId = await createYear.HandleAsync(new CreateAcademicYearCommand(
+            "2026/2027", new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)));
+        Console.WriteLine($"   Godina otvorena (id {yearId}).");
 
-        await Step("2. Pokušaj otvoriti istu godinu ponovo", async () =>
-        {
-            await createYear.HandleAsync(new CreateAcademicYearCommand(
-                "2026/2027", new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)));
-            Console.WriteLine("   Godina otvorena.");
-        });
+        Console.WriteLine($"2. Administrator otvara izvođenje predmeta {course.Code} u godini 2026/2027");
+        var created = await createOffering.HandleAsync(
+            new CreateCourseOfferingCommand(admin, course.Id, yearId));
+        Print(created, $"Izvođenje otvoreno (id {created.Value}), stanje: U pripremi.");
 
-        await Step("3. Pokušaj godinu sa krajem prije početka", async () =>
-        {
-            await createYear.HandleAsync(new CreateAcademicYearCommand(
-                "2030/2031", new DateTime(2031, 9, 30), new DateTime(2030, 10, 1)));
-            Console.WriteLine("   Godina otvorena.");
-        });
+        Console.WriteLine("3. Pokušaj otvoriti isto izvođenje ponovo");
+        var duplicate = await createOffering.HandleAsync(
+            new CreateCourseOfferingCommand(admin, course.Id, yearId));
+        Print(duplicate, "Izvođenje otvoreno.");
 
-        await Step($"4. Otvori izvođenje predmeta {course.Code} u godini 2026/2027", async () =>
-        {
-            var offeringId = await createOffering.HandleAsync(
-                new CreateCourseOfferingCommand(new global::Application.Access.UserContext(Guid.NewGuid(), global::Application.Access.UserRole.Administrator),course.Id, yearId));
-            Console.WriteLine($"   Izvođenje otvoreno (id {offeringId}), stanje: U pripremi.");
-        });
-
-        await Step("5. Pokušaj otvoriti isto izvođenje ponovo", async () =>
-        {
-            await createOffering.HandleAsync(
-                new CreateCourseOfferingCommand(new global::Application.Access.UserContext(Guid.NewGuid(), global::Application.Access.UserRole.Administrator),course.Id, yearId));
-            Console.WriteLine("   Izvođenje otvoreno.");
-        });
+        Console.WriteLine("4. Student pokušava da otvori izvođenje");
+        var byStudent = await createOffering.HandleAsync(
+            new CreateCourseOfferingCommand(student, course.Id, yearId));
+        Print(byStudent, "Izvođenje otvoreno.");
     }
 
-    private static async Task Step(string title, Func<Task> action)
+    private static void Print(Result result, string successMessage)
     {
-        Console.WriteLine(title);
-        try
-        {
-            await action();
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"   ODBIJENO: {ex.Message}");
-        }
+        Console.WriteLine(result.IsSuccess
+            ? $"   {successMessage}"
+            : $"   ODBIJENO: {result.Error}");
     }
 }
