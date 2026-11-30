@@ -75,7 +75,7 @@ public sealed class RemoveMaterialAttachmentHandlerTests
             new RemoveMaterialAttachmentCommand(TeacherId, _material.Id, attachment.Id));
 
         Assert.That(outcome, Is.EqualTo(RemoveMaterialAttachmentOutcome.Removed));
-        Assert.That(await _attachments.GetByIdAsync(attachment.Id), Is.Null);
+        Assert.That((await _attachments.GetByIdAsync(attachment.Id)).IsFailure, Is.True);
         Assert.That(await _attachments.ListByMaterialAsync(_material.Id), Is.Empty);
     }
 
@@ -115,10 +115,10 @@ public sealed class RemoveMaterialAttachmentHandlerTests
         var repository = new Mock<IMaterialAttachmentRepository>();
         repository
             .Setup(r => r.GetByIdAsync(attachment.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(attachment);
+            .ReturnsAsync(MaterialResult<MaterialAttachment>.Success(attachment));
         repository
             .Setup(r => r.RemoveAsync(attachment.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
+            .ReturnsAsync(MaterialResult<Unit>.Failure("prilog.nije_pronadjen", "Prilog ne postoji ili je vec uklonjen.", new Unit()));
 
         var outcome = await CreateHandler(repository.Object).HandleAsync(
             new RemoveMaterialAttachmentCommand(TeacherId, _material.Id, attachment.Id));
@@ -149,7 +149,7 @@ public sealed class RemoveMaterialAttachmentHandlerTests
             new RemoveMaterialAttachmentCommand(TeacherId, Guid.NewGuid(), attachment.Id));
 
         Assert.That(outcome, Is.EqualTo(RemoveMaterialAttachmentOutcome.MaterialNotFound));
-        Assert.That(await _attachments.GetByIdAsync(attachment.Id), Is.Not.Null);
+        Assert.That((await _attachments.GetByIdAsync(attachment.Id)).IsSuccess, Is.True);
     }
 
     [Test]
@@ -172,7 +172,7 @@ public sealed class RemoveMaterialAttachmentHandlerTests
             new RemoveMaterialAttachmentCommand(TeacherId, _material.Id, foreign.Id));
 
         Assert.That(outcome, Is.EqualTo(RemoveMaterialAttachmentOutcome.AttachmentNotFound));
-        Assert.That(await _attachments.GetByIdAsync(foreign.Id), Is.Not.Null);
+        Assert.That((await _attachments.GetByIdAsync(foreign.Id)).IsSuccess, Is.True);
     }
 
     [Test]
@@ -184,7 +184,7 @@ public sealed class RemoveMaterialAttachmentHandlerTests
             () => CreateHandler().HandleAsync(
                 new RemoveMaterialAttachmentCommand(OtherUserId, _material.Id, attachment.Id)),
             Throws.TypeOf<MaterialAccessDeniedException>());
-        Assert.That(await _attachments.GetByIdAsync(attachment.Id), Is.Not.Null);
+        Assert.That((await _attachments.GetByIdAsync(attachment.Id)).IsSuccess, Is.True);
     }
 
     [Test]
@@ -198,7 +198,7 @@ public sealed class RemoveMaterialAttachmentHandlerTests
             () => CreateHandler().HandleAsync(
                 new RemoveMaterialAttachmentCommand(TeacherId, otherMaterial.Id, attachment.Id)),
             Throws.TypeOf<MaterialAccessDeniedException>());
-        Assert.That(await _attachments.GetByIdAsync(attachment.Id), Is.Not.Null);
+        Assert.That((await _attachments.GetByIdAsync(attachment.Id)).IsSuccess, Is.True);
     }
 
     [Test]
@@ -285,7 +285,7 @@ public sealed class RemoveMaterialAttachmentHandlerTests
             new RemoveMaterialAttachmentCommand(TeacherId, _material.Id, attachment.Id));
 
         Assert.That(outcome, Is.EqualTo(RemoveMaterialAttachmentOutcome.Removed));
-        Assert.That(await _attachments.GetByIdAsync(attachment.Id), Is.Null);
+        Assert.That((await _attachments.GetByIdAsync(attachment.Id)).IsFailure, Is.True);
     }
 
     [Test]
@@ -298,7 +298,7 @@ public sealed class RemoveMaterialAttachmentHandlerTests
             new RemoveMaterialAttachmentCommand(TeacherId, _material.Id, attachment.Id));
 
         Assert.That(outcome, Is.EqualTo(RemoveMaterialAttachmentOutcome.Removed));
-        Assert.That(await _attachments.GetByIdAsync(attachment.Id), Is.Null);
+        Assert.That((await _attachments.GetByIdAsync(attachment.Id)).IsFailure, Is.True);
     }
 
     [Test]
@@ -311,7 +311,7 @@ public sealed class RemoveMaterialAttachmentHandlerTests
             .Setup(s => s.DeleteAsync(attachment.StorageKey, It.IsAny<CancellationToken>()))
             .Returns(async () =>
             {
-                recordExistedWhenFileWasDeleted = await _attachments.GetByIdAsync(attachment.Id) is not null;
+                recordExistedWhenFileWasDeleted = (await _attachments.GetByIdAsync(attachment.Id)).IsSuccess;
                 return true;
             });
 
@@ -354,10 +354,10 @@ public sealed class RemoveMaterialAttachmentHandlerTests
         var repository = new Mock<IMaterialAttachmentRepository>();
         repository
             .Setup(r => r.GetByIdAsync(attachment.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(attachment);
+            .ReturnsAsync(MaterialResult<MaterialAttachment>.Success(attachment));
         repository
             .Setup(r => r.RemoveAsync(attachment.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
+            .ReturnsAsync(MaterialResult<Unit>.Failure("prilog.nije_pronadjen", "Prilog ne postoji ili je vec uklonjen.", new Unit()));
         var storage = new Mock<IAttachmentFileStorage>();
 
         await CreateHandler(repository.Object, storage.Object).HandleAsync(

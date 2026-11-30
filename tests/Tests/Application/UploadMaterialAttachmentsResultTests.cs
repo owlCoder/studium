@@ -237,19 +237,19 @@ public sealed class UploadMaterialAttachmentsResultTests
 
         public FailingOnSecondAddRepository(IMaterialAttachmentRepository inner) => _inner = inner;
 
-        public Task AddAsync(MaterialAttachment attachment, CancellationToken cancellationToken = default) =>
+        public Task<MaterialResult<Unit>> AddAsync(MaterialAttachment attachment, CancellationToken cancellationToken = default) =>
             ++_adds == 2
-                ? throw new InvalidOperationException("Upis zapisa nije uspeo.")
+                ? Task.FromResult(MaterialResult<Unit>.Failure("prilog.cuvanje_neuspesno", "Upis zapisa nije uspeo.", new Unit()))
                 : _inner.AddAsync(attachment, cancellationToken);
 
         public Task<IReadOnlyList<MaterialAttachment>> ListByMaterialAsync(
             Guid materialId, CancellationToken cancellationToken = default) =>
             _inner.ListByMaterialAsync(materialId, cancellationToken);
 
-        public Task<MaterialAttachment?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        public Task<MaterialResult<MaterialAttachment>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
             _inner.GetByIdAsync(id, cancellationToken);
 
-        public Task<bool> RemoveAsync(Guid id, CancellationToken cancellationToken = default) =>
+        public Task<MaterialResult<Unit>> RemoveAsync(Guid id, CancellationToken cancellationToken = default) =>
             _inner.RemoveAsync(id, cancellationToken);
     }
 

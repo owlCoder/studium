@@ -180,6 +180,22 @@ public sealed class AttachFileToMaterialHandlerTests
     }
 
     [Test]
+    public void HandleAsync_RecordWriteReturnsFailure_SavedFileIsDeletedAndErrorReported()
+    {
+        var storage = new LocalDiskAttachmentFileStorage(_root);
+        var attachments = new Mock<IMaterialAttachmentRepository>();
+        attachments.Setup(a => a.AddAsync(It.IsAny<MaterialAttachment>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<Unit>.Failure("prilog.duplikat", "Prilog sa identifkatorom 'x' već postoji.", new Unit()));
+        var handler = new AttachFileToMaterialHandler(_materials, attachments.Object, storage, Policy);
+
+        var ex = Assert.ThrowsAsync<InvalidOperationException>(() => handler.HandleAsync(
+            new AttachFileToMaterialCommand(_material.Id, "skripta.pdf", "application/pdf", Content("sadrzaj"))));
+
+        Assert.That(ex!.Message, Does.Contain("već postoji"));
+        Assert.That(Directory.GetFiles(_root), Is.Empty);
+    }
+
+    [Test]
     public async Task HandleAsync_CancelledAfterFileIsSaved_FileIsDeletedAndNoRecordLeft()
     {
         using var cts = new CancellationTokenSource();

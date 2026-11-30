@@ -83,13 +83,15 @@ public sealed class RemoveMaterialAttachmentHandler
                 "Samo nastavno osoblje izvođenja može uklanjati priloge materijala.");
         }
 
-        var attachment = await _attachments.GetByIdAsync(command.AttachmentId, cancellationToken);
-        if (attachment is null || attachment.MaterialId != material.Id)
+        var found = await _attachments.GetByIdAsync(command.AttachmentId, cancellationToken);
+        if (found.IsFailure || found.Value.MaterialId != material.Id)
             return RemoveMaterialAttachmentOutcome.AttachmentNotFound;
+
+        var attachment = found.Value;
 
         // Istovremeni zahtev je mogao da ukloni isti prilog između čitanja i uklanjanja.
         var removed = await _attachments.RemoveAsync(attachment.Id, cancellationToken);
-        if (!removed)
+        if (removed.IsFailure)
             return RemoveMaterialAttachmentOutcome.AttachmentNotFound;
 
         await TryDeleteStoredContentAsync(attachment.StorageKey);

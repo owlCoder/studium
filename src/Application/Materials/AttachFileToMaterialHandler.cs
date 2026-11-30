@@ -88,8 +88,18 @@ public sealed class AttachFileToMaterialHandler
                 counting.BytesRead,
                 storageKey);
 
-            await _attachments.AddAsync(attachment, cancellationToken);
+            var added = await _attachments.AddAsync(attachment, cancellationToken);
+            if (added.IsFailure)
+            {
+                // TODO(ST-009 Result): privremeni most M1. IMaterialAttachmentRepository vraca
+                //MaterialResult, a ovaj handler jos prijavljuje greske izuzecima. Neuspeh se pretvara u isti
+                //izuzetak kao pre refaktora, da bi catch ispod obrisao sacuvanu datoteku. Ukloniti kad
+                //AttachFileToMaterialHandler predje na MaterialResult
+                if (added.Error.Code == "zahtev.otkazan")
+                    throw new OperationCanceledException(cancellationToken);
 
+                throw new InvalidOperationException(added.Error.Message);
+            }
             return attachment.Id;
         }
         catch
