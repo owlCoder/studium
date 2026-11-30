@@ -1,4 +1,7 @@
 using System.Security.Claims;
+using Api.Assignments;
+using Application.Assignments;
+using Infrastructure.Assignments;
 using Api.Home;
 using Api.Identity;
 using Api.Materials;
@@ -43,6 +46,12 @@ builder.Services.AddScoped<FilterSupportedActivitiesHandler>();
 // US-7.1: izvođenja na koja je student upisan
 builder.Services.AddSingleton<IStudentOfferingsReader>(_ => DemoData.CreateStudentOfferingsReader());
 builder.Services.AddScoped<ListStudentOfferingsHandler>();
+
+builder.Services.AddSingleton<InMemoryAssignmentDraftWriter>();
+builder.Services.AddSingleton<IAssignmentDraftWriter>(sp => sp.GetRequiredService<InMemoryAssignmentDraftWriter>());
+builder.Services.AddSingleton<IAssignmentRepository>(sp => sp.GetRequiredService<InMemoryAssignmentDraftWriter>());
+builder.Services.AddSingleton<IStudentAssignmentReader>(sp => sp.GetRequiredService<InMemoryAssignmentDraftWriter>());
+builder.Services.AddScoped<GetStudentAssignmentsHandler>();
 
 // US-7.2: izvođenja na kojima je korisnik angažovan, uz listu upisa iz US-7.1
 builder.Services.AddSingleton<IStaffOfferingsReader>(_ => DemoData.CreateStaffOfferingsReader());
@@ -165,6 +174,9 @@ if (app.Environment.IsDevelopment())
     DemoActivities.Seed(
         app.Services.GetRequiredService<InMemoryActivityStore>(),
         app.Services.GetRequiredService<TimeProvider>());
+    await DemoAssignments.SeedAsync(
+        app.Services.GetRequiredService<IAssignmentRepository>(),
+        app.Services.GetRequiredService<TimeProvider>());
 
 }
 
@@ -199,6 +211,7 @@ app.MapGet("/courses", async (
 
 // ST-007: endpointi početnog pregleda (US-7.1, 7.2, 7.4, 7.5, 7.6, 7.10) su u src/Api/Home/HomeEndpoints.cs.
 app.MapHomeEndpoints();
+app.MapStudentAssignmentEndpoints();
 
 // ST-009: endpointi za nastavne materijale i priloge (src/Api/Materials/MaterialEndpoints.cs).
 app.MapMaterialEndpoints();

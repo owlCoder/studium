@@ -62,6 +62,27 @@ test("Predajem je prva sekcija, Upisan sam druga", () => {
         ["predajem", "upisan-sam"]);
 });
 
+test("Zadaci na kartici upisanog predmeta otvaraju studentski pregled", () => {
+    const container = new FakeElement("div");
+    const withAssignments = offering => ({
+        ...offering,
+        links: [{ rel: "assignments", href: `/offerings/${offering.offeringId}/assignments` }]
+    });
+
+    renderHomeSections(container, {
+        teaching: [withAssignments(bp)],
+        enrolled: [withAssignments(ers)]
+    }, fakeDocument);
+
+    const studentLink = section(container, "upisan-sam").byClass("offering-card__link");
+    assert.equal(studentLink.getAttribute("href"), `/zadaci.html?izvodjenje=${ers.offeringId}`);
+    assert.equal(studentLink.getAttribute("data-content-link"), null);
+
+    const teacherLink = section(container, "predajem").byClass("offering-card__link");
+    assert.equal(teacherLink.getAttribute("href"), `/offerings/${bp.offeringId}/assignments`);
+    assert.equal(teacherLink.getAttribute("data-content-link"), "true");
+});
+
 test("asistent u sekciji Predajem vidi oznaku Asistent, a upisani predmeti nemaju oznaku", () => {
     const container = new FakeElement("div");
 

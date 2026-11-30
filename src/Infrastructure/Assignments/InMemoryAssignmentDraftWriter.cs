@@ -4,7 +4,7 @@ using Domain.Assignments;
 
 namespace Infrastructure.Assignments;
 
-public sealed class InMemoryAssignmentDraftWriter : IAssignmentDraftWriter, IAssignmentRepository
+public sealed class InMemoryAssignmentDraftWriter : IAssignmentDraftWriter, IAssignmentRepository, IStudentAssignmentReader
 {
     private readonly ConcurrentDictionary<Guid, Assignment> _drafts = new();
 
@@ -31,6 +31,16 @@ public sealed class InMemoryAssignmentDraftWriter : IAssignmentDraftWriter, IAss
     }
 
     public Assignment? FindById(Guid assignmentId) => _drafts.GetValueOrDefault(assignmentId);
+
+    public Task<IReadOnlyList<Assignment>> ListForOfferingAsync(
+        Guid offeringId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IReadOnlyList<Assignment> result = _drafts.Values
+            .Where(assignment => assignment.CourseOfferingId == offeringId)
+            .ToArray();
+        return Task.FromResult(result);
+    }
 
     public Task<Assignment?> FindAsync(
         Guid assignmentId,

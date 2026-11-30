@@ -5,7 +5,8 @@ export const PAGE_LINK_LABELS = {
     izvodjenje: "Otvori predmet",
     announcements: "Obaveštenja",
     materials: "Materijali",
-    assignments: "Zadaci"
+    assignments: "Zadaci",
+    studentAssignments: "Zadaci"
 };
 
 const TASK_LABELS = {
@@ -65,7 +66,8 @@ export function createOfferingLinks(offering, doc = globalThis.document) {
     if (pageLinks.length > 0) {
         const list = doc.createElement("ul");
         list.className = "offering-card__link-list";
-        list.append(...pageLinks.map(link => createLinkItem(doc, link.label, link.href, link.label)));
+        list.append(...pageLinks.map(link =>
+            createLinkItem(doc, link.label, link.href, link.label, link.rel !== "studentAssignments")));
         nav.append(list);
     }
 
@@ -167,12 +169,14 @@ export function describeOpenedContent(content) {
     return "Sadržaj je otvoren.";
 }
 
-function createLinkItem(doc, text, href, ariaLabel) {
+function createLinkItem(doc, text, href, ariaLabel, openInline = true) {
     const item = doc.createElement("li");
     const anchor = doc.createElement("a");
     anchor.className = "offering-card__link";
     anchor.setAttribute("href", href);
-    anchor.setAttribute("data-content-link", "true");
+    if (openInline) {
+        anchor.setAttribute("data-content-link", "true");
+    }
     anchor.setAttribute("aria-label", ariaLabel);
     anchor.textContent = text;
     item.append(anchor);

@@ -61,7 +61,15 @@ public sealed class Assignment
 
     public bool IsVisibleToStudents()
     {
-        return Status == AssignmentStatus.Published;
+        return Status is AssignmentStatus.Published or AssignmentStatus.Closed;
+    }
+
+    public void Close()
+    {
+        if (Status != AssignmentStatus.Published)
+            throw new InvalidOperationException("Samo objavljen zadatak može da se zatvori.");
+
+        Status = AssignmentStatus.Closed;
     }
 
     public string? Publish()
