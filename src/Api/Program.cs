@@ -1,4 +1,4 @@
-﻿using Api;
+using Api;
 using Api.Users;
 using Application.Access;
 using Application.Auth;
@@ -20,6 +20,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton<ICourseReader>(_ => DemoData.CreateCourseReader());
 builder.Services.AddScoped<ListCoursesHandler>();
 builder.Services.AddScoped<SearchCoursesHandler>();
+builder.Services.AddScoped<GetCourseHandler>();
 
 // ST-003 Aktivacija predmeta
 builder.Services.AddSingleton<ICourseStatusRepository>(_ => DemoData.CreateCourseStatusRepository());
@@ -84,6 +85,18 @@ app.MapGet("/courses", async (
 {
     var courses = await handler.HandleAsync(query, cancellationToken);
     return Results.Ok(courses);
+});
+
+app.MapGet("/courses/{id:guid}", async (
+    Guid id,
+    GetCourseHandler handler,
+    CancellationToken cancellationToken) =>
+{
+    var course = await handler.HandleAsync(id, cancellationToken);
+
+    return course is null
+        ? Results.NotFound(new { error = "Predmet ne postoji." })
+        : Results.Ok(course);
 });
 
 // ST-002 Prijava. Endpoint je tanak: prevodi HTTP u komandu i ishod u status.
