@@ -4,6 +4,9 @@ namespace Domain.Materials;
 /// Nastavni materijal vezan za konkretno izvođenje predmeta (ST-009).
 /// Obuhvata naziv, opis, izvođenje i stanje objave. Prilozi i spoljne veze
 /// nisu deo ovog modela; objava (US-08) je prelaz nacrt → objavljen.
+/// Po ADR-0005 model ne baca izuzetke: Domain ne sme da zavisi od Application,
+/// pa ne može da vrati <c>MaterialResult</c>. Zato pravila proveravaju handleri
+/// (Application) pre nego što pozovu model, a model samo dodeljuje i menja stanje.
 /// </summary>
 public sealed class Material
 {
@@ -14,8 +17,8 @@ public sealed class Material
     /// </summary>
     public Guid CourseOfferingId { get; }
 
-    public string Name { get; private set; }
-    public string Description { get; private set; }
+    public string Name { get; private set; } = string.Empty;
+    public string Description { get; private set; } = string.Empty;
     public MaterialPublicationState PublicationState { get; private set; }
 
     /// <summary>
@@ -24,8 +27,17 @@ public sealed class Material
     /// </summary>
     public DateTimeOffset? LastModifiedAt { get; private set; }
 
+    /// <summary>
+    /// Prazan materijal, za vrednost <c>fallback</c> kod neuspešnog <c>MaterialResult</c> (ADR-0005).
+    /// Nije pravi materijal: nema identifikator ni izvođenje.
+    /// </summary>
+    public Material() { }
+
     public Material(Guid id, Guid courseOfferingId, string name, string? description)
     {
+        // TODO(ST-009 Result): privremeni most. Provere ostaju dok 7mariJa ne preseli
+        // proveru identifikatora, izvođenja i naziva u CreateMaterialHandler (vodič, odeljak 5),
+        // da nijedno pravilo ne nestane ni privremeno. Tada se ove tri provere brišu.
         if (id == Guid.Empty)
             throw new ArgumentException("Identifikator materijala mora biti zadat.", nameof(id));
         if (courseOfferingId == Guid.Empty)
@@ -42,34 +54,22 @@ public sealed class Material
 
     /// <summary>
     /// Izmena naziva i opisa postojećeg materijala (ST-009, US-02).
-    /// Važe ista pravila kao pri kreiranju: naziv je obavezan, opis nije.
-    /// Validacija prethodi dodeli, pa neuspela izmena ne menja postojeće stanje
-    /// (ni naziv, ni opis, ni vreme poslednje izmene).
+    /// Naziv i opis se skraćuju za razmake, a vreme se čuva u UTC.
+    /// Pravila (naziv je obavezan, vreme mora biti zadato) proverava
+    /// <c>UpdateMaterialDetailsHandler</c> pre poziva, pa neuspela izmena ne menja ništa.
     /// </summary>
     /// <param name="modifiedAt">Trenutak izmene; zadaje ga pozivalac (izvor vremena).</param>
     public void UpdateDetails(string name, string? description, DateTimeOffset modifiedAt)
     {
-        if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("Naziv materijala je obavezan.", nameof(name));
-        if (modifiedAt == default)
-            throw new ArgumentException("Vreme izmene mora biti zadato.", nameof(modifiedAt));
-
         Name = name.Trim();
         Description = description?.Trim() ?? string.Empty;
         LastModifiedAt = modifiedAt.ToUniversalTime();
     }
 
     /// <summary>
-    /// Objava materijala (ST-009, US-08): prelaz iz nacrta u objavljen.
-    /// Objaviti se može samo nacrt; za svako drugo stanje baca se
-    /// <see cref="InvalidOperationException"/> i stanje se ne menja.
-    /// Provera prava i postojanja datoteka priloga je odgovornost slučaja upotrebe.
+    /// Objava materijala (ST-009, US-08): stanje postaje objavljen.
+    /// Da je materijal nacrt, kao i pravo korisnika, proverava <c>PublishMaterialHandler</c>
+    /// pre poziva (kod greške <c>materijal.nije_nacrt</c>).
     /// </summary>
-    public void Publish()
-    {
-        if (PublicationState != MaterialPublicationState.Draft)
-            throw new InvalidOperationException("Objaviti se može samo materijal u stanju nacrta.");
-
-        PublicationState = MaterialPublicationState.Published;
-    }
+    public void Publish() => PublicationState = MaterialPublicationState.Published;
 }
