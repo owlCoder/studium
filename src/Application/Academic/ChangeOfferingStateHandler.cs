@@ -1,5 +1,11 @@
+using Domain.Academic;
+
 namespace Application.Academic;
 
+/// <summary>
+/// Promena stanja izvođenja (ST-004). Pravila prelaza proverava domen,
+/// a handler pronalazi izvođenje i čuva ga samo ako je promena uspela.
+/// </summary>
 public sealed class ChangeOfferingStateHandler
 {
     private readonly ICourseOfferingRepository _offerings;
@@ -9,16 +15,27 @@ public sealed class ChangeOfferingStateHandler
         _offerings = offerings;
     }
 
-    public async Task HandleAsync(
+    public async Task<OfferingResult> HandleAsync(
         ChangeOfferingStateCommand command,
         CancellationToken cancellationToken = default)
     {
-        var offering = await _offerings.GetByIdAsync(command.OfferingId, cancellationToken)
-            ?? throw new InvalidOperationException("Izvođenje ne postoji.");
+        var offering = await _offerings.GetByIdAsync(command.OfferingId, cancellationToken);
+        if (offering is null)
+        {
+            return OfferingResult.Failure("Izvođenje ne postoji.");
+        }
 
-        // Domen sam odbija nedozvoljene prelaze (npr. U pripremi -> Završeno)
-        offering.ChangeState(command.NewState);
+        var result = offering.ChangeState(command.NewState);
+        if (!result.IsSuccess)
+        {
+            return result;
+        }
 
-        await _offerings.UpdateAsync(offering, cancellationToken);
+        if (!await _offerings.UpdateAsync(offering, cancellationToken))
+        {
+            return OfferingResult.Failure("Izvođenje ne postoji.");
+        }
+
+        return OfferingResult.Success();
     }
 }

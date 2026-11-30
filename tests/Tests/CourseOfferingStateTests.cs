@@ -29,8 +29,9 @@ public class CourseOfferingStateTests
     {
         var offering = new CourseOffering(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
 
-        offering.ChangeState(OfferingState.Active);
+        var result = offering.ChangeState(OfferingState.Active);
 
+        Assert.That(result.IsSuccess, Is.True);
         Assert.That(offering.State, Is.EqualTo(OfferingState.Active));
     }
 
@@ -39,8 +40,11 @@ public class CourseOfferingStateTests
     {
         var offering = new CourseOffering(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
 
-        Assert.Throws<InvalidOperationException>(
-            () => offering.ChangeState(OfferingState.Completed));
+        var result = offering.ChangeState(OfferingState.Completed);
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error, Does.Contain("U pripremi").And.Contain("Završeno"));
+        Assert.That(offering.State, Is.EqualTo(OfferingState.InPreparation));
     }
 
     [Test]
@@ -48,8 +52,9 @@ public class CourseOfferingStateTests
     {
         var offering = await AddOfferingAsync();
 
-        await _handler.HandleAsync(new ChangeOfferingStateCommand(offering.Id, OfferingState.Active));
+        var result = await _handler.HandleAsync(new ChangeOfferingStateCommand(offering.Id, OfferingState.Active));
 
+        Assert.That(result.IsSuccess, Is.True);
         var stored = await _repository.GetByIdAsync(offering.Id);
         Assert.That(stored!.State, Is.EqualTo(OfferingState.Active));
     }
@@ -60,18 +65,22 @@ public class CourseOfferingStateTests
         var offering = await AddOfferingAsync();
         await _handler.HandleAsync(new ChangeOfferingStateCommand(offering.Id, OfferingState.Active));
 
-        await _handler.HandleAsync(new ChangeOfferingStateCommand(offering.Id, OfferingState.Completed));
+        var result = await _handler.HandleAsync(new ChangeOfferingStateCommand(offering.Id, OfferingState.Completed));
 
+        Assert.That(result.IsSuccess, Is.True);
         var stored = await _repository.GetByIdAsync(offering.Id);
         Assert.That(stored!.State, Is.EqualTo(OfferingState.Completed));
     }
 
     [Test]
-    public void Handler_NonExistingOffering_ThrowsAndChangesNothing()
+    public async Task Handler_NonExistingOffering_IsRejected()
     {
         var command = new ChangeOfferingStateCommand(Guid.NewGuid(), OfferingState.Active);
 
-        Assert.ThrowsAsync<InvalidOperationException>(() => _handler.HandleAsync(command));
+        var result = await _handler.HandleAsync(command);
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error, Is.EqualTo("Izvođenje ne postoji."));
     }
 
     [Test]
@@ -79,9 +88,10 @@ public class CourseOfferingStateTests
     {
         var offering = await AddOfferingAsync();
 
-        Assert.ThrowsAsync<InvalidOperationException>(
-            () => _handler.HandleAsync(new ChangeOfferingStateCommand(offering.Id, OfferingState.Completed)));
+        var result = await _handler.HandleAsync(new ChangeOfferingStateCommand(offering.Id, OfferingState.Completed));
 
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error, Does.Contain("nije dozvoljen"));
         var stored = await _repository.GetByIdAsync(offering.Id);
         Assert.That(stored!.State, Is.EqualTo(OfferingState.InPreparation));
     }
@@ -92,10 +102,23 @@ public class CourseOfferingStateTests
         var offering = await AddOfferingAsync();
         await _handler.HandleAsync(new ChangeOfferingStateCommand(offering.Id, OfferingState.Active));
 
-        Assert.ThrowsAsync<InvalidOperationException>(
-            () => _handler.HandleAsync(new ChangeOfferingStateCommand(offering.Id, OfferingState.InPreparation)));
+        var result = await _handler.HandleAsync(new ChangeOfferingStateCommand(offering.Id, OfferingState.InPreparation));
 
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error, Does.Contain("nije dozvoljen"));
         var stored = await _repository.GetByIdAsync(offering.Id);
         Assert.That(stored!.State, Is.EqualTo(OfferingState.Active));
+    }
+
+    [Test]
+    public async Task Handler_SameState_IsRejected()
+    {
+        var offering = await AddOfferingAsync();
+        await _handler.HandleAsync(new ChangeOfferingStateCommand(offering.Id, OfferingState.Active));
+
+        var result = await _handler.HandleAsync(new ChangeOfferingStateCommand(offering.Id, OfferingState.Active));
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error, Is.EqualTo("Izvođenje je već u stanju Aktivno."));
     }
 }

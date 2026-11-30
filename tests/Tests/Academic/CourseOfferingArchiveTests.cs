@@ -25,12 +25,12 @@ public class CourseOfferingArchiveTests
 
         if (state is OfferingState.Active or OfferingState.Completed)
         {
-            offering.ChangeState(OfferingState.Active);
+            Assert.That(offering.ChangeState(OfferingState.Active).IsSuccess, Is.True);
         }
 
         if (state == OfferingState.Completed)
         {
-            offering.ChangeState(OfferingState.Completed);
+            Assert.That(offering.ChangeState(OfferingState.Completed).IsSuccess, Is.True);
         }
 
         Assert.That(await _repository.TryAddAsync(offering), Is.True);
@@ -42,8 +42,9 @@ public class CourseOfferingArchiveTests
     {
         var offering = await AddOfferingInStateAsync(OfferingState.Completed);
 
-        await _handler.HandleAsync(new ArchiveCourseOfferingCommand(offering.Id));
+        var result = await _handler.HandleAsync(new ArchiveCourseOfferingCommand(offering.Id));
 
+        Assert.That(result.IsSuccess, Is.True);
         var stored = await _repository.GetByIdAsync(offering.Id);
         Assert.That(stored!.IsArchived, Is.True);
     }
@@ -68,9 +69,10 @@ public class CourseOfferingArchiveTests
     {
         var offering = await AddOfferingInStateAsync(OfferingState.InPreparation);
 
-        Assert.ThrowsAsync<InvalidOperationException>(
-            () => _handler.HandleAsync(new ArchiveCourseOfferingCommand(offering.Id)));
+        var result = await _handler.HandleAsync(new ArchiveCourseOfferingCommand(offering.Id));
 
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error, Does.Contain("samo završeno").And.Contain("U pripremi"));
         var stored = await _repository.GetByIdAsync(offering.Id);
         Assert.That(stored!.IsArchived, Is.False);
     }
@@ -80,9 +82,10 @@ public class CourseOfferingArchiveTests
     {
         var offering = await AddOfferingInStateAsync(OfferingState.Active);
 
-        Assert.ThrowsAsync<InvalidOperationException>(
-            () => _handler.HandleAsync(new ArchiveCourseOfferingCommand(offering.Id)));
+        var result = await _handler.HandleAsync(new ArchiveCourseOfferingCommand(offering.Id));
 
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error, Does.Contain("samo završeno").And.Contain("Aktivno"));
         var stored = await _repository.GetByIdAsync(offering.Id);
         Assert.That(stored!.IsArchived, Is.False);
     }
@@ -93,14 +96,18 @@ public class CourseOfferingArchiveTests
         var offering = await AddOfferingInStateAsync(OfferingState.Completed);
         await _handler.HandleAsync(new ArchiveCourseOfferingCommand(offering.Id));
 
-        Assert.ThrowsAsync<InvalidOperationException>(
-            () => _handler.HandleAsync(new ArchiveCourseOfferingCommand(offering.Id)));
+        var result = await _handler.HandleAsync(new ArchiveCourseOfferingCommand(offering.Id));
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error, Is.EqualTo("Izvođenje je već arhivirano."));
     }
 
     [Test]
-    public void Archive_NonExistingOffering_IsRejected()
+    public async Task Archive_NonExistingOffering_IsRejected()
     {
-        Assert.ThrowsAsync<InvalidOperationException>(
-            () => _handler.HandleAsync(new ArchiveCourseOfferingCommand(Guid.NewGuid())));
+        var result = await _handler.HandleAsync(new ArchiveCourseOfferingCommand(Guid.NewGuid()));
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error, Is.EqualTo("Izvođenje ne postoji."));
     }
 }
