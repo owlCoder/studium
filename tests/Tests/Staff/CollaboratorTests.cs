@@ -1,7 +1,7 @@
 using Application.Staff;
 using Domain.Academic;
 using Domain.Staff;
-using Infrastructure.Academic;   // PROVERI
+using Infrastructure.Academic;
 using Infrastructure.Staff;
 using NUnit.Framework;
 
@@ -10,7 +10,7 @@ namespace Tests.Staff;
 [TestFixture]
 public class CollaboratorTests
 {
-    private InMemoryCourseOfferingRepository _offerings = null!;   // PROVERI
+    private InMemoryCourseOfferingRepository _offerings = null!;
     private InMemoryTeachingAssignmentRepository _assignments = null!;
     private InMemoryUserDirectory _users = null!;
     private TeachingStaffQueries _queries = null!;
@@ -23,7 +23,7 @@ public class CollaboratorTests
     [SetUp]
     public void SetUp()
     {
-        _offerings = new InMemoryCourseOfferingRepository();   // PROVERI
+        _offerings = new InMemoryCourseOfferingRepository();
         _assignments = new InMemoryTeachingAssignmentRepository();
         _users = new InMemoryUserDirectory();
         _queries = new TeachingStaffQueries(_assignments, _users);
@@ -55,7 +55,8 @@ public class CollaboratorTests
             offering.ChangeState(OfferingState.Completed);
         }
 
-        await _offerings.AddAsync(offering);
+        var added = await _offerings.TryAddAsync(offering);
+        Assert.That(added, Is.True);
         return offering.Id;
     }
 
@@ -183,5 +184,25 @@ public class CollaboratorTests
 
         Assert.ThrowsAsync<AccessDeniedException>(
             () => List().HandleAsync(new(_marko.Id, offering)));
+    }
+
+    // ---------- regresija (ST-004 repozitorijum ostaje nepromenjen) ----------
+
+    [Test]
+    public async Task Offering_is_unchanged_after_adding_collaborator()
+    {
+        var offeringId = await CreateOfferingAsync();
+        await SeedResponsibleAsync(offeringId, _petar);
+
+        var before = await _offerings.GetByIdAsync(offeringId);
+        Assert.That(before, Is.Not.Null);
+        var stateBefore = before!.State;
+
+        await Add().HandleAsync(new(_petar.Id, offeringId, _asistent.Id, Responsibility.Assistant));
+
+        var after = await _offerings.GetByIdAsync(offeringId);
+        Assert.That(after, Is.Not.Null);
+        Assert.That(after!.Id, Is.EqualTo(offeringId));
+        Assert.That(after.State, Is.EqualTo(stateBefore));
     }
 }

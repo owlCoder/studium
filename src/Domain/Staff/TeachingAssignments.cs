@@ -1,8 +1,6 @@
 namespace Domain.Staff;
 
-
 /// Angažovanje saradnika na izvođenju (ST-005).
-
 public sealed class TeachingAssignment
 {
     public Guid Id { get; }
@@ -35,6 +33,22 @@ public sealed class TeachingAssignment
         OfferingId = offeringId;
         UserId = userId;
         Responsibility = responsibility;
+    }
+
+    public void Remove(Guid removedBy, DateTime removedAt)
+    {
+        if (removedBy == Guid.Empty)
+        {
+            throw new ArgumentException("Izvršilac uklanjanja mora biti zadat.", nameof(removedBy));
+        }
+
+        if (!IsActive)
+        {
+            throw new InvalidOperationException("Angažovanje je već uklonjeno.");
+        }
+
+        RemovedBy = removedBy;
+        RemovedAt = removedAt;
     }
 
     public void PromoteToResponsible()

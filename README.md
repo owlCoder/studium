@@ -199,7 +199,6 @@ Dijagrami: [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podata
 - Application: AddCollaboratorHandler, ListStaffHandler, ITeachingStaffQueries, interfejsi repozitorijuma i korisnika
 - Infrastructure: InMemory repozitorijum angažovanja, privremeni InMemoryUserDirectory
 - Testovi: 10 NUnit testova (uspešni i odbijeni slučajevi)
-- Dijagrami: docs/st-005-saradnici-arhitektura.png, docs/st-005-saradnici-dfd.png
 
 ### Poslovni scenario koji je započet
 Odgovorni nastavnik dodaje nastavnika ili asistenta na svom izvođenju i pregleda spisak
@@ -223,3 +222,9 @@ korisničkom interfejsu.
 - ST-001/002 (korisnici, prijava): uloga i aktivnost naloga (IUserDirectory)
 - ST-005 odgovorni nastavnik (SD): dodela odgovornog nastavnika; u testovima je simulirana
 - Ostali delovi (ST-006, ST-008, ST-009, ST-011) koriste ITeachingStaffQueries za proveru prava
+
+### Trenutno stanje (važno)
+
+Za ST-005 (deo "saradnici") implementiran je **delimičan in-memory tok** (dodavanje i pregled saradnika na izvođenju). Ovaj deo **nije povezan** sa `Api`, `ConsoleUi` ni sa autentifikovanim identitetom. `Program.cs` nije menjan. Atomičnost i testovi konkurentnosti dolaze u KT2.
+Uklonjeni pojedinačni dijagrami (receno nam je na vezbama da je potreban zajednički dijagram tima)
+Regresioni test (izvođenje ostaje nepromenjeno posle dodavanja saradnika)
