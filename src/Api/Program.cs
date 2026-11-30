@@ -138,7 +138,8 @@ builder.Services.AddSingleton<IMaterialExternalLinkRepository, InMemoryMaterialE
 builder.Services.AddScoped<AddMaterialExternalLinkHandler>();
 
 // ST-031 i ST-032: termini nastave i evidencija prisustva (src/Api/TeachingSessions).
-builder.Services.AddTeachingSessionsAndAttendance();
+// Skladište (memorija ili JSON) i demo podaci se biraju u sekciji "TeachingSessions" (ADR-0006).
+builder.Services.AddTeachingSessionsAndAttendance(builder.Configuration);
 
 var app = builder.Build();
 

@@ -7,30 +7,54 @@ namespace Api.TeachingSessions;
 
 /// <summary>
 /// Registracija servisa za termine nastave (ST-031) i evidenciju prisustva (ST-032).
-/// Skladišta termina i prisustva su memorijska dok se ne odluči o bazi.
-/// Izvođenja, grupe i članstvo vode drugi timovi (ST-006, ST-019); do njihove
-/// implementacije koriste se memorijske zamene koje su na početku prazne.
+/// Skladišta termina i prisustva su memorijska, osim kada je u podešavanjima zadat
+/// <c>TeachingSessions:JsonDataDirectory</c>; tada se čuvaju u JSON fajlovima (ADR-0006).
+/// Izvođenja, grupe i članstvo vode drugi timovi (ST-005, ST-006, ST-019); do njihove
+/// implementacije koriste se memorijske zamene koje su na početku prazne, osim kada je
+/// <c>TeachingSessions:SeedDemoData</c> uključen (samo Development).
 /// </summary>
 public static class TeachingServiceCollectionExtensions
 {
-    public static IServiceCollection AddTeachingSessionsAndAttendance(this IServiceCollection services)
+    public const string SectionName = "TeachingSessions";
+    public const string SessionsFileName = "termini.json";
+    public const string AttendanceFileName = "prisustvo.json";
+
+    public static IServiceCollection AddTeachingSessionsAndAttendance(
+        this IServiceCollection services,
+        IConfiguration? configuration = null)
     {
+        var section = configuration?.GetSection(SectionName);
+        var jsonDirectory = section?["JsonDataDirectory"];
+        var seedDemoData = section?.GetValue<bool>("SeedDemoData") ?? false;
+
         // Konkretne memorijske klase se registruju posebno, da bi testovi mogli da ih popune.
-        services.AddSingleton<InMemoryCourseOfferingReader>();
+        services.AddSingleton(_ => NewDemoAware<InMemoryCourseOfferingReader>(
+            seedDemoData, TeachingDemoData.SeedOfferings));
         services.AddSingleton<ICourseOfferingReader>(
             sp => sp.GetRequiredService<InMemoryCourseOfferingReader>());
 
-        services.AddSingleton<InMemorySessionRepository>();
-        services.AddSingleton<ISessionRepository>(
-            sp => sp.GetRequiredService<InMemorySessionRepository>());
-
-        services.AddSingleton<InMemoryEligibilityProvider>();
+        services.AddSingleton(_ => NewDemoAware<InMemoryEligibilityProvider>(
+            seedDemoData, TeachingDemoData.SeedEligibility));
         services.AddSingleton<IEligibilityProvider>(
             sp => sp.GetRequiredService<InMemoryEligibilityProvider>());
 
-        services.AddSingleton<InMemoryAttendanceRepository>();
-        services.AddSingleton<IAttendanceRepository>(
-            sp => sp.GetRequiredService<InMemoryAttendanceRepository>());
+        if (string.IsNullOrWhiteSpace(jsonDirectory))
+        {
+            services.AddSingleton<InMemorySessionRepository>();
+            services.AddSingleton<ISessionRepository>(
+                sp => sp.GetRequiredService<InMemorySessionRepository>());
+
+            services.AddSingleton<InMemoryAttendanceRepository>();
+            services.AddSingleton<IAttendanceRepository>(
+                sp => sp.GetRequiredService<InMemoryAttendanceRepository>());
+        }
+        else
+        {
+            services.AddSingleton<ISessionRepository>(
+                _ => new JsonSessionRepository(Path.Combine(jsonDirectory, SessionsFileName)));
+            services.AddSingleton<IAttendanceRepository>(
+                _ => new JsonAttendanceRepository(Path.Combine(jsonDirectory, AttendanceFileName)));
+        }
 
         // Slučajevi upotrebe iz sprinta 3.
         services.AddScoped<CreateSessionHandler>();
@@ -44,5 +68,13 @@ public static class TeachingServiceCollectionExtensions
         services.AddScoped<GetAttendanceSheetHandler>();
 
         return services;
+    }
+
+    private static T NewDemoAware<T>(bool seed, Action<T> fill) where T : new()
+    {
+        var instance = new T();
+        if (seed)
+            fill(instance);
+        return instance;
     }
 }
