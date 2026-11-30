@@ -9,7 +9,7 @@ namespace Application.Notifications;
 /// Vreme nastanka daje TimeProvider, da bi u testovima moglo da se zada tačno vreme.
 /// Neispravni podaci ne bacaju izuzetak: za njih se ništa ne upisuje.
 /// </summary>
-public sealed class RecordNotificationHandler
+public sealed class RecordNotificationHandler : INotificationRecorder
 {
     private readonly INotificationWriter _writer;
     private readonly TimeProvider _time;
