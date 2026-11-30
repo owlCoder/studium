@@ -1,24 +1,31 @@
-using Infrastructure;
+using Infrastructure.Demo;
 
 namespace ConsoleUi.Scenarios;
 
-// ST-013: demonstracija brojača stanja predaja nad mock podacima.
+// ST-013: servis pregleda predaja nad sintetičkim podacima u memoriji.
 // Pokretanje: dotnet run --project src/ConsoleUi -- st-013
 public static class St013Scenario
 {
     public static async Task RunAsync()
     {
-        Console.WriteLine("STUDIUM | Demonstracija brojača stanja predaja (ST-013, mock podaci)");
+        Console.WriteLine("STUDIUM | ST-013: pregled pristiglih radova (sintetički podaci u memoriji)");
 
-        var overview = new MockSubmissionOverviewService();
-        var counts = await overview.GetStatusCountsForTaskAsync(overview.DefaultTaskId, overview.DefaultMemberId);
-        var submissions = await overview.GetSubmissionsForTaskAsync(overview.DefaultTaskId, overview.DefaultMemberId);
+        var service = SubmissionReviewDemo.CreateService(SubmissionReviewDemo.CreateStore());
+        var lists = await service.GetTaskSubmissionReviewAsync(
+            SubmissionReviewDemo.TaskId, SubmissionReviewDemo.StaffId);
+        var counts = await service.GetStatusCountsForTaskAsync(
+            SubmissionReviewDemo.TaskId, SubmissionReviewDemo.StaffId);
 
-        Console.WriteLine($"Bez predaje:   {counts.WithoutSubmissionCount}");
-        Console.WriteLine($"Nepregledano:  {counts.UnreviewedCount}");
-        Console.WriteLine($"Pregledano:    {counts.ReviewedCount}");
-        Console.WriteLine("Važeće predaje:");
-        foreach (var s in submissions)
-            Console.WriteLine($"  {s.MemberName} - {s.Status} - {s.ContentUrl}");
+        Console.WriteLine($"Bez predaje: {counts.WithoutSubmissionCount}");
+        foreach (var entry in lists.WithoutSubmission)
+            Console.WriteLine($"  {entry.Student.FullName}");
+
+        Console.WriteLine($"Nepregledano: {counts.UnreviewedCount}");
+        foreach (var entry in lists.Unreviewed)
+            Console.WriteLine($"  {entry.Student.FullName} - {entry.ValidSubmission!.ContentUrl}");
+
+        Console.WriteLine($"Pregledano: {counts.ReviewedCount}");
+        foreach (var entry in lists.Reviewed)
+            Console.WriteLine($"  {entry.Student.FullName} - {entry.ValidSubmission!.Status}");
     }
 }
