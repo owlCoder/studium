@@ -10,14 +10,20 @@ public sealed class InMemoryCourseOfferingRepository : ICourseOfferingRepository
 
     public Task<bool> ExistsAsync(Guid courseId, Guid academicYearId, CancellationToken cancellationToken = default)
     {
-        var exists = _offerings.Any(o =>
-            o.CourseId == courseId && o.AcademicYearId == academicYearId);
-        return Task.FromResult(exists);
+        lock (_lock)
+        {
+            var exists = _offerings.Any(o =>
+                o.CourseId == courseId && o.AcademicYearId == academicYearId);
+            return Task.FromResult(exists);
+        }
     }
 
     public Task<CourseOffering?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        return Task.FromResult(_offerings.FirstOrDefault(o => o.Id == id));
+        lock (_lock)
+        {
+            return Task.FromResult(_offerings.FirstOrDefault(o => o.Id == id));
+        }
     }
 
     public Task<bool> TryAddAsync(CourseOffering offering, CancellationToken cancellationToken = default)
@@ -35,18 +41,18 @@ public sealed class InMemoryCourseOfferingRepository : ICourseOfferingRepository
         }
     }
 
-    public Task UpdateAsync(CourseOffering offering, CancellationToken cancellationToken = default)
+    public Task<bool> UpdateAsync(CourseOffering offering, CancellationToken cancellationToken = default)
     {
         lock (_lock)
         {
             var index = _offerings.FindIndex(o => o.Id == offering.Id);
             if (index < 0)
             {
-                throw new InvalidOperationException("Izvođenje ne postoji.");
+                return Task.FromResult(false);
             }
 
             _offerings[index] = offering;
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
     }
 }
