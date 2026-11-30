@@ -69,19 +69,15 @@ public static class MaterialEndpoints
             .Select(f => new UploadedFile(f.FileName, f.ContentType, f.Length, f.OpenReadStream))
             .ToArray();
 
-        return await ExecuteAsync(validationKey: "files", async () =>
-        {
-            var results = await handler.HandleAsync(
-                new UploadMaterialAttachmentsCommand(userId, materialId, uploaded),
-                cancellationToken);
+        var result = await handler.HandleAsync(
+            new UploadMaterialAttachmentsCommand(userId, materialId, uploaded), cancellationToken);
 
-            if (results is null)
-                return Results.NotFound();
+        if (result.IsFailure)
+            return ToHttp(result.Error, validationKey: "files");
 
-            return results.All(r => r.Saved)
-                ? Results.Created((string?)null, results)
-                : Results.Ok(results);
-        });
+        return result.Value.All(r => r.Saved)
+            ? Results.Created((string?)null, result.Value)
+            : Results.Ok(result.Value);
     }
 
     // 204 kada je prilog uklonjen; 404 ako materijal ili prilog ne postoji ili prilog pripada drugom materijalu.
@@ -135,8 +131,8 @@ public static class MaterialEndpoints
     /// <see cref="AttachmentRejectedException"/> i <see cref="ArgumentException"/> → 400.
     /// <paramref name="validationKey"/> je ključ greške u odgovoru; <c>null</c> znači naziv
     /// parametra iz izuzetka (npr. <c>name</c>).
-    /// TODO(ST-009 Result): privremeni most M4. Koristi se samo za endpointe čiji slučajevi
-    /// upotrebe još prijavljuju greške izuzecima (Create, Upload); ukloniti kad svi pređu na
+    /// TODO(ST-009 Result): privremeni most M4. Koristi se samo za endpoint čiji slučaj upotrebe
+    /// još prijavljuje greške izuzecima (Create, 7mariJa); ukloniti kad i on pređe na
     /// <see cref="MaterialResult{TValue}"/> i <see cref="ToHttp"/>.
     /// </summary>
     private static async Task<IResult> ExecuteAsync(string? validationKey, Func<Task<IResult>> action)
