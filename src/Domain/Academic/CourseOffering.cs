@@ -59,10 +59,18 @@ public sealed class CourseOffering
 
         if (!allowed)
         {
-            return Result.Failure($"Prelaz iz stanja {State} u stanje {newState} nije dozvoljen.");
+            return Result.Failure($"Prelaz iz stanja {Name(State)} u stanje {Name(newState)} nije dozvoljen.");
         }
 
         State = newState;
         return Result.Success();
     }
+
+    private static string Name(OfferingState state) => state switch
+    {
+        OfferingState.InPreparation => "U pripremi",
+        OfferingState.Active => "Aktivno",
+        OfferingState.Completed => "Završeno",
+        _ => state.ToString()
+    };
 }
