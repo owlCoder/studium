@@ -186,7 +186,7 @@ public sealed class UploadAttachmentsForm
     private static string DescribeFailure(MaterialError error) =>
         error.Code switch {
             "materijal.nije_pronadjen" => "Datoteke nisu poslate: materijal ne postoji.",
-            "prilog.tip_nije_dozvoljen" or "prilog.prevelik" => $"Datoteke nisu poslate. {{error.Message}}",
+            "prilog.tip_nije_dozvoljen" or "prilog.prevelik" => $"Datoteke nisu poslate. {error.Message}",
             _ => $"Datoteke nisu poslate: {error.Message}",
         };
 
