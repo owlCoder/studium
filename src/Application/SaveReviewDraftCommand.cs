@@ -1,5 +1,6 @@
 using System;
 using Studium.Domain.Models; 
+using Studium.Domain.Enums;
 
 namespace Studium.Application
 {

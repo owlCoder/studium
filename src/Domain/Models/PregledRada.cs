@@ -1,34 +1,22 @@
 using System;
 using System.Collections.Generic;
+using Studium.Domain.Enums;
 
 namespace Studium.Domain.Models
 {
-    public enum ReviewOutcome
-    {
-        Prihvacen,
-        PotrebnaDorada
-    }
-
-    public enum ReviewState
-    {
-        Nacrt,
-        Objavljen
-    }
-
     public class PregledRada
     {
         public Guid Id { get; private set; }
         public Guid RadId { get; private set; }
         public string Komentar { get; private set; }
-        public string AutorId { get; private set; } 
+        public string AutorId { get; private set; }
         public ReviewOutcome? Outcome { get; private set; }
         public ReviewState State { get; private set; }
         public DateTime? NoviRok { get; private set; }
-        
+
         private readonly List<KomentarPregleda> _stavkeKomentara = new();
         public IReadOnlyCollection<KomentarPregleda> StavkeKomentara => _stavkeKomentara.AsReadOnly();
 
-        
         public PregledRada(Guid radId, string komentar, string autorId, ReviewOutcome? outcome = null)
         {
             Id = Guid.NewGuid();
@@ -45,7 +33,7 @@ namespace Studium.Domain.Models
             {
                 throw new InvalidOperationException("Moguće je ažurirati samo nacrt.");
             }
-            
+
             Komentar = komentar;
             AutorId = autorId;
             Outcome = outcome;

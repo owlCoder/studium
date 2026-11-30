@@ -2,6 +2,7 @@ using System;
 using Xunit;
 using Studium.Application;
 using Studium.Domain.Models;
+using Studium.Domain.Enums;
 using Studium.Infrastructure;
 
 namespace Studium.Tests.Infrastructure

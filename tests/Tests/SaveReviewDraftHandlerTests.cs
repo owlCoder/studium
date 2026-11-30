@@ -1,6 +1,7 @@
 using System;
 using Xunit;
 using Studium.Domain.Models;
+using Studium.Domain.Enums;
 using Studium.Application;
 using Studium.Infrastructure;
 
