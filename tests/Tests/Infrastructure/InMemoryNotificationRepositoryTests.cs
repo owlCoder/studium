@@ -80,11 +80,13 @@ public sealed class InMemoryNotificationRepositoryTests
     }
 
     [Test]
-    public void AddAsync_RejectsMissingNotification()
+    public async Task AddAsync_MissingNotification_ReturnsFalseWithoutException()
     {
         var repository = new InMemoryNotificationRepository();
 
-        Assert.That(() => repository.AddAsync(null!), Throws.TypeOf<ArgumentNullException>());
+        var added = await repository.AddAsync(null!);
+
+        Assert.That(added, Is.False);
     }
 
     [Test]
