@@ -34,15 +34,6 @@ public sealed class InMemoryCourseOfferingRepository
         }
     }
 
-    public Task AddAsync(CourseOffering offering, CancellationToken cancellationToken = default)
-    {
-        lock (_lock)
-        {
-            _offerings.Add(offering);
-            return Task.CompletedTask;
-        }
-    }
-
     public Task<bool> TryAddAsync(CourseOffering offering, CancellationToken cancellationToken = default)
     {
         lock (_lock)
