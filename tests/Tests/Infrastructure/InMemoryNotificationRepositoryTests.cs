@@ -86,4 +86,33 @@ public sealed class InMemoryNotificationRepositoryTests
 
         Assert.That(() => repository.AddAsync(null!), Throws.TypeOf<ArgumentNullException>());
     }
+
+    [Test]
+    public async Task SaveAsync_ExistingNotification_ReturnsTrue()
+    {
+        var repository = new InMemoryNotificationRepository();
+        var notification = CreateNotification(Guid.NewGuid(), "review-published:42");
+        await repository.AddAsync(notification);
+
+        notification.MarkAsRead();
+        var saved = await repository.SaveAsync(notification);
+
+        var stored = await repository.GetByIdAsync(notification.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved, Is.True);
+            Assert.That(stored!.IsRead, Is.True);
+        });
+    }
+
+    [Test]
+    public async Task SaveAsync_UnknownNotification_ReturnsFalseWithoutException()
+    {
+        var repository = new InMemoryNotificationRepository();
+        var notification = CreateNotification(Guid.NewGuid(), "review-published:42");
+
+        var saved = await repository.SaveAsync(notification);
+
+        Assert.That(saved, Is.False);
+    }
 }

@@ -67,7 +67,7 @@ public sealed class InMemoryNotificationRepository : INotificationWriter, INotif
         }
     }
 
-    public Task SaveAsync(Notification notification, CancellationToken cancellationToken = default)
+    public Task<bool> SaveAsync(Notification notification, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(notification);
         cancellationToken.ThrowIfCancellationRequested();
@@ -76,10 +76,10 @@ public sealed class InMemoryNotificationRepository : INotificationWriter, INotif
         {
             var index = _notifications.FindIndex(n => n.Id == notification.Id);
             if (index < 0)
-                throw new InvalidOperationException("Obaveštenje ne postoji u skladištu.");
+                return Task.FromResult(false);
 
             _notifications[index] = notification;
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
     }
 
