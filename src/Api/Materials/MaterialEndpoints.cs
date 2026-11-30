@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Application.Materials;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Api.Materials;
 
@@ -84,6 +85,7 @@ public static class MaterialEndpoints
     }
 
     // 204 kada je prilog uklonjen; 404 ako materijal ili prilog ne postoji ili prilog pripada drugom materijalu.
+    // 403 ako korisnik nije nastavno osoblje izvođenja materijala.
     private static async Task<IResult> RemoveAttachmentAsync(
         Guid materialId,
         Guid attachmentId,
@@ -94,16 +96,12 @@ public static class MaterialEndpoints
         if (!TryGetUserId(httpContext, out var userId))
             return Results.Unauthorized();
 
-        return await ExecuteAsync(validationKey: null, async () =>
-        {
-            var outcome = await handler.HandleAsync(
-                new RemoveMaterialAttachmentCommand(userId, materialId, attachmentId),
-                cancellationToken);
+        var result = await handler.HandleAsync(
+            new RemoveMaterialAttachmentCommand(userId, materialId, attachmentId), cancellationToken);
 
-            return outcome == RemoveMaterialAttachmentOutcome.Removed
-                ? Results.NoContent()
-                : Results.NotFound();
-        });
+        return result.IsSuccess
+            ? Results.NoContent()
+            : ToHttp(result.Error, validationKey: "request");
     }
 
     /// <summary>
@@ -117,11 +115,29 @@ public static class MaterialEndpoints
     }
 
     /// <summary>
+    /// Prevodi grešku slučaja upotrebe ST-009 (<see cref="MaterialError"/>) u HTTP odgovor
+    /// prema kodu greške: <c>materijal.nije_pronadjen</c> i <c>prilog.nije_pronadjen</c> → 404,
+    /// <c>materijal.pristup_odbijen</c> → 403 sa porukom, svaki drugi kod → 400 sa porukom
+    /// pod ključem <paramref name="validationKey"/>.
+    /// </summary>
+
+    private static IResult ToHttp(MaterialError error, string validationKey) =>
+        error.Code switch
+        {
+            "materijal.nije_pronadjen" or "prilog.nije_pronadjen" => Results.NotFound(),
+            "materijal.pristup_odbijen" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status403Forbidden),
+            _ => ValidationProblem(validationKey, error.Message),
+        };
+
+    /// <summary>
     /// Prevodi izuzetke slučajeva upotrebe ST-009 u HTTP odgovore:
     /// <see cref="MaterialAccessDeniedException"/> → 403,
     /// <see cref="AttachmentRejectedException"/> i <see cref="ArgumentException"/> → 400.
     /// <paramref name="validationKey"/> je ključ greške u odgovoru; <c>null</c> znači naziv
     /// parametra iz izuzetka (npr. <c>name</c>).
+    /// TODO(ST-009 Result): privremeni most M4. Koristi se samo za endpointe čiji slučajevi
+    /// upotrebe još prijavljuju greške izuzecima (Create, Upload); ukloniti kad svi pređu na
+    /// <see cref="MaterialResult{TValue}"/> i <see cref="ToHttp"/>.
     /// </summary>
     private static async Task<IResult> ExecuteAsync(string? validationKey, Func<Task<IResult>> action)
     {

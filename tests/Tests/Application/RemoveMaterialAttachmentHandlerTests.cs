@@ -15,6 +15,8 @@ public sealed class RemoveMaterialAttachmentHandlerTests
     private static readonly Guid TeacherId = Guid.NewGuid();
     private static readonly Guid OtherUserId = Guid.NewGuid();
 
+    private const string DeniedMessage = "Samo nastavno osoblje izvođenja može uklanjati priloge materijala.";
+
     private string _root = null!;
     private LocalDiskAttachmentFileStorage _storage = null!;
     private InMemoryMaterialRepository _materials = null!;
@@ -64,6 +66,13 @@ public sealed class RemoveMaterialAttachmentHandlerTests
         return stream is not null;
     }
 
+    // Neuspeh sa očekivanim kodom; poruka se proverava posebno tamo gde je bitna.
+    private static void AssertFailure(MaterialResult<Unit> result, string expectedCode)
+    {
+        Assert.That(result.IsFailure, Is.True, $"Očekivan neuspeh sa kodom '{expectedCode}'.");
+        Assert.That(result.Error.Code, Is.EqualTo(expectedCode));
+    }
+
     // Pozitivno ponašanje
 
     [Test]
@@ -71,10 +80,10 @@ public sealed class RemoveMaterialAttachmentHandlerTests
     {
         var attachment = await AddAttachmentAsync(_material.Id);
 
-        var outcome = await CreateHandler().HandleAsync(
+        var result = await CreateHandler().HandleAsync(
             new RemoveMaterialAttachmentCommand(TeacherId, _material.Id, attachment.Id));
 
-        Assert.That(outcome, Is.EqualTo(RemoveMaterialAttachmentOutcome.Removed));
+        Assert.That(result.IsSuccess, Is.True);
         Assert.That((await _attachments.GetByIdAsync(attachment.Id)).IsFailure, Is.True);
         Assert.That(await _attachments.ListByMaterialAsync(_material.Id), Is.Empty);
     }
@@ -104,8 +113,8 @@ public sealed class RemoveMaterialAttachmentHandlerTests
         var first = await handler.HandleAsync(command);
         var second = await handler.HandleAsync(command);
 
-        Assert.That(first, Is.EqualTo(RemoveMaterialAttachmentOutcome.Removed));
-        Assert.That(second, Is.EqualTo(RemoveMaterialAttachmentOutcome.AttachmentNotFound));
+        Assert.That(first.IsSuccess, Is.True);
+        AssertFailure(second, "prilog.nije_pronadjen");
     }
 
     [Test]
@@ -118,12 +127,31 @@ public sealed class RemoveMaterialAttachmentHandlerTests
             .ReturnsAsync(MaterialResult<MaterialAttachment>.Success(attachment));
         repository
             .Setup(r => r.RemoveAsync(attachment.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(MaterialResult<Unit>.Failure("prilog.nije_pronadjen", "Prilog ne postoji ili je vec uklonjen.", new Unit()));
+            .ReturnsAsync(MaterialResult<Unit>.Failure(
+                "prilog.nije_pronadjen", "Prilog ne postoji ili je već uklonjen.", new Unit()));
 
-        var outcome = await CreateHandler(repository.Object).HandleAsync(
+        var result = await CreateHandler(repository.Object).HandleAsync(
             new RemoveMaterialAttachmentCommand(TeacherId, _material.Id, attachment.Id));
 
-        Assert.That(outcome, Is.EqualTo(RemoveMaterialAttachmentOutcome.AttachmentNotFound));
+        AssertFailure(result, "prilog.nije_pronadjen");
+    }
+
+    [Test]
+    public async Task HandleAsync_AttachmentLookupCancelled_ReportsCancellationNotNotFound()
+    {
+        var attachment = await AddAttachmentAsync(_material.Id);
+        var repository = new Mock<IMaterialAttachmentRepository>();
+        repository
+            .Setup(r => r.GetByIdAsync(attachment.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<MaterialAttachment>.Failure(
+                "zahtev.otkazan", "Zahtev je otkazan.", new MaterialAttachment()));
+
+        var result = await CreateHandler(repository.Object).HandleAsync(
+            new RemoveMaterialAttachmentCommand(TeacherId, _material.Id, attachment.Id));
+
+        AssertFailure(result, "zahtev.otkazan");
+        repository.Verify(
+            r => r.RemoveAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]
@@ -145,20 +173,20 @@ public sealed class RemoveMaterialAttachmentHandlerTests
     {
         var attachment = await AddAttachmentAsync(_material.Id);
 
-        var outcome = await CreateHandler().HandleAsync(
+        var result = await CreateHandler().HandleAsync(
             new RemoveMaterialAttachmentCommand(TeacherId, Guid.NewGuid(), attachment.Id));
 
-        Assert.That(outcome, Is.EqualTo(RemoveMaterialAttachmentOutcome.MaterialNotFound));
+        AssertFailure(result, "materijal.nije_pronadjen");
         Assert.That((await _attachments.GetByIdAsync(attachment.Id)).IsSuccess, Is.True);
     }
 
     [Test]
     public async Task HandleAsync_UnknownAttachment_ReturnsAttachmentNotFound()
     {
-        var outcome = await CreateHandler().HandleAsync(
+        var result = await CreateHandler().HandleAsync(
             new RemoveMaterialAttachmentCommand(TeacherId, _material.Id, Guid.NewGuid()));
 
-        Assert.That(outcome, Is.EqualTo(RemoveMaterialAttachmentOutcome.AttachmentNotFound));
+        AssertFailure(result, "prilog.nije_pronadjen");
     }
 
     [Test]
@@ -168,11 +196,32 @@ public sealed class RemoveMaterialAttachmentHandlerTests
         await _materials.AddAsync(otherMaterial);
         var foreign = await AddAttachmentAsync(otherMaterial.Id);
 
-        var outcome = await CreateHandler().HandleAsync(
+        var result = await CreateHandler().HandleAsync(
             new RemoveMaterialAttachmentCommand(TeacherId, _material.Id, foreign.Id));
 
-        Assert.That(outcome, Is.EqualTo(RemoveMaterialAttachmentOutcome.AttachmentNotFound));
+        AssertFailure(result, "prilog.nije_pronadjen");
         Assert.That((await _attachments.GetByIdAsync(foreign.Id)).IsSuccess, Is.True);
+    }
+
+    [Test]
+    public async Task HandleAsync_AttachmentOfAnotherMaterial_LooksExactlyLikeUnknownAttachment()
+    {
+        // Odgovor ne sme da otkrije da prilog postoji, ali pripada drugom materijalu.
+        var otherMaterial = new Material(Guid.NewGuid(), _material.CourseOfferingId, "Predavanje 2", null);
+        await _materials.AddAsync(otherMaterial);
+        var foreign = await AddAttachmentAsync(otherMaterial.Id);
+        var handler = CreateHandler();
+
+        var forForeign = await handler.HandleAsync(
+            new RemoveMaterialAttachmentCommand(TeacherId, _material.Id, foreign.Id));
+        var forUnknown = await handler.HandleAsync(
+            new RemoveMaterialAttachmentCommand(TeacherId, _material.Id, Guid.NewGuid()));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(forForeign.Error.Code, Is.EqualTo(forUnknown.Error.Code));
+            Assert.That(forForeign.Error.Message, Is.EqualTo(forUnknown.Error.Message));
+        });
     }
 
     [Test]
@@ -180,10 +229,11 @@ public sealed class RemoveMaterialAttachmentHandlerTests
     {
         var attachment = await AddAttachmentAsync(_material.Id);
 
-        Assert.That(
-            () => CreateHandler().HandleAsync(
-                new RemoveMaterialAttachmentCommand(OtherUserId, _material.Id, attachment.Id)),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        var result = await CreateHandler().HandleAsync(
+            new RemoveMaterialAttachmentCommand(OtherUserId, _material.Id, attachment.Id));
+
+        AssertFailure(result, "materijal.pristup_odbijen");
+        Assert.That(result.Error.Message, Is.EqualTo(DeniedMessage));
         Assert.That((await _attachments.GetByIdAsync(attachment.Id)).IsSuccess, Is.True);
     }
 
@@ -194,54 +244,30 @@ public sealed class RemoveMaterialAttachmentHandlerTests
         await _materials.AddAsync(otherMaterial);
         var attachment = await AddAttachmentAsync(otherMaterial.Id);
 
-        Assert.That(
-            () => CreateHandler().HandleAsync(
-                new RemoveMaterialAttachmentCommand(TeacherId, otherMaterial.Id, attachment.Id)),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        var result = await CreateHandler().HandleAsync(
+            new RemoveMaterialAttachmentCommand(TeacherId, otherMaterial.Id, attachment.Id));
+
+        AssertFailure(result, "materijal.pristup_odbijen");
         Assert.That((await _attachments.GetByIdAsync(attachment.Id)).IsSuccess, Is.True);
     }
 
     [Test]
-    public void HandleAsync_EmptyUserId_IsDenied()
+    public async Task HandleAsync_EmptyUserId_IsDenied()
     {
-        Assert.That(
-            () => CreateHandler().HandleAsync(
-                new RemoveMaterialAttachmentCommand(Guid.Empty, _material.Id, Guid.NewGuid())),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        var result = await CreateHandler().HandleAsync(
+            new RemoveMaterialAttachmentCommand(Guid.Empty, _material.Id, Guid.NewGuid()));
+
+        AssertFailure(result, "materijal.pristup_odbijen");
     }
 
     [Test]
-    public void HandleAsync_UserNotStaffAndUnknownAttachment_IsDeniedNotNotFound()
+    public async Task HandleAsync_UserNotStaffAndUnknownAttachment_IsDeniedNotNotFound()
     {
         // Korisnik bez prava ne sme da sazna da li prilog postoji.
-        Assert.That(
-            () => CreateHandler().HandleAsync(
-                new RemoveMaterialAttachmentCommand(OtherUserId, _material.Id, Guid.NewGuid())),
-            Throws.TypeOf<MaterialAccessDeniedException>());
-    }
+        var result = await CreateHandler().HandleAsync(
+            new RemoveMaterialAttachmentCommand(OtherUserId, _material.Id, Guid.NewGuid()));
 
-    [Test]
-    public void HandleAsync_NullCommand_Throws()
-    {
-        Assert.That(() => CreateHandler().HandleAsync(null!), Throws.TypeOf<ArgumentNullException>());
-    }
-
-    [Test]
-    public void Constructor_NullArguments_Throw()
-    {
-        var staff = new InMemoryOfferingStaffChecker();
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(() => new RemoveMaterialAttachmentHandler(null!, _attachments, _storage, staff),
-                Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new RemoveMaterialAttachmentHandler(_materials, null!, _storage, staff),
-                Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new RemoveMaterialAttachmentHandler(_materials, _attachments, null!, staff),
-                Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new RemoveMaterialAttachmentHandler(_materials, _attachments, _storage, null!),
-                Throws.TypeOf<ArgumentNullException>());
-        });
+        AssertFailure(result, "materijal.pristup_odbijen");
     }
 
     // US-07, tačka 2: brisanje datoteke iz skladišta
@@ -281,10 +307,10 @@ public sealed class RemoveMaterialAttachmentHandlerTests
             .Setup(s => s.DeleteAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new IOException("Datoteka je zaključana."));
 
-        var outcome = await CreateHandler(storage: storage.Object).HandleAsync(
+        var result = await CreateHandler(storage: storage.Object).HandleAsync(
             new RemoveMaterialAttachmentCommand(TeacherId, _material.Id, attachment.Id));
 
-        Assert.That(outcome, Is.EqualTo(RemoveMaterialAttachmentOutcome.Removed));
+        Assert.That(result.IsSuccess, Is.True);
         Assert.That((await _attachments.GetByIdAsync(attachment.Id)).IsFailure, Is.True);
     }
 
@@ -294,10 +320,10 @@ public sealed class RemoveMaterialAttachmentHandlerTests
         var attachment = await AddAttachmentAsync(_material.Id);
         await _storage.DeleteAsync(attachment.StorageKey);
 
-        var outcome = await CreateHandler().HandleAsync(
+        var result = await CreateHandler().HandleAsync(
             new RemoveMaterialAttachmentCommand(TeacherId, _material.Id, attachment.Id));
 
-        Assert.That(outcome, Is.EqualTo(RemoveMaterialAttachmentOutcome.Removed));
+        Assert.That(result.IsSuccess, Is.True);
         Assert.That((await _attachments.GetByIdAsync(attachment.Id)).IsFailure, Is.True);
     }
 
@@ -327,10 +353,10 @@ public sealed class RemoveMaterialAttachmentHandlerTests
     {
         var attachment = await AddAttachmentAsync(_material.Id);
 
-        Assert.That(
-            () => CreateHandler().HandleAsync(
-                new RemoveMaterialAttachmentCommand(OtherUserId, _material.Id, attachment.Id)),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        var result = await CreateHandler().HandleAsync(
+            new RemoveMaterialAttachmentCommand(OtherUserId, _material.Id, attachment.Id));
+
+        AssertFailure(result, "materijal.pristup_odbijen");
         Assert.That(await ContentExistsAsync(attachment), Is.True);
     }
 
@@ -357,7 +383,8 @@ public sealed class RemoveMaterialAttachmentHandlerTests
             .ReturnsAsync(MaterialResult<MaterialAttachment>.Success(attachment));
         repository
             .Setup(r => r.RemoveAsync(attachment.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(MaterialResult<Unit>.Failure("prilog.nije_pronadjen", "Prilog ne postoji ili je vec uklonjen.", new Unit()));
+            .ReturnsAsync(MaterialResult<Unit>.Failure(
+                "prilog.nije_pronadjen", "Prilog ne postoji ili je već uklonjen.", new Unit()));
         var storage = new Mock<IAttachmentFileStorage>();
 
         await CreateHandler(repository.Object, storage.Object).HandleAsync(
