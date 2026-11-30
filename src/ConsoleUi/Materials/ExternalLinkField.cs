@@ -1,3 +1,4 @@
+using Application.Materials;
 using Domain.Materials;
 
 namespace ConsoleUi.Materials;
@@ -7,7 +8,7 @@ namespace ConsoleUi.Materials;
 /// Traži punu adresu (npr. https://example.org/predavanje); prazan unos (Enter)
 /// znači da se veza ne dodaje. Neispravna adresa ispisuje razlog i ponavlja pitanje,
 /// a kraj ulaza odustaje od unosa.
-/// Pravila adrese sprovodi domenski model <see cref="MaterialExternalLink"/>; polje ih ne duplira.
+/// Pravila veze sprovodi <see cref="MaterialExternalLinkRules"/>; polje ih ne duplira.
 /// NAPOMENA: polje samo prikuplja i proverava vezu, ne čuva je. Čuvanje veze, ubacivanje
 /// polja u formu materijala i provera nastavnog osoblja (ST-005) nisu deo ovog koraka.
 /// </summary>
@@ -20,21 +21,21 @@ public sealed class ExternalLinkField
 
     public ExternalLinkField(TextReader input, TextWriter output)
     {
-        ArgumentNullException.ThrowIfNull(input);
-        ArgumentNullException.ThrowIfNull(output);
-
         _input = input;
         _output = output;
     }
 
     /// <summary>
     /// Vraća proverenu vezu za zadati materijal ili <c>null</c> ako korisnik
-    /// ne doda vezu (prazan unos) ili prekine unos.
+    /// ne doda vezu (prazan unos), prekine unos, ili materijal nije zadat.
     /// </summary>
     public MaterialExternalLink? Read(Guid materialId)
     {
         if (materialId == Guid.Empty)
-            throw new ArgumentException("Materijal mora biti zadat.", nameof(materialId));
+        {
+            _output.WriteLine("Veza nije dodata: Materijal mora biti zadat.");
+            return null;
+        }
 
         while (true)
         {
@@ -54,21 +55,14 @@ public sealed class ExternalLinkField
                 return null;
             }
 
-            try
+            var link = MaterialExternalLinkRules.Create(Guid.NewGuid(), materialId, line);
+            if (link.IsSuccess)
             {
-                var link = new MaterialExternalLink(Guid.NewGuid(), materialId, line);
-                _output.WriteLine($"Uneta veza: {link.Url.AbsoluteUri}");
-                return link;
+                _output.WriteLine($"Uneta veza: {link.Value.Url.AbsoluteUri}");
+                return link.Value;
             }
-            catch (ArgumentException ex)
-            {
-                _output.WriteLine($"Veza nije prihvaćena: {MessageWithoutParameter(ex)}");
-            }
+
+            _output.WriteLine($"Veza nije prihvaćena: {link.Error.Message}");
         }
     }
-
-    private static string MessageWithoutParameter(ArgumentException ex) =>
-        ex.ParamName is null
-            ? ex.Message
-            : ex.Message.Replace($" (Parameter '{ex.ParamName}')", string.Empty);
 }

@@ -75,7 +75,7 @@ Svaki član tima refaktoriše svoj deo ST-009. Dok deo koda radi sa `MaterialRes
 | M2 | `UploadMaterialAttachmentsHandler.SaveOneAsync` | hvata `AttachmentRejectedException`, `OperationCanceledException` i ostale izuzetke iz `AttachFileToMaterialHandler` | `AttachFileToMaterialHandler` pređe na `MaterialResult` |
 | M3 | `RemoveMaterialAttachmentHandler.TryDeleteStoredContentAsync` | hvata izuzetke iz `IAttachmentFileStorage.DeleteAsync` | skladište pređe na `MaterialResult` |
 | M4 | `MaterialEndpoints.ExecuteAsync` | prevodi izuzetke u HTTP za endpoint koji još nije prebačen (Create) | `CreateMaterialHandler` pređe na `MaterialResult` |
-| M5 | `St009Scenario` (dodavanje spoljne veze) | hvata `MaterialAccessDeniedException` iz `AddMaterialExternalLinkHandler` | `AddMaterialExternalLinkHandler` pređe na `MaterialResult` |
+| M5 | `St009Scenario` (dodavanje spoljne veze) | **uklonjen** (US-03, josicivana): `AddMaterialExternalLinkHandler` vraća `MaterialResult`, a scenario proverava `IsSuccess` | — |
 
 Klase izuzetaka `MaterialAccessDeniedException` i `AttachmentRejectedException` uklanjaju njihovi vlasnici tek kada ih više niko ne koristi.
 
@@ -104,6 +104,9 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - `UploadMaterialAttachmentsHandler.HandleAsync` vraća `Task<MaterialResult<IReadOnlyList<AttachmentUploadResult>>>`;
   - `MaterialAttachment` više ne proverava podatke i ima prazan konstruktor;
   - HTTP ponašanje endpointa se ne menja (isti statusi, isti ključevi i tekstovi poruka).
+  - (US-03, josicivana) `IMaterialExternalLinkRepository.AddAsync` vraća `Task<MaterialResult<Unit>>` (kodovi `veza.duplikat`, `zahtev.otkazan`); `ListByMaterialAsync`, `GetByIdAsync` i `RemoveAsync` zadržavaju potpise (vodič 4.2), bez `ThrowIfCancellationRequested`;
+  - (US-03) `AddMaterialExternalLinkHandler.HandleAsync` vraća `Task<MaterialResult<Guid>>` umesto `Guid?` (kodovi `materijal.nije_pronadjen`, `materijal.pristup_odbijen`, `veza.validacija`);
+  - (US-03) provere spoljne veze preseljene su iz konstruktora `MaterialExternalLink` u novu klasu `MaterialExternalLinkRules` (`ValidateUrl`, `Create`), koju koriste handler i `ExternalLinkField`; `MaterialExternalLink` ima prazan konstruktor i ne proverava podatke;
 - **Uticaj na čuvanje i migraciju podataka:** nema.
 - **Testovi koji proveravaju odluku:**
   - `tests/Tests/Application/MaterialResultTests.cs`
@@ -113,6 +116,7 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - `tests/Tests/Application/UploadMaterialAttachmentsHandlerTests.cs`
   - `tests/Tests/Application/UploadMaterialAttachmentsResultTests.cs`
   - `tests/Tests/Application/AttachFileToMaterialHandlerTests.cs` (most M1)
+  - `tests/Tests/Application/MaterialExternalLinkRulesTests.cs`, `tests/Tests/Application/AddMaterialExternalLinkHandlerTests.cs`, `tests/Tests/Infrastructure/InMemoryMaterialExternalLinkRepositoryTests.cs`, `tests/Tests/Domain/MaterialExternalLinkTests.cs`, `tests/Tests/ConsoleUi/ExternalLinkFieldTests.cs`, `tests/Tests/ConsoleUi/ExternalLinkListViewTests.cs` (US-03)
   - `tests/Tests/Api/MaterialEndpointsApiTests.cs` i `tests/Tests/ConsoleUi/UploadAttachmentsFormTests.cs` (prolaze bez izmena, što potvrđuje da je ponašanje spolja isto)
 
 ## Razmotrene alternative

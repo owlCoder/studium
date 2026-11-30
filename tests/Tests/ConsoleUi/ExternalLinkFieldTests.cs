@@ -132,25 +132,13 @@ public sealed class ExternalLinkFieldTests
     [Test]
     public void Read_RejectsEmptyMaterialBeforeAsking()
     {
-        var output = new StringWriter();
-        var field = new ExternalLinkField(new StringReader("https://example.org\n"), output);
+        var (link, output) = Run("https://example.org\n", Guid.Empty);
 
         Assert.Multiple(() =>
         {
-            Assert.That(
-                () => field.Read(Guid.Empty),
-                Throws.TypeOf<ArgumentException>().With.Property("ParamName").EqualTo("materialId"));
-            Assert.That(output.ToString(), Is.Empty);
-        });
-    }
-
-    [Test]
-    public void Constructor_RejectsMissingInputOrOutput()
-    {
-        Assert.Multiple(() =>
-        {
-            Assert.That(() => new ExternalLinkField(null!, new StringWriter()), Throws.ArgumentNullException);
-            Assert.That(() => new ExternalLinkField(new StringReader(""), null!), Throws.ArgumentNullException);
+            Assert.That(link, Is.Null);
+            Assert.That(output, Is.EqualTo("Veza nije dodata: Materijal mora biti zadat." + Environment.NewLine));
+            Assert.That(output, Does.Not.Contain(ExternalLinkField.Prompt));
         });
     }
 

@@ -14,9 +14,10 @@ public sealed record AddMaterialExternalLinkCommand(
 /// Slučaj upotrebe: nastavnik dodaje spoljnu vezu materijalu (ST-009, US-03).
 /// Redosled: materijal mora postojati → korisnik mora pripadati nastavnom osoblju
 /// izvođenja materijala (ST-005) → adresa mora biti puna web adresa
-/// (<see cref="MaterialExternalLink"/>) → veza se upisuje.
+/// (<see cref="MaterialExternalLinkRules"/>) → veza se upisuje.
 /// Adresa se proverava tek posle provere prava, pa korisnik bez prava dobija odbijanje
 /// pristupa, a ne poruku o adresi. Odbijen zahtev ne menja skladište.
+/// Greške se vraćaju kroz <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005).
 /// </summary>
 public sealed class AddMaterialExternalLinkHandler
 {
@@ -29,31 +30,29 @@ public sealed class AddMaterialExternalLinkHandler
         IMaterialExternalLinkRepository links,
         IOfferingStaffChecker staffChecker)
     {
-        ArgumentNullException.ThrowIfNull(materials);
-        ArgumentNullException.ThrowIfNull(links);
-        ArgumentNullException.ThrowIfNull(staffChecker);
-
         _materials = materials;
         _links = links;
         _staffChecker = staffChecker;
     }
 
     /// <summary>
-    /// Vraća identifikator nove veze ili <c>null</c> ako materijal ne postoji.
+    /// Vraća identifikator nove veze. Neuspeh (vrednost je <see cref="Guid.Empty"/>):
+    /// <c>materijal.nije_pronadjen</c>, <c>materijal.pristup_odbijen</c> (korisnik nije zadat ili
+    /// ne pripada nastavnom osoblju izvođenja), <c>veza.validacija</c> (adresa nije puna web adresa),
+    /// ili greška upisa iz skladišta (<c>veza.duplikat</c>, <c>zahtev.otkazan</c>).
     /// </summary>
-    /// <exception cref="MaterialAccessDeniedException">
-    /// Korisnik nije zadat ili ne pripada nastavnom osoblju izvođenja materijala.
-    /// </exception>
-    /// <exception cref="ArgumentException">Adresa nije puna web adresa.</exception>
-    public async Task<Guid?> HandleAsync(
+    public async Task<MaterialResult<Guid>> HandleAsync(
         AddMaterialExternalLinkCommand command,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(command);
-
         var material = await _materials.GetByIdAsync(command.MaterialId, cancellationToken);
         if (material is null)
-            return null;
+        {
+            return MaterialResult<Guid>.Failure(
+                "materijal.nije_pronadjen",
+                "Materijal ne postoji.",
+                Guid.Empty);
+        }
 
         var isStaff = command.RequestingUserId != Guid.Empty
             && await _staffChecker.IsStaffOnOfferingAsync(
@@ -63,14 +62,20 @@ public sealed class AddMaterialExternalLinkHandler
 
         if (!isStaff)
         {
-            throw new MaterialAccessDeniedException(
-                "Samo nastavno osoblje izvođenja može dodavati spoljne veze materijala.");
+            return MaterialResult<Guid>.Failure(
+                "materijal.pristup_odbijen",
+                "Samo nastavno osoblje izvođenja može dodavati spoljne veze materijala.",
+                Guid.Empty);
         }
 
-        var link = new MaterialExternalLink(Guid.NewGuid(), material.Id, command.Url);
+        var link = MaterialExternalLinkRules.Create(Guid.NewGuid(), material.Id, command.Url);
+        if (link.IsFailure)
+            return MaterialResult<Guid>.Failure(link.Error.Code, link.Error.Message, Guid.Empty);
 
-        await _links.AddAsync(link, cancellationToken);
+        var saved = await _links.AddAsync(link.Value, cancellationToken);
+        if (saved.IsFailure)
+            return MaterialResult<Guid>.Failure(saved.Error.Code, saved.Error.Message, Guid.Empty);
 
-        return link.Id;
+        return MaterialResult<Guid>.Success(link.Value.Id);
     }
 }

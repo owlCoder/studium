@@ -3,6 +3,10 @@ using Domain.Materials;
 
 namespace Tests.Domain;
 
+/// <summary>
+/// ST-009, US-03: domenski model spoljne veze. Model samo dodeljuje podatke (ADR-0005);
+/// pravila adrese i identifikatora testira <c>MaterialExternalLinkRulesTests</c>.
+/// </summary>
 [TestFixture]
 public sealed class MaterialExternalLinkTests
 {
@@ -51,63 +55,6 @@ public sealed class MaterialExternalLinkTests
         Assert.That(link.Url.Host, Is.EqualTo("a"));
     }
 
-    [Test]
-    public void Constructor_RejectsEmptyId()
-    {
-        Assert.That(
-            () => new MaterialExternalLink(Guid.Empty, Guid.NewGuid(), "https://example.org"),
-            Throws.TypeOf<ArgumentException>().With.Property("ParamName").EqualTo("id"));
-    }
-
-    [Test]
-    public void Constructor_RejectsEmptyMaterial()
-    {
-        Assert.That(
-            () => new MaterialExternalLink(Guid.NewGuid(), Guid.Empty, "https://example.org"),
-            Throws.TypeOf<ArgumentException>().With.Property("ParamName").EqualTo("materialId"));
-    }
-
-    [TestCase(null)]
-    [TestCase("")]
-    [TestCase("   ")]
-    public void Constructor_RejectsBlankUrl(string? url)
-    {
-        Assert.That(
-            () => new MaterialExternalLink(Guid.NewGuid(), Guid.NewGuid(), url!),
-            Throws.TypeOf<ArgumentException>().With.Property("ParamName").EqualTo("url"));
-    }
-
-    [TestCase("example.org/predavanje")]
-    [TestCase("www.example.org")]
-    [TestCase("materijali/predavanje-1")]
-    [TestCase("/materijali/predavanje-1")]
-    [TestCase("https://")]
-    [TestCase("https:example.org")]
-    [TestCase("https:/example.org")]
-    [TestCase("https:///example.org")]
-    [TestCase("https://exa mple.org")]
-    [TestCase("nije adresa")]
-    public void Constructor_RejectsIncompleteOrMalformedUrl(string url)
-    {
-        Assert.That(
-            () => new MaterialExternalLink(Guid.NewGuid(), Guid.NewGuid(), url),
-            Throws.TypeOf<ArgumentException>().With.Property("ParamName").EqualTo("url"));
-    }
-
-    [TestCase("javascript:alert(1)")]
-    [TestCase("mailto:nastavnik@example.org")]
-    [TestCase("ftp://example.org/predavanje.pdf")]
-    [TestCase("file:///C:/materijali/predavanje.pdf")]
-    [TestCase("data:text/html,<b>x</b>")]
-    public void Constructor_RejectsNonWebScheme(string url)
-    {
-        Assert.That(
-            () => new MaterialExternalLink(Guid.NewGuid(), Guid.NewGuid(), url),
-            Throws.TypeOf<ArgumentException>()
-                .With.Property("ParamName").EqualTo("url")
-                .And.Message.Contains("http:// ili https://"));
-    }
-
     [TestCase("https://example.org", "https")]
     [TestCase("http://example.org", "http")]
     [TestCase("HTTPS://Example.org/Predavanje", "https")]
@@ -118,11 +65,27 @@ public sealed class MaterialExternalLinkTests
         Assert.That(link.Url.Scheme, Is.EqualTo(expectedScheme));
     }
 
+    // Model bez provera: ne baca izuzetak ni za neproverene podatke.
+
     [Test]
-    public void Constructor_RejectedUrlExplainsExpectedFormat()
+    public void EmptyConstructor_CreatesEmptyLink()
     {
-        Assert.That(
-            () => new MaterialExternalLink(Guid.NewGuid(), Guid.NewGuid(), "www.example.org"),
-            Throws.TypeOf<ArgumentException>().With.Message.Contains("https://"));
+        var link = new MaterialExternalLink();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(link.Id, Is.EqualTo(Guid.Empty));
+            Assert.That(link.MaterialId, Is.EqualTo(Guid.Empty));
+            Assert.That(link.Url, Is.EqualTo(MaterialExternalLink.EmptyUrl));
+        });
+    }
+
+    [TestCase("")]
+    [TestCase("www.example.org")]
+    public void Constructor_UnparsableUrl_StoresEmptyUrlWithoutThrowing(string url)
+    {
+        var link = new MaterialExternalLink(Guid.NewGuid(), Guid.NewGuid(), url);
+
+        Assert.That(link.Url, Is.EqualTo(MaterialExternalLink.EmptyUrl));
     }
 }
