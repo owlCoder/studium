@@ -1,3 +1,4 @@
+
 using System.Security.Claims;
 using Api.Home;
 using Api.Identity;
@@ -32,6 +33,7 @@ builder.Services.AddScoped<ListCoursesHandler>();
 builder.Services.AddSingleton<IUserRepository>(_ => new InMemoryUserRepository(DemoUsers.Seed()));
 builder.Services.AddScoped<AdministratorGuard>();
 builder.Services.AddScoped<SearchCoursesHandler>();
+builder.Services.AddScoped<GetCourseHandler>();
 
 // Iz main (ST-006): upisi i pristup izvođenju preko kontrolera.
 builder.Services.AddControllers();
@@ -200,8 +202,22 @@ app.MapGet("/courses", async (
     return Results.Ok(courses);
 });
 
+app.MapGet("/courses/{id:guid}", async (
+    Guid id,
+    GetCourseHandler handler,
+    CancellationToken cancellationToken) =>
+{
+    var course = await handler.HandleAsync(id, cancellationToken);
+
+    return course is null
+        ? Results.NotFound(new { error = "Predmet ne postoji." })
+        : Results.Ok(course);
+});
+
+
 // ST-007: endpointi početnog pregleda (US-7.1, 7.2, 7.4, 7.5, 7.6, 7.10) su u src/Api/Home/HomeEndpoints.cs.
 app.MapHomeEndpoints();
+
 
 // ST-009: endpointi za nastavne materijale i priloge (src/Api/Materials/MaterialEndpoints.cs).
 app.MapMaterialEndpoints();

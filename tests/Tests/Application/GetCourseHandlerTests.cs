@@ -44,7 +44,7 @@ public sealed class GetCourseHandlerTests
     [Test]
     public async Task HandleAsync_ReturnsDeactivatedCourse_MarkedAsInactive()
     {
-        var course = new Course(Guid.NewGuid(), "BP", "Baze podataka", "", isActive: false);
+        var course = new Course(Guid.NewGuid(), "BP", "Baze podataka", "") { IsActive = false };
         var reader = new Mock<ICourseReader>();
         reader.Setup(x => x.FindByIdAsync(course.Id, It.IsAny<CancellationToken>()))
               .ReturnsAsync(course);
