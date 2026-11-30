@@ -24,12 +24,17 @@ public sealed class ListStudentOfferingsHandlerTests
 
         var result = await new ListStudentOfferingsHandler(reader.Object).HandleAsync(studentId);
 
-        Assert.That(result.Select(x => x.CourseName), Is.EqualTo(new[]
+        // Assert
+        Assert.Multiple(() =>
         {
-            "Elementi razvoja softvera",
-            "Osnove informacione bezbednosti",
-            "Baze podataka"
-        }));
+            Assert.That(result.Success, Is.True);
+            Assert.That(result.Value.Select(x => x.CourseName), Is.EqualTo(new[]
+            {
+                "Elementi razvoja softvera",
+                "Osnove informacione bezbednosti",
+                "Baze podataka"
+            }));
+        });
         reader.Verify(x => x.ListActiveForStudentAsync(studentId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -50,17 +55,48 @@ public sealed class ListStudentOfferingsHandlerTests
 
         var result = await new ListStudentOfferingsHandler(reader.Object).HandleAsync(studentId);
 
-        Assert.That(result, Has.Count.EqualTo(1));
+        Assert.That(result.Value, Has.Count.EqualTo(1));
     }
 
-    [Test]
-    public void HandleAsync_OdbijaPrazanIdStudenta()
+    [Test] // Negativan scenario: prazan ID studenta je očekivani neuspeh, bez izuzetka i bez upita.
+    public async Task HandleAsync_WhenStudentIdIsEmpty_ReturnsStudentRequired()
     {
+        // Arrange
         var reader = new Mock<IStudentOfferingsReader>();
         var handler = new ListStudentOfferingsHandler(reader.Object);
 
-        Assert.ThrowsAsync<ArgumentException>(() => handler.HandleAsync(Guid.Empty));
-        reader.Verify(x => x.ListActiveForStudentAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
-            Times.Never);
+        // Act
+        var result = await handler.HandleAsync(Guid.Empty);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Success, Is.False);
+            Assert.That(result.Error, Is.EqualTo(StudentOfferingErrorCodes.StudentRequired));
+            Assert.That(result.Value, Is.Empty);
+        });
+        reader.Verify(x => x.ListActiveForStudentAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
+
+    [Test] // Negativan scenario: otkazan zahtev vraća kod, bez izuzetka i bez upita.
+    public async Task HandleAsync_WhenRequestIsCancelled_ReturnsRequestCancelled()
+    {
+        // Arrange
+        var reader = new Mock<IStudentOfferingsReader>();
+        var handler = new ListStudentOfferingsHandler(reader.Object);
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+
+        // Act
+        var result = await handler.HandleAsync(Guid.NewGuid(), source.Token);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Success, Is.False);
+            Assert.That(result.Error, Is.EqualTo(StudentOfferingErrorCodes.RequestCancelled));
+        });
+        reader.Verify(x => x.ListActiveForStudentAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
 }

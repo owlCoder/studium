@@ -63,14 +63,17 @@ public sealed class DemoStaffSessionTests
     }
 
     [Test]
-    public void StaffSesije_OdbijajuNedostajuceAdaptere()
+    public void StartForDemoTeacher_WhenCalledTwice_ReturnsDifferentTokens()
     {
-        Assert.Multiple(() =>
-        {
-            Assert.That(() => DemoSession.StartForDemoTeacher(null!, new InMemoryAccountStatusReader()),
-                Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => DemoSession.StartForDemoAssistant(new InMemorySessionReader(), null!),
-                Throws.TypeOf<ArgumentNullException>());
-        });
+        // Arrange
+        var sessions = new InMemorySessionReader();
+        var accounts = new InMemoryAccountStatusReader();
+
+        // Act
+        var first = DemoSession.StartForDemoTeacher(sessions, accounts);
+        var second = DemoSession.StartForDemoTeacher(sessions, accounts);
+
+        // Assert
+        Assert.That(first, Is.Not.EqualTo(second));
     }
 }

@@ -33,8 +33,19 @@ public static class HomeEndpoints
                 return Results.Unauthorized();
             }
 
-            var offerings = await handler.HandleAsync(studentId, cancellationToken);
-            return Results.Ok(offerings);
+            var result = await handler.HandleAsync(studentId, cancellationToken);
+            if (result.Success)
+            {
+                return Results.Ok(result.Value);
+            }
+
+            return result.Error switch
+            {
+                StudentOfferingErrorCodes.StudentRequired => Results.Unauthorized(),
+                // 499: klijent je prekinuo zahtev pre odgovora.
+                StudentOfferingErrorCodes.RequestCancelled => Results.StatusCode(499),
+                _ => Results.Problem(statusCode: StatusCodes.Status500InternalServerError)
+            };
         }).RequireAuthorization(SessionOnlyPolicy);
 
         // US-7.2: obe liste prijavljenog korisnika („Predajem” i „Upisan sam”), bez duplikata.

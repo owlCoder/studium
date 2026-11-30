@@ -37,15 +37,24 @@ public sealed class DemoSessionTests
         Assert.That(first, Is.Not.EqualTo(second));
     }
 
-    [Test]
-    public void StartForDemoStudent_OdbijaNedostajuceAdaptere()
+    [Test] // Student, nastavnik i asistentkinja dobijaju sesije istim postupkom (StartFor).
+    public async Task StartForEachDemoUser_WhenCalled_SessionPointsToThatUser()
     {
+        // Arrange
+        var sessions = new InMemorySessionReader();
+        var accounts = new InMemoryAccountStatusReader();
+
+        // Act
+        var student = await sessions.FindUserIdAsync(DemoSession.StartForDemoStudent(sessions, accounts));
+        var teacher = await sessions.FindUserIdAsync(DemoSession.StartForDemoTeacher(sessions, accounts));
+        var assistant = await sessions.FindUserIdAsync(DemoSession.StartForDemoAssistant(sessions, accounts));
+
+        // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(() => DemoSession.StartForDemoStudent(null!, new InMemoryAccountStatusReader()),
-                Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => DemoSession.StartForDemoStudent(new InMemorySessionReader(), null!),
-                Throws.TypeOf<ArgumentNullException>());
+            Assert.That(student, Is.EqualTo(DemoData.DemoStudentId));
+            Assert.That(teacher, Is.EqualTo(DemoData.DemoTeacherId));
+            Assert.That(assistant, Is.EqualTo(DemoData.DemoAssistantId));
         });
     }
 }

@@ -10,20 +10,7 @@ namespace Infrastructure.Demo;
 /// </summary>
 public static class DemoSession
 {
-    public static string StartForDemoStudent(
-        InMemorySessionReader sessions,
-        InMemoryAccountStatusReader accounts)
-    {
-        ArgumentNullException.ThrowIfNull(sessions);
-        ArgumentNullException.ThrowIfNull(accounts);
-
-        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-
-        accounts.Activate(DemoData.DemoStudentId);
-        sessions.Register(token, DemoData.DemoStudentId);
-
-        return token;
-    }
+    public static string StartForDemoStudent(InMemorySessionReader sessions, InMemoryAccountStatusReader accounts) => StartFor(DemoData.DemoStudentId, sessions, accounts);
 
     /// <summary>US-7.8: sesija demo nastavnika (odgovorni nastavnik na ERS, nastavnik na OIB).</summary>
     public static string StartForDemoTeacher(
@@ -42,9 +29,6 @@ public static class DemoSession
         InMemorySessionReader sessions,
         InMemoryAccountStatusReader accounts)
     {
-        ArgumentNullException.ThrowIfNull(sessions);
-        ArgumentNullException.ThrowIfNull(accounts);
-
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
         accounts.Activate(userId);
