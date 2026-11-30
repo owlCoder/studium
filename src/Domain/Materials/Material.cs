@@ -4,9 +4,11 @@ namespace Domain.Materials;
 /// Nastavni materijal vezan za konkretno izvođenje predmeta (ST-009).
 /// Obuhvata naziv, opis, izvođenje i stanje objave. Prilozi i spoljne veze
 /// nisu deo ovog modela; objava (US-08) je prelaz nacrt → objavljen.
-/// Po ADR-0005 model ne baca izuzetke: Domain ne sme da zavisi od Application,
+/// Po ADR-0005 model ne prijavljuje greške izuzecima: Domain ne sme da zavisi od Application,
 /// pa ne može da vrati <c>MaterialResult</c>. Zato pravila proveravaju handleri
 /// (Application) pre nego što pozovu model, a model samo dodeljuje i menja stanje.
+/// Izuzetak su provere u konstruktoru sa parametrima: to je privremeni most M7 (ADR-0005)
+/// dok se ne presele u <c>CreateMaterialHandler</c>.
 /// </summary>
 public sealed class Material
 {
