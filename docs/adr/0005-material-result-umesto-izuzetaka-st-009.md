@@ -71,9 +71,9 @@ Svaki član tima refaktoriše svoj deo ST-009. Dok deo koda radi sa `MaterialRes
 
 | # | Gde | Šta radi | Uklanja se kada |
 | --- | --- | --- | --- |
-| M1 | `AttachFileToMaterialHandler` (poziv `IMaterialAttachmentRepository.AddAsync`) | neuspeh upisa pretvara u isti izuzetak kao ranije (`OperationCanceledException` za `zahtev.otkazan`, inače `InvalidOperationException`), da bi postojeći `catch` obrisao sačuvanu datoteku | `AttachFileToMaterialHandler` pređe na `MaterialResult` |
-| M2 | `UploadMaterialAttachmentsHandler.SaveOneAsync` | hvata `AttachmentRejectedException`, `OperationCanceledException` i ostale izuzetke iz `AttachFileToMaterialHandler` | `AttachFileToMaterialHandler` pređe na `MaterialResult` |
-| M3 | `RemoveMaterialAttachmentHandler.TryDeleteStoredContentAsync` | hvata izuzetke iz `IAttachmentFileStorage.DeleteAsync` | skladište pređe na `MaterialResult` |
+| M1 | `AttachFileToMaterialHandler` (poziv `IMaterialAttachmentRepository.AddAsync`) | neuspeh upisa pretvara u isti izuzetak kao ranije (`OperationCanceledException` za `zahtev.otkazan`, inače `InvalidOperationException`), da bi postojeći `catch` obrisao sačuvanu datoteku | ✔ uklonjen (Seciii): neuspeh upisa briše sačuvanu datoteku i vraća se kao `Failure` |
+| M2 | `UploadMaterialAttachmentsHandler.SaveOneAsync` | hvata `AttachmentRejectedException`, `OperationCanceledException` i ostale izuzetke iz `AttachFileToMaterialHandler` | uslov ispunjen (Seciii): `AttachFileToMaterialHandler` vraća `MaterialResult`, a `try/catch` još hvata samo izuzetke iz `OpenReadStream`; uklanja nikolah712 |
+| M3 | `RemoveMaterialAttachmentHandler.TryDeleteStoredContentAsync` | hvata izuzetke iz `IAttachmentFileStorage.DeleteAsync` | uslov ispunjen (Seciii): `DeleteAsync` vraća `MaterialResult` i više ne baca; uklanja nikolah712 |
 | M4 | `MaterialEndpoints.ExecuteAsync` | prevodi izuzetke u HTTP za endpoint koji još nije prebačen (Create) | `CreateMaterialHandler` pređe na `MaterialResult` |
 | M5 | `St009Scenario` (dodavanje spoljne veze) | hvata `MaterialAccessDeniedException` iz `AddMaterialExternalLinkHandler` | `AddMaterialExternalLinkHandler` pređe na `MaterialResult` |
 
@@ -103,6 +103,11 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - `RemoveMaterialAttachmentHandler.HandleAsync` vraća `Task<MaterialResult<Unit>>`; enum `RemoveMaterialAttachmentOutcome` je uklonjen;
   - `UploadMaterialAttachmentsHandler.HandleAsync` vraća `Task<MaterialResult<IReadOnlyList<AttachmentUploadResult>>>`;
   - `MaterialAttachment` više ne proverava podatke i ima prazan konstruktor;
+  - (US-06, Seciii) `IAttachmentFileStorage`: `SaveAsync` vraća `Task<MaterialResult<string>>` (ključ; kod neuspeha prazan string), a `DeleteAsync` vraća `Task<MaterialResult<bool>>` (`true` obrisano, `false` nije bilo šta da se obriše); kodovi `prilog.cuvanje_neuspesno` i `zahtev.otkazan`. `OpenReadAsync` namerno ostaje `Task<Stream?>`, jer ga koriste delovi drugih US koji još nisu na `main`;
+  - (US-06) `LocalDiskAttachmentFileStorage` je granica infrastrukture: `IOException`, `UnauthorizedAccessException` i `OperationCanceledException` iz diska i .NET-a hvataju se u `SaveAsync`/`DeleteAsync` i pretvaraju u `Failure`; poruka ne sadrži tekst izuzetka ni putanju;
+  - (US-06) `AttachFileToMaterialHandler.HandleAsync` vraća `Task<MaterialResult<Guid>>` umesto `Guid?` (kodovi `prilog.validacija`, `prilog.tip_nije_dozvoljen`, `prilog.prevelik`, `materijal.nije_pronadjen`, `zahtev.otkazan` i greške skladišta i repozitorijuma priloga); poruke odbijanja i dalje daje `AttachmentUploadPolicy.DescribeRejection`;
+  - (US-06) prevelika datoteka bez poznate dužine: brojač bajtova više ne prekida čitanje izuzetkom, već prestaje da predaje sadržaj; handler briše skraćeni sačuvani sadržaj i vraća `prilog.prevelik`, pa ni tada ne ostaju ni zapis ni datoteka;
+  - (US-06) `UploadMaterialAttachmentsHandler.SaveOneAsync` je prilagođen novom povratnom tipu (kod greške → rezultat po datoteci, isto ponašanje kao ranije); most M2 je ostao;
   - HTTP ponašanje endpointa se ne menja (isti statusi, isti ključevi i tekstovi poruka).
 - **Uticaj na čuvanje i migraciju podataka:** nema.
 - **Testovi koji proveravaju odluku:**
@@ -112,7 +117,8 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - `tests/Tests/Application/RemoveMaterialAttachmentHandlerTests.cs`
   - `tests/Tests/Application/UploadMaterialAttachmentsHandlerTests.cs`
   - `tests/Tests/Application/UploadMaterialAttachmentsResultTests.cs`
-  - `tests/Tests/Application/AttachFileToMaterialHandlerTests.cs` (most M1)
+  - `tests/Tests/Application/AttachFileToMaterialHandlerTests.cs` (provere izuzetaka zamenjene proverom koda; dodati testovi otkazivanja)
+  - `tests/Tests/Infrastructure/LocalDiskAttachmentFileStorageTests.cs` i `LocalDiskAttachmentFileStorageDeleteTests.cs` (granica infrastrukture: greška diska, otkazivanje pre i tokom čuvanja, poruka bez putanje)
   - `tests/Tests/Api/MaterialEndpointsApiTests.cs` i `tests/Tests/ConsoleUi/UploadAttachmentsFormTests.cs` (prolaze bez izmena, što potvrđuje da je ponašanje spolja isto)
 
 ## Razmotrene alternative
@@ -126,5 +132,6 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
 ## Otvorena pitanja
 
 - HTTP status za `zahtev.otkazan` (499 ili 400) i za `materijal.nije_nacrt` (400 ili 409).
-- `ByteCountingStream` u `AttachFileToMaterialHandler` nasleđuje .NET `Stream`, čiji ugovor zahteva `NotSupportedException` za `Seek`/`Write`. Da li je to dozvoljen izuzetak od pravila?
+- `ByteCountingStream` u `AttachFileToMaterialHandler` nasleđuje .NET `Stream`, čiji ugovor zahteva `NotSupportedException` za `Seek`/`Write`. Da li je to dozvoljen izuzetak od pravila? Za sada je zadržan i dokumentovan u kodu: te metode se nikad ne pozivaju, a prekoračenje veličine više se ne prijavljuje izuzetkom.
+- `LocalDiskAttachmentFileStorage`: konstruktor i dalje baca `ArgumentException` za prazan korenski direktorijum (isto pitanje kao konfiguracija pri pokretanju), a `OpenReadAsync` i dalje može da baci za otkazan zahtev ili grešku diska. Prelazak `OpenReadAsync` na `MaterialResult` treba usaglasiti sa autorima objave (US-08) i preuzimanja priloga (US-11, US-12), koji ga koriste.
 - Neispravna konfiguracija pri pokretanju (`AttachmentUploadPolicy`, `MaterialAttachments:StorageRootPath` u zajedničkom `src/Api/Program.cs`): kako zaustaviti aplikaciju bez izuzetka, a da se ne promeni ponašanje drugih timova.

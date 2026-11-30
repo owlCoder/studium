@@ -53,7 +53,7 @@ public sealed class RemoveMaterialAttachmentHandlerTests
     // Prilog sa stvarno sačuvanim sadržajem u skladištu, kao posle otpremanja (US-04).
     private async Task<MaterialAttachment> AddAttachmentAsync(Guid materialId, string name = "skripta.pdf")
     {
-        var key = await _storage.SaveAsync(new MemoryStream(new byte[] { 1, 2, 3 }));
+        var key = (await _storage.SaveAsync(new MemoryStream(new byte[] { 1, 2, 3 }))).Value;
         var attachment = new MaterialAttachment(
             Guid.NewGuid(), materialId, name, "application/pdf", 3, key);
         await _attachments.AddAsync(attachment);
@@ -338,7 +338,7 @@ public sealed class RemoveMaterialAttachmentHandlerTests
             .Returns(async () =>
             {
                 recordExistedWhenFileWasDeleted = (await _attachments.GetByIdAsync(attachment.Id)).IsSuccess;
-                return true;
+                return MaterialResult<bool>.Success(true);
             });
 
         await CreateHandler(storage: storage.Object).HandleAsync(

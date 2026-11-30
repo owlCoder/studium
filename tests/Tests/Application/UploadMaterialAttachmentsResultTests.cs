@@ -84,7 +84,8 @@ public sealed class UploadMaterialAttachmentsResultTests
             .Setup(s => s.SaveAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>()))
             .Returns<Stream, CancellationToken>((stream, ct) =>
                 failingCalls.Contains(++calls)
-                    ? throw new IOException(@"Ne mogu da pišem u C:\skladiste\interno.")
+                    ? Task.FromResult(MaterialResult<string>.Failure(
+                        "prilog.cuvanje_neuspesno", @"Ne mogu da pišem u C:\skladiste\interno.", string.Empty))
                     : real.SaveAsync(stream, ct));
         storage
             .Setup(s => s.DeleteAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
