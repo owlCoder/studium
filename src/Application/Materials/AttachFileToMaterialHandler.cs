@@ -91,10 +91,10 @@ public sealed class AttachFileToMaterialHandler
             var added = await _attachments.AddAsync(attachment, cancellationToken);
             if (added.IsFailure)
             {
-                // TODO(ST-009 Result): privremeni most M1. IMaterialAttachmentRepository vraca
-                //MaterialResult, a ovaj handler jos prijavljuje greske izuzecima. Neuspeh se pretvara u isti
-                //izuzetak kao pre refaktora, da bi catch ispod obrisao sacuvanu datoteku. Ukloniti kad
-                //AttachFileToMaterialHandler predje na MaterialResult
+                // TODO(ST-009 Result): privremeni most M1. IMaterialAttachmentRepository vraća
+                // MaterialResult, a ovaj handler još prijavljuje greške izuzecima. Neuspeh se pretvara
+                // u isti izuzetak kao pre refaktora, da bi catch ispod obrisao sačuvanu datoteku.
+                // Ukloniti kad AttachFileToMaterialHandler pređe na MaterialResult.
                 if (added.Error.Code == "zahtev.otkazan")
                     throw new OperationCanceledException(cancellationToken);
 

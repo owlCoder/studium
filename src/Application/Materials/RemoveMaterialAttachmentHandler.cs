@@ -85,8 +85,8 @@ public sealed class RemoveMaterialAttachmentHandler
 
     private async Task TryDeleteStoredContentAsync(string storageKey)
     {
-        // TODO(ST-009 Result): privremeni most M3, IAttachmentFileStorage još prijavljuje greške
-        // Izuzecima. Ukloniti try/catch kada DeleteAsync bude vraćao MaterialResult
+        // TODO(ST-009 Result): privremeni most M3. IAttachmentFileStorage još prijavljuje greške
+        // izuzecima; ukloniti try/catch kada DeleteAsync bude vraćao MaterialResult.
         try
         {
             // Bez tokena otkazivanja: zapis je već uklonjen, pa datoteka treba da se obriše
