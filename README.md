@@ -228,3 +228,6 @@ korisničkom interfejsu.
 Za ST-005 (deo "saradnici") implementiran je **delimičan in-memory tok** (dodavanje i pregled saradnika na izvođenju). Ovaj deo **nije povezan** sa `Api`, `ConsoleUi` ni sa autentifikovanim identitetom. `Program.cs` nije menjan. Atomičnost i testovi konkurentnosti dolaze u KT2.
 Uklonjeni pojedinačni dijagrami (receno nam je na vezbama da je potreban zajednički dijagram tima)
 Regresioni test (izvođenje ostaje nepromenjeno posle dodavanja saradnika)
+**Urađeno:** dodavanje, pregled i uklanjanje saradnika (soft delete: red se čuva sa `RemovedAt`/`RemovedBy`, pa autorstvo ranijih zapisa ostaje); odgovornog nastavnika ne uklanja ovaj tok.
+
+**Za KT2:** atomičnost (`StaffLock`) i test konkurentnosti, integracija sa ST-001/ST-002, `Api`/`ConsoleUi`.

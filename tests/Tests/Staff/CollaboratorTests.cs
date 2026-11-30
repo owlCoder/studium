@@ -70,6 +70,7 @@ public class CollaboratorTests
 
     private AddCollaboratorHandler Add() => new(_offerings, _assignments, _users, _queries);
     private ListStaffHandler List() => new(_offerings, _assignments, _users, _queries);
+    private RemoveCollaboratorHandler Remove() => new(_offerings, _assignments, _queries);
 
     // ---------- pozitivni scenariji ----------
 
@@ -204,5 +205,107 @@ public class CollaboratorTests
         Assert.That(after, Is.Not.Null);
         Assert.That(after!.Id, Is.EqualTo(offeringId));
         Assert.That(after.State, Is.EqualTo(stateBefore));
+    }
+
+    // ---------- uklanjanje saradnika (soft delete) ----------
+
+    [Test]
+    public async Task Responsible_teacher_removes_assistant_and_list_hides_him()
+    {
+        var offering = await CreateOfferingAsync();
+        await SeedResponsibleAsync(offering, _petar);
+        await Add().HandleAsync(new(_petar.Id, offering, _asistent.Id, Responsibility.Assistant));
+
+        await Remove().HandleAsync(new(_petar.Id, offering, _asistent.Id));
+
+        var list = await List().HandleAsync(new(_petar.Id, offering));
+        Assert.That(list.Count, Is.EqualTo(1));
+        Assert.That(await _assignments.GetActiveAsync(offering, _asistent.Id), Is.Null);
+    }
+
+    [Test]
+    public async Task Removed_collaborator_can_be_added_again()
+    {
+        var offering = await CreateOfferingAsync();
+        await SeedResponsibleAsync(offering, _petar);
+        await Add().HandleAsync(new(_petar.Id, offering, _asistent.Id, Responsibility.Assistant));
+        await Remove().HandleAsync(new(_petar.Id, offering, _asistent.Id));
+
+        await Add().HandleAsync(new(_petar.Id, offering, _asistent.Id, Responsibility.Assistant));
+
+        var list = await List().HandleAsync(new(_petar.Id, offering));
+        Assert.That(list.Count, Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task Assistant_cannot_remove_collaborator()
+    {
+        var offering = await CreateOfferingAsync();
+        await SeedResponsibleAsync(offering, _petar);
+        await Add().HandleAsync(new(_petar.Id, offering, _asistent.Id, Responsibility.Assistant));
+        await Add().HandleAsync(new(_petar.Id, offering, _ana.Id, Responsibility.Teacher));
+
+        Assert.ThrowsAsync<AccessDeniedException>(
+            () => Remove().HandleAsync(new(_asistent.Id, offering, _ana.Id)));
+
+        Assert.That(await _assignments.GetActiveAsync(offering, _ana.Id), Is.Not.Null);
+    }
+
+    [Test]
+    public async Task Teacher_of_other_offering_cannot_remove_collaborator()
+    {
+        var ers = await CreateOfferingAsync();
+        var other = await CreateOfferingAsync();
+        await SeedResponsibleAsync(ers, _petar);
+        await SeedResponsibleAsync(other, _ana);
+        await Add().HandleAsync(new(_petar.Id, ers, _asistent.Id, Responsibility.Assistant));
+
+        Assert.ThrowsAsync<AccessDeniedException>(
+            () => Remove().HandleAsync(new(_ana.Id, ers, _asistent.Id)));
+
+        Assert.That(await _assignments.GetActiveAsync(ers, _asistent.Id), Is.Not.Null);
+    }
+
+    [Test]
+    public async Task Responsible_teacher_cannot_be_removed_through_collaborator_flow()
+    {
+        var offering = await CreateOfferingAsync();
+        await SeedResponsibleAsync(offering, _petar);
+
+        Assert.ThrowsAsync<InvalidOperationException>(
+            () => Remove().HandleAsync(new(_petar.Id, offering, _petar.Id)));
+
+        Assert.That(await _queries.IsResponsibleTeacherAsync(_petar.Id, offering), Is.True);
+    }
+
+    [Test]
+    public async Task Removing_user_who_is_not_collaborator_is_not_found()
+    {
+        var offering = await CreateOfferingAsync();
+        await SeedResponsibleAsync(offering, _petar);
+
+        Assert.ThrowsAsync<NotFoundException>(
+            () => Remove().HandleAsync(new(_petar.Id, offering, _asistent.Id)));
+    }
+
+    [Test]
+    public async Task Completed_offering_rejects_removal()
+    {
+        var offering = await CreateOfferingAsync(OfferingState.Completed);
+        await SeedResponsibleAsync(offering, _petar);
+        await _assignments.AddAsync(new TeachingAssignment(
+            Guid.NewGuid(), offering, _asistent.Id, Responsibility.Assistant));
+
+        Assert.ThrowsAsync<InvalidOperationException>(
+            () => Remove().HandleAsync(new(_petar.Id, offering, _asistent.Id)));
+
+        Assert.That(await _assignments.GetActiveAsync(offering, _asistent.Id), Is.Not.Null);
+    }
+
+    [Test]
+    public void Removal_on_unknown_offering_is_not_found()
+    {
+        Assert.ThrowsAsync<NotFoundException>(
+            () => Remove().HandleAsync(new(_petar.Id, Guid.NewGuid(), _asistent.Id)));
     }
 }
