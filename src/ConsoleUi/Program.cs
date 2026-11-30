@@ -1,30 +1,31 @@
 using System.Text;
-using Application.Courses;
-using Infrastructure;
-using Infrastructure.Demo;
+using ConsoleUi.Scenarios;
+using Infrastructure.Dashboard;
 
 Console.OutputEncoding = Encoding.UTF8;
-Console.WriteLine("STUDIUM | Demonstracija čitanja kataloga (nije ST-003)");
 
-var handler = new ListCoursesHandler(DemoData.CreateCourseReader());
-var courses = await handler.HandleAsync();
+if (args.Length > 0 && args[0] == "st-031-032")
+    await St031St032Scenario.RunAsync();
+else if (args.Length > 0 && args[0] == "st-009")
+    await St009Scenario.RunAsync();
+else if (args.Length > 0 && args[0] == "st-013")
+    await St013Scenario.RunAsync();
+else if (args.Length > 0 && args[0] == "st-007")
+    PrintSupportedFeatures();
+else
+    await CatalogDemo.RunAsync();
 
-foreach (var course in courses)
-    Console.WriteLine($"{course.Code} — {course.Name}");
+// US-7.6 (ST-007): registar podržanih funkcija.
+// Pokretanje: dotnet run --project src/ConsoleUi -- st-007
+static void PrintSupportedFeatures()
+{
+    var registry = SupportedFeatures.CreateRegistry();
 
-Console.WriteLine();
-Console.WriteLine("STUDIUM | Demonstracija brojača stanja predaja (ST-013, mock podaci)");
+    Console.WriteLine("STUDIUM | ST-007: registar podržanih funkcija");
+    Console.WriteLine("Podržane vrste aktivnosti:");
+    foreach (var type in registry.SupportedActivityTypes)
+        Console.WriteLine($"  {type.Code} ({type.Area})");
 
-var overview = new MockSubmissionOverviewService();
-var counts = await overview.GetStatusCountsForTaskAsync(overview.DefaultTaskId, overview.DefaultMemberId);
-var submissions = await overview.GetSubmissionsForTaskAsync(overview.DefaultTaskId, overview.DefaultMemberId);
-
-Console.WriteLine($"Bez predaje:   {counts.WithoutSubmissionCount}");
-Console.WriteLine($"Nepregledano:  {counts.UnreviewedCount}");
-Console.WriteLine($"Pregledano:    {counts.ReviewedCount}");
-Console.WriteLine("Važeće predaje:");
-foreach (var s in submissions)
-    Console.WriteLine($"  {s.MemberName} - {s.Status} - {s.ContentUrl}");
-
-Console.WriteLine();
-Console.WriteLine("Sledeći korak: implementirati dodeljene zahteve iz specifikacije.");
+    foreach (var check in new[] { "assignment", "quiz" })
+        Console.WriteLine($"Da li je '{check}' podržano? {(registry.IsActivitySupported(check) ? "da" : "ne")}");
+}
