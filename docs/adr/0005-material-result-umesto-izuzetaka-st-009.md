@@ -122,6 +122,7 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - (US-05) javni konstruktor `AttachmentUploadPolicy` više ne proverava vrednosti (ekstenzije samo svodi na mala slova, spaja duplikate i preskače prazne), pa se postojeći pozivaoci i testovi drugih članova ne menjaju; vrednosti iz konfiguracije prolaze kroz `Create`;
   - (US-05) `AttachmentUploadPolicy.DescribeRejection` za nepoznat razlog vraća opštu poruku „Datoteka '<naziv>' nije priložena.” umesto izuzetka;
   - (US-05) `AttachmentRejectedException` je obrisan; enum `AttachmentRejectionReason` je bez izmena premešten u svoj fajl (`AttachmentRejectionReason.cs`, isti namespace);
+  - (US-05) `UploadAttachmentsForm.CheckAgainstPolicy` (privatna provera na klijentu) vraća `MaterialResult` umesto `string?` sa `null` za ispravnu datoteku (kodovi `prilog.tip_nije_dozvoljen` i `prilog.prevelik`, iste poruke kao na serveru); ispis forme se ne menja;
   - HTTP ponašanje endpointa se ne menja (isti statusi, isti ključevi i tekstovi poruka).
 - **Uticaj na čuvanje i migraciju podataka:** nema.
 - **Testovi koji proveravaju odluku:**
