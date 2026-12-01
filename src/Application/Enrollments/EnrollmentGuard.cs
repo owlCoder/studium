@@ -13,10 +13,10 @@ public sealed class EnrollmentGuard
         => _reader = reader;
 
     /// <summary>
-    /// Proverava da student ima aktivno članstvo pre predaje rada.
-    /// Baca <see cref="EnrollmentEndedException"/> ako članstvo ne postoji ili je prekinuto.
+    /// Proverava da li student ima aktivno članstvo pre predaje rada.
+    /// Vraća <c>false</c> ako članstvo ne postoji ili je prekinuto.
     /// </summary>
-    public async Task EnsureCanSubmitWorkAsync(
+    public async Task<bool> CanSubmitWorkAsync(
         Guid courseOfferingId,
         Guid studentId,
         CancellationToken cancellationToken = default)
@@ -24,10 +24,6 @@ public sealed class EnrollmentGuard
         var active = await _reader.GetActiveAsync(
             courseOfferingId, studentId, cancellationToken);
 
-        if (active is null || !active.IsActive)
-        {
-            throw new EnrollmentEndedException(
-                "Student nema aktivno članstvo na ovom izvođenju predmeta – predaja rada nije dozvoljena.");
-        }
+        return active is not null && active.IsActive;
     }
 }

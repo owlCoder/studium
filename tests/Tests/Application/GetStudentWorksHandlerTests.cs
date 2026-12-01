@@ -18,6 +18,11 @@ public sealed class GetStudentWorksHandlerTests
             var result = _works.Where(w => w.StudentId == studentId).ToList();
             return Task.FromResult<IReadOnlyList<StudentWork>>(result);
         }
+        public Task AddAsync(StudentWork work, CancellationToken ct = default)
+        {
+            _works.Add(work);
+            return Task.CompletedTask;
+        }
     }
 
     private static StudentWork Work(Guid studentId, string title = "Seminarski") =>

@@ -37,35 +37,36 @@ public sealed class EnrollmentGuardTests
     // ---- testovi ----
 
     [Test]
-    public void EnsureCanSubmitWork_ActiveEnrollment_Allows()   // ← uklonjen async
+    public async Task CanSubmitWork_ActiveEnrollment_ReturnsTrue()
     {
         var offeringId = Guid.NewGuid();
         var studentId = Guid.NewGuid();
         var guard = new EnrollmentGuard(new FakeReader(Active(offeringId, studentId)));
 
-        Assert.DoesNotThrowAsync(() =>
-            guard.EnsureCanSubmitWorkAsync(offeringId, studentId));
+        var canSubmit = await guard.CanSubmitWorkAsync(offeringId, studentId);
+
+        Assert.That(canSubmit, Is.True);
     }
 
     [Test]
-    public void EnsureCanSubmitWork_EndedEnrollment_Throws()
+    public async Task CanSubmitWork_EndedEnrollment_ReturnsFalse()
     {
         var offeringId = Guid.NewGuid();
         var studentId = Guid.NewGuid();
         var guard = new EnrollmentGuard(new FakeReader(Ended(offeringId, studentId)));
 
-        var ex = Assert.ThrowsAsync<EnrollmentEndedException>(() =>
-            guard.EnsureCanSubmitWorkAsync(offeringId, studentId));
+        var canSubmit = await guard.CanSubmitWorkAsync(offeringId, studentId);
 
-        Assert.That(ex!.Message, Does.Contain("predaja rada nije dozvoljena"));
+        Assert.That(canSubmit, Is.False);
     }
 
     [Test]
-    public void EnsureCanSubmitWork_NoEnrollment_Throws()
+    public async Task CanSubmitWork_NoEnrollment_ReturnsFalse()
     {
         var guard = new EnrollmentGuard(new FakeReader(null));
 
-        Assert.ThrowsAsync<EnrollmentEndedException>(() =>
-            guard.EnsureCanSubmitWorkAsync(Guid.NewGuid(), Guid.NewGuid()));
+        var canSubmit = await guard.CanSubmitWorkAsync(Guid.NewGuid(), Guid.NewGuid());
+
+        Assert.That(canSubmit, Is.False);
     }
 }

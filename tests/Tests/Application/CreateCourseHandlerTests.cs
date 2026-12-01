@@ -65,7 +65,7 @@ public sealed class CreateCourseHandlerTests
         var handler = new CreateCourseHandler(repository.Object);
 
         Assert.ThrowsAsync<InvalidOperationException>(
-            async () => await handler.HandleAsync(command));
+            () => handler.HandleAsync(command));
 
         repository.Verify(x => x.ExistsByCodeAsync(
             "ERS",
@@ -118,7 +118,7 @@ public sealed class CreateCourseHandlerTests
         var handler = new CreateCourseHandler(repository.Object);
 
         Assert.ThrowsAsync<ArgumentException>(
-            async () => await handler.HandleAsync(command));
+             () => handler.HandleAsync(command));
 
         repository.Verify(x => x.ExistsByCodeAsync(
             It.IsAny<string>(),

@@ -11,4 +11,11 @@ public interface IStudentWorkRepository
     Task<IReadOnlyList<StudentWork>> GetByStudentAsync(
         Guid studentId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Upisuje novi rad studenta (predaja rada).
+    /// </summary>
+    Task AddAsync(
+        StudentWork work,
+        CancellationToken cancellationToken = default);
 }
