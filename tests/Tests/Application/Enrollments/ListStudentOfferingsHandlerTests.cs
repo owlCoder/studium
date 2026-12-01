@@ -10,6 +10,7 @@ public sealed class ListStudentOfferingsHandlerTests
     [Test]
     public async Task HandleAsync_SortiraPoGodiniPaPoNazivu()
     {
+        //Arrange
         var studentId = Guid.NewGuid();
         IReadOnlyList<EnrolledOfferingDto> rows = new[]
         {
@@ -22,6 +23,7 @@ public sealed class ListStudentOfferingsHandlerTests
         reader.Setup(x => x.ListActiveForStudentAsync(studentId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(rows);
 
+        //Act
         var result = await new ListStudentOfferingsHandler(reader.Object).HandleAsync(studentId);
 
         // Assert
