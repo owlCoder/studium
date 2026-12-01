@@ -13,9 +13,11 @@ public static class CourseEndpoints
 {
     public static IEndpointRouteBuilder MapCourseEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/courses", SearchAsync);
-        app.MapGet("/courses/{id:guid}", GetAsync);
-        // ST-003: izmenu predmeta sme samo aktivan administrator.
+        // ST-003: katalogom predmeta upravlja samo aktivan administrator.
+        app.MapGet("/courses", SearchAsync)
+            .RequireRoles(UserRole.Administrator);
+        app.MapGet("/courses/{id:guid}", GetAsync)
+            .RequireRoles(UserRole.Administrator);
         app.MapPut("/courses/{id:guid}", UpdateAsync)
             .RequireRoles(UserRole.Administrator);
 

@@ -406,6 +406,13 @@ if (app.Environment.IsDevelopment())
     app.Logger.LogInformation("Demo token sesije asistentkinje (samo Development): {DemoToken}",
         DemoSession.StartForDemoAssistant(sessions, accounts));
 
+    // ST-003: demo sesija administratora, za ručnu proveru zaštićenog kataloga.
+    var adminToken = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+    if (sessions.Register(adminToken, DemoUsers.AdminId).IsSuccess)
+    {
+        app.Logger.LogInformation("Demo token sesije administratora (samo Development): {DemoToken}", adminToken);
+    }
+
     // ST-013 (tim 8): demo zadatak na ERS (10 studenata, 7 predaja, 4 pregledane) za demo nastavnika.
     SubmissionReviewDemo.Seed(
         app.Services.GetRequiredService<InMemorySubmissionReviewStore>(),
