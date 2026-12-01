@@ -64,16 +64,15 @@ test("razmaci oko naziva i godine se uklanjaju", () => {
 for (const field of ["offeringId", "courseName", "academicYear"]) {
   test(`kartica odbija izvođenje bez polja ${field}`, () => {
     for (const bad of [undefined, null, "", "   ", 42]) {
-      assert.throws(
-        () => toOfferingCardModel({ ...ers, [field]: bad }),
-        { name: "TypeError", message: `Polje "${field}" je obavezno.` });
+      assert.equal(toOfferingCardModel({ ...ers, [field]: bad }), null);
+      assert.equal(createOfferingCard({ ...ers, [field]: bad }, fakeDocument), null);
     }
   });
 }
 
 test("kartica odbija prazno izvođenje", () => {
-  assert.throws(() => toOfferingCardModel(null), TypeError);
-  assert.throws(() => toOfferingCardModel("ERS"), TypeError);
+  assert.equal(toOfferingCardModel(null), null);
+  assert.equal(toOfferingCardModel("ERS"), null);
 });
 
 test("lista sa dva predmeta daje dve kartice istim redom kao odgovor", () => {
@@ -108,5 +107,17 @@ test("prazna lista ne prikazuje nijednu karticu", () => {
 });
 
 test("lista koja nije niz se odbija", () => {
-  assert.throws(() => renderOfferingCards(new FakeElement("ul"), null, fakeDocument), TypeError);
+  const list = new FakeElement("ul");
+
+  const count = renderOfferingCards(list, null, fakeDocument);
+
+  assert.equal(count, 0);
+});
+
+test("neispravno izvođenje u listi se preskače, a ostale kartice se prikazuju", () => {
+  const list = new FakeElement("ul");
+
+  const count = renderOfferingCards(list, [ers, { ...oib, courseName: "" }, null], fakeDocument);
+
+  assert.equal(count, 1);
 });
