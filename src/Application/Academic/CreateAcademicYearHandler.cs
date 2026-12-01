@@ -1,4 +1,5 @@
 using Domain.Academic;
+using Domain.Common;
 
 namespace Application.Academic;
 
@@ -11,22 +12,29 @@ public sealed class CreateAcademicYearHandler
         _repository = repository;
     }
 
-    public async Task<Guid> HandleAsync(
+    public async Task<Result<Guid>> HandleAsync(
         CreateAcademicYearCommand command,
         CancellationToken cancellationToken = default)
     {
-        var year = new AcademicYear(
+        var created = AcademicYear.Create(
             Guid.NewGuid(),
             command.Label,
             command.StartsAt,
             command.EndsAt);
 
+        if (created.IsFailure)
+        {
+            return Result<Guid>.Failure(created.Error);
+        }
+
+        var year = created.Value!;
+
         if (!await _repository.TryAddAsync(year, cancellationToken))
         {
-            throw new InvalidOperationException(
+            return Result<Guid>.Failure(
                 $"Akademska godina '{year.Label}' već postoji.");
         }
 
-        return year.Id;
+        return Result<Guid>.Success(year.Id);
     }
 }

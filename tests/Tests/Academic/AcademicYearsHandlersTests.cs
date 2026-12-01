@@ -1,3 +1,4 @@
+
 using Application.Academic;
 using Domain.Academic;
 using Infrastructure.Academic;
@@ -22,11 +23,20 @@ public sealed class AcademicYearsHandlersTests
         _update = new UpdateAcademicYearHandler(_repository);
     }
 
-    private Task<Guid> CreateYear(string label, int startYear) =>
-        _create.HandleAsync(new CreateAcademicYearCommand(
-            label,
-            new DateTime(startYear, 10, 1),
-            new DateTime(startYear + 1, 9, 30)));
+    // Pomoćna metoda za kreiranje godine.
+    // Ako kreiranje ne uspe, test odmah pada.
+    private async Task<Guid> CreateYear(string label, int startYear)
+    {
+        var result = await _create.HandleAsync(
+            new CreateAcademicYearCommand(
+                label,
+                new DateTime(startYear, 10, 1),
+                new DateTime(startYear + 1, 9, 30)));
+
+        Assert.That(result.IsSuccess, Is.True, result.Error);
+
+        return result.Value!;
+    }
 
     // ---------- Lista i pretraga ----------
 
@@ -38,7 +48,9 @@ public sealed class AcademicYearsHandlersTests
 
         var result = await _list.HandleAsync();
 
-        Assert.That(result.Select(y => y.Label), Is.EqualTo(new[] { "2026/2027", "2027/2028" }));
+        Assert.That(
+            result.Select(y => y.Label),
+            Is.EqualTo(new[] { "2026/2027", "2027/2028" }));
     }
 
     [Test]
@@ -49,7 +61,9 @@ public sealed class AcademicYearsHandlersTests
 
         var result = await _list.HandleAsync("  2028 ");
 
-        Assert.That(result.Select(y => y.Label), Is.EqualTo(new[] { "2027/2028" }));
+        Assert.That(
+            result.Select(y => y.Label),
+            Is.EqualTo(new[] { "2027/2028" }));
     }
 
     [Test]
@@ -69,10 +83,17 @@ public sealed class AcademicYearsHandlersTests
     {
         var id = await CreateYear("2026/2027", 2026);
 
-        await _update.HandleAsync(new UpdateAcademicYearCommand(
-            id, "2026/2027", new DateTime(2026, 10, 1), new DateTime(2027, 10, 15)));
+        var result = await _update.HandleAsync(
+            new UpdateAcademicYearCommand(
+                id,
+                "2026/2027",
+                new DateTime(2026, 10, 1),
+                new DateTime(2027, 10, 15)));
+
+        Assert.That(result.IsSuccess, Is.True, result.Error);
 
         var updated = await _repository.GetByIdAsync(id);
+
         Assert.That(updated, Is.Not.Null);
         Assert.That(updated!.Id, Is.EqualTo(id));
         Assert.That(updated.EndsAt, Is.EqualTo(new DateTime(2027, 10, 15)));
@@ -83,58 +104,91 @@ public sealed class AcademicYearsHandlersTests
     {
         var id = await CreateYear("2026/2027", 2026);
 
-        Assert.DoesNotThrowAsync(() => _update.HandleAsync(new UpdateAcademicYearCommand(
-            id, " 2026/2027 ", new DateTime(2026, 9, 1), new DateTime(2027, 9, 30))));
+        var result = await _update.HandleAsync(
+            new UpdateAcademicYearCommand(
+                id,
+                " 2026/2027 ",
+                new DateTime(2026, 9, 1),
+                new DateTime(2027, 9, 30)));
+
+        Assert.That(result.IsSuccess, Is.True, result.Error);
     }
 
     // ---------- Izmena: odbijeni scenariji ----------
 
     [Test]
-    public void Update_NonexistentId_Throws()
+    public async Task Update_NonexistentId_ReturnsFailure()
     {
-        Assert.ThrowsAsync<InvalidOperationException>(() => _update.HandleAsync(
+        var result = await _update.HandleAsync(
             new UpdateAcademicYearCommand(
-                Guid.NewGuid(), "2099/2100", new DateTime(2099, 10, 1), new DateTime(2100, 9, 30))));
+                Guid.NewGuid(),
+                "2099/2100",
+                new DateTime(2099, 10, 1),
+                new DateTime(2100, 9, 30)));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.Not.Empty);
     }
 
     [Test]
-    public async Task Update_StartAfterEnd_Throws_AndKeepsOldData()
+    public async Task Update_StartAfterEnd_ReturnsFailure_AndKeepsOldData()
     {
         var id = await CreateYear("2026/2027", 2026);
 
-        Assert.ThrowsAsync<ArgumentException>(() => _update.HandleAsync(
+        var result = await _update.HandleAsync(
             new UpdateAcademicYearCommand(
-                id, "2026/2027", new DateTime(2027, 9, 30), new DateTime(2026, 10, 1))));
+                id,
+                "2026/2027",
+                new DateTime(2027, 9, 30),
+                new DateTime(2026, 10, 1)));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.Not.Empty);
 
         var unchanged = await _repository.GetByIdAsync(id);
+
         Assert.That(unchanged!.StartsAt, Is.EqualTo(new DateTime(2026, 10, 1)));
         Assert.That(unchanged.EndsAt, Is.EqualTo(new DateTime(2027, 9, 30)));
     }
 
     [Test]
-    public async Task Update_EmptyLabel_Throws_AndKeepsOldData()
+    public async Task Update_EmptyLabel_ReturnsFailure_AndKeepsOldData()
     {
         var id = await CreateYear("2026/2027", 2026);
 
-        Assert.ThrowsAsync<ArgumentException>(() => _update.HandleAsync(
+        var result = await _update.HandleAsync(
             new UpdateAcademicYearCommand(
-                id, "   ", new DateTime(2026, 10, 1), new DateTime(2027, 9, 30))));
+                id,
+                "   ",
+                new DateTime(2026, 10, 1),
+                new DateTime(2027, 9, 30)));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.Not.Empty);
 
         var unchanged = await _repository.GetByIdAsync(id);
+
         Assert.That(unchanged!.Label, Is.EqualTo("2026/2027"));
     }
 
     [Test]
-    public async Task Update_LabelTakenByOtherYear_Throws_AndKeepsOldData()
+    public async Task Update_LabelTakenByOtherYear_ReturnsFailure_AndKeepsOldData()
     {
         await CreateYear("2026/2027", 2026);
         var secondId = await CreateYear("2027/2028", 2027);
 
-        Assert.ThrowsAsync<InvalidOperationException>(() => _update.HandleAsync(
+        var result = await _update.HandleAsync(
             new UpdateAcademicYearCommand(
-                secondId, "2026/2027", new DateTime(2027, 10, 1), new DateTime(2028, 9, 30))));
+                secondId,
+                "2026/2027",
+                new DateTime(2027, 10, 1),
+                new DateTime(2028, 9, 30)));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.Not.Empty);
 
         var unchanged = await _repository.GetByIdAsync(secondId);
+
         Assert.That(unchanged!.Label, Is.EqualTo("2027/2028"));
     }
 
@@ -146,15 +200,32 @@ public sealed class AcademicYearsHandlersTests
         var idA = await CreateYear("2026/2027", 2026);
         var idB = await CreateYear("2027/2028", 2027);
 
-        var a = new AcademicYear(idA, "2030/2031", new DateTime(2030, 10, 1), new DateTime(2031, 9, 30));
-        var b = new AcademicYear(idB, "2030/2031", new DateTime(2030, 10, 1), new DateTime(2031, 9, 30));
+        var createdA = AcademicYear.Create(
+            idA,
+            "2030/2031",
+            new DateTime(2030, 10, 1),
+            new DateTime(2031, 9, 30));
+
+        var createdB = AcademicYear.Create(
+            idB,
+            "2030/2031",
+            new DateTime(2030, 10, 1),
+            new DateTime(2031, 9, 30));
+
+        Assert.That(createdA.IsSuccess, Is.True);
+        Assert.That(createdB.IsSuccess, Is.True);
+
+        var a = createdA.Value!;
+        var b = createdB.Value!;
 
         var results = await Task.WhenAll(
             Task.Run(() => _repository.TryUpdateAsync(a)),
             Task.Run(() => _repository.TryUpdateAsync(b)));
 
         Assert.That(results.Count(r => r), Is.EqualTo(1));
+
         var all = await _list.HandleAsync("2030/2031");
+
         Assert.That(all, Has.Count.EqualTo(1));
     }
 }
