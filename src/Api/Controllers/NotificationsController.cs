@@ -23,10 +23,12 @@ public sealed class NotificationsController : ControllerBase
         : TimeZoneInfo.Utc;
 
     private readonly ListMyNotificationsHandler _list;
+    private readonly MarkNotificationReadHandler _markRead;
 
-    public NotificationsController(ListMyNotificationsHandler list)
+    public NotificationsController(ListMyNotificationsHandler list, MarkNotificationReadHandler markRead)
     {
         _list = list;
+        _markRead = markRead;
     }
 
     /// <summary>GET /api/notifications: moja obaveštenja i broj nepročitanih.</summary>
@@ -51,6 +53,23 @@ public sealed class NotificationsController : ControllerBase
                 isRead = i.IsRead
             })
         });
+    }
+
+    /// <summary>
+    /// POST /api/notifications/{id}/read: označi moje obaveštenje kao pročitano.
+    /// Tuđe obaveštenje dobija isti odgovor kao nepostojeće; ponovno označavanje nije greška.
+    /// </summary>
+    [HttpPost("{id:guid}/read")]
+    public async Task<IActionResult> MarkRead(Guid id, CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId))
+            return Unauthorized(new { message = "Korisnik nije autentifikovan." });
+
+        var result = await _markRead.HandleAsync(id, userId, cancellationToken);
+
+        return result == MarkNotificationReadResult.Marked
+            ? NoContent()
+            : NotFound(new { message = "Obaveštenje nije pronađeno." });
     }
 
     private bool TryGetUserId(out Guid userId)

@@ -114,4 +114,48 @@ public sealed class NotificationsApiTests
         var createdAt = body.GetProperty("items")[0].GetProperty("createdAt").GetString();
         Assert.That(createdAt, Is.EqualTo("01.12.2026. 12:00"));
     }
+
+    [Test]
+    public async Task MarkRead_OwnNotification_DecreasesUnreadCount()
+    {
+        var notification = await AddFor(_me, "Moje");
+        LoginAs(_me);
+
+        var response = await _client.PostAsync($"/api/notifications/{notification.Id}/read", null);
+        var body = await GetMineAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+            Assert.That(body.GetProperty("unreadCount").GetInt32(), Is.EqualTo(0));
+        });
+    }
+
+    [Test]
+    public async Task MarkRead_SomeoneElsesNotification_LooksLikeMissing()
+    {
+        var foreign = await AddFor(Guid.NewGuid(), "Tudje");
+        LoginAs(_me);
+
+        var foreignResponse = await _client.PostAsync($"/api/notifications/{foreign.Id}/read", null);
+        var missingResponse = await _client.PostAsync($"/api/notifications/{Guid.NewGuid()}/read", null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(foreignResponse.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+            Assert.That(missingResponse.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        });
+    }
+
+    [Test]
+    public async Task MarkRead_Twice_IsNotAnError()
+    {
+        var notification = await AddFor(_me, "Moje");
+        LoginAs(_me);
+
+        await _client.PostAsync($"/api/notifications/{notification.Id}/read", null);
+        var second = await _client.PostAsync($"/api/notifications/{notification.Id}/read", null);
+
+        Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+    }
 }
