@@ -19,7 +19,7 @@ public sealed class AuthorizeRequestHandler
         if (userId is null || userId == Guid.Empty)
             return AccessDecision.Unauthenticated;
 
-        // :itanje iz baze podataka svaki put
+        // citanje iz baze podataka svaki put
         var account = await _accounts.FindByIdAsync(userId.Value, cancellationToken);
 
         if (account is null || !account.IsActive || !account.IsActivated)

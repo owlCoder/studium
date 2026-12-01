@@ -1,4 +1,6 @@
 using Api;
+using Api.Access;
+using Api.Courses;
 using Api.Users;
 using Application.Access;
 using Application.Auth;
@@ -26,6 +28,7 @@ builder.Services.AddScoped<GetCourseHandler>();
 builder.Services.AddSingleton<ICourseStatusRepository>(_ => DemoData.CreateCourseStatusRepository());
 builder.Services.AddScoped<ActivateCourseHandler>();
 builder.Services.AddScoped<AuthorizeRequestHandler>();
+builder.Services.AddScoped<IRequestIdentityResolver, SessionRequestIdentityResolver>();
 
 // ST-002 osnova: heširanje lozinki i jedinstven izvor vremena
 builder.Services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
@@ -78,26 +81,8 @@ app.MapGet("/demo/courses", async (
     return Results.Ok(courses);
 });
 
-app.MapGet("/courses", async (
-    string? query,
-    SearchCoursesHandler handler,
-    CancellationToken cancellationToken) =>
-{
-    var courses = await handler.HandleAsync(query, cancellationToken);
-    return Results.Ok(courses);
-});
-
-app.MapGet("/courses/{id:guid}", async (
-    Guid id,
-    GetCourseHandler handler,
-    CancellationToken cancellationToken) =>
-{
-    var course = await handler.HandleAsync(id, cancellationToken);
-
-    return course is null
-        ? Results.NotFound(new { error = "Predmet ne postoji." })
-        : Results.Ok(course);
-});
+// ST-003 Aktivacija predmeta
+app.MapCourseEndpoints();
 
 // ST-002 Prijava. Endpoint je tanak: prevodi HTTP u komandu i ishod u status.
 // Poslovna pravila su u LoginHandler-u.
@@ -141,42 +126,6 @@ app.MapGet("/api/auth/session", async (
         ? Results.Json(new { error = "Sesija ne važi." },
             statusCode: StatusCodes.Status401Unauthorized)
         : Results.Ok(new { userId });
-});
-// ST-003 Aktivacija predmeta. Sme samo Administrator.
-// Tok: token -> korisnik (sesija) -> uloga (AuthorizeRequestHandler) -> slučaj upotrebe.
-app.MapPost("/courses/{id:guid}/activate", async (
-    Guid id,
-    HttpRequest request,
-    ResolveSessionHandler sessions,
-    AuthorizeRequestHandler authorization,
-    ActivateCourseHandler handler,
-    CancellationToken cancellationToken) =>
-{
-    Guid? userId = await sessions.HandleAsync(BearerToken.Read(request), cancellationToken);
-
-    var decision = await authorization.HandleAsync(
-        userId, new[] { UserRole.Administrator }, cancellationToken);
-
-    if (decision == AccessDecision.Unauthenticated)
-    {
-        return Results.Json(new { error = "Niste prijavljeni." },
-            statusCode: StatusCodes.Status401Unauthorized);
-    }
-
-    if (decision == AccessDecision.Forbidden)
-    {
-        return Results.Json(new { error = "Nemate pravo da aktivirate predmet." },
-            statusCode: StatusCodes.Status403Forbidden);
-    }
-
-    var result = await handler.HandleAsync(id, cancellationToken);
-
-    return result switch
-    {
-        ActivateCourseResult.NotFound =>
-            Results.NotFound(new { error = "Predmet ne postoji." }),
-        _ => Results.Ok(new { id, isActive = true, result = result.ToString() })
-    };
 });
 
 app.Run();
