@@ -51,7 +51,17 @@ public sealed class CreateMaterialHandler
             command.Name,
             command.Description);
 
-        await _repository.AddAsync(material, cancellationToken);
+        // TODO(ST-009 Result): privremeni most, ukloniti kad 7mariJa pređe na MaterialResult.
+        // IMaterialRepository.AddAsync više ne baca izuzetak, nego vraća MaterialResult.
+        // Most čuva staro ponašanje ovog handlera (neuspeh upisa = izuzetak kao ranije).
+        // Provera „is { IsFailure: true }” umesto „.IsFailure” jer Moq bez Setup-a vraća null.
+        var added = await _repository.AddAsync(material, cancellationToken);
+        if (added is { IsFailure: true })
+        {
+            if (added.Error.Code == "zahtev.otkazan")
+                throw new OperationCanceledException(added.Error.Message, cancellationToken);
+            throw new InvalidOperationException(added.Error.Message);
+        }
 
         return material.Id;
     }
