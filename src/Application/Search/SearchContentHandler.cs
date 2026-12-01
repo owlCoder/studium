@@ -8,6 +8,8 @@ namespace Application.Search;
 /// Tok: proveri upit, pitaj samo izvore izabranih vrsta, zadrži samo ono
 /// što korisnik sme da vidi, pa tek onda prebroj i napravi rezultate.
 /// Neispravan upit vraća razlog bez čitanja izvora i bez izuzetka.
+/// Student vidi samo sadržaj izvođenja na kojima ima aktivan upis (US-18);
+/// to odlučuje IContentAccessPolicy, a pretraga tuđeg izvođenja vraća prazno.
 /// </summary>
 public sealed class SearchContentHandler
 {
@@ -36,6 +38,18 @@ public sealed class SearchContentHandler
         // Pravo pristupa se pita jednom po paru (izvođenje, stanje), ne za svaku stavku.
         var decisions = new Dictionary<(Guid OfferingId, ContentState State), bool>();
         var allowed = new List<SearchableItem>();
+
+        // US-18: pretraga tuđeg izvođenja odmah vraća prazno, bez čitanja izvora,
+        // pa ni broj pogodaka ne otkriva šta tamo postoji.
+        if (query.OfferingId is { } offeringId)
+        {
+            var canViewOffering = await _access.CanViewAsync(
+                user, offeringId, ContentState.Published, cancellationToken);
+            decisions[(offeringId, ContentState.Published)] = canViewOffering;
+
+            if (!canViewOffering)
+                return SearchContentResult.Found(Array.Empty<SearchResultDto>());
+        }
 
         foreach (var source in _sources.Where(s => query.Includes(s.Type)))
         {
