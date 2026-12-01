@@ -103,6 +103,15 @@ builder.Services.AddAuthorization(options =>
         .RequireAuthenticatedUser());
 });
 
+// ST-017 (tim 6): obaveštenja u memoriji do uvođenja baze; jedno skladište za čitanje i pisanje.
+builder.Services.AddSingleton<Infrastructure.Notifications.InMemoryNotificationRepository>();
+builder.Services.AddSingleton<Application.Notifications.INotificationReader>(sp =>
+    sp.GetRequiredService<Infrastructure.Notifications.InMemoryNotificationRepository>());
+builder.Services.AddSingleton<Application.Notifications.INotificationWriter>(sp =>
+    sp.GetRequiredService<Infrastructure.Notifications.InMemoryNotificationRepository>());
+builder.Services.AddScoped<Application.Notifications.ListMyNotificationsHandler>();
+builder.Services.AddScoped<Application.Notifications.MarkNotificationReadHandler>();
+
 // ST-009: memorijsko skladište materijala do odluke o bazi (ADR).
 builder.Services.AddSingleton<IMaterialRepository, InMemoryMaterialRepository>();
 builder.Services.AddScoped<CreateMaterialHandler>();
