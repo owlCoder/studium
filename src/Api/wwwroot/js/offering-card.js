@@ -9,28 +9,30 @@
 import { createOfferingLinks } from "./offering-links.js";
 
 const CARD_CLASS = "offering-card";
+const INVALID_OFFERING = Object.freeze({ ok: false, error: "OfferingInvalid" });
 
 /**
  * Proverava podatke jednog izvođenja i priprema tekst koji kartica prikazuje.
  * Ne zavisi od DOM-a, pa se testira bez pregledača.
- * Za neispravne podatke vraća null (bez izuzetka), pa se ta kartica samo preskače.
+ * Za neispravne podatke vraća { ok: false, error } (bez null i bez izuzetaka), pa se ta kartica samo preskače.
  *
  * @param {{ offeringId: string, courseName: string, academicYear: string }} offering
- * @returns {{ id: string, title: string, yearLabel: string, ariaLabel: string } | null}
+ * @returns {{ ok: true, id: string, title: string, yearLabel: string, ariaLabel: string } | {ok: false, error: string}}
  */
 export function toOfferingCardModel(offering) {
-    if (offering === null || typeof offering !== "object") {
-        return null;
+    if (!offering || typeof offering !== "object") {
+        return INVALID_OFFERING;
     }
 
     const id = requireText(offering.offeringId);
     const title = requireText(offering.courseName);
     const academicYear = requireText(offering.academicYear);
 
-    if (id === null || title === null || academicYear === null) {
-        return null;
+    if (id === "" || title === "" || academicYear === "") {
+        return INVALID_OFFERING;
     }
     return {
+        ok: true,
         id,
         title,
         yearLabel: `Akademska godina ${academicYear}`,
@@ -64,12 +66,12 @@ export function openActivitiesLabel(count) {
  *
  * @param {object} offering jedan element liste "enrolled" iz GET /pocetna
  * @param {Document} doc dokument u kom se pravi element (u testovima zamenski)
- * @returns {HTMLElement | null} element <li> spreman za listu kartica ili null za neispravne podatke
+ * @returns {HTMLElement} element <li> spreman za listu kartica, za neispravne podatke prazan <li>
  */
 export function createOfferingCard(offering, doc = globalThis.document) {
     const model = toOfferingCardModel(offering);
-    if (model === null) {
-        return null;
+    if (!model.ok) {
+        return doc.createElement("li");
     }
     const titleId = `offering-${model.id}-title`;
 
@@ -138,8 +140,8 @@ export function createOfferingCard(offering, doc = globalThis.document) {
 export function renderOfferingCards(list, offerings, doc = globalThis.document) {
     const items = Array.isArray(offerings) ? offerings : [];
     const cards = items
-        .map(offering => createOfferingCard(offering, doc))
-        .filter(card => card !== null);
+        .filter(offering => toOfferingCardModel(offering).ok)
+        .map(offering => createOfferingCard(offering, doc));
     list.replaceChildren(...cards);
     return cards.length;
 }
@@ -153,5 +155,5 @@ function optionalText(value)
 }
 
 function requireText(value) {
-    return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
+    return typeof value === "string" ? value.trim() : "";
 }

@@ -5,6 +5,9 @@
 
 export const HOME_ENDPOINT = "/pocetna";
 
+// Zamjena za odgovor kada server nije dostupan (fetch odbije obećanje).
+const UNREACHABLE = Object.freeze({ status: 0, ok: false });
+
 // Klasu koristi offering-links.js (US-7.10).
 export class HomeApiError extends Error {
     /**
@@ -44,9 +47,9 @@ export async function fetchHomeOverview(sessionToken, fetchFn = globalThis.fetch
             Authorization: `Bearer ${sessionToken.trim()}`
         },
         cache: "no-store"
-    }).catch(() => null);
+    }).catch(() => UNREACHABLE);
 
-    if (response === null) {
+    if (response === UNREACHABLE) {
         return failure(0, "Server nije dostupan.");
     }
 
