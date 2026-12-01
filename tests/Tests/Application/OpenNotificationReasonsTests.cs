@@ -91,4 +91,38 @@ public sealed class OpenNotificationReasonsTests
             Assert.That(result.Message, Is.EqualTo("Sadržaj je povučen."));
         });
     }
+
+    [Test]
+    public async Task MissingNotification_SaysNotFound()
+    {
+        var result = await _handler.HandleAsync(Guid.NewGuid(), _student);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Outcome, Is.EqualTo(OpenNotificationOutcome.NotFound));
+            Assert.That(result.Message, Is.EqualTo("Obaveštenje nije pronađeno."));
+        });
+    }
+
+    [Test]
+    public async Task MissingUser_SaysNotFoundWithoutException()
+    {
+        var notification = await AddNotificationFor(_student.UserId);
+
+        var result = await _handler.HandleAsync(notification.Id, null);
+
+        Assert.That(result.Outcome, Is.EqualTo(OpenNotificationOutcome.NotFound));
+    }
+
+    [Test]
+    public async Task UnavailableSource_StillMarksNotificationAsRead()
+    {
+        var notification = await AddNotificationFor(_student.UserId);
+        _sources.Set(_assignment, new SourceState(OfferingId, ContentState.Withdrawn));
+
+        await _handler.HandleAsync(notification.Id, _student);
+
+        var stored = await _notifications.GetByIdAsync(notification.Id);
+        Assert.That(stored!.IsRead, Is.True);
+    }
 }
