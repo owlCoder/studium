@@ -10,6 +10,8 @@ using Application.Engagements;
 using Application.Enrollments;
 using Application.Identity;
 using Infrastructure.Demo;
+using Application.Users;
+using Infrastructure.Users;
 using Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication;
 using Application.Activities;
@@ -25,9 +27,10 @@ using Infrastructure.Repositories;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Composition root: spoljašnji sloj bira implementaciju ugovora.
 builder.Services.AddSingleton<ICourseReader>(_ => DemoData.CreateCourseReader());
 builder.Services.AddScoped<ListCoursesHandler>();
+builder.Services.AddSingleton<IUserRepository>(_ => new InMemoryUserRepository(DemoUsers.Seed()));
+builder.Services.AddScoped<AdministratorGuard>();
 builder.Services.AddScoped<SearchCoursesHandler>();
 
 // Iz main (ST-006): upisi i pristup izvođenju preko kontrolera.
