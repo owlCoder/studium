@@ -38,7 +38,7 @@ public sealed class Material
     public Material(Guid id, Guid courseOfferingId, string name, string? description)
     {
         // TODO(ST-009 Result): privremeni most. Provere ostaju dok 7mariJa ne preseli
-        // proveru identifikatora, izvođenja i naziva u CreateMaterialHandler (vodič, odeljak 5),
+        // proveru identifikatora, izvođenja i naziva u CreateMaterialHandler,
         // da nijedno pravilo ne nestane ni privremeno. Tada se ove tri provere brišu.
         if (id == Guid.Empty)
             throw new ArgumentException("Identifikator materijala mora biti zadat.", nameof(id));

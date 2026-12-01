@@ -19,7 +19,7 @@ public interface IMaterialRepository
 
     /// <summary>
     /// Vraća materijal ili <c>null</c> ako ne postoji.
-    /// Namerno ostaje <c>Material?</c> (ADR-0005, vodič 4.2): „nije pronađen” nije izuzetak,
+    /// Namerno ostaje <c>Material?</c>: „nije pronađen” nije izuzetak,
     /// a postojeći pozivaoci proveravaju <c>is null</c>, pa bi prelazak na rezultat
     /// tiho pokvario njihove provere.
     /// </summary>
