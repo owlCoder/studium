@@ -1,7 +1,10 @@
 namespace Application.Notifications;
 
 /// <summary>
-/// Lista obaveštenja prijavljenog korisnika, od najnovijeg ka starijem (ST-017, US-3).
+/// Lista obaveštenja prijavljenog korisnika, od najnovijeg ka starijem,
+/// sa brojem nepročitanih (ST-017, US-3 i KT2 US-05).
+/// Korisnik se uvek uzima iz prijave, nikad iz parametra zahteva.
+/// Ne baca izuzetke: nepoznat korisnik dobija praznu listu.
 /// </summary>
 public sealed class ListMyNotificationsHandler
 {
@@ -12,19 +15,21 @@ public sealed class ListMyNotificationsHandler
         _reader = reader;
     }
 
-    public async Task<IReadOnlyList<NotificationListItemDto>> HandleAsync(
+    public async Task<MyNotificationsResult> HandleAsync(
         Guid recipientId,
         CancellationToken cancellationToken = default)
     {
         if (recipientId == Guid.Empty)
-            throw new ArgumentException("Primalac mora biti zadat.", nameof(recipientId));
+            return MyNotificationsResult.Empty;
 
         var notifications = await _reader.ListForRecipientAsync(recipientId, cancellationToken);
 
-        return notifications
+        var items = notifications
             .Where(n => n.RecipientId == recipientId)
             .OrderByDescending(n => n.CreatedAt)
             .Select(NotificationListItemDto.FromNotification)
             .ToArray();
+
+        return new MyNotificationsResult(items);
     }
 }
