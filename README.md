@@ -196,7 +196,7 @@ Dijagrami: [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podata
 
 ### Šta je urađeno
 - Domain: `TeachingAssignment`, `Responsibility` (angažovanje se ne briše, nego se označava kao uklonjeno)
-- Application: `AddCollaboratorHandler`, `RemoveCollaboratorHandler`, `ListStaffHandler`, `StaffResult`, `ITeachingStaffQueries`, interfejsi repozitorijuma i korisnika
+- Application: `AddCollaboratorHandler`, `RemoveCollaboratorHandler`, `ListStaffHandler`, `ITeachingStaffQueries`, interfejsi repozitorijuma i korisnika
 - Infrastructure: InMemory repozitorijum angažovanja, privremeni `InMemoryUserDirectory`
 - Testovi: 23 NUnit testa (uspešni i odbijeni slučajevi, konkurentno dodavanje, autorstvo pri uklanjanju, regresija)
 
@@ -205,12 +205,12 @@ Odgovorni nastavnik dodaje i uklanja nastavnika ili asistenta na svom izvođenju
 
 Uklanjanje je soft delete: red se čuva sa `RemovedAt`/`RemovedBy`, pa autorstvo ranijih zapisa ostaje. Odgovornog nastavnika ne uklanja ovaj tok.
 
-Greške se vraćaju kao rezultat (`StaffResult`), bez izuzetaka u poslovnim pravilima. Vreme uklanjanja dobija se spolja (`TimeProvider`).
+Greške se vraćaju kao zajednički `Result` (`Domain.Common`), bez izuzetaka u poslovnim pravilima. Vreme uklanjanja dobija se spolja (`TimeProvider`).
 
 ### KT2, Sprint 1: šta je urađeno
 - Uklanjanje saradnika (`RemoveCollaboratorHandler`): soft delete, red se čuva sa `RemovedAt`/`RemovedBy`, pa autorstvo ranijih zapisa ostaje
 - Pravila uklanjanja: samo odgovorni nastavnik tog izvođenja uklanja; odgovornog nastavnika ne uklanja ovaj tok; završeno ili arhivirano izvođenje ne prima izmene; ponovo dodavanje uklonjenog saradnika je moguće
-- Rezultat umesto izuzetaka: svi handleri vraćaju `StaffResult` sa kodom greške i porukom (`InvalidInput`, `AccessDenied`, `NotFound`, `BusinessRule`)
+- Zajednički `Result` umesto izuzetaka: svi handleri vraćaju `Result` / `Result<T>` sa porukom greške
 - Atomično dodavanje: `TryAddAsync` proverava i upisuje pod istim lock-om, pa dva istovremena zahteva ne prave duplikat (pokriveno testom konkurentnosti)
 - Vreme spolja: `TimeProvider` umesto sistemskog sata, pa su testovi deterministički
 - Ponovno korišćenje postojećeg `UserRole` iz `Application.Access` umesto duplikata
@@ -227,7 +227,7 @@ Ovlašćenje se proverava u Application sloju pri svakoj operaciji (`AddCollabor
 - Povezivanje sa `Api`/`ConsoleUi`
 
 ### Zavisnosti od drugih delova
-- ST-004 (izvođenja): `ICourseOfferingRepository`, stanje izvođenja
+- ST-004 (izvođenja): `ICourseOfferingRepository`, stanje izvođenja, zajednički `Result`
 - ST-001/002 (korisnici, prijava): uloga i aktivnost naloga (`IUserDirectory`)
 - ST-005 odgovorni nastavnik (SD): dodela odgovornog nastavnika; u testovima je simulirana
 - Ostali delovi (ST-006, ST-008, ST-009, ST-011) koriste `ITeachingStaffQueries` za proveru prava

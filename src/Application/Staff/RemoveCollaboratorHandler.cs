@@ -1,5 +1,6 @@
 using Application.Academic;
 using Domain.Academic;
+using Domain.Common;
 using Domain.Staff;
 
 namespace Application.Staff;
@@ -24,46 +25,41 @@ public sealed class RemoveCollaboratorHandler
         _time = time;
     }
 
-    public async Task<StaffResult> HandleAsync(
+    public async Task<Result> HandleAsync(
         RemoveCollaboratorCommand command,
         CancellationToken cancellationToken = default)
     {
         if (command.ActorId == Guid.Empty || command.OfferingId == Guid.Empty || command.UserId == Guid.Empty)
         {
-            return StaffResult.Failure(
-                StaffErrorCode.InvalidInput, "Izvršilac, izvođenje i korisnik moraju biti zadati.");
+            return Result.Failure("Izvršilac, izvođenje i korisnik moraju biti zadati.");
         }
 
         var offering = await _offerings.GetByIdAsync(command.OfferingId, cancellationToken);
         if (offering is null)
         {
-            return StaffResult.Failure(StaffErrorCode.NotFound, "Izvođenje ne postoji.");
+            return Result.Failure("Izvođenje ne postoji.");
         }
 
         // Ovlašćenje se proverava nad konkretnim izvođenjem.
         if (!await _staff.IsResponsibleTeacherAsync(command.ActorId, command.OfferingId, cancellationToken))
         {
-            return StaffResult.Failure(
-                StaffErrorCode.AccessDenied, "Samo odgovorni nastavnik ovog izvođenja može uklanjati saradnike.");
+            return Result.Failure("Samo odgovorni nastavnik ovog izvođenja može uklanjati saradnike.");
         }
 
         if (offering.IsArchived || offering.State == OfferingState.Completed)
         {
-            return StaffResult.Failure(
-                StaffErrorCode.BusinessRule, "Završeno ili arhivirano izvođenje ne prima izmene.");
+            return Result.Failure("Završeno ili arhivirano izvođenje ne prima izmene.");
         }
 
         var assignment = await _assignments.GetActiveAsync(command.OfferingId, command.UserId, cancellationToken);
         if (assignment is null)
         {
-            return StaffResult.Failure(
-                StaffErrorCode.NotFound, "Saradnik nije angažovan na ovom izvođenju.");
+            return Result.Failure("Saradnik nije angažovan na ovom izvođenju.");
         }
 
         if (assignment.Responsibility == Responsibility.ResponsibleTeacher)
         {
-            return StaffResult.Failure(
-                StaffErrorCode.BusinessRule, "Odgovornog nastavnika uklanja administrator.");
+            return Result.Failure("Odgovornog nastavnika uklanja administrator.");
         }
 
         // Sve provere su gore, pa Remove ne može da baci izuzetak.
@@ -72,10 +68,9 @@ public sealed class RemoveCollaboratorHandler
 
         if (!await _assignments.UpdateAsync(assignment, cancellationToken))
         {
-            return StaffResult.Failure(
-                StaffErrorCode.NotFound, "Saradnik nije angažovan na ovom izvođenju.");
+            return Result.Failure("Saradnik nije angažovan na ovom izvođenju.");
         }
 
-        return StaffResult.Success();
+        return Result.Success();
     }
 }

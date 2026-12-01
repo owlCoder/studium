@@ -1,5 +1,5 @@
 using Application.Academic;
-using Domain.Staff;
+using Domain.Common;
 
 namespace Application.Staff;
 
@@ -23,27 +23,25 @@ public sealed class ListStaffHandler
         _staff = staff;
     }
 
-    public async Task<StaffResult<IReadOnlyList<StaffMemberDto>>> HandleAsync(
+    public async Task<Result<IReadOnlyList<StaffMemberDto>>> HandleAsync(
         ListStaffQuery query,
         CancellationToken cancellationToken = default)
     {
         if (query.ActorId == Guid.Empty || query.OfferingId == Guid.Empty)
         {
-            return StaffResult<IReadOnlyList<StaffMemberDto>>.Failure(
-                StaffErrorCode.InvalidInput, "Izvršilac i izvođenje moraju biti zadati.");
+            return Result<IReadOnlyList<StaffMemberDto>>.Failure("Izvršilac i izvođenje moraju biti zadati.");
         }
 
         var offering = await _offerings.GetByIdAsync(query.OfferingId, cancellationToken);
         if (offering is null)
         {
-            return StaffResult<IReadOnlyList<StaffMemberDto>>.Failure(
-                StaffErrorCode.NotFound, "Izvođenje ne postoji.");
+            return Result<IReadOnlyList<StaffMemberDto>>.Failure("Izvođenje ne postoji.");
         }
 
         if (!await _staff.IsStaffOnOfferingAsync(query.ActorId, query.OfferingId, cancellationToken))
         {
-            return StaffResult<IReadOnlyList<StaffMemberDto>>.Failure(
-                StaffErrorCode.AccessDenied, "Spisak osoblja vide samo članovi osoblja ovog izvođenja.");
+            return Result<IReadOnlyList<StaffMemberDto>>.Failure(
+                "Spisak osoblja vide samo članovi osoblja ovog izvođenja.");
         }
 
         var active = await _assignments.ListActiveByOfferingAsync(query.OfferingId, cancellationToken);
@@ -61,6 +59,6 @@ public sealed class ListStaffHandler
                 user.Id, user.Username, user.FirstName, user.LastName, assignment.Responsibility));
         }
 
-        return StaffResult<IReadOnlyList<StaffMemberDto>>.Success(members);
+        return Result<IReadOnlyList<StaffMemberDto>>.Success(members);
     }
 }

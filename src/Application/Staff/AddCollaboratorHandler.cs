@@ -1,6 +1,7 @@
 using Application.Academic;
 using Application.Access;
 using Domain.Academic;
+using Domain.Common;
 using Domain.Staff;
 
 namespace Application.Staff;
@@ -25,58 +26,53 @@ public sealed class AddCollaboratorHandler
         _staff = staff;
     }
 
-    public async Task<StaffResult<StaffMemberDto>> HandleAsync(
+    public async Task<Result<StaffMemberDto>> HandleAsync(
         AddCollaboratorCommand command,
         CancellationToken cancellationToken = default)
     {
         if (command.ActorId == Guid.Empty || command.OfferingId == Guid.Empty || command.UserId == Guid.Empty)
         {
-            return StaffResult<StaffMemberDto>.Failure(
-                StaffErrorCode.InvalidInput, "Izvršilac, izvođenje i korisnik moraju biti zadati.");
+            return Result<StaffMemberDto>.Failure("Izvršilac, izvođenje i korisnik moraju biti zadati.");
         }
 
         if (command.Responsibility == Responsibility.ResponsibleTeacher)
         {
-            return StaffResult<StaffMemberDto>.Failure(
-                StaffErrorCode.InvalidInput, "Odgovornog nastavnika dodeljuje administrator.");
+            return Result<StaffMemberDto>.Failure("Odgovornog nastavnika dodeljuje administrator.");
         }
 
         var offering = await _offerings.GetByIdAsync(command.OfferingId, cancellationToken);
         if (offering is null)
         {
-            return StaffResult<StaffMemberDto>.Failure(StaffErrorCode.NotFound, "Izvođenje ne postoji.");
+            return Result<StaffMemberDto>.Failure("Izvođenje ne postoji.");
         }
 
         // Ovlašćenje se proverava nad konkretnim izvođenjem, ne samo po ulozi.
         if (!await _staff.IsResponsibleTeacherAsync(command.ActorId, command.OfferingId, cancellationToken))
         {
-            return StaffResult<StaffMemberDto>.Failure(
-                StaffErrorCode.AccessDenied, "Samo odgovorni nastavnik ovog izvođenja može dodavati saradnike.");
+            return Result<StaffMemberDto>.Failure(
+                "Samo odgovorni nastavnik ovog izvođenja može dodavati saradnike.");
         }
 
         if (offering.IsArchived || offering.State == OfferingState.Completed)
         {
-            return StaffResult<StaffMemberDto>.Failure(
-                StaffErrorCode.BusinessRule, "Završeno ili arhivirano izvođenje ne prima izmene.");
+            return Result<StaffMemberDto>.Failure("Završeno ili arhivirano izvođenje ne prima izmene.");
         }
 
         var user = await _users.GetByIdAsync(command.UserId, cancellationToken);
         if (user is null)
         {
-            return StaffResult<StaffMemberDto>.Failure(StaffErrorCode.NotFound, "Korisnik ne postoji.");
+            return Result<StaffMemberDto>.Failure("Korisnik ne postoji.");
         }
 
         if (!user.IsActive)
         {
-            return StaffResult<StaffMemberDto>.Failure(
-                StaffErrorCode.BusinessRule, "Korisnički nalog je deaktiviran.");
+            return Result<StaffMemberDto>.Failure("Korisnički nalog je deaktiviran.");
         }
 
         var existing = await _assignments.GetActiveAsync(command.OfferingId, command.UserId, cancellationToken);
         if (existing is not null)
         {
-            return StaffResult<StaffMemberDto>.Failure(
-                StaffErrorCode.BusinessRule,
+            return Result<StaffMemberDto>.Failure(
                 $"Korisnik je već angažovan na ovom izvođenju kao {existing.Responsibility}.");
         }
 
@@ -86,8 +82,7 @@ public sealed class AddCollaboratorHandler
 
         if (!roleMatches)
         {
-            return StaffResult<StaffMemberDto>.Failure(
-                StaffErrorCode.BusinessRule, "Uloga naloga ne odgovara traženoj odgovornosti.");
+            return Result<StaffMemberDto>.Failure("Uloga naloga ne odgovara traženoj odgovornosti.");
         }
 
         var assignment = new TeachingAssignment(
@@ -96,11 +91,10 @@ public sealed class AddCollaboratorHandler
         // Atomično: dva istovremena zahteva ne mogu oba da upišu isto angažovanje.
         if (!await _assignments.TryAddAsync(assignment, cancellationToken))
         {
-            return StaffResult<StaffMemberDto>.Failure(
-                StaffErrorCode.BusinessRule, "Korisnik je već angažovan na ovom izvođenju.");
+            return Result<StaffMemberDto>.Failure("Korisnik je već angažovan na ovom izvođenju.");
         }
 
-        return StaffResult<StaffMemberDto>.Success(
+        return Result<StaffMemberDto>.Success(
             new StaffMemberDto(user.Id, user.Username, user.FirstName, user.LastName, assignment.Responsibility));
     }
 }

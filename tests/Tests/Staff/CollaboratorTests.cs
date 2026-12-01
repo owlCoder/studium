@@ -95,13 +95,13 @@ public class CollaboratorTests
     private async Task AddOkAsync(Guid offering, UserInfo actor, UserInfo user, Responsibility responsibility)
     {
         var result = await Add().HandleAsync(new(actor.Id, offering, user.Id, responsibility));
-        Assert.That(result.IsSuccess, Is.True, result.Message);
+        Assert.That(result.IsSuccess, Is.True, result.Error);
     }
 
     private async Task RemoveOkAsync(Guid offering, UserInfo actor, UserInfo user)
     {
         var result = await Remove().HandleAsync(new(actor.Id, offering, user.Id));
-        Assert.That(result.IsSuccess, Is.True, result.Message);
+        Assert.That(result.IsSuccess, Is.True, result.Error);
     }
 
     // ---------- pozitivni scenariji ----------
@@ -131,9 +131,8 @@ public class CollaboratorTests
         var second = await Add().HandleAsync(new(_petar.Id, offering, _asistent.Id, Responsibility.Assistant));
 
         Assert.That(second.IsSuccess, Is.False);
-        Assert.That(second.ErrorCode, Is.EqualTo(StaffErrorCode.BusinessRule));
-        Assert.That(second.Message, Does.Contain("već angažovan"));
-        Assert.That(second.Message, Does.Contain("Assistant"));
+        Assert.That(second.Error, Does.Contain("već angažovan"));
+        Assert.That(second.Error, Does.Contain("Assistant"));
 
         var active = await _assignments.ListActiveByOfferingAsync(offering);
         Assert.That(active.Count(a => a.UserId == _asistent.Id), Is.EqualTo(1));
@@ -149,8 +148,7 @@ public class CollaboratorTests
         var result = await Add().HandleAsync(new(_petar.Id, offering, _ana.Id, Responsibility.Assistant));
 
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.BusinessRule));
-        Assert.That(result.Message, Does.Contain("Teacher"));
+        Assert.That(result.Error, Does.Contain("Teacher"));
     }
 
     [Test]
@@ -181,7 +179,7 @@ public class CollaboratorTests
         var result = await Add().HandleAsync(new(_ana.Id, ers, _asistent.Id, Responsibility.Assistant));
 
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.AccessDenied));
+        Assert.That(result.Error, Does.Contain("Samo odgovorni nastavnik"));
 
         // odbijena operacija ne menja podatke
         var active = await _assignments.ListActiveByOfferingAsync(ers);
@@ -198,7 +196,7 @@ public class CollaboratorTests
         var result = await Add().HandleAsync(new(_asistent.Id, offering, _ana.Id, Responsibility.Teacher));
 
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.AccessDenied));
+        Assert.That(result.Error, Does.Contain("Samo odgovorni nastavnik"));
     }
 
     [Test]
@@ -210,7 +208,7 @@ public class CollaboratorTests
         var result = await Add().HandleAsync(new(_petar.Id, offering, _marko.Id, Responsibility.Assistant));
 
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.BusinessRule));
+        Assert.That(result.Error, Does.Contain("Uloga naloga"));
     }
 
     [Test]
@@ -223,7 +221,7 @@ public class CollaboratorTests
         var result = await Add().HandleAsync(new(_petar.Id, offering, inactive.Id, Responsibility.Assistant));
 
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.BusinessRule));
+        Assert.That(result.Error, Does.Contain("deaktiviran"));
     }
 
     [Test]
@@ -235,7 +233,7 @@ public class CollaboratorTests
         var result = await Add().HandleAsync(new(_petar.Id, offering, _ana.Id, Responsibility.ResponsibleTeacher));
 
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.InvalidInput));
+        Assert.That(result.Error, Does.Contain("administrator"));
     }
 
     [Test]
@@ -247,7 +245,7 @@ public class CollaboratorTests
         var result = await Add().HandleAsync(new(_petar.Id, offering, _asistent.Id, Responsibility.Assistant));
 
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.BusinessRule));
+        Assert.That(result.Error, Does.Contain("Završeno"));
     }
 
     [Test]
@@ -256,7 +254,7 @@ public class CollaboratorTests
         var result = await Add().HandleAsync(new(_petar.Id, Guid.NewGuid(), _asistent.Id, Responsibility.Assistant));
 
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.NotFound));
+        Assert.That(result.Error, Does.Contain("ne postoji"));
     }
 
     [Test]
@@ -268,7 +266,7 @@ public class CollaboratorTests
         var result = await Add().HandleAsync(new(_petar.Id, offering, Guid.Empty, Responsibility.Assistant));
 
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.InvalidInput));
+        Assert.That(result.Error, Does.Contain("moraju biti zadati"));
     }
 
     [Test]
@@ -280,7 +278,7 @@ public class CollaboratorTests
         var result = await List().HandleAsync(new(_marko.Id, offering));
 
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.AccessDenied));
+        Assert.That(result.Error, Does.Contain("članovi osoblja"));
     }
 
     // ---------- regresija (ST-004 repozitorijum ostaje nepromenjen) ----------
@@ -345,7 +343,7 @@ public class CollaboratorTests
         var result = await Remove().HandleAsync(new(_asistent.Id, offering, _ana.Id));
 
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.AccessDenied));
+        Assert.That(result.Error, Does.Contain("Samo odgovorni nastavnik"));
         Assert.That(await _assignments.GetActiveAsync(offering, _ana.Id), Is.Not.Null);
     }
 
@@ -361,7 +359,7 @@ public class CollaboratorTests
         var result = await Remove().HandleAsync(new(_ana.Id, ers, _asistent.Id));
 
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.AccessDenied));
+        Assert.That(result.Error, Does.Contain("Samo odgovorni nastavnik"));
         Assert.That(await _assignments.GetActiveAsync(ers, _asistent.Id), Is.Not.Null);
     }
 
@@ -374,7 +372,7 @@ public class CollaboratorTests
         var result = await Remove().HandleAsync(new(_petar.Id, offering, _petar.Id));
 
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.BusinessRule));
+        Assert.That(result.Error, Does.Contain("administrator"));
         Assert.That(await _queries.IsResponsibleTeacherAsync(_petar.Id, offering), Is.True);
     }
 
@@ -387,7 +385,7 @@ public class CollaboratorTests
         var result = await Remove().HandleAsync(new(_petar.Id, offering, _asistent.Id));
 
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.NotFound));
+        Assert.That(result.Error, Does.Contain("nije angažovan"));
     }
 
     [Test]
@@ -402,7 +400,7 @@ public class CollaboratorTests
         var result = await Remove().HandleAsync(new(_petar.Id, offering, _asistent.Id));
 
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.BusinessRule));
+        Assert.That(result.Error, Does.Contain("Završeno"));
         Assert.That(await _assignments.GetActiveAsync(offering, _asistent.Id), Is.Not.Null);
     }
 
@@ -412,7 +410,7 @@ public class CollaboratorTests
         var result = await Remove().HandleAsync(new(_petar.Id, Guid.NewGuid(), _asistent.Id));
 
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.NotFound));
+        Assert.That(result.Error, Does.Contain("ne postoji"));
     }
 
     [Test]
