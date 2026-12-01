@@ -2,6 +2,7 @@ using Application.Activities;
 using Application.Engagements;
 using Application.Enrollments;
 using Application.Home;
+using Domain.Common;
 using Domain.Dashboard;
 using Domain.Staff;
 using Moq;
@@ -48,7 +49,7 @@ public sealed class GetHomeOverviewHandlerTests
 
     private void SetupOpen(Guid offeringId, int count) =>
         _counter.Setup(x => x.CountOpenAsync(_userId, offeringId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(count);
+            .ReturnsAsync(Result<int>.Ok(count));
 
     private GetHomeOverviewHandler Handler(FeatureRegistry? registry = null) =>
         new(new ListMyOfferingsHandler(_staff.Object, _student.Object), _counter.Object,

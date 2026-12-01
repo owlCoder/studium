@@ -7,6 +7,7 @@ using Application.Activities;
 using Application.Engagements;
 using Application.Enrollments;
 using Application.Home;
+using Domain.Common;
 using Domain.Dashboard;
 using Domain.Staff;
 using Moq;
@@ -59,7 +60,7 @@ public sealed class StaffRoleLabelTests
 
         var counter = new Mock<IOpenActivityCounter>();
         counter.Setup(x => x.CountOpenAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(0);
+            .ReturnsAsync(Result<int>.Ok(0));
 
         var handler = new GetHomeOverviewHandler(
             new ListMyOfferingsHandler(staff.Object, student.Object),

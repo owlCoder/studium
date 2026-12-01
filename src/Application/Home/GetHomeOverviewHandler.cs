@@ -58,7 +58,7 @@ public sealed class GetHomeOverviewHandler
         var enrolled = new List<HomeOfferingDto>(offerings.Enrolled.Count);
         foreach (var row in offerings.Enrolled)
         {
-            var open = await _openActivities.CountOpenAsync(userId, row.OfferingId, cancellationToken);
+            var open = (await _openActivities.CountOpenAsync(userId, row.OfferingId, cancellationToken)).Value;
             var openTasks = await _openTasks.ListForStudentAsync(userId, row.OfferingId, cancellationToken);
 
             enrolled.Add(new HomeOfferingDto(
