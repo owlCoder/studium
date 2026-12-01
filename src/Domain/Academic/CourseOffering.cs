@@ -1,9 +1,11 @@
+using Domain.Common;
+
 namespace Domain.Academic;
 
 /// <summary>
 /// Izvođenje predmeta u jednoj akademskoj godini (ST-004).
 /// Par (CourseId, AcademicYearId) jednoznačno određuje izvođenje.
-/// Kršenje pravila ne baca izuzetak, nego vraća OfferingResult sa porukom.
+/// Kršenje pravila ne baca izuzetak, nego vraća Result sa porukom.
 /// </summary>
 public sealed class CourseOffering
 {
@@ -29,11 +31,11 @@ public sealed class CourseOffering
     /// <summary>
     /// Dozvoljeni prelazi: U pripremi → Aktivno → Završeno. Nazad i preskakanje nisu dozvoljeni.
     /// </summary>
-    public OfferingResult ChangeState(OfferingState newState)
+    public Result ChangeState(OfferingState newState)
     {
         if (newState == State)
         {
-            return OfferingResult.Failure(
+            return Result.Failure(
                 $"Izvođenje je već u stanju {Name(State)}.");
         }
 
@@ -43,34 +45,34 @@ public sealed class CourseOffering
 
         if (!allowed)
         {
-            return OfferingResult.Failure(
+            return Result.Failure(
                 $"Prelaz iz stanja {Name(State)} u stanje {Name(newState)} nije dozvoljen. " +
                 "Dozvoljeno je samo: U pripremi → Aktivno → Završeno.");
         }
 
         State = newState;
-        return OfferingResult.Success();
+        return Result.Success();
     }
 
     /// <summary>
     /// Arhiviranje (ST-004): dozvoljeno samo za Završeno izvođenje, jednom.
     /// Ništa se ne briše, samo se postavlja oznaka IsArchived.
     /// </summary>
-    public OfferingResult Archive()
+    public Result Archive()
     {
         if (State != OfferingState.Completed)
         {
-            return OfferingResult.Failure(
+            return Result.Failure(
                 $"Arhivirati se može samo završeno izvođenje. Trenutno stanje: {Name(State)}.");
         }
 
         if (IsArchived)
         {
-            return OfferingResult.Failure("Izvođenje je već arhivirano.");
+            return Result.Failure("Izvođenje je već arhivirano.");
         }
 
         IsArchived = true;
-        return OfferingResult.Success();
+        return Result.Success();
     }
 
     /// <summary>

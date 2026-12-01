@@ -1,4 +1,4 @@
-using Domain.Academic;
+using Domain.Common;
 
 namespace Application.Academic;
 
@@ -15,27 +15,27 @@ public sealed class ChangeOfferingStateHandler
         _offerings = offerings;
     }
 
-    public async Task<OfferingResult> HandleAsync(
+    public async Task<Result> HandleAsync(
         ChangeOfferingStateCommand command,
         CancellationToken cancellationToken = default)
     {
         var offering = await _offerings.GetByIdAsync(command.OfferingId, cancellationToken);
         if (offering is null)
         {
-            return OfferingResult.Failure("Izvođenje ne postoji.");
+            return Result.Failure("Izvođenje ne postoji.");
         }
 
         var result = offering.ChangeState(command.NewState);
-        if (!result.IsSuccess)
+        if (result.IsFailure)
         {
             return result;
         }
 
         if (!await _offerings.UpdateAsync(offering, cancellationToken))
         {
-            return OfferingResult.Failure("Izvođenje ne postoji.");
+            return Result.Failure("Izvođenje ne postoji.");
         }
 
-        return OfferingResult.Success();
+        return Result.Success();
     }
 }
