@@ -305,7 +305,8 @@ public sealed class RemoveMaterialAttachmentHandlerTests
         var storage = new Mock<IAttachmentFileStorage>();
         storage
             .Setup(s => s.DeleteAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new IOException("Datoteka je zaključana."));
+            .ReturnsAsync(MaterialResult<bool>.Failure(
+                "prilog.cuvanje_neuspesno", "Datoteka je zaključana.", false));
 
         var result = await CreateHandler(storage: storage.Object).HandleAsync(
             new RemoveMaterialAttachmentCommand(TeacherId, _material.Id, attachment.Id));

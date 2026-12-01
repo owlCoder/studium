@@ -99,45 +99,45 @@ public sealed class UploadMaterialAttachmentsHandler
         if (cancellationToken.IsCancellationRequested)
             return Cancelled(name);
 
-        // TODO(ST-009 Result): privremeni most M2. AttachFileToMaterialHandler (maartaa131, Seciii)
-        // je prešao na MaterialResult i više ne baca izuzetke; try/catch ovde još hvata samo
-        // izuzetke iz OpenReadStream. Ukloniti ga uz preostale izmene ovog fajla.
+        var opened = OpenContent(file);
+        if (opened.IsFailure)
+            return FileOutcome(NotSaved(name));
+
+        MaterialResult<Guid> attached;
+        await using (var content = opened.Value)
+        {
+            attached = await _attachFile.HandleAsync(
+                new AttachFileToMaterialCommand(materialId, file.FileName, file.ContentType, content),
+                cancellationToken);
+        }
+
+        if (attached.IsFailure)
+            return AttachFailureOutcome(name, attached.Error, cancellationToken);
+
+        // Zapis je već upisan, pa se čita bez tokena otkazivanja: sačuvana datoteka
+        // mora biti prijavljena kao sačuvana.
+        var stored = await _attachments.GetByIdAsync(attached.Value, CancellationToken.None);
+        if (stored.IsFailure)
+            return FileOutcome(NotSaved(name));
+
+        var attachment = stored.Value;
+        return FileOutcome(AttachmentUploadResult.Success(new UploadedAttachment(
+            attachment.Id, attachment.OriginalFileName, attachment.ContentType, attachment.SizeInBytes)));
+    }
+
+    // Granica prema ulazu (npr. multipart deo HTTP zahteva): otvaranje sadržaja prijavljuje
+    // grešku izuzetkom, koji se ovde odmah pretvara u MaterialResult. Tekst izuzetka se ne
+    // prikazuje korisniku.
+    private static MaterialResult<Stream> OpenContent(UploadedFile file)
+    {
         try
         {
-            MaterialResult<Guid> attached;
-            await using (var content = file.OpenReadStream())
-            {
-                attached = await _attachFile.HandleAsync(
-                    new AttachFileToMaterialCommand(materialId, file.FileName, file.ContentType, content),
-                    cancellationToken);
-            }
-
-            if (attached.IsFailure)
-                return AttachFailureOutcome(name, attached.Error, cancellationToken);
-
-            // Zapis je već upisan, pa se čita bez tokena otkazivanja: sačuvana datoteka
-            // mora biti prijavljena kao sačuvana.
-            var stored = await _attachments.GetByIdAsync(attached.Value, CancellationToken.None);
-            if (stored.IsFailure)
-                return FileOutcome(NotSaved(name));
-
-            var attachment = stored.Value;
-            return FileOutcome(AttachmentUploadResult.Success(new UploadedAttachment(
-                attachment.Id, attachment.OriginalFileName, attachment.ContentType, attachment.SizeInBytes)));
+            return MaterialResult<Stream>.Success(file.OpenReadStream());
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (IOException)
         {
-            return Cancelled(name);
-        }
-        catch (AttachmentRejectedException ex)
-        {
-            // US-05: stvarna veličina je prešla maksimum tek pri čitanju sadržaja.
-            return FileOutcome(AttachmentUploadResult.Failure(name, ex.Message));
-        }
-        catch (Exception)
-        {
-            // Tekst izuzetka (npr. putanje na disku) se ne prikazuje korisniku.
-            return FileOutcome(NotSaved(name));
+            return MaterialResult<Stream>.Failure(
+                "prilog.cuvanje_neuspesno", "Sadržaj priloga nije dostupan.", Stream.Null);
         }
     }
 
