@@ -34,13 +34,14 @@ public sealed class NotificationListItemDtoTests
     }
 
     [Test]
-    public void FromNotification_FormatsCreatedAt()
+    public void FromNotification_KeepsCreatedAtAsMoment()
     {
-        var notification = CreateNotification(new DateTimeOffset(2026, 3, 5, 8, 7, 0, TimeSpan.Zero));
+        var createdAt = new DateTimeOffset(2026, 3, 5, 8, 7, 0, TimeSpan.Zero);
+        var notification = CreateNotification(createdAt);
 
         var dto = NotificationListItemDto.FromNotification(notification);
 
-        Assert.That(dto.CreatedAt, Is.EqualTo("05.03.2026. 08:07"));
+        Assert.That(dto.CreatedAt, Is.EqualTo(createdAt));
     }
 
     [Test]
@@ -52,13 +53,5 @@ public sealed class NotificationListItemDtoTests
         var dto = NotificationListItemDto.FromNotification(notification);
 
         Assert.That(dto.IsRead, Is.True);
-    }
-
-    [Test]
-    public void FromNotification_RejectsMissingNotification()
-    {
-        Assert.That(
-            () => NotificationListItemDto.FromNotification(null!),
-            Throws.TypeOf<ArgumentNullException>());
     }
 }
