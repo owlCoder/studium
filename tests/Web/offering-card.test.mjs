@@ -1,4 +1,4 @@
-// US-7.7: testovi komponente kartice. Pokretanje: node --test tests/Web/
+// US-7.7: testovi komponente kartice. Pokretanje: node --test "tests/Web/*.test.mjs"
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
