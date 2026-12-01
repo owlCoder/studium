@@ -1,4 +1,5 @@
 using Domain.Dashboard;
+using Domain.Common;
 
 namespace Application.Dashboard;
 
@@ -8,12 +9,17 @@ public sealed class FilterSupportedActivitiesHandler
 
     public FilterSupportedActivitiesHandler(FeatureRegistry registry)
     {
-        _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+        _registry = registry;
     }
 
-    public DashboardActivitySummaryDto Handle(IEnumerable<DashboardActivity> activities)
+    public Result<DashboardActivitySummaryDto> Handle(IEnumerable<DashboardActivity>? activities)
     {
-        ArgumentNullException.ThrowIfNull(activities);
+        if (activities is null)
+        {
+            return Result<DashboardActivitySummaryDto>.Fail(
+                DashboardActivityErrorCodes.ActivitiesRequired,
+                new DashboardActivitySummaryDto(0, new Dictionary<string, int>(), Array.Empty<DashboardActivityItemDto>()));
+        }
 
         var items = new List<DashboardActivityItemDto>();
         foreach (var activity in activities)
@@ -23,8 +29,8 @@ public sealed class FilterSupportedActivitiesHandler
                 continue;
             }
 
-            var link = _registry.TryBuildLink(activity.ActivityType, activity.OfferingId, activity.ItemId);
-            if (link is null)
+            var link = _registry.BuildLink(activity.ActivityType, activity.OfferingId, activity.ItemId);
+            if (!link.Success)
             {
                 continue;
             }
@@ -32,13 +38,13 @@ public sealed class FilterSupportedActivitiesHandler
             items.Add(new DashboardActivityItemDto(
                 activity.ActivityType!.Trim().ToLowerInvariant(),
                 activity.Title,
-                link));
+                link.Value));
         }
 
         var counts = items
             .GroupBy(item => item.ActivityType, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
 
-        return new DashboardActivitySummaryDto(items.Count, counts, items);
+        return Result<DashboardActivitySummaryDto>.Ok(new DashboardActivitySummaryDto(items.Count, counts, items));
     }
 }

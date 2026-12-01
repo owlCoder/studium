@@ -56,8 +56,8 @@ public sealed class OpenTaskLinkReader : IOpenTaskLinkReader
                 continue;
             }
 
-            var href = _registry.TryBuildLink(activity.ActivityType, offeringId, activity.Id);
-            if (href is null)
+            var href = _registry.BuildLink(activity.ActivityType, offeringId, activity.Id);
+            if (!href.Success)
             {
                 continue;
             }
@@ -66,7 +66,7 @@ public sealed class OpenTaskLinkReader : IOpenTaskLinkReader
                 activity.Id,
                 activity.ActivityType,
                 OpenActivityRule.EffectiveDeadline(activity, studentId, deadlines),
-                href));
+                href.Value));
         }
 
        
