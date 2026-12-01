@@ -13,6 +13,7 @@ public sealed class TeamTask
     public Guid LastChangedBy { get; set; }
     public DateTime LastChangedAt { get; set; }
 
+    public TeamTask() { }
     public TeamTask(Guid teamId, string? name, string desc, TeamTaskStatus status, Guid phase, Guid respMemb, Guid lcby, DateTime lcat)
     {
         // generisanje unique id za interni id klase umesto prosledjivanja kroz parametre konstruktora
