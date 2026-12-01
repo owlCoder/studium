@@ -10,7 +10,7 @@ i pregled spiska rade drugi članovi tima (priča „ST-005: Saradnici na predme
 - Projektna odluka tima (nije eksplicitno u specifikaciji): ista osoba ne može imati dva aktivna angažovanja na istom izvođenju.
 
 Pravila ne bacaju izuzetke: neispravna operacija vraća `Result.Failure("razlog")`, a stanje ostaje nepromijenjeno
-([ADR-0005](../adr/0005-result-umesto-izuzetaka.md), zajednički tip `src/Domain/Common/Result.cs`).
+(odluka tima ADR-0005 „Result umesto izuzetaka" iz PR #135; zajednički tip `src/Domain/Common/Result.cs`).
 
 ## Kod
 | Fajl | Sadržaj |

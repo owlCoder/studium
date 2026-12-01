@@ -145,3 +145,4 @@ Svaka funkcionalna cjelina ima svoj folder u Domain, Application i Infrastructur
 Akademske godine i izvođenja predmeta (ST-004), te nastavnici i saradnici na
 predmetu (ST-005).Plan, pravila i zavisnosti: [plan](docs/tim5/plan.md).
 Dijagrami: [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podataka](docs/tim5/dijagram-toka-podataka.drawio.png).
+ST-005 odgovorni nastavnik: [opis, pravila i pokretanje](docs/tim5/st-005-odgovorni-nastavnik.md).

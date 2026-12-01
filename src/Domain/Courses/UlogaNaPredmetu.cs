@@ -1,4 +1,4 @@
-namespace Studium.Domain.Courses
+namespace Domain.Courses
 {
     /// <summary>
     /// ST-005: uloga nastavnog osoblja na konkretnom izvođenju predmeta.

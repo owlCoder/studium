@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Domain.Common;
 
-namespace Studium.Domain.Courses
+namespace Domain.Courses
 {
     /// <summary>
     /// ST-005: pravila koja zavise od skupa angažovanja jednog izvođenja.

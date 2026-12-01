@@ -1,7 +1,7 @@
 using System;
 using Domain.Common;
 
-namespace Studium.Domain.Courses
+namespace Domain.Courses
 {
     /// <summary>
     /// ST-005: angažovanje jednog korisnika na jednom izvođenju predmeta.

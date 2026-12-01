@@ -1,5 +1,5 @@
 using Domain.Common;
-using Studium.Domain.Courses;
+using Domain.Courses;
 
 namespace ConsoleUi.Scenarios;
 
