@@ -3,6 +3,7 @@ namespace Application.Notifications;
 /// <summary>
 /// Označava obaveštenje prijavljenog korisnika kao pročitano (ST-017, US-4).
 /// Tuđe obaveštenje dobija isti odgovor kao nepostojeće, da odgovor ne otkrije da postoji.
+/// Ako skladište ne uspe da sačuva izmenu (SaveAsync vrati false), odgovor je NotFound, bez izuzetka.
 /// </summary>
 public sealed class MarkNotificationReadHandler
 {
@@ -28,7 +29,7 @@ public sealed class MarkNotificationReadHandler
             return MarkNotificationReadResult.Marked;
 
         notification.MarkAsRead();
-        await _writer.SaveAsync(notification, cancellationToken);
-        return MarkNotificationReadResult.Marked;
+        var saved = await _writer.SaveAsync(notification, cancellationToken);
+        return saved ? MarkNotificationReadResult.Marked : MarkNotificationReadResult.NotFound;
     }
 }
