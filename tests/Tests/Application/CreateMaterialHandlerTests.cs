@@ -135,12 +135,14 @@ public sealed class CreateMaterialHandlerTests
         Assert.That(result.Value, Is.EqualTo(Guid.Empty));
     }
 
-    // Otkazan zahtev: provera osoblja tada vraća false, pa se ništa ne upisuje (i bez izuzetka).
+    // Otkazan zahtev: korisnik dobija zahtev.otkazan (ne pogrešno "pristup odbijen"),
+    // provera osoblja se ne poziva i ništa se ne upisuje (i bez izuzetka).
     [Test]
     public async Task HandleAsync_CanceledRequestSavesNothing()
     {
         var repository = RepositoryMock();
-        var handler = new CreateMaterialHandler(repository.Object, StaffOnOffering());
+        var checker = new Mock<IOfferingStaffChecker>();
+        var handler = new CreateMaterialHandler(repository.Object, checker.Object);
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
@@ -148,6 +150,11 @@ public sealed class CreateMaterialHandlerTests
             new CreateMaterialCommand(TeacherId, OfferingId, "Predavanje 1", null), cts.Token);
 
         Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo("zahtev.otkazan"));
+        Assert.That(result.Error.Message, Is.EqualTo("Zahtev je otkazan."));
+        Assert.That(result.Value, Is.EqualTo(Guid.Empty));
+        checker.Verify(x => x.IsStaffOnOfferingAsync(
+            It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         repository.Verify(x => x.AddAsync(
             It.IsAny<Material>(),
             It.IsAny<CancellationToken>()), Times.Never);

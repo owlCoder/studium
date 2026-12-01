@@ -4,11 +4,11 @@ namespace Application.Materials;
 
 /// <summary>
 /// Kreira materijal u stanju nacrta (ST-009, US-01).
-/// Redosled provera: prvo pravo pristupa (korisnik mora pripadati nastavnom
+/// Redosled provera: otkazan zahtev, zatim pravo pristupa (korisnik mora pripadati nastavnom
 /// osoblju tog izvođenja, ST-005), zatim validacija podataka, pa upis.
 /// Odbijen zahtev ne menja skladište.
 /// Greške se vraćaju kroz <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005):
-/// <c>materijal.pristup_odbijen</c>, <c>materijal.validacija</c> i greške repozitorijuma
+/// <c>zahtev.otkazan</c>, <c>materijal.pristup_odbijen</c>, <c>materijal.validacija</c> i greške repozitorijuma
 /// (<c>materijal.duplikat</c>, <c>zahtev.otkazan</c>).
 /// Provere identifikatora, izvođenja i naziva su ranije bile u konstruktoru <c>Material</c>;
 /// Domain ne sme da zavisi od Application, pa su preseljene ovde, pre pravljenja modela.
@@ -28,6 +28,11 @@ public sealed class CreateMaterialHandler
         CreateMaterialCommand command,
         CancellationToken cancellationToken = default)
     {
+        // Otkazan zahtev prijavljujem pre provere osoblja: provera osoblja tada vraća false,
+        // pa bi korisnik inače dobio pogrešno "pristup odbijen" umesto "zahtev je otkazan".
+        if (cancellationToken.IsCancellationRequested)
+            return Failure("zahtev.otkazan", "Zahtev je otkazan.");
+
         var isStaff = command.RequestingUserId != Guid.Empty
             && command.CourseOfferingId != Guid.Empty
             && await _staffChecker.IsStaffOnOfferingAsync(
