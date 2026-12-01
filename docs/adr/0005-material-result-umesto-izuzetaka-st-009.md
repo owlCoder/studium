@@ -74,8 +74,10 @@ Svaki član tima refaktoriše svoj deo ST-009. Dok deo koda radi sa `MaterialRes
 | M1 | `AttachFileToMaterialHandler` (poziv `IMaterialAttachmentRepository.AddAsync`) | neuspeh upisa pretvara u isti izuzetak kao ranije (`OperationCanceledException` za `zahtev.otkazan`, inače `InvalidOperationException`), da bi postojeći `catch` obrisao sačuvanu datoteku | ✔ uklonjen (Seciii): neuspeh upisa briše sačuvanu datoteku i vraća se kao `Failure` |
 | M2 | `UploadMaterialAttachmentsHandler.SaveOneAsync` | hvata `AttachmentRejectedException`, `OperationCanceledException` i ostale izuzetke iz `AttachFileToMaterialHandler` | ✔ uklonjen (Seciii, na zahtev nikolah712): greška `AttachFileToMaterialHandler`-a se po kodu prevodi u rezultat po datoteci; jedini preostali `catch (IOException)` je na granici prema ulazu, oko `OpenReadStream` |
 | M3 | `RemoveMaterialAttachmentHandler.TryDeleteStoredContentAsync` | hvata izuzetke iz `IAttachmentFileStorage.DeleteAsync` | ✔ uklonjen (Seciii, na zahtev nikolah712): `DeleteAsync` vraća `MaterialResult`; ishod brisanja se namerno ne prosleđuje, jer greška brisanja ne sme da poništi uspešno uklanjanje |
-| M4 | `MaterialEndpoints.ExecuteAsync` | prevodi izuzetke u HTTP za endpoint koji još nije prebačen (Create) | `CreateMaterialHandler` pređe na `MaterialResult` |
+| M4 | `MaterialEndpoints.ExecuteAsync` | prevodi izuzetke u HTTP za endpoint koji još nije prebačen (Create) | ✔ uklonjen (7mariJa): Create koristi `ToHttp`, `ExecuteAsync` je obrisan |
 | M5 | `St009Scenario` (dodavanje spoljne veze) | hvata `MaterialAccessDeniedException` iz `AddMaterialExternalLinkHandler` | `AddMaterialExternalLinkHandler` pređe na `MaterialResult` |
+| M6 | `CreateMaterialHandler` (poziv `IMaterialRepository.AddAsync`) | neuspeh upisa pretvara u isti izuzetak kao ranije (`OperationCanceledException` za `zahtev.otkazan`, inače `InvalidOperationException`); proverava `is { IsFailure: true }` jer Moq bez `Setup` vraća `null` | ✔ uklonjen (7mariJa): greška repozitorijuma se prosleđuje kao `Failure` |
+| M7 | konstruktor `Material` | zadržava tri provere (identifikator, izvođenje, naziv) sa `ArgumentException`, da pravilo ne nestane dok ne postoji u `CreateMaterialHandler` | ✔ uklonjen (7mariJa): provere izvođenja i naziva su u `CreateMaterialHandler`; identifikator pravi handler (`Guid.NewGuid()`) |
 
 Klase izuzetaka `MaterialAccessDeniedException` i `AttachmentRejectedException` uklanjaju njihovi vlasnici tek kada ih više niko ne koristi.
 
@@ -103,11 +105,19 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - `RemoveMaterialAttachmentHandler.HandleAsync` vraća `Task<MaterialResult<Unit>>`; enum `RemoveMaterialAttachmentOutcome` je uklonjen;
   - `UploadMaterialAttachmentsHandler.HandleAsync` vraća `Task<MaterialResult<IReadOnlyList<AttachmentUploadResult>>>`;
   - `MaterialAttachment` više ne proverava podatke i ima prazan konstruktor;
+  - (US-02, US-08, anikamilovanovic) `IMaterialRepository`: `AddAsync` i `UpdateAsync` vraćaju `Task<MaterialResult<Unit>>` (kodovi `materijal.duplikat`, `materijal.nije_pronadjen`, `zahtev.otkazan`); `GetByIdAsync` namerno ostaje `Task<Material?>`, jer „nije pronađen” nije izuzetak, a pozivaoci proveravaju `is null`;
+  - (US-02) `UpdateMaterialDetailsHandler.HandleAsync` vraća `Task<MaterialResult<Unit>>` umesto `bool`; provere naziva i vremena izmene preseljene su iz `Material.UpdateDetails` u handler;
+  - (US-08) `PublishMaterialHandler.HandleAsync` vraća `Task<MaterialResult<Unit>>`; enum `PublishMaterialOutcome` je uklonjen (`materijal.nije_pronadjen`, `materijal.nije_nacrt`); provera stanja preseljena je iz `Material.Publish` u handler;
+  - `Material` ima prazan konstruktor; ni konstruktor sa parametrima, ni `UpdateDetails`, ni `Publish` ne proveravaju podatke;
+  - (US-01, 7mariJa) `CreateMaterialHandler.HandleAsync` vraća `Task<MaterialResult<Guid>>` (kodovi `zahtev.otkazan`, `materijal.pristup_odbijen`, `materijal.validacija` i greške repozitorijuma); otkazan zahtev se proverava prvi, da se ne prijavi kao odbijen pristup; provere izvođenja i naziva preseljene su iz konstruktora `Material` u handler, uz isti redosled (pristup pre validacije) i iste poruke;
+  - (US-01) `InMemoryOfferingStaffChecker` za otkazan zahtev vraća `false` umesto izuzetka (handler otkazivanje proverava pre njega i vraća `zahtev.otkazan`); port `IOfferingStaffChecker` ostaje `Task<bool>` zbog usklađenosti sa ugovorom ST-005;
+  - (US-01) `CreateMaterialForm` proverava `IsFailure` umesto dva `catch` bloka; `MaterialEndpoints.ExecuteAsync` je uklonjen;
+  - `MaterialAccessDeniedException` još postoji jer ga koriste `AddMaterialExternalLinkHandler` i `St009Scenario` (most M5); briše se kada ih više niko ne koristi;
   - (US-06, Seciii) `IAttachmentFileStorage`: `SaveAsync` vraća `Task<MaterialResult<string>>` (ključ; kod neuspeha prazan string), a `DeleteAsync` vraća `Task<MaterialResult<bool>>` (`true` obrisano, `false` nije bilo šta da se obriše); kodovi `prilog.cuvanje_neuspesno` i `zahtev.otkazan`. `OpenReadAsync` namerno ostaje `Task<Stream?>`, jer ga koriste delovi drugih US koji još nisu na `main`;
   - (US-06) `LocalDiskAttachmentFileStorage` je granica infrastrukture: `IOException`, `UnauthorizedAccessException` i `OperationCanceledException` iz diska i .NET-a hvataju se u `SaveAsync`/`DeleteAsync` i pretvaraju u `Failure`; poruka ne sadrži tekst izuzetka ni putanju;
   - (US-06) `AttachFileToMaterialHandler.HandleAsync` vraća `Task<MaterialResult<Guid>>` umesto `Guid?` (kodovi `prilog.validacija`, `prilog.tip_nije_dozvoljen`, `prilog.prevelik`, `materijal.nije_pronadjen`, `zahtev.otkazan` i greške skladišta i repozitorijuma priloga); poruke odbijanja i dalje daje `AttachmentUploadPolicy.DescribeRejection`;
   - (US-06) prevelika datoteka bez poznate dužine: brojač bajtova više ne prekida čitanje izuzetkom, već prestaje da predaje sadržaj; handler briše skraćeni sačuvani sadržaj i vraća `prilog.prevelik`, pa ni tada ne ostaju ni zapis ni datoteka;
-  - (US-06) `UploadMaterialAttachmentsHandler.SaveOneAsync` je prilagođen novom povratnom tipu (kod greške → rezultat po datoteci, isto ponašanje kao ranije), a mostovi M2 i M3 su uklonjeni; `AttachmentRejectedException` u `src` još koristi samo `MaterialEndpoints.ExecuteAsync` (most M4);
+  - (US-06) `UploadMaterialAttachmentsHandler.SaveOneAsync` je prilagođen novom povratnom tipu (kod greške → rezultat po datoteci, isto ponašanje kao ranije), a mostovi M2 i M3 su uklonjeni; `AttachmentRejectedException` u `src` više niko ne koristi (posle uklanjanja M4), pa ga vlasnik (US-05) može obrisati;
   - HTTP ponašanje endpointa se ne menja (isti statusi, isti ključevi i tekstovi poruka).
 - **Uticaj na čuvanje i migraciju podataka:** nema.
 - **Testovi koji proveravaju odluku:**
@@ -119,6 +129,13 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - `tests/Tests/Application/UploadMaterialAttachmentsResultTests.cs`
   - `tests/Tests/Application/AttachFileToMaterialHandlerTests.cs` (provere izuzetaka zamenjene proverom koda; dodati testovi otkazivanja)
   - `tests/Tests/Infrastructure/LocalDiskAttachmentFileStorageTests.cs` i `LocalDiskAttachmentFileStorageDeleteTests.cs` (granica infrastrukture: greška diska, otkazivanje pre i tokom čuvanja, poruka bez putanje)
+  - `tests/Tests/Infrastructure/InMemoryMaterialRepositoryTests.cs`
+  - `tests/Tests/Application/UpdateMaterialDetailsHandlerTests.cs`
+  - `tests/Tests/Application/PublishMaterialHandlerTests.cs`
+  - `tests/Tests/Domain/MaterialTests.cs`
+  - `tests/Tests/ConsoleUi/EditMaterialDetailsFormTests.cs` (prolazi bez izmena)
+  - `tests/Tests/Application/CreateMaterialHandlerTests.cs` (provere izuzetaka zamenjene proverom koda; preuzeti testovi praznog naziva i izvođenja iz `MaterialTests`)
+  - `tests/Tests/ConsoleUi/CreateMaterialFormTests.cs` (prolazi bez izmena, osim obrisanog testa `ThrowIfNull` čuvara)
   - `tests/Tests/Api/MaterialEndpointsApiTests.cs` i `tests/Tests/ConsoleUi/UploadAttachmentsFormTests.cs` (prolaze bez izmena, što potvrđuje da je ponašanje spolja isto)
 
 ## Razmotrene alternative

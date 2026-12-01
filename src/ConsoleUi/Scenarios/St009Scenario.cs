@@ -21,7 +21,13 @@ public static class St009Scenario
 
         var materials = new InMemoryMaterialRepository();
         var demoMaterial = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", "Uvod u predmet");
-        await materials.AddAsync(demoMaterial);
+        // IMaterialRepository.AddAsync vraća MaterialResult (ADR-0005); neuspeh se ne sme prećutati.
+        var demoAdded = await materials.AddAsync(demoMaterial);
+        if (demoAdded.IsFailure)
+        {
+            Console.WriteLine($"Demonstracioni materijal nije sačuvan: {demoAdded.Error.Message}");
+            return;
+        }
 
         // ST-009: forma za unos naziva i opisa novog materijala.
         // Sintetički nastavnik je angažovan na sintetičkom izvođenju samo za ovu demonstraciju;
