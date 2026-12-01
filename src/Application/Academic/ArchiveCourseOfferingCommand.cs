@@ -1,3 +1,7 @@
+using Application.Access;
+
 namespace Application.Academic;
 
-public sealed record ArchiveCourseOfferingCommand(Guid OfferingId);
+public sealed record ArchiveCourseOfferingCommand(
+    UserContext RequestedBy,
+    Guid OfferingId);

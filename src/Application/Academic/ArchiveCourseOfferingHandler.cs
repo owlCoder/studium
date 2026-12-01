@@ -1,10 +1,11 @@
+using Application.Access;
 using Domain.Common;
 
 namespace Application.Academic;
 
 /// <summary>
-/// Arhiviranje izvođenja (ST-004). Pravilo (samo Završeno, jednom) proverava domen,
-/// a handler pronalazi izvođenje i čuva ga samo ako je arhiviranje uspelo.
+/// Arhiviranje izvođenja (ST-004). Sme samo administrator (ST-002).
+/// Pravilo (samo Završeno, jednom) proverava domen, a handler čuva izvođenje samo ako je arhiviranje uspelo.
 /// </summary>
 public sealed class ArchiveCourseOfferingHandler
 {
@@ -19,6 +20,17 @@ public sealed class ArchiveCourseOfferingHandler
         ArchiveCourseOfferingCommand command,
         CancellationToken cancellationToken = default)
     {
+        // ST-002: izvođenje može arhivirati samo prijavljen administrator.
+        if (command.RequestedBy is null)
+        {
+            return Result.Failure("Korisnik nije prijavljen.");
+        }
+
+        if (command.RequestedBy.Role != UserRole.Administrator)
+        {
+            return Result.Failure("Samo administrator može arhivirati izvođenje.");
+        }
+
         var offering = await _offerings.GetByIdAsync(command.OfferingId, cancellationToken);
         if (offering is null)
         {

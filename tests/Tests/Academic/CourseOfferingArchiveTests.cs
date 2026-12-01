@@ -1,3 +1,4 @@
+using Application.Access;
 using Application.Academic;
 using Domain.Academic;
 using Infrastructure.Academic;
@@ -8,6 +9,8 @@ namespace Tests.Academic;
 [TestFixture]
 public class CourseOfferingArchiveTests
 {
+    private static readonly UserContext Admin = new(Guid.NewGuid(), UserRole.Administrator);
+
     private InMemoryCourseOfferingRepository _repository = null!;
     private ArchiveCourseOfferingHandler _handler = null!;
 
@@ -21,7 +24,9 @@ public class CourseOfferingArchiveTests
     // Pravi izvođenje u traženom stanju i upisuje ga u repozitorijum
     private async Task<CourseOffering> AddOfferingInStateAsync(OfferingState state)
     {
-        var offering = new CourseOffering(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var created = CourseOffering.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        Assert.That(created.IsSuccess, Is.True, created.Error);
+        var offering = created.Value!;
 
         if (state is OfferingState.Active or OfferingState.Completed)
         {
@@ -42,9 +47,9 @@ public class CourseOfferingArchiveTests
     {
         var offering = await AddOfferingInStateAsync(OfferingState.Completed);
 
-        var result = await _handler.HandleAsync(new ArchiveCourseOfferingCommand(offering.Id));
+        var result = await _handler.HandleAsync(new ArchiveCourseOfferingCommand(Admin, offering.Id));
 
-        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.IsSuccess, Is.True, result.Error);
         var stored = await _repository.GetByIdAsync(offering.Id);
         Assert.That(stored!.IsArchived, Is.True);
     }
@@ -54,7 +59,7 @@ public class CourseOfferingArchiveTests
     {
         var offering = await AddOfferingInStateAsync(OfferingState.Completed);
 
-        await _handler.HandleAsync(new ArchiveCourseOfferingCommand(offering.Id));
+        await _handler.HandleAsync(new ArchiveCourseOfferingCommand(Admin, offering.Id));
 
         // Arhiviranje ne briše izvođenje niti menja njegove podatke
         var stored = await _repository.GetByIdAsync(offering.Id);
@@ -69,9 +74,9 @@ public class CourseOfferingArchiveTests
     {
         var offering = await AddOfferingInStateAsync(OfferingState.InPreparation);
 
-        var result = await _handler.HandleAsync(new ArchiveCourseOfferingCommand(offering.Id));
+        var result = await _handler.HandleAsync(new ArchiveCourseOfferingCommand(Admin, offering.Id));
 
-        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Does.Contain("samo završeno").And.Contain("U pripremi"));
         var stored = await _repository.GetByIdAsync(offering.Id);
         Assert.That(stored!.IsArchived, Is.False);
@@ -82,9 +87,9 @@ public class CourseOfferingArchiveTests
     {
         var offering = await AddOfferingInStateAsync(OfferingState.Active);
 
-        var result = await _handler.HandleAsync(new ArchiveCourseOfferingCommand(offering.Id));
+        var result = await _handler.HandleAsync(new ArchiveCourseOfferingCommand(Admin, offering.Id));
 
-        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Does.Contain("samo završeno").And.Contain("Aktivno"));
         var stored = await _repository.GetByIdAsync(offering.Id);
         Assert.That(stored!.IsArchived, Is.False);
@@ -94,20 +99,34 @@ public class CourseOfferingArchiveTests
     public async Task Archive_AlreadyArchived_IsRejected()
     {
         var offering = await AddOfferingInStateAsync(OfferingState.Completed);
-        await _handler.HandleAsync(new ArchiveCourseOfferingCommand(offering.Id));
+        await _handler.HandleAsync(new ArchiveCourseOfferingCommand(Admin, offering.Id));
 
-        var result = await _handler.HandleAsync(new ArchiveCourseOfferingCommand(offering.Id));
+        var result = await _handler.HandleAsync(new ArchiveCourseOfferingCommand(Admin, offering.Id));
 
-        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo("Izvođenje je već arhivirano."));
     }
 
     [Test]
     public async Task Archive_NonExistingOffering_IsRejected()
     {
-        var result = await _handler.HandleAsync(new ArchiveCourseOfferingCommand(Guid.NewGuid()));
+        var result = await _handler.HandleAsync(new ArchiveCourseOfferingCommand(Admin, Guid.NewGuid()));
 
-        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo("Izvođenje ne postoji."));
+    }
+
+    [Test]
+    public async Task Archive_ByTeacher_IsRejectedAndNotArchived()
+    {
+        var offering = await AddOfferingInStateAsync(OfferingState.Completed);
+        var teacher = new UserContext(Guid.NewGuid(), UserRole.Teacher);
+
+        var result = await _handler.HandleAsync(new ArchiveCourseOfferingCommand(teacher, offering.Id));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo("Samo administrator može arhivirati izvođenje."));
+        var stored = await _repository.GetByIdAsync(offering.Id);
+        Assert.That(stored!.IsArchived, Is.False);
     }
 }

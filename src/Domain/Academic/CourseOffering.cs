@@ -5,7 +5,7 @@ namespace Domain.Academic;
 /// <summary>
 /// Izvođenje predmeta u jednoj akademskoj godini (ST-004).
 /// Par (CourseId, AcademicYearId) jednoznačno određuje izvođenje.
-/// Kršenje pravila ne baca izuzetak, nego vraća Result sa porukom.
+/// Greške se vraćaju kao Result, bez bacanja izuzetaka.
 /// </summary>
 public sealed class CourseOffering
 {
@@ -15,11 +15,7 @@ public sealed class CourseOffering
     public OfferingState State { get; private set; }
     public bool IsArchived { get; private set; }
 
-    /// <summary>
-    /// Novo izvođenje uvek počinje u stanju U pripremi i nije arhivirano.
-    /// Postojanje predmeta i godine proverava handler pre kreiranja.
-    /// </summary>
-    public CourseOffering(Guid id, Guid courseId, Guid academicYearId)
+    private CourseOffering(Guid id, Guid courseId, Guid academicYearId)
     {
         Id = id;
         CourseId = courseId;
@@ -29,14 +25,42 @@ public sealed class CourseOffering
     }
 
     /// <summary>
+    /// Pravi novo izvođenje u stanju "U pripremi" ili vraća razlog odbijanja.
+    /// </summary>
+    public static Result<CourseOffering> Create(Guid id, Guid courseId, Guid academicYearId)
+    {
+        if (id == Guid.Empty)
+        {
+            return Result<CourseOffering>.Failure("Identifikator mora biti zadat.");
+        }
+
+        if (courseId == Guid.Empty)
+        {
+            return Result<CourseOffering>.Failure("Predmet mora biti zadat.");
+        }
+
+        if (academicYearId == Guid.Empty)
+        {
+            return Result<CourseOffering>.Failure("Akademska godina mora biti zadata.");
+        }
+
+        return Result<CourseOffering>.Success(new CourseOffering(id, courseId, academicYearId));
+    }
+
+    /// <summary>
     /// Dozvoljeni prelazi: U pripremi → Aktivno → Završeno. Nazad i preskakanje nisu dozvoljeni.
+    /// Arhivirano izvođenje se ne može menjati. Ako prelaz nije dozvoljen, stanje ostaje nepromenjeno.
     /// </summary>
     public Result ChangeState(OfferingState newState)
     {
+        if (IsArchived)
+        {
+            return Result.Failure("Arhivirano izvođenje se ne može menjati.");
+        }
+
         if (newState == State)
         {
-            return Result.Failure(
-                $"Izvođenje je već u stanju {Name(State)}.");
+            return Result.Failure($"Izvođenje je već u stanju {Name(State)}.");
         }
 
         bool allowed =

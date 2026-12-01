@@ -1,10 +1,11 @@
+using Application.Access;
 using Domain.Common;
 
 namespace Application.Academic;
 
 /// <summary>
-/// Promena stanja izvođenja (ST-004). Pravila prelaza proverava domen,
-/// a handler pronalazi izvođenje i čuva ga samo ako je promena uspela.
+/// Promena stanja izvođenja (ST-004). Sme samo administrator (ST-002).
+/// Pravila prelaza proverava domen, a handler čuva izvođenje samo ako je promena uspela.
 /// </summary>
 public sealed class ChangeOfferingStateHandler
 {
@@ -19,6 +20,17 @@ public sealed class ChangeOfferingStateHandler
         ChangeOfferingStateCommand command,
         CancellationToken cancellationToken = default)
     {
+        // ST-002: stanje izvođenja može menjati samo prijavljen administrator.
+        if (command.RequestedBy is null)
+        {
+            return Result.Failure("Korisnik nije prijavljen.");
+        }
+
+        if (command.RequestedBy.Role != UserRole.Administrator)
+        {
+            return Result.Failure("Samo administrator može menjati stanje izvođenja.");
+        }
+
         var offering = await _offerings.GetByIdAsync(command.OfferingId, cancellationToken);
         if (offering is null)
         {

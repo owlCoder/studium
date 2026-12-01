@@ -1,3 +1,4 @@
+using Application.Access;
 using Application.Courses;
 using Domain.Academic;
 using Domain.Common;
@@ -5,8 +6,8 @@ using Domain.Common;
 namespace Application.Academic;
 
 /// <summary>
-/// Otvaranje izvođenja predmeta u akademskoj godini (ST-004).
-/// Vraća Id novog izvođenja ili poruku zašto nije otvoreno, bez izuzetaka.
+/// ST-004: otvaranje izvođenja predmeta u akademskoj godini.
+/// Vraća Result: Id novog izvođenja ili razlog odbijanja. Ne baca izuzetke.
 /// </summary>
 public sealed class CreateCourseOfferingHandler
 {
@@ -28,6 +29,17 @@ public sealed class CreateCourseOfferingHandler
         CreateCourseOfferingCommand command,
         CancellationToken cancellationToken = default)
     {
+        // ST-002: izvođenje može otvoriti samo prijavljen administrator.
+        if (command.RequestedBy is null)
+        {
+            return Result<Guid>.Failure("Korisnik nije prijavljen.");
+        }
+
+        if (command.RequestedBy.Role != UserRole.Administrator)
+        {
+            return Result<Guid>.Failure("Samo administrator može otvoriti izvođenje predmeta.");
+        }
+
         var allCourses = await _courses.ListAsync(cancellationToken);
         var course = allCourses.FirstOrDefault(c => c.Id == command.CourseId);
         if (course is null)
@@ -47,8 +59,13 @@ public sealed class CreateCourseOfferingHandler
             return Result<Guid>.Failure("Akademska godina ne postoji.");
         }
 
-        var offering = new CourseOffering(Guid.NewGuid(), course.Id, year.Id);
+        var created = CourseOffering.Create(Guid.NewGuid(), course.Id, year.Id);
+        if (created.IsFailure)
+        {
+            return Result<Guid>.Failure(created.Error);
+        }
 
+        var offering = created.Value!;
         if (!await _offerings.TryAddAsync(offering, cancellationToken))
         {
             return Result<Guid>.Failure(

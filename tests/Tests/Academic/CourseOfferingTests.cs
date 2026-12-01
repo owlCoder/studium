@@ -1,3 +1,4 @@
+using Application.Access;
 using Application.Academic;
 using Domain.Academic;
 using Infrastructure.Academic;
@@ -10,6 +11,7 @@ namespace Tests.Academic;
 public class CourseOfferingTests
 {
     private static readonly Guid ErsId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly UserContext Admin = new(Guid.NewGuid(), UserRole.Administrator);
 
     private static (CreateAcademicYearHandler yearHandler,
                     CreateCourseOfferingHandler offeringHandler,
@@ -38,13 +40,20 @@ public class CourseOfferingTests
         return result.Value;
     }
 
+    private static CourseOffering NewOffering()
+    {
+        var created = CourseOffering.Create(Guid.NewGuid(), ErsId, Guid.NewGuid());
+        Assert.That(created.IsSuccess, Is.True, created.Error);
+        return created.Value!;
+    }
+
     [Test]
     public async Task CreateOffering_ValidData_Succeeds()
     {
         var (yearHandler, offeringHandler, offerings) = CreateHandlers();
         var yearId = await CreateYear(yearHandler, "2026/2027");
 
-        var result = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, yearId));
+        var result = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(Admin, ErsId, yearId));
 
         Assert.That(result.IsSuccess, Is.True, result.Error);
         var saved = await offerings.GetByIdAsync(result.Value);
@@ -57,9 +66,9 @@ public class CourseOfferingTests
     {
         var (yearHandler, offeringHandler, _) = CreateHandlers();
         var yearId = await CreateYear(yearHandler, "2026/2027");
-        await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, yearId));
+        await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(Admin, ErsId, yearId));
 
-        var second = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, yearId));
+        var second = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(Admin, ErsId, yearId));
 
         Assert.That(second.IsFailure, Is.True);
         Assert.That(second.Error, Does.Contain("već postoji"));
@@ -72,8 +81,8 @@ public class CourseOfferingTests
         var y1 = await CreateYear(yearHandler, "2026/2027");
         var y2 = await CreateYear(yearHandler, "2027/2028");
 
-        await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, y1));
-        var second = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, y2));
+        await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(Admin, ErsId, y1));
+        var second = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(Admin, ErsId, y2));
 
         Assert.That(second.IsSuccess, Is.True, second.Error);
         Assert.That(second.Value, Is.Not.EqualTo(Guid.Empty));
@@ -85,7 +94,7 @@ public class CourseOfferingTests
         var (yearHandler, offeringHandler, _) = CreateHandlers();
         var yearId = await CreateYear(yearHandler, "2026/2027");
 
-        var result = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(Guid.NewGuid(), yearId));
+        var result = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(Admin, Guid.NewGuid(), yearId));
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo("Predmet ne postoji."));
@@ -96,10 +105,33 @@ public class CourseOfferingTests
     {
         var (_, offeringHandler, _) = CreateHandlers();
 
-        var result = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, Guid.NewGuid()));
+        var result = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(Admin, ErsId, Guid.NewGuid()));
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo("Akademska godina ne postoji."));
+    }
+
+    [Test]
+    public async Task CreateOffering_ByTeacher_IsRejected()
+    {
+        var (yearHandler, offeringHandler, offerings) = CreateHandlers();
+        var yearId = await CreateYear(yearHandler, "2026/2027");
+        var teacher = new UserContext(Guid.NewGuid(), UserRole.Teacher);
+
+        var result = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(teacher, ErsId, yearId));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo("Samo administrator može otvoriti izvođenje predmeta."));
+        Assert.That(await offerings.ExistsAsync(ErsId, yearId), Is.False);
+    }
+
+    [Test]
+    public void CreateOffering_EmptyCourse_IsRejectedByDomain()
+    {
+        var result = CourseOffering.Create(Guid.NewGuid(), Guid.Empty, Guid.NewGuid());
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo("Predmet mora biti zadat."));
     }
 
     [Test]
@@ -130,7 +162,7 @@ public class CourseOfferingTests
     [Test]
     public void ChangeState_ForwardOnly()
     {
-        var offering = new CourseOffering(Guid.NewGuid(), ErsId, Guid.NewGuid());
+        var offering = NewOffering();
 
         Assert.That(offering.ChangeState(OfferingState.Active).IsSuccess, Is.True);
         Assert.That(offering.ChangeState(OfferingState.Completed).IsSuccess, Is.True);
@@ -144,7 +176,7 @@ public class CourseOfferingTests
     [Test]
     public void ChangeState_SkippingActive_IsRejected()
     {
-        var offering = new CourseOffering(Guid.NewGuid(), ErsId, Guid.NewGuid());
+        var offering = NewOffering();
 
         var result = offering.ChangeState(OfferingState.Completed);
 
@@ -160,7 +192,7 @@ public class CourseOfferingTests
 
         var tasks = Enumerable.Range(0, 20).Select(async _ =>
         {
-            var result = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, yearId));
+            var result = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(Admin, ErsId, yearId));
             return result.IsSuccess;
         });
 
