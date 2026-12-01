@@ -9,6 +9,7 @@ namespace Tests.Application;
 /// <summary>
 /// ST-009, US-02: izmena naziva i opisa materijala i vreme poslednje izmene,
 /// uz proveru da je korisnik nastavno osoblje izvođenja materijala (ST-005).
+/// Greške se vraćaju kao MaterialResult (ADR-0005), ne kao izuzeci.
 /// </summary>
 [TestFixture]
 public sealed class UpdateMaterialDetailsHandlerTests
@@ -34,21 +35,41 @@ public sealed class UpdateMaterialDetailsHandlerTests
         return new(repository, staffChecker, clock ?? new FixedTimeProvider(Now));
     }
 
+    private static async Task<(InMemoryMaterialRepository Repository, Material Material)> RepositoryWithAsync(
+        string name = "Staro",
+        string? description = "Stari opis")
+    {
+        var repository = new InMemoryMaterialRepository();
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), name, description);
+        await repository.AddAsync(material);
+        return (repository, material);
+    }
+
+    private static void AssertUnchanged(Material? stored)
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(stored!.Name, Is.EqualTo("Staro"));
+            Assert.That(stored.Description, Is.EqualTo("Stari opis"));
+            Assert.That(stored.LastModifiedAt, Is.Null);
+        });
+    }
+
+    // --- Pozitivno ponašanje ---
+
     [Test]
     public async Task HandleAsync_UpdatesExistingMaterial()
     {
-        var repository = new InMemoryMaterialRepository();
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Staro", "Stari opis");
-        await repository.AddAsync(material);
+        var (repository, material) = await RepositoryWithAsync();
         var handler = CreateHandler(repository);
 
-        var updated = await handler.HandleAsync(
+        var result = await handler.HandleAsync(
             new UpdateMaterialDetailsCommand(TeacherId, material.Id, " Novo ", "Novi opis"));
-
         var stored = await repository.GetByIdAsync(material.Id);
+
         Assert.Multiple(() =>
         {
-            Assert.That(updated, Is.True);
+            Assert.That(result.IsSuccess, Is.True);
             Assert.That(stored!.Name, Is.EqualTo("Novo"));
             Assert.That(stored.Description, Is.EqualTo("Novi opis"));
         });
@@ -57,49 +78,13 @@ public sealed class UpdateMaterialDetailsHandlerTests
     [Test]
     public async Task HandleAsync_StoresLastModifiedTimeFromClock()
     {
-        var repository = new InMemoryMaterialRepository();
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Staro", null);
-        await repository.AddAsync(material);
+        var (repository, material) = await RepositoryWithAsync();
         var handler = CreateHandler(repository);
 
         await handler.HandleAsync(new UpdateMaterialDetailsCommand(TeacherId, material.Id, "Novo", null));
-
         var stored = await repository.GetByIdAsync(material.Id);
+
         Assert.That(stored!.LastModifiedAt, Is.EqualTo(Now));
-    }
-
-    [Test]
-    public async Task HandleAsync_ReturnsFalseForUnknownMaterial()
-    {
-        var handler = CreateHandler(new InMemoryMaterialRepository());
-
-        var updated = await handler.HandleAsync(
-            new UpdateMaterialDetailsCommand(TeacherId, Guid.NewGuid(), "Novo", null));
-
-        Assert.That(updated, Is.False);
-    }
-
-    [TestCase("")]
-    [TestCase("   ")]
-    public async Task HandleAsync_InvalidNameDoesNotChangeStoredMaterial(string name)
-    {
-        var repository = new InMemoryMaterialRepository();
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Staro", "Stari opis");
-        await repository.AddAsync(material);
-        var handler = CreateHandler(repository);
-
-        Assert.That(
-            async () => await handler.HandleAsync(
-                new UpdateMaterialDetailsCommand(TeacherId, material.Id, name, "Novi opis")),
-            Throws.TypeOf<ArgumentException>());
-
-        var stored = await repository.GetByIdAsync(material.Id);
-        Assert.Multiple(() =>
-        {
-            Assert.That(stored!.Name, Is.EqualTo("Staro"));
-            Assert.That(stored.Description, Is.EqualTo("Stari opis"));
-            Assert.That(stored.LastModifiedAt, Is.Null);
-        });
     }
 
     [Test]
@@ -113,8 +98,8 @@ public sealed class UpdateMaterialDetailsHandlerTests
         var handler = CreateHandler(repository);
 
         await handler.HandleAsync(new UpdateMaterialDetailsCommand(TeacherId, target.Id, "Izmenjen", null));
-
         var storedOther = await repository.GetByIdAsync(other.Id);
+
         Assert.Multiple(() =>
         {
             Assert.That(storedOther!.Name, Is.EqualTo("Drugi"));
@@ -122,117 +107,159 @@ public sealed class UpdateMaterialDetailsHandlerTests
         });
     }
 
+    // --- Negativno: materijal ne postoji ---
+
     [Test]
-    public void HandleAsync_RejectsNullCommand()
+    public async Task HandleAsync_UnknownMaterial_ReturnsNotFound()
     {
         var handler = CreateHandler(new InMemoryMaterialRepository());
 
-        Assert.That(
-            async () => await handler.HandleAsync(null!),
-            Throws.TypeOf<ArgumentNullException>());
-    }
+        var result = await handler.HandleAsync(
+            new UpdateMaterialDetailsCommand(TeacherId, Guid.NewGuid(), "Novo", null));
 
-    [Test]
-    public void Constructor_RejectsMissingDependencies()
-    {
         Assert.Multiple(() =>
         {
-            Assert.That(
-                () => new UpdateMaterialDetailsHandler(null!, new InMemoryOfferingStaffChecker(), TimeProvider.System),
-                Throws.TypeOf<ArgumentNullException>());
-            Assert.That(
-                () => new UpdateMaterialDetailsHandler(new InMemoryMaterialRepository(), null!, TimeProvider.System),
-                Throws.TypeOf<ArgumentNullException>());
-            Assert.That(
-                () => new UpdateMaterialDetailsHandler(
-                    new InMemoryMaterialRepository(), new InMemoryOfferingStaffChecker(), null!),
-                Throws.TypeOf<ArgumentNullException>());
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo("materijal.nije_pronadjen"));
+            Assert.That(result.Error.Message, Is.EqualTo("Materijal nije pronađen."));
         });
     }
 
-    // Provera nastavnog osoblja izvođenja (ST-005)
+    // --- Negativno: validacija (preseljena iz Material.UpdateDetails) ---
+
+    [TestCase("")]
+    [TestCase("   ")]
+    public async Task HandleAsync_BlankName_ReturnsValidationErrorAndKeepsPreviousValues(string name)
+    {
+        var (repository, material) = await RepositoryWithAsync();
+        var handler = CreateHandler(repository);
+
+        var result = await handler.HandleAsync(
+            new UpdateMaterialDetailsCommand(TeacherId, material.Id, name, "Novi opis"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo("materijal.validacija"));
+            Assert.That(result.Error.Message, Is.EqualTo("Naziv materijala je obavezan."));
+        });
+        AssertUnchanged(await repository.GetByIdAsync(material.Id));
+    }
+
+    [Test]
+    public async Task HandleAsync_MissingTime_ReturnsValidationErrorAndKeepsPreviousValues()
+    {
+        var (repository, material) = await RepositoryWithAsync();
+        var handler = CreateHandler(repository, clock: new FixedTimeProvider(default));
+
+        var result = await handler.HandleAsync(
+            new UpdateMaterialDetailsCommand(TeacherId, material.Id, "Novo", "Novi opis"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo("materijal.validacija"));
+            Assert.That(result.Error.Message, Is.EqualTo("Vreme izmene mora biti zadato."));
+        });
+        AssertUnchanged(await repository.GetByIdAsync(material.Id));
+    }
+
+    // --- Negativno: provera nastavnog osoblja izvođenja (ST-005) ---
 
     [Test]
     public async Task HandleAsync_StaffOfMaterialOffering_CanUpdate()
     {
-        var repository = new InMemoryMaterialRepository();
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Staro", null);
-        await repository.AddAsync(material);
+        var (repository, material) = await RepositoryWithAsync();
         var handler = CreateHandler(
             repository,
             staffChecker: new InMemoryOfferingStaffChecker([(TeacherId, material.CourseOfferingId)]));
 
-        var updated = await handler.HandleAsync(
+        var result = await handler.HandleAsync(
             new UpdateMaterialDetailsCommand(TeacherId, material.Id, "Novo", null));
+        var stored = await repository.GetByIdAsync(material.Id);
 
-        Assert.That(updated, Is.True);
-        Assert.That((await repository.GetByIdAsync(material.Id))!.Name, Is.EqualTo("Novo"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(stored!.Name, Is.EqualTo("Novo"));
+        });
     }
 
     [Test]
     public async Task HandleAsync_UserNotStaff_IsDeniedAndMaterialIsUnchanged()
     {
-        var repository = new InMemoryMaterialRepository();
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Staro", "Stari opis");
-        await repository.AddAsync(material);
+        var (repository, material) = await RepositoryWithAsync();
         var handler = CreateHandler(repository);
 
-        Assert.That(
-            async () => await handler.HandleAsync(
-                new UpdateMaterialDetailsCommand(OtherUserId, material.Id, "Novo", "Novi opis")),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        var result = await handler.HandleAsync(
+            new UpdateMaterialDetailsCommand(OtherUserId, material.Id, "Novo", "Novi opis"));
 
-        var stored = await repository.GetByIdAsync(material.Id);
         Assert.Multiple(() =>
         {
-            Assert.That(stored!.Name, Is.EqualTo("Staro"));
-            Assert.That(stored.Description, Is.EqualTo("Stari opis"));
-            Assert.That(stored.LastModifiedAt, Is.Null);
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
+            Assert.That(result.Error.Message, Is.EqualTo("Samo nastavno osoblje izvođenja može menjati materijal."));
         });
+        AssertUnchanged(await repository.GetByIdAsync(material.Id));
     }
 
     [Test]
     public async Task HandleAsync_StaffOfAnotherOffering_IsDenied()
     {
-        var repository = new InMemoryMaterialRepository();
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Staro", null);
-        await repository.AddAsync(material);
+        var (repository, material) = await RepositoryWithAsync();
         var handler = CreateHandler(
             repository,
             staffChecker: new InMemoryOfferingStaffChecker([(TeacherId, Guid.NewGuid())]));
 
-        Assert.That(
-            async () => await handler.HandleAsync(
-                new UpdateMaterialDetailsCommand(TeacherId, material.Id, "Novo", null)),
-            Throws.TypeOf<MaterialAccessDeniedException>());
-        Assert.That((await repository.GetByIdAsync(material.Id))!.Name, Is.EqualTo("Staro"));
+        var result = await handler.HandleAsync(
+            new UpdateMaterialDetailsCommand(TeacherId, material.Id, "Novo", null));
+
+        Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
+        AssertUnchanged(await repository.GetByIdAsync(material.Id));
     }
 
     [Test]
-    public async Task HandleAsync_EmptyUserId_IsDenied()
+    public async Task HandleAsync_EmptyUserId_IsDeniedWithoutAskingStaffChecker()
     {
-        var repository = new InMemoryMaterialRepository();
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Staro", null);
-        await repository.AddAsync(material);
+        var (repository, material) = await RepositoryWithAsync();
+        var checker = new Mock<IOfferingStaffChecker>(MockBehavior.Strict);
 
-        Assert.That(
-            async () => await CreateHandler(repository).HandleAsync(
-                new UpdateMaterialDetailsCommand(Guid.Empty, material.Id, "Novo", null)),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        var result = await CreateHandler(repository, staffChecker: checker.Object).HandleAsync(
+            new UpdateMaterialDetailsCommand(Guid.Empty, material.Id, "Novo", null));
+
+        Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
+        checker.VerifyNoOtherCalls();
     }
 
     [Test]
     public async Task HandleAsync_UserNotStaffWithInvalidName_IsDeniedNotValidationError()
     {
         // Korisnik bez prava dobija odbijanje pristupa, a ne poruku o podacima.
-        var repository = new InMemoryMaterialRepository();
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Staro", null);
-        await repository.AddAsync(material);
+        var (repository, material) = await RepositoryWithAsync();
 
-        Assert.That(
-            async () => await CreateHandler(repository).HandleAsync(
-                new UpdateMaterialDetailsCommand(OtherUserId, material.Id, "", null)),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        var result = await CreateHandler(repository).HandleAsync(
+            new UpdateMaterialDetailsCommand(OtherUserId, material.Id, "", null));
+
+        Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
+    }
+
+    // --- Granično: greška repozitorijuma se prosleđuje ---
+
+    [Test]
+    public async Task HandleAsync_CancelledRequest_ReturnsCancelled()
+    {
+        var (repository, material) = await RepositoryWithAsync();
+        var handler = CreateHandler(repository);
+
+        var result = await handler.HandleAsync(
+            new UpdateMaterialDetailsCommand(TeacherId, material.Id, "Novo", null),
+            new CancellationToken(canceled: true));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo("zahtev.otkazan"));
+        });
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider

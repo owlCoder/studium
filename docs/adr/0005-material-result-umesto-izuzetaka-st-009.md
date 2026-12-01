@@ -76,6 +76,8 @@ Svaki član tima refaktoriše svoj deo ST-009. Dok deo koda radi sa `MaterialRes
 | M3 | `RemoveMaterialAttachmentHandler.TryDeleteStoredContentAsync` | hvata izuzetke iz `IAttachmentFileStorage.DeleteAsync` | skladište pređe na `MaterialResult` |
 | M4 | `MaterialEndpoints.ExecuteAsync` | prevodi izuzetke u HTTP za endpoint koji još nije prebačen (Create) | `CreateMaterialHandler` pređe na `MaterialResult` |
 | M5 | `St009Scenario` (dodavanje spoljne veze) | hvata `MaterialAccessDeniedException` iz `AddMaterialExternalLinkHandler` | `AddMaterialExternalLinkHandler` pređe na `MaterialResult` |
+| M6 | `CreateMaterialHandler` (poziv `IMaterialRepository.AddAsync`) | neuspeh upisa pretvara u isti izuzetak kao ranije (`OperationCanceledException` za `zahtev.otkazan`, inače `InvalidOperationException`); proverava `is { IsFailure: true }` jer Moq bez `Setup` vraća `null` | `CreateMaterialHandler` pređe na `MaterialResult` (7mariJa) |
+| M7 | konstruktor `Material` | zadržava tri provere (identifikator, izvođenje, naziv) sa `ArgumentException`, da pravilo ne nestane dok ne postoji u `CreateMaterialHandler` | 7mariJa preseli provere u `CreateMaterialHandler`; tada se brišu iz konstruktora i iz `MaterialTests` |
 
 Klase izuzetaka `MaterialAccessDeniedException` i `AttachmentRejectedException` uklanjaju njihovi vlasnici tek kada ih više niko ne koristi.
 
@@ -103,6 +105,10 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - `RemoveMaterialAttachmentHandler.HandleAsync` vraća `Task<MaterialResult<Unit>>`; enum `RemoveMaterialAttachmentOutcome` je uklonjen;
   - `UploadMaterialAttachmentsHandler.HandleAsync` vraća `Task<MaterialResult<IReadOnlyList<AttachmentUploadResult>>>`;
   - `MaterialAttachment` više ne proverava podatke i ima prazan konstruktor;
+  - (US-02, US-08, anikamilovanovic) `IMaterialRepository`: `AddAsync` i `UpdateAsync` vraćaju `Task<MaterialResult<Unit>>` (kodovi `materijal.duplikat`, `materijal.nije_pronadjen`, `zahtev.otkazan`); `GetByIdAsync` namerno ostaje `Task<Material?>`, jer „nije pronađen” nije izuzetak, a pozivaoci proveravaju `is null`;
+  - (US-02) `UpdateMaterialDetailsHandler.HandleAsync` vraća `Task<MaterialResult<Unit>>` umesto `bool`; provere naziva i vremena izmene preseljene su iz `Material.UpdateDetails` u handler;
+  - (US-08) `PublishMaterialHandler.HandleAsync` vraća `Task<MaterialResult<Unit>>`; enum `PublishMaterialOutcome` je uklonjen (`materijal.nije_pronadjen`, `materijal.nije_nacrt`); provera stanja preseljena je iz `Material.Publish` u handler;
+  - `Material` ima prazan konstruktor; `UpdateDetails` i `Publish` ne proveravaju podatke (provere konstruktora su most M7);
   - HTTP ponašanje endpointa se ne menja (isti statusi, isti ključevi i tekstovi poruka).
 - **Uticaj na čuvanje i migraciju podataka:** nema.
 - **Testovi koji proveravaju odluku:**
@@ -113,6 +119,12 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - `tests/Tests/Application/UploadMaterialAttachmentsHandlerTests.cs`
   - `tests/Tests/Application/UploadMaterialAttachmentsResultTests.cs`
   - `tests/Tests/Application/AttachFileToMaterialHandlerTests.cs` (most M1)
+  - `tests/Tests/Infrastructure/InMemoryMaterialRepositoryTests.cs`
+  - `tests/Tests/Application/UpdateMaterialDetailsHandlerTests.cs`
+  - `tests/Tests/Application/PublishMaterialHandlerTests.cs`
+  - `tests/Tests/Domain/MaterialTests.cs`
+  - `tests/Tests/ConsoleUi/EditMaterialDetailsFormTests.cs` (prolazi bez izmena)
+  - `tests/Tests/Application/CreateMaterialHandlerTests.cs` (most M6, prolazi bez izmena)
   - `tests/Tests/Api/MaterialEndpointsApiTests.cs` i `tests/Tests/ConsoleUi/UploadAttachmentsFormTests.cs` (prolaze bez izmena, što potvrđuje da je ponašanje spolja isto)
 
 ## Razmotrene alternative
