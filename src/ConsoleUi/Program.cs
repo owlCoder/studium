@@ -1,6 +1,7 @@
 using System.Text;
 using Application.Courses;
 using Infrastructure.Demo;
+using Domain.Common;
 using Studium.Domain.Courses;
 
 Console.OutputEncoding = Encoding.UTF8;
@@ -24,26 +25,39 @@ var marko = Guid.NewGuid();
 var imena = new Dictionary<Guid, string> { [petar] = "Petar", [ana] = "Ana", [marko] = "Marko" };
 var angazovanja = new List<AngazovanjeNastavnika>();
 
-void Dodaj(Guid korisnik, UlogaNaPredmetu uloga)
+Result Dodaj(Guid korisnik, UlogaNaPredmetu uloga)
 {
-    OdgovorniNastavnikPravila.ProveriDodjelu(angazovanja, ersIzvodjenje, korisnik);
-    angazovanja.Add(AngazovanjeNastavnika.Kreiraj(ersIzvodjenje, korisnik, uloga, vrijeme));
-    Console.WriteLine($"OK - {imena[korisnik]} je {uloga}.");
+    var provjera = OdgovorniNastavnikPravila.ProveriDodjelu(angazovanja, ersIzvodjenje, korisnik);
+    if (provjera.IsFailure)
+        return provjera;
+
+    var novo = AngazovanjeNastavnika.Kreiraj(ersIzvodjenje, korisnik, uloga, vrijeme);
+    if (novo.IsFailure)
+        return Result.Failure(novo.Error);
+
+    angazovanja.Add(novo.Value!);
+    Console.Write($"{imena[korisnik]} je {uloga}. ");
+    return Result.Success();
 }
 
-void Ukloni(Guid korisnik)
+Result Ukloni(Guid korisnik)
 {
-    var a = angazovanja.First(x => x.Aktivno && x.KorisnikId == korisnik);
-    OdgovorniNastavnikPravila.ProveriPrekid(angazovanja, a, izvodjenjeJeAktivno: true);
-    a.Prekini(vrijeme.AddDays(30));
-    Console.WriteLine($"OK - {imena[korisnik]} je uklonjen.");
+    var a = angazovanja.FirstOrDefault(x => x.Aktivno && x.KorisnikId == korisnik);
+    var provjera = OdgovorniNastavnikPravila.ProveriPrekid(angazovanja, a, izvodjenjeJeAktivno: true);
+    if (provjera.IsFailure)
+        return provjera;
+
+    var prekid = a!.Prekini(vrijeme.AddDays(30));
+    if (prekid.IsSuccess)
+        Console.Write($"{imena[korisnik]} je uklonjen. ");
+    return prekid;
 }
 
-void Pokusaj(string opis, Action akcija)
+void Pokusaj(string opis, Func<Result> akcija)
 {
     Console.Write($"> {opis}: ");
-    try { akcija(); }
-    catch (InvalidOperationException ex) { Console.WriteLine($"ODBIJENO - {ex.Message}"); }
+    var rezultat = akcija();
+    Console.WriteLine(rezultat.IsSuccess ? "OK" : $"ODBIJENO - {rezultat.Error}");
 }
 
 void Spisak()

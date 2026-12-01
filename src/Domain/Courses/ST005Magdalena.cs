@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Domain.Common;
 
 namespace Studium.Domain.Courses
 {
@@ -18,6 +19,7 @@ namespace Studium.Domain.Courses
     /// ST-005: angažovanje jednog korisnika na jednom izvođenju predmeta.
     /// Domenski entitet sa invarijantama; ne zavisi od drugih slojeva.
     /// Angažovanje se ne briše nego prekida (KrajUtc), da autorstvo ranijih zapisa ostane očuvano.
+    /// Greške se vraćaju kao Result (ADR-0005), bez bacanja izuzetaka.
     /// </summary>
     public sealed class AngazovanjeNastavnika
     {
@@ -30,49 +32,51 @@ namespace Studium.Domain.Courses
 
         public bool Aktivno => KrajUtc is null;
 
-        // Rezervisano za kasniji ORM/migraciju (infrastruktura nije deo ovog doprinosa).
+        // Konstruktor je privatan: angažovanje nastaje samo preko Kreiraj, pa neispravan objekat ne može da nastane.
         private AngazovanjeNastavnika() { }
 
         /// <param name="pocetakUtc">
         /// Vreme dolazi spolja (jedan merodavan izvor vremena, spec. 2.4), ne iz DateTime.UtcNow.
         /// </param>
-        public static AngazovanjeNastavnika Kreiraj(
+        public static Result<AngazovanjeNastavnika> Kreiraj(
             Guid izvodjenjeId,
             Guid korisnikId,
             UlogaNaPredmetu uloga,
             DateTime pocetakUtc)
         {
             if (izvodjenjeId == Guid.Empty)
-                throw new ArgumentException("Izvođenje je obavezno.", nameof(izvodjenjeId));
+                return Result<AngazovanjeNastavnika>.Failure("Izvođenje je obavezno.");
             if (korisnikId == Guid.Empty)
-                throw new ArgumentException("Korisnik je obavezan.", nameof(korisnikId));
+                return Result<AngazovanjeNastavnika>.Failure("Korisnik je obavezan.");
             if (!Enum.IsDefined(typeof(UlogaNaPredmetu), uloga))
-                throw new ArgumentException("Nepoznata uloga na predmetu.", nameof(uloga));
+                return Result<AngazovanjeNastavnika>.Failure("Nepoznata uloga na predmetu.");
             if (pocetakUtc == default)
-                throw new ArgumentException("Početak angažovanja je obavezan.", nameof(pocetakUtc));
+                return Result<AngazovanjeNastavnika>.Failure("Početak angažovanja je obavezan.");
 
-            return new AngazovanjeNastavnika
+            return Result<AngazovanjeNastavnika>.Success(new AngazovanjeNastavnika
             {
                 Id = Guid.NewGuid(),
                 IzvodjenjeId = izvodjenjeId,
                 KorisnikId = korisnikId,
                 UlogaNaPredmetu = uloga,
                 PocetakUtc = pocetakUtc
-            };
+            });
         }
 
         /// <summary>
         /// Prekida angažovanje. Identitet, izvođenje i korisnik se ne menjaju, pa autorstvo ostaje očuvano.
+        /// Pri neuspehu stanje ostaje nepromenjeno.
         /// Pravilo "mora ostati bar jedan odgovorni" proverava se u <see cref="OdgovorniNastavnikPravila"/>.
         /// </summary>
-        public void Prekini(DateTime krajUtc)
+        public Result Prekini(DateTime krajUtc)
         {
             if (!Aktivno)
-                throw new InvalidOperationException("Angažovanje je već prekinuto.");
+                return Result.Failure("Angažovanje je već prekinuto.");
             if (krajUtc < PocetakUtc)
-                throw new ArgumentOutOfRangeException(nameof(krajUtc), "Kraj ne može biti pre početka.");
+                return Result.Failure("Kraj ne može biti pre početka.");
 
             KrajUtc = krajUtc;
+            return Result.Success();
         }
     }
 
@@ -86,37 +90,41 @@ namespace Studium.Domain.Courses
         /// Ista osoba ne može imati dva aktivna angažovanja na istom izvođenju
         /// (projektna odluka tima; nije eksplicitno u specifikaciji).
         /// </summary>
-        public static void ProveriDodjelu(
-            IEnumerable<AngazovanjeNastavnika> postojecaAngazovanja,
+        public static Result ProveriDodjelu(
+            IEnumerable<AngazovanjeNastavnika>? postojecaAngazovanja,
             Guid izvodjenjeId,
             Guid korisnikId)
         {
-            ArgumentNullException.ThrowIfNull(postojecaAngazovanja);
+            if (postojecaAngazovanja is null)
+                return Result.Failure("Spisak angažovanja nije zadat.");
 
             bool vecAngazovan = postojecaAngazovanja.Any(a =>
                 a.Aktivno && a.IzvodjenjeId == izvodjenjeId && a.KorisnikId == korisnikId);
 
-            if (vecAngazovan)
-                throw new InvalidOperationException("Korisnik je već angažovan na ovom izvođenju.");
+            return vecAngazovan
+                ? Result.Failure("Korisnik je već angažovan na ovom izvođenju.")
+                : Result.Success();
         }
 
         /// <summary>
         /// Aktivno izvođenje mora imati bar jednog odgovornog nastavnika. Zato se prekid poslednjeg
         /// aktivnog odgovornog odbija, što pokriva i slučaj kada odgovorni pokuša da ukloni sebe.
         /// </summary>
-        public static void ProveriPrekid(
-            IEnumerable<AngazovanjeNastavnika> angazovanjaIzvodjenja,
-            AngazovanjeNastavnika zaPrekid,
+        public static Result ProveriPrekid(
+            IEnumerable<AngazovanjeNastavnika>? angazovanjaIzvodjenja,
+            AngazovanjeNastavnika? zaPrekid,
             bool izvodjenjeJeAktivno)
         {
-            ArgumentNullException.ThrowIfNull(angazovanjaIzvodjenja);
-            ArgumentNullException.ThrowIfNull(zaPrekid);
+            if (angazovanjaIzvodjenja is null)
+                return Result.Failure("Spisak angažovanja nije zadat.");
+            if (zaPrekid is null)
+                return Result.Failure("Angažovanje za prekid nije zadato.");
 
             if (!zaPrekid.Aktivno)
-                throw new InvalidOperationException("Angažovanje je već prekinuto.");
+                return Result.Failure("Angažovanje je već prekinuto.");
 
             if (!izvodjenjeJeAktivno || zaPrekid.UlogaNaPredmetu != UlogaNaPredmetu.OdgovorniNastavnik)
-                return;
+                return Result.Success();
 
             bool postojiDrugiOdgovorni = angazovanjaIzvodjenja.Any(a =>
                 a.Aktivno
@@ -124,8 +132,9 @@ namespace Studium.Domain.Courses
                 && a.UlogaNaPredmetu == UlogaNaPredmetu.OdgovorniNastavnik
                 && a.Id != zaPrekid.Id);
 
-            if (!postojiDrugiOdgovorni)
-                throw new InvalidOperationException(
+            return postojiDrugiOdgovorni
+                ? Result.Success()
+                : Result.Failure(
                     "Aktivno izvođenje mora imati najmanje jednog odgovornog nastavnika. " +
                     "Prvo odredite drugog odgovornog.");
         }
