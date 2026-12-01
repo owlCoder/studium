@@ -13,19 +13,23 @@ const CARD_CLASS = "offering-card";
 /**
  * Proverava podatke jednog izvođenja i priprema tekst koji kartica prikazuje.
  * Ne zavisi od DOM-a, pa se testira bez pregledača.
+ * Za neispravne podatke vraća null (bez izuzetka), pa se ta kartica samo preskače.
  *
  * @param {{ offeringId: string, courseName: string, academicYear: string }} offering
- * @returns {{ id: string, title: string, yearLabel: string, ariaLabel: string }}
+ * @returns {{ id: string, title: string, yearLabel: string, ariaLabel: string } | null}
  */
 export function toOfferingCardModel(offering) {
     if (offering === null || typeof offering !== "object") {
-        throw new TypeError("Izvođenje mora biti zadato.");
+        return null;
     }
 
-    const id = requireText(offering.offeringId, "offeringId");
-    const title = requireText(offering.courseName, "courseName");
-    const academicYear = requireText(offering.academicYear, "academicYear");
+    const id = requireText(offering.offeringId);
+    const title = requireText(offering.courseName);
+    const academicYear = requireText(offering.academicYear);
 
+    if (id === null || title === null || academicYear === null) {
+        return null;
+    }
     return {
         id,
         title,
@@ -60,10 +64,13 @@ export function openActivitiesLabel(count) {
  *
  * @param {object} offering jedan element liste "enrolled" iz GET /pocetna
  * @param {Document} doc dokument u kom se pravi element (u testovima zamenski)
- * @returns {HTMLElement} element <li> spreman za listu kartica
+ * @returns {HTMLElement | null} element <li> spreman za listu kartica ili null za neispravne podatke
  */
 export function createOfferingCard(offering, doc = globalThis.document) {
     const model = toOfferingCardModel(offering);
+    if (model === null) {
+        return null;
+    }
     const titleId = `offering-${model.id}-title`;
 
     const item = doc.createElement("li");
@@ -121,7 +128,7 @@ export function createOfferingCard(offering, doc = globalThis.document) {
 
 /**
  * Prikazuje kartice u listi. Postojeći sadržaj liste se zamenjuje,
- * pa ponovno učitavanje ne pravi duplikate.
+ * pa ponovno učitavanje ne pravi duplikate. Neispravna izvodjenja se preskacu, vrijednost koja nije niz se tretira kao prazna lista (bez izuzetaka).
  *
  * @param {HTMLElement} list element <ul> za kartice
  * @param {object[]} offerings lista "enrolled" iz GET /pocetna
@@ -129,11 +136,10 @@ export function createOfferingCard(offering, doc = globalThis.document) {
  * @returns {number} broj prikazanih kartica
  */
 export function renderOfferingCards(list, offerings, doc = globalThis.document) {
-    if (!Array.isArray(offerings)) {
-        throw new TypeError("Lista izvođenja mora biti niz.");
-    }
-
-    const cards = offerings.map(offering => createOfferingCard(offering, doc));
+    const items = Array.isArray(offerings) ? offerings : [];
+    const cards = items
+        .map(offering => createOfferingCard(offering, doc))
+        .filter(card => card !== null);
     list.replaceChildren(...cards);
     return cards.length;
 }
@@ -146,9 +152,6 @@ function optionalText(value)
     return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
 }
 
-function requireText(value, field) {
-    if (typeof value !== "string" || value.trim().length === 0) {
-        throw new TypeError(`Polje "${field}" je obavezno.`);
-    }
-    return value.trim();
+function requireText(value) {
+    return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
 }
