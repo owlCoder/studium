@@ -1,3 +1,4 @@
+using Application.Access;
 using Application.Staff;
 using Domain.Academic;
 using Domain.Staff;
@@ -10,10 +11,26 @@ namespace Tests.Staff;
 [TestFixture]
 public class CollaboratorTests
 {
+    private static readonly DateTimeOffset Now = new(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
+
+    // Fiksno vreme: jedan izvor vremena, test ne zavisi od sistemskog sata.
+    private sealed class FixedTimeProvider : TimeProvider
+    {
+        private readonly DateTimeOffset _now;
+
+        public FixedTimeProvider(DateTimeOffset now)
+        {
+            _now = now;
+        }
+
+        public override DateTimeOffset GetUtcNow() => _now;
+    }
+
     private InMemoryCourseOfferingRepository _offerings = null!;
     private InMemoryTeachingAssignmentRepository _assignments = null!;
     private InMemoryUserDirectory _users = null!;
     private TeachingStaffQueries _queries = null!;
+    private FixedTimeProvider _clock = null!;
 
     private UserInfo _petar = null!;     // odgovorni nastavnik
     private UserInfo _ana = null!;       // nastavnik sa drugog izvođenja
@@ -27,6 +44,7 @@ public class CollaboratorTests
         _assignments = new InMemoryTeachingAssignmentRepository();
         _users = new InMemoryUserDirectory();
         _queries = new TeachingStaffQueries(_assignments, _users);
+        _clock = new FixedTimeProvider(Now);
 
         _petar = AddUser("petar", UserRole.Teacher);
         _ana = AddUser("ana", UserRole.Teacher);
@@ -64,13 +82,27 @@ public class CollaboratorTests
     // ovde se samo priprema stanje.
     private async Task SeedResponsibleAsync(Guid offering, UserInfo user)
     {
-        await _assignments.AddAsync(new TeachingAssignment(
+        var added = await _assignments.TryAddAsync(new TeachingAssignment(
             Guid.NewGuid(), offering, user.Id, Responsibility.ResponsibleTeacher));
+        Assert.That(added, Is.True);
     }
 
     private AddCollaboratorHandler Add() => new(_offerings, _assignments, _users, _queries);
     private ListStaffHandler List() => new(_offerings, _assignments, _users, _queries);
-    private RemoveCollaboratorHandler Remove() => new(_offerings, _assignments, _queries);
+    private RemoveCollaboratorHandler Remove() => new(_offerings, _assignments, _queries, _clock);
+
+    // Priprema stanja: dodavanje/uklanjanje koje mora da uspe.
+    private async Task AddOkAsync(Guid offering, UserInfo actor, UserInfo user, Responsibility responsibility)
+    {
+        var result = await Add().HandleAsync(new(actor.Id, offering, user.Id, responsibility));
+        Assert.That(result.IsSuccess, Is.True, result.Message);
+    }
+
+    private async Task RemoveOkAsync(Guid offering, UserInfo actor, UserInfo user)
+    {
+        var result = await Remove().HandleAsync(new(actor.Id, offering, user.Id));
+        Assert.That(result.IsSuccess, Is.True, result.Message);
+    }
 
     // ---------- pozitivni scenariji ----------
 
@@ -83,19 +115,55 @@ public class CollaboratorTests
         var added = await Add().HandleAsync(new(_petar.Id, offering, _asistent.Id, Responsibility.Assistant));
         var list = await List().HandleAsync(new(_petar.Id, offering));
 
-        Assert.That(added.Responsibility, Is.EqualTo(Responsibility.Assistant));
-        Assert.That(list.Count, Is.EqualTo(2));
+        Assert.That(added.IsSuccess, Is.True);
+        Assert.That(added.Value!.Responsibility, Is.EqualTo(Responsibility.Assistant));
+        Assert.That(list.IsSuccess, Is.True);
+        Assert.That(list.Value!.Count, Is.EqualTo(2));
     }
 
     [Test]
-    public async Task Duplicate_add_does_not_create_second_row()
+    public async Task Duplicate_add_is_rejected_with_clear_message_and_creates_no_second_row()
+    {
+        var offering = await CreateOfferingAsync();
+        await SeedResponsibleAsync(offering, _petar);
+        await AddOkAsync(offering, _petar, _asistent, Responsibility.Assistant);
+
+        var second = await Add().HandleAsync(new(_petar.Id, offering, _asistent.Id, Responsibility.Assistant));
+
+        Assert.That(second.IsSuccess, Is.False);
+        Assert.That(second.ErrorCode, Is.EqualTo(StaffErrorCode.BusinessRule));
+        Assert.That(second.Message, Does.Contain("već angažovan"));
+        Assert.That(second.Message, Does.Contain("Assistant"));
+
+        var active = await _assignments.ListActiveByOfferingAsync(offering);
+        Assert.That(active.Count(a => a.UserId == _asistent.Id), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task Already_assigned_user_gets_message_with_current_role()
+    {
+        var offering = await CreateOfferingAsync();
+        await SeedResponsibleAsync(offering, _petar);
+        await AddOkAsync(offering, _petar, _ana, Responsibility.Teacher);
+
+        var result = await Add().HandleAsync(new(_petar.Id, offering, _ana.Id, Responsibility.Assistant));
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.BusinessRule));
+        Assert.That(result.Message, Does.Contain("Teacher"));
+    }
+
+    [Test]
+    public async Task Concurrent_adds_of_same_user_create_exactly_one_assignment()
     {
         var offering = await CreateOfferingAsync();
         await SeedResponsibleAsync(offering, _petar);
 
-        await Add().HandleAsync(new(_petar.Id, offering, _asistent.Id, Responsibility.Assistant));
-        await Add().HandleAsync(new(_petar.Id, offering, _asistent.Id, Responsibility.Assistant));
+        var tasks = Enumerable.Range(0, 20).Select(_ => Task.Run(
+            () => Add().HandleAsync(new(_petar.Id, offering, _asistent.Id, Responsibility.Assistant))));
+        var results = await Task.WhenAll(tasks);
 
+        Assert.That(results.Count(r => r.IsSuccess), Is.EqualTo(1));
         var active = await _assignments.ListActiveByOfferingAsync(offering);
         Assert.That(active.Count(a => a.UserId == _asistent.Id), Is.EqualTo(1));
     }
@@ -110,8 +178,10 @@ public class CollaboratorTests
         await SeedResponsibleAsync(ers, _petar);
         await SeedResponsibleAsync(other, _ana);
 
-        Assert.ThrowsAsync<AccessDeniedException>(
-            () => Add().HandleAsync(new(_ana.Id, ers, _asistent.Id, Responsibility.Assistant)));
+        var result = await Add().HandleAsync(new(_ana.Id, ers, _asistent.Id, Responsibility.Assistant));
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.AccessDenied));
 
         // odbijena operacija ne menja podatke
         var active = await _assignments.ListActiveByOfferingAsync(ers);
@@ -123,10 +193,12 @@ public class CollaboratorTests
     {
         var offering = await CreateOfferingAsync();
         await SeedResponsibleAsync(offering, _petar);
-        await Add().HandleAsync(new(_petar.Id, offering, _asistent.Id, Responsibility.Assistant));
+        await AddOkAsync(offering, _petar, _asistent, Responsibility.Assistant);
 
-        Assert.ThrowsAsync<AccessDeniedException>(
-            () => Add().HandleAsync(new(_asistent.Id, offering, _ana.Id, Responsibility.Teacher)));
+        var result = await Add().HandleAsync(new(_asistent.Id, offering, _ana.Id, Responsibility.Teacher));
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.AccessDenied));
     }
 
     [Test]
@@ -135,8 +207,10 @@ public class CollaboratorTests
         var offering = await CreateOfferingAsync();
         await SeedResponsibleAsync(offering, _petar);
 
-        Assert.ThrowsAsync<InvalidOperationException>(
-            () => Add().HandleAsync(new(_petar.Id, offering, _marko.Id, Responsibility.Assistant)));
+        var result = await Add().HandleAsync(new(_petar.Id, offering, _marko.Id, Responsibility.Assistant));
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.BusinessRule));
     }
 
     [Test]
@@ -146,8 +220,10 @@ public class CollaboratorTests
         await SeedResponsibleAsync(offering, _petar);
         var inactive = AddUser("neaktivan", UserRole.Assistant, active: false);
 
-        Assert.ThrowsAsync<InvalidOperationException>(
-            () => Add().HandleAsync(new(_petar.Id, offering, inactive.Id, Responsibility.Assistant)));
+        var result = await Add().HandleAsync(new(_petar.Id, offering, inactive.Id, Responsibility.Assistant));
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.BusinessRule));
     }
 
     [Test]
@@ -156,8 +232,10 @@ public class CollaboratorTests
         var offering = await CreateOfferingAsync();
         await SeedResponsibleAsync(offering, _petar);
 
-        Assert.ThrowsAsync<ArgumentException>(
-            () => Add().HandleAsync(new(_petar.Id, offering, _ana.Id, Responsibility.ResponsibleTeacher)));
+        var result = await Add().HandleAsync(new(_petar.Id, offering, _ana.Id, Responsibility.ResponsibleTeacher));
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.InvalidInput));
     }
 
     [Test]
@@ -166,15 +244,31 @@ public class CollaboratorTests
         var offering = await CreateOfferingAsync(OfferingState.Completed);
         await SeedResponsibleAsync(offering, _petar);
 
-        Assert.ThrowsAsync<InvalidOperationException>(
-            () => Add().HandleAsync(new(_petar.Id, offering, _asistent.Id, Responsibility.Assistant)));
+        var result = await Add().HandleAsync(new(_petar.Id, offering, _asistent.Id, Responsibility.Assistant));
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.BusinessRule));
     }
 
     [Test]
-    public void Unknown_offering_is_not_found()
+    public async Task Unknown_offering_is_not_found()
     {
-        Assert.ThrowsAsync<NotFoundException>(
-            () => Add().HandleAsync(new(_petar.Id, Guid.NewGuid(), _asistent.Id, Responsibility.Assistant)));
+        var result = await Add().HandleAsync(new(_petar.Id, Guid.NewGuid(), _asistent.Id, Responsibility.Assistant));
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.NotFound));
+    }
+
+    [Test]
+    public async Task Empty_identifiers_are_rejected_as_invalid_input()
+    {
+        var offering = await CreateOfferingAsync();
+        await SeedResponsibleAsync(offering, _petar);
+
+        var result = await Add().HandleAsync(new(_petar.Id, offering, Guid.Empty, Responsibility.Assistant));
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.InvalidInput));
     }
 
     [Test]
@@ -183,8 +277,10 @@ public class CollaboratorTests
         var offering = await CreateOfferingAsync();
         await SeedResponsibleAsync(offering, _petar);
 
-        Assert.ThrowsAsync<AccessDeniedException>(
-            () => List().HandleAsync(new(_marko.Id, offering)));
+        var result = await List().HandleAsync(new(_marko.Id, offering));
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.AccessDenied));
     }
 
     // ---------- regresija (ST-004 repozitorijum ostaje nepromenjen) ----------
@@ -199,7 +295,7 @@ public class CollaboratorTests
         Assert.That(before, Is.Not.Null);
         var stateBefore = before!.State;
 
-        await Add().HandleAsync(new(_petar.Id, offeringId, _asistent.Id, Responsibility.Assistant));
+        await AddOkAsync(offeringId, _petar, _asistent, Responsibility.Assistant);
 
         var after = await _offerings.GetByIdAsync(offeringId);
         Assert.That(after, Is.Not.Null);
@@ -214,12 +310,13 @@ public class CollaboratorTests
     {
         var offering = await CreateOfferingAsync();
         await SeedResponsibleAsync(offering, _petar);
-        await Add().HandleAsync(new(_petar.Id, offering, _asistent.Id, Responsibility.Assistant));
+        await AddOkAsync(offering, _petar, _asistent, Responsibility.Assistant);
 
-        await Remove().HandleAsync(new(_petar.Id, offering, _asistent.Id));
+        await RemoveOkAsync(offering, _petar, _asistent);
 
         var list = await List().HandleAsync(new(_petar.Id, offering));
-        Assert.That(list.Count, Is.EqualTo(1));
+        Assert.That(list.IsSuccess, Is.True);
+        Assert.That(list.Value!.Count, Is.EqualTo(1));
         Assert.That(await _assignments.GetActiveAsync(offering, _asistent.Id), Is.Null);
     }
 
@@ -228,13 +325,13 @@ public class CollaboratorTests
     {
         var offering = await CreateOfferingAsync();
         await SeedResponsibleAsync(offering, _petar);
-        await Add().HandleAsync(new(_petar.Id, offering, _asistent.Id, Responsibility.Assistant));
-        await Remove().HandleAsync(new(_petar.Id, offering, _asistent.Id));
+        await AddOkAsync(offering, _petar, _asistent, Responsibility.Assistant);
+        await RemoveOkAsync(offering, _petar, _asistent);
 
-        await Add().HandleAsync(new(_petar.Id, offering, _asistent.Id, Responsibility.Assistant));
+        await AddOkAsync(offering, _petar, _asistent, Responsibility.Assistant);
 
         var list = await List().HandleAsync(new(_petar.Id, offering));
-        Assert.That(list.Count, Is.EqualTo(2));
+        Assert.That(list.Value!.Count, Is.EqualTo(2));
     }
 
     [Test]
@@ -242,12 +339,13 @@ public class CollaboratorTests
     {
         var offering = await CreateOfferingAsync();
         await SeedResponsibleAsync(offering, _petar);
-        await Add().HandleAsync(new(_petar.Id, offering, _asistent.Id, Responsibility.Assistant));
-        await Add().HandleAsync(new(_petar.Id, offering, _ana.Id, Responsibility.Teacher));
+        await AddOkAsync(offering, _petar, _asistent, Responsibility.Assistant);
+        await AddOkAsync(offering, _petar, _ana, Responsibility.Teacher);
 
-        Assert.ThrowsAsync<AccessDeniedException>(
-            () => Remove().HandleAsync(new(_asistent.Id, offering, _ana.Id)));
+        var result = await Remove().HandleAsync(new(_asistent.Id, offering, _ana.Id));
 
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.AccessDenied));
         Assert.That(await _assignments.GetActiveAsync(offering, _ana.Id), Is.Not.Null);
     }
 
@@ -258,11 +356,12 @@ public class CollaboratorTests
         var other = await CreateOfferingAsync();
         await SeedResponsibleAsync(ers, _petar);
         await SeedResponsibleAsync(other, _ana);
-        await Add().HandleAsync(new(_petar.Id, ers, _asistent.Id, Responsibility.Assistant));
+        await AddOkAsync(ers, _petar, _asistent, Responsibility.Assistant);
 
-        Assert.ThrowsAsync<AccessDeniedException>(
-            () => Remove().HandleAsync(new(_ana.Id, ers, _asistent.Id)));
+        var result = await Remove().HandleAsync(new(_ana.Id, ers, _asistent.Id));
 
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.AccessDenied));
         Assert.That(await _assignments.GetActiveAsync(ers, _asistent.Id), Is.Not.Null);
     }
 
@@ -272,9 +371,10 @@ public class CollaboratorTests
         var offering = await CreateOfferingAsync();
         await SeedResponsibleAsync(offering, _petar);
 
-        Assert.ThrowsAsync<InvalidOperationException>(
-            () => Remove().HandleAsync(new(_petar.Id, offering, _petar.Id)));
+        var result = await Remove().HandleAsync(new(_petar.Id, offering, _petar.Id));
 
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.BusinessRule));
         Assert.That(await _queries.IsResponsibleTeacherAsync(_petar.Id, offering), Is.True);
     }
 
@@ -284,8 +384,10 @@ public class CollaboratorTests
         var offering = await CreateOfferingAsync();
         await SeedResponsibleAsync(offering, _petar);
 
-        Assert.ThrowsAsync<NotFoundException>(
-            () => Remove().HandleAsync(new(_petar.Id, offering, _asistent.Id)));
+        var result = await Remove().HandleAsync(new(_petar.Id, offering, _asistent.Id));
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.NotFound));
     }
 
     [Test]
@@ -293,38 +395,41 @@ public class CollaboratorTests
     {
         var offering = await CreateOfferingAsync(OfferingState.Completed);
         await SeedResponsibleAsync(offering, _petar);
-        await _assignments.AddAsync(new TeachingAssignment(
+        var added = await _assignments.TryAddAsync(new TeachingAssignment(
             Guid.NewGuid(), offering, _asistent.Id, Responsibility.Assistant));
+        Assert.That(added, Is.True);
 
-        Assert.ThrowsAsync<InvalidOperationException>(
-            () => Remove().HandleAsync(new(_petar.Id, offering, _asistent.Id)));
+        var result = await Remove().HandleAsync(new(_petar.Id, offering, _asistent.Id));
 
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.BusinessRule));
         Assert.That(await _assignments.GetActiveAsync(offering, _asistent.Id), Is.Not.Null);
     }
 
     [Test]
-    public void Removal_on_unknown_offering_is_not_found()
+    public async Task Removal_on_unknown_offering_is_not_found()
     {
-        Assert.ThrowsAsync<NotFoundException>(
-            () => Remove().HandleAsync(new(_petar.Id, Guid.NewGuid(), _asistent.Id)));
-    }
+        var result = await Remove().HandleAsync(new(_petar.Id, Guid.NewGuid(), _asistent.Id));
 
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.ErrorCode, Is.EqualTo(StaffErrorCode.NotFound));
+    }
 
     [Test]
     public async Task Removed_assignment_keeps_record_and_author()
     {
         var offering = await CreateOfferingAsync();
         await SeedResponsibleAsync(offering, _petar);
-        await Add().HandleAsync(new(_petar.Id, offering, _asistent.Id, Responsibility.Assistant));
+        await AddOkAsync(offering, _petar, _asistent, Responsibility.Assistant);
         var assignment = await _assignments.GetActiveAsync(offering, _asistent.Id);
         Assert.That(assignment, Is.Not.Null);
 
-        await Remove().HandleAsync(new(_petar.Id, offering, _asistent.Id));
+        await RemoveOkAsync(offering, _petar, _asistent);
 
         // red nije obrisan: ostaje sa podacima ko je i kada uklonjen
         Assert.That(assignment!.IsActive, Is.False);
         Assert.That(assignment.RemovedBy, Is.EqualTo(_petar.Id));
-        Assert.That(assignment.RemovedAt, Is.Not.Null);
+        Assert.That(assignment.RemovedAt, Is.EqualTo(Now.UtcDateTime));
         Assert.That(assignment.UserId, Is.EqualTo(_asistent.Id));
         Assert.That(assignment.OfferingId, Is.EqualTo(offering));
         // nalog uklonjenog saradnika i dalje postoji u imeniku (autorstvo ostaje čitljivo)

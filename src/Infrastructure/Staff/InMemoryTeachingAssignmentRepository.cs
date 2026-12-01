@@ -5,59 +5,62 @@ namespace Infrastructure.Staff;
 
 public sealed class InMemoryTeachingAssignmentRepository : ITeachingAssignmentRepository
 {
-    private readonly List<TeachingAssignment> _items = new();
-    private readonly object _sync = new();
+    private readonly List<TeachingAssignment> _assignments = new();
+    private readonly object _lock = new();
 
     public Task<TeachingAssignment?> GetActiveAsync(
         Guid offeringId, Guid userId, CancellationToken cancellationToken = default)
     {
-        lock (_sync)
+        lock (_lock)
         {
-            return Task.FromResult(_items.FirstOrDefault(
-                a => a.OfferingId == offeringId && a.UserId == userId && a.IsActive));
+            var found = _assignments.FirstOrDefault(a =>
+                a.IsActive && a.OfferingId == offeringId && a.UserId == userId);
+            return Task.FromResult(found);
         }
     }
 
     public Task<IReadOnlyList<TeachingAssignment>> ListActiveByOfferingAsync(
         Guid offeringId, CancellationToken cancellationToken = default)
     {
-        lock (_sync)
+        lock (_lock)
         {
-            return Task.FromResult<IReadOnlyList<TeachingAssignment>>(
-                _items.Where(a => a.OfferingId == offeringId && a.IsActive).ToList());
+            IReadOnlyList<TeachingAssignment> active = _assignments
+                .Where(a => a.IsActive && a.OfferingId == offeringId)
+                .ToList();
+            return Task.FromResult(active);
         }
     }
 
-    public Task AddAsync(TeachingAssignment assignment, CancellationToken cancellationToken = default)
+    public Task<bool> TryAddAsync(
+        TeachingAssignment assignment, CancellationToken cancellationToken = default)
     {
-        lock (_sync)
+        lock (_lock)
         {
-            bool duplicate = _items.Any(a =>
-                a.OfferingId == assignment.OfferingId &&
-                a.UserId == assignment.UserId &&
-                a.IsActive);
-
-            if (duplicate)
+            // Provera i upis pod istim lock-om: dva istovremena zahteva ne mogu oba da prođu.
+            if (_assignments.Any(a =>
+                    a.IsActive && a.OfferingId == assignment.OfferingId && a.UserId == assignment.UserId))
             {
-                throw new InvalidOperationException("Aktivno angažovanje već postoji.");
+                return Task.FromResult(false);
             }
 
-            _items.Add(assignment);
+            _assignments.Add(assignment);
+            return Task.FromResult(true);
         }
-
-        return Task.CompletedTask;
     }
 
-    public Task UpdateAsync(TeachingAssignment assignment, CancellationToken cancellationToken = default)
+    public Task<bool> UpdateAsync(
+        TeachingAssignment assignment, CancellationToken cancellationToken = default)
     {
-        lock (_sync)
+        lock (_lock)
         {
-            if (!_items.Any(a => a.Id == assignment.Id))
+            var index = _assignments.FindIndex(a => a.Id == assignment.Id);
+            if (index < 0)
             {
-                throw new InvalidOperationException("Angažovanje ne postoji.");
+                return Task.FromResult(false);
             }
-        }
 
-        return Task.CompletedTask;
+            _assignments[index] = assignment;
+            return Task.FromResult(true);
+        }
     }
 }

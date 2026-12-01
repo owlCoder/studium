@@ -1,6 +1,11 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
 namespace Domain.Staff;
 
-/// Angažovanje saradnika na izvođenju (ST-005).
 public sealed class TeachingAssignment
 {
     public Guid Id { get; }
@@ -35,22 +40,6 @@ public sealed class TeachingAssignment
         Responsibility = responsibility;
     }
 
-    public void Remove(Guid removedBy, DateTime removedAt)
-    {
-        if (removedBy == Guid.Empty)
-        {
-            throw new ArgumentException("Izvršilac uklanjanja mora biti zadat.", nameof(removedBy));
-        }
-
-        if (!IsActive)
-        {
-            throw new InvalidOperationException("Angažovanje je već uklonjeno.");
-        }
-
-        RemovedBy = removedBy;
-        RemovedAt = removedAt;
-    }
-
     public void PromoteToResponsible()
     {
         if (!IsActive)
@@ -60,4 +49,26 @@ public sealed class TeachingAssignment
 
         Responsibility = Responsibility.ResponsibleTeacher;
     }
+
+    /// <summary>
+    /// US-7.2: saradnik je uklonjen sa izvođenja. Zapis se ne briše, samo prestaje da bude aktivan,
+    /// pa ga upit angažovanja više ne vraća.
+    /// </summary>
+
+    public void Remove(Guid removedBy, DateTime removedAt)
+    {
+        if (!IsActive)
+        {
+            throw new InvalidOperationException("Angažovanje je već uklonjeno.");
+        }
+
+        if (removedBy == Guid.Empty)
+        {
+            throw new ArgumentException("Mora biti poznato ko uklanja saradnika.", nameof(removedBy));
+        }
+
+        RemovedAt = removedAt;
+        RemovedBy = removedBy;
+    }
+
 }

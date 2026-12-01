@@ -194,40 +194,45 @@ Dijagrami: [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podata
 
 ## ST-005: Saradnici na predmetu
 
-### Šta je urađeno (KT1)
-- Domain: TeachingAssignment, Responsibility (angažovanje se ne briše, nego se označava kao uklonjeno)
-- Application: AddCollaboratorHandler, ListStaffHandler, ITeachingStaffQueries, interfejsi repozitorijuma i korisnika
-- Infrastructure: InMemory repozitorijum angažovanja, privremeni InMemoryUserDirectory
-- Testovi: 10 NUnit testova (uspešni i odbijeni slučajevi)
+### Šta je urađeno
+- Domain: `TeachingAssignment`, `Responsibility` (angažovanje se ne briše, nego se označava kao uklonjeno)
+- Application: `AddCollaboratorHandler`, `RemoveCollaboratorHandler`, `ListStaffHandler`, `StaffResult`, `ITeachingStaffQueries`, interfejsi repozitorijuma i korisnika
+- Infrastructure: InMemory repozitorijum angažovanja, privremeni `InMemoryUserDirectory`
+- Testovi: 23 NUnit testa (uspešni i odbijeni slučajevi, konkurentno dodavanje, autorstvo pri uklanjanju, regresija)
 
-### Poslovni scenario koji je započet
-Odgovorni nastavnik dodaje nastavnika ili asistenta na svom izvođenju i pregleda spisak
-saradnika. Ovlašćenje se proverava nad konkretnim izvođenjem; nalog mora biti aktivan, a
-uloga naloga mora odgovarati odgovornosti; završeno ili arhivirano izvođenje ne prima
-izmene; ponovljen zahtev ne pravi duplikat.
+### Poslovni scenario
+Odgovorni nastavnik dodaje i uklanja nastavnika ili asistenta na svom izvođenju i pregleda spisak saradnika. Ovlašćenje se proverava nad konkretnim izvođenjem; nalog mora biti aktivan, a uloga naloga mora odgovarati odgovornosti; završeno ili arhivirano izvođenje ne prima izmene; ponovljen zahtev ne pravi duplikat, a korisnik dobija poruku u kojoj ulozi je već angažovan.
+
+Uklanjanje je soft delete: red se čuva sa `RemovedAt`/`RemovedBy`, pa autorstvo ranijih zapisa ostaje. Odgovornog nastavnika ne uklanja ovaj tok.
+
+Greške se vraćaju kao rezultat (`StaffResult`), bez izuzetaka u poslovnim pravilima. Vreme uklanjanja dobija se spolja (`TimeProvider`).
+
+### KT2, Sprint 1: šta je urađeno
+- Uklanjanje saradnika (`RemoveCollaboratorHandler`): soft delete, red se čuva sa `RemovedAt`/`RemovedBy`, pa autorstvo ranijih zapisa ostaje
+- Pravila uklanjanja: samo odgovorni nastavnik tog izvođenja uklanja; odgovornog nastavnika ne uklanja ovaj tok; završeno ili arhivirano izvođenje ne prima izmene; ponovo dodavanje uklonjenog saradnika je moguće
+- Rezultat umesto izuzetaka: svi handleri vraćaju `StaffResult` sa kodom greške i porukom (`InvalidInput`, `AccessDenied`, `NotFound`, `BusinessRule`)
+- Atomično dodavanje: `TryAddAsync` proverava i upisuje pod istim lock-om, pa dva istovremena zahteva ne prave duplikat (pokriveno testom konkurentnosti)
+- Vreme spolja: `TimeProvider` umesto sistemskog sata, pa su testovi deterministički
+- Ponovno korišćenje postojećeg `UserRole` iz `Application.Access` umesto duplikata
+- Jasna poruka kad je korisnik već angažovan (navodi se trenutna uloga)
+- Testovi: 23 NUnit testa; autorstvo pri uklanjanju je pokriveno posebnim testom
+- Ispravke po pregledu PR-a #145 (Markov `TeachingAssignment.cs` vraćen nepromenjen)
 
 ### Granica pristupa
-Ovlašćenje se proverava u Application sloju pri svakoj operaciji
-(AddCollaboratorHandler i ListStaffHandler preko ITeachingStaffQueries), a ne u
-korisničkom interfejsu.
+Ovlašćenje se proverava u Application sloju pri svakoj operaciji (`AddCollaboratorHandler`, `RemoveCollaboratorHandler` i `ListStaffHandler` preko `ITeachingStaffQueries`), a ne u korisničkom interfejsu.
 
 ### Preostali rad (KT2)
-- Uklanjanje saradnika (soft delete, autorstvo ranijih zapisa ostaje)
-- Atomarnost provere i upisa (konkurentni testovi)
-- Povezivanje sa pravim korisnicima (ST-001/002) umesto privremenog IUserDirectory
-- Povezivanje sa Api/ConsoleUi, ažuriranje dijagrama i README
+- Atomičnost kroz `StaffLock` i konkurentni test na nivou celog sistema (dodavanje je već atomično u repozitorijumu preko `TryAddAsync`)
+- Povezivanje sa pravim korisnicima (ST-001/002) umesto privremenog `IUserDirectory`
+- Povezivanje sa `Api`/`ConsoleUi`
 
 ### Zavisnosti od drugih delova
-- ST-004 (izvođenja): ICourseOfferingRepository, stanje izvođenja
-- ST-001/002 (korisnici, prijava): uloga i aktivnost naloga (IUserDirectory)
+- ST-004 (izvođenja): `ICourseOfferingRepository`, stanje izvođenja
+- ST-001/002 (korisnici, prijava): uloga i aktivnost naloga (`IUserDirectory`)
 - ST-005 odgovorni nastavnik (SD): dodela odgovornog nastavnika; u testovima je simulirana
-- Ostali delovi (ST-006, ST-008, ST-009, ST-011) koriste ITeachingStaffQueries za proveru prava
+- Ostali delovi (ST-006, ST-008, ST-009, ST-011) koriste `ITeachingStaffQueries` za proveru prava
 
 ### Trenutno stanje (važno)
+Za ST-005 (deo "saradnici") implementiran je **in-memory tok** (dodavanje, pregled i uklanjanje saradnika na izvođenju). Ovaj deo **nije povezan** sa `Api`, `ConsoleUi` ni sa autentifikovanim identitetom. `Program.cs` nije menjan.
 
-Za ST-005 (deo "saradnici") implementiran je **delimičan in-memory tok** (dodavanje i pregled saradnika na izvođenju). Ovaj deo **nije povezan** sa `Api`, `ConsoleUi` ni sa autentifikovanim identitetom. `Program.cs` nije menjan. Atomičnost i testovi konkurentnosti dolaze u KT2.
-Uklonjeni pojedinačni dijagrami (receno nam je na vezbama da je potreban zajednički dijagram tima)
-Regresioni test (izvođenje ostaje nepromenjeno posle dodavanja saradnika)
-**Urađeno:** dodavanje, pregled i uklanjanje saradnika (soft delete: red se čuva sa `RemovedAt`/`RemovedBy`, pa autorstvo ranijih zapisa ostaje); odgovornog nastavnika ne uklanja ovaj tok.
-
-**Za KT2:** atomičnost (`StaffLock`) i test konkurentnosti, integracija sa ST-001/ST-002, `Api`/`ConsoleUi`.
+Pojedinačni dijagrami su uklonjeni jer se na vežbama tražio zajednički dijagram tima.

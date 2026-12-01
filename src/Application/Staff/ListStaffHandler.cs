@@ -1,8 +1,9 @@
 using Application.Academic;
+using Domain.Staff;
 
 namespace Application.Staff;
 
-/// <summary>ST-005 (saradnici): pregled saradnika na izvođenju.</summary>
+/// <summary>ST-005 (saradnici): pregled nastavnog osoblja izvođenja (vide ga samo članovi osoblja).</summary>
 public sealed class ListStaffHandler
 {
     private readonly ICourseOfferingRepository _offerings;
@@ -22,20 +23,33 @@ public sealed class ListStaffHandler
         _staff = staff;
     }
 
-    public async Task<IReadOnlyList<StaffMemberDto>> HandleAsync(
+    public async Task<StaffResult<IReadOnlyList<StaffMemberDto>>> HandleAsync(
         ListStaffQuery query,
         CancellationToken cancellationToken = default)
     {
-        _ = await _offerings.GetByIdAsync(query.OfferingId, cancellationToken)
-            ?? throw new NotFoundException("Izvođenje ne postoji.");
+        if (query.ActorId == Guid.Empty || query.OfferingId == Guid.Empty)
+        {
+            return StaffResult<IReadOnlyList<StaffMemberDto>>.Failure(
+                StaffErrorCode.InvalidInput, "Izvršilac i izvođenje moraju biti zadati.");
+        }
+
+        var offering = await _offerings.GetByIdAsync(query.OfferingId, cancellationToken);
+        if (offering is null)
+        {
+            return StaffResult<IReadOnlyList<StaffMemberDto>>.Failure(
+                StaffErrorCode.NotFound, "Izvođenje ne postoji.");
+        }
 
         if (!await _staff.IsStaffOnOfferingAsync(query.ActorId, query.OfferingId, cancellationToken))
         {
-            throw new AccessDeniedException("Nemate pravo uvida u saradnike ovog izvođenja.");
+            return StaffResult<IReadOnlyList<StaffMemberDto>>.Failure(
+                StaffErrorCode.AccessDenied, "Spisak osoblja vide samo članovi osoblja ovog izvođenja.");
         }
 
-        var result = new List<StaffMemberDto>();
-        foreach (var assignment in await _assignments.ListActiveByOfferingAsync(query.OfferingId, cancellationToken))
+        var active = await _assignments.ListActiveByOfferingAsync(query.OfferingId, cancellationToken);
+
+        var members = new List<StaffMemberDto>();
+        foreach (var assignment in active)
         {
             var user = await _users.GetByIdAsync(assignment.UserId, cancellationToken);
             if (user is null)
@@ -43,14 +57,10 @@ public sealed class ListStaffHandler
                 continue;
             }
 
-            result.Add(new StaffMemberDto(
+            members.Add(new StaffMemberDto(
                 user.Id, user.Username, user.FirstName, user.LastName, assignment.Responsibility));
         }
 
-        return result
-            .OrderBy(m => m.Responsibility)
-            .ThenBy(m => m.LastName)
-            .ThenBy(m => m.FirstName)
-            .ToList();
+        return StaffResult<IReadOnlyList<StaffMemberDto>>.Success(members);
     }
 }

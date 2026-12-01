@@ -1,12 +1,6 @@
-namespace Application.Staff;
+using Application.Access;
 
-public enum UserRole
-{
-    Administrator,
-    Teacher,
-    Assistant,
-    Student
-}
+namespace Application.Staff;
 
 public sealed record UserInfo(
     Guid Id,
