@@ -20,10 +20,8 @@ public sealed class CreateMaterialForm
         TextReader input,
         TextWriter output)
     {
-        ArgumentNullException.ThrowIfNull(handler);
-        ArgumentNullException.ThrowIfNull(input);
-        ArgumentNullException.ThrowIfNull(output);
-
+        // ThrowIfNull čuvari su uklonjeni (ADR-0005): zavisnosti nisu nullable,
+        // pa na null upozorava kompajler, a ne izuzetak u toku rada.
         _handler = handler;
         _input = input;
         _output = output;
@@ -61,23 +59,20 @@ public sealed class CreateMaterialForm
         _output.Write("Opis (Enter = bez opisa): ");
         var description = _input.ReadLine();
 
-        Guid id;
-        try
+        // Handler više ne baca izuzetke, nego vraća MaterialResult. Umesto dva catch bloka
+        // (pristup odbijen, neispravan naziv) dovoljna je jedna provera IsFailure;
+        // poruka korisniku je ista kao ranije.
+        var result = await _handler.HandleAsync(
+            new CreateMaterialCommand(requestingUserId, courseOfferingId, name, description),
+            cancellationToken);
+
+        if (result.IsFailure)
         {
-            id = await _handler.HandleAsync(
-                new CreateMaterialCommand(requestingUserId, courseOfferingId, name, description),
-                cancellationToken);
-        }
-        catch (MaterialAccessDeniedException ex)
-        {
-            _output.WriteLine($"Materijal nije kreiran: {ex.Message}");
+            _output.WriteLine($"Materijal nije kreiran: {result.Error.Message}");
             return null;
         }
-        catch (ArgumentException ex)
-        {
-            _output.WriteLine($"Materijal nije kreiran: {ex.Message}");
-            return null;
-        }
+
+        var id = result.Value;
 
         var trimmedDescription = description?.Trim() ?? string.Empty;
         _output.WriteLine("Materijal je sačuvan kao nacrt.");

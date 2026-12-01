@@ -337,7 +337,7 @@ public sealed class UploadAttachmentsFormTests
         storage
             .Setup(s => s.SaveAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>()))
             .Returns<Stream, CancellationToken>((stream, ct) =>
-                ++calls == 1 ? real.SaveAsync(stream, ct) : throw new IOException("Disk je pun."));
+                ++calls == 1 ? real.SaveAsync(stream, ct) : Task.FromResult(MaterialResult<string>.Failure("prilog.cuvanje_neuspesno", "Disk je pun.", string.Empty)));
         var first = CreateSourceFile("prva.pdf", "1");
         var second = CreateSourceFile("druga.pdf", "2");
 
