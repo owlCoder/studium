@@ -302,7 +302,7 @@ public sealed class UploadMaterialAttachmentsHandlerTests
         storage
             .Setup(s => s.SaveAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>()))
             .Returns<Stream, CancellationToken>((stream, ct) =>
-                ++calls == 1 ? real.SaveAsync(stream, ct) : throw new IOException("Disk je pun."));
+                ++calls == 1 ? real.SaveAsync(stream, ct) : Task.FromResult(MaterialResult<string>.Failure("prilog.cuvanje_neuspesno", "Disk je pun.", string.Empty)));
         var handler = CreateHandler(storage.Object);
 
         var result = await handler.HandleAsync(
