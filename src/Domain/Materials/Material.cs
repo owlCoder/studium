@@ -7,8 +7,6 @@ namespace Domain.Materials;
 /// Po ADR-0005 model ne prijavljuje greške izuzecima: Domain ne sme da zavisi od Application,
 /// pa ne može da vrati <c>MaterialResult</c>. Zato pravila proveravaju handleri
 /// (Application) pre nego što pozovu model, a model samo dodeljuje i menja stanje.
-/// Izuzetak su provere u konstruktoru sa parametrima: to je privremeni most M7 (ADR-0005)
-/// dok se ne presele u <c>CreateMaterialHandler</c>.
 /// </summary>
 public sealed class Material
 {
@@ -35,18 +33,12 @@ public sealed class Material
     /// </summary>
     public Material() { }
 
+    /// <summary>
+    /// Novi materijal je uvek nacrt. Pravila (identifikator, izvođenje i naziv su obavezni)
+    /// proverava <c>CreateMaterialHandler</c> pre poziva (ADR-0005).
+    /// </summary>
     public Material(Guid id, Guid courseOfferingId, string name, string? description)
     {
-        // TODO(ST-009 Result): privremeni most. Provere ostaju dok 7mariJa ne preseli
-        // proveru identifikatora, izvođenja i naziva u CreateMaterialHandler,
-        // da nijedno pravilo ne nestane ni privremeno. Tada se ove tri provere brišu.
-        if (id == Guid.Empty)
-            throw new ArgumentException("Identifikator materijala mora biti zadat.", nameof(id));
-        if (courseOfferingId == Guid.Empty)
-            throw new ArgumentException("Izvođenje predmeta mora biti zadato.", nameof(courseOfferingId));
-        if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("Naziv materijala je obavezan.", nameof(name));
-
         Id = id;
         CourseOfferingId = courseOfferingId;
         Name = name.Trim();

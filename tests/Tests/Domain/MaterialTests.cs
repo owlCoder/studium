@@ -34,31 +34,9 @@ public sealed class MaterialTests
         Assert.That(material.Description, Is.Empty);
     }
 
-    [TestCase(null)]
-    [TestCase("")]
-    [TestCase("   ")]
-    public void Constructor_RejectsBlankName(string? name)
-    {
-        Assert.That(
-            () => new Material(Guid.NewGuid(), Guid.NewGuid(), name!, "Opis"),
-            Throws.TypeOf<ArgumentException>().With.Property("ParamName").EqualTo("name"));
-    }
-
-    [Test]
-    public void Constructor_RejectsEmptyId()
-    {
-        Assert.That(
-            () => new Material(Guid.Empty, Guid.NewGuid(), "Predavanje 1", null),
-            Throws.TypeOf<ArgumentException>().With.Property("ParamName").EqualTo("id"));
-    }
-
-    [Test]
-    public void Constructor_RejectsEmptyCourseOffering()
-    {
-        Assert.That(
-            () => new Material(Guid.NewGuid(), Guid.Empty, "Predavanje 1", null),
-            Throws.TypeOf<ArgumentException>().With.Property("ParamName").EqualTo("courseOfferingId"));
-    }
+    // Testovi Constructor_RejectsBlankName / RejectsEmptyId / RejectsEmptyCourseOffering su
+    // preseljeni u CreateMaterialHandlerTests: konstruktor više ne proverava podatke (ADR-0005),
+    // pravila proverava CreateMaterialHandler pre nego što napravi materijal.
 
     [Test]
     public void Constructor_AcceptsSingleCharacterName()

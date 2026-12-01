@@ -76,10 +76,10 @@ Svaki član tima refaktoriše svoj deo ST-009. Dok deo koda radi sa `MaterialRes
 | M1 | `AttachFileToMaterialHandler` (poziv `IMaterialAttachmentRepository.AddAsync`) | neuspeh upisa pretvara u isti izuzetak kao ranije (`OperationCanceledException` za `zahtev.otkazan`, inače `InvalidOperationException`), da bi postojeći `catch` obrisao sačuvanu datoteku | `AttachFileToMaterialHandler` pređe na `MaterialResult` |
 | M2 | `UploadMaterialAttachmentsHandler.SaveOneAsync` | hvata `AttachmentRejectedException`, `OperationCanceledException` i ostale izuzetke iz `AttachFileToMaterialHandler` | `AttachFileToMaterialHandler` pređe na `MaterialResult` |
 | M3 | `RemoveMaterialAttachmentHandler.TryDeleteStoredContentAsync` | hvata izuzetke iz `IAttachmentFileStorage.DeleteAsync` | skladište pređe na `MaterialResult` |
-| M4 | `MaterialEndpoints.ExecuteAsync` | prevodi izuzetke u HTTP za endpoint koji još nije prebačen (Create) | `CreateMaterialHandler` pređe na `MaterialResult` |
+| M4 | `MaterialEndpoints.ExecuteAsync` | prevodi izuzetke u HTTP za endpoint koji još nije prebačen (Create) | ✔ uklonjen (7mariJa): Create koristi `ToHttp`, `ExecuteAsync` je obrisan |
 | M5 | `St009Scenario` (dodavanje spoljne veze) | **uklonjen** (US-03, josicivana): `AddMaterialExternalLinkHandler` vraća `MaterialResult`, a scenario proverava `IsSuccess` | — |
-| M6 | `CreateMaterialHandler` (poziv `IMaterialRepository.AddAsync`) | neuspeh upisa pretvara u isti izuzetak kao ranije (`OperationCanceledException` za `zahtev.otkazan`, inače `InvalidOperationException`); proverava `is { IsFailure: true }` jer Moq bez `Setup` vraća `null` | `CreateMaterialHandler` pređe na `MaterialResult` (7mariJa) |
-| M7 | konstruktor `Material` | zadržava tri provere (identifikator, izvođenje, naziv) sa `ArgumentException`, da pravilo ne nestane dok ne postoji u `CreateMaterialHandler` | 7mariJa preseli provere u `CreateMaterialHandler`; tada se brišu iz konstruktora i iz `MaterialTests` |
+| M6 | `CreateMaterialHandler` (poziv `IMaterialRepository.AddAsync`) | neuspeh upisa pretvara u isti izuzetak kao ranije (`OperationCanceledException` za `zahtev.otkazan`, inače `InvalidOperationException`); proverava `is { IsFailure: true }` jer Moq bez `Setup` vraća `null` | ✔ uklonjen (7mariJa): greška repozitorijuma se prosleđuje kao `Failure` |
+| M7 | konstruktor `Material` | zadržava tri provere (identifikator, izvođenje, naziv) sa `ArgumentException`, da pravilo ne nestane dok ne postoji u `CreateMaterialHandler` | ✔ uklonjen (7mariJa): provere izvođenja i naziva su u `CreateMaterialHandler`; identifikator pravi handler (`Guid.NewGuid()`) |
 
 Klase izuzetaka `MaterialAccessDeniedException` i `AttachmentRejectedException` uklanjaju njihovi vlasnici tek kada ih više niko ne koristi.
 
@@ -110,11 +110,15 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - (US-02, US-08, anikamilovanovic) `IMaterialRepository`: `AddAsync` i `UpdateAsync` vraćaju `Task<MaterialResult<Unit>>` (kodovi `materijal.duplikat`, `materijal.nije_pronadjen`, `zahtev.otkazan`); `GetByIdAsync` namerno ostaje `Task<Material?>`, jer „nije pronađen” nije izuzetak, a pozivaoci proveravaju `is null`;
   - (US-02) `UpdateMaterialDetailsHandler.HandleAsync` vraća `Task<MaterialResult<Unit>>` umesto `bool`; provere naziva i vremena izmene preseljene su iz `Material.UpdateDetails` u handler;
   - (US-08) `PublishMaterialHandler.HandleAsync` vraća `Task<MaterialResult<Unit>>`; enum `PublishMaterialOutcome` je uklonjen (`materijal.nije_pronadjen`, `materijal.nije_nacrt`); provera stanja preseljena je iz `Material.Publish` u handler;
-  - `Material` ima prazan konstruktor; `UpdateDetails` i `Publish` ne proveravaju podatke (provere konstruktora su most M7);
+  - `Material` ima prazan konstruktor; ni konstruktor sa parametrima, ni `UpdateDetails`, ni `Publish` ne proveravaju podatke;
+  - (US-01, 7mariJa) `CreateMaterialHandler.HandleAsync` vraća `Task<MaterialResult<Guid>>` (kodovi `zahtev.otkazan`, `materijal.pristup_odbijen`, `materijal.validacija` i greške repozitorijuma); otkazan zahtev se proverava prvi, da se ne prijavi kao odbijen pristup; provere izvođenja i naziva preseljene su iz konstruktora `Material` u handler, uz isti redosled (pristup pre validacije) i iste poruke;
+  - (US-01) `InMemoryOfferingStaffChecker` za otkazan zahtev vraća `false` umesto izuzetka (handler otkazivanje proverava pre njega i vraća `zahtev.otkazan`); port `IOfferingStaffChecker` ostaje `Task<bool>` zbog usklađenosti sa ugovorom ST-005;
+  - (US-01) `CreateMaterialForm` proverava `IsFailure` umesto dva `catch` bloka; `MaterialEndpoints.ExecuteAsync` je uklonjen;
   - (US-03, josicivana) `IMaterialExternalLinkRepository.AddAsync` vraća `Task<MaterialResult<Unit>>` (kodovi `veza.duplikat`, `zahtev.otkazan`); `ListByMaterialAsync`, `GetByIdAsync` i `RemoveAsync` zadržavaju potpise (vodič 4.2), bez `ThrowIfCancellationRequested`;
   - (US-03) `AddMaterialExternalLinkHandler.HandleAsync` vraća `Task<MaterialResult<Guid>>` umesto `Guid?` (kodovi `materijal.nije_pronadjen`, `materijal.pristup_odbijen`, `veza.validacija`);
   - (US-03) provere spoljne veze preseljene su iz konstruktora `MaterialExternalLink` u novu klasu `MaterialExternalLinkRules` (`ValidateUrl`, `Create`), koju koriste handler i `ExternalLinkField`; `MaterialExternalLink` ima prazan konstruktor i ne proverava podatke;
   - (US-03) `ExternalLinkField.Read` vraća `MaterialResult<MaterialExternalLink>` umesto `MaterialExternalLink?` (kodovi `veza.validacija`, `veza.nije_uneta`, `unos.prekinut`); tekst koji polje ispisuje se ne menja;
+  - `MaterialAccessDeniedException` još postoji, ali je posle uklanjanja mosta M5 (US-03) više niko ne koristi; klasu briše njen vlasnik;
   - HTTP ponašanje endpointa se ne menja (isti statusi, isti ključevi i tekstovi poruka).
 - **Uticaj na čuvanje i migraciju podataka:** nema.
 - **Testovi koji proveravaju odluku:**
@@ -131,7 +135,8 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - `tests/Tests/Application/PublishMaterialHandlerTests.cs`
   - `tests/Tests/Domain/MaterialTests.cs`
   - `tests/Tests/ConsoleUi/EditMaterialDetailsFormTests.cs` (prolazi bez izmena)
-  - `tests/Tests/Application/CreateMaterialHandlerTests.cs` (most M6, prolazi bez izmena)
+  - `tests/Tests/Application/CreateMaterialHandlerTests.cs` (provere izuzetaka zamenjene proverom koda; preuzeti testovi praznog naziva i izvođenja iz `MaterialTests`)
+  - `tests/Tests/ConsoleUi/CreateMaterialFormTests.cs` (prolazi bez izmena, osim obrisanog testa `ThrowIfNull` čuvara)
   - `tests/Tests/Api/MaterialEndpointsApiTests.cs` i `tests/Tests/ConsoleUi/UploadAttachmentsFormTests.cs` (prolaze bez izmena, što potvrđuje da je ponašanje spolja isto)
 
 ## Razmotrene alternative

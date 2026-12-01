@@ -41,16 +41,19 @@ public static class MaterialEndpoints
         if (!TryGetUserId(httpContext, out var userId))
             return Results.Unauthorized();
 
-        return await ExecuteAsync(validationKey: null, async () =>
-        {
-            var id = await handler.HandleAsync(
-                new CreateMaterialCommand(userId, offeringId, request.Name ?? string.Empty, request.Description),
-                cancellationToken);
+        // Create je bio poslednji endpoint koji je koristio ExecuteAsync (most M4, hvatanje izuzetaka).
+        // Sada ide kao i ostali: proveri se IsFailure, a ToHttp prevede kod greške u status
+        // (pristup_odbijen → 403, validacija → 400 pod ključem "name", kao i ranije).
+        var result = await handler.HandleAsync(
+            new CreateMaterialCommand(userId, offeringId, request.Name ?? string.Empty, request.Description),
+            cancellationToken);
 
-            return Results.Created(
-                $"/offerings/{offeringId}/materials/{id}",
-                new CreateMaterialResponse(id, "Draft"));
-        });
+        if (result.IsFailure)
+            return ToHttp(result.Error, validationKey: "name");
+
+        return Results.Created(
+            $"/offerings/{offeringId}/materials/{result.Value}",
+            new CreateMaterialResponse(result.Value, "Draft"));
     }
 
     // 201 ako su sve datoteke sačuvane, 200 ako bar jedna nije; telo uvek sadrži
@@ -124,41 +127,6 @@ public static class MaterialEndpoints
             "materijal.pristup_odbijen" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status403Forbidden),
             _ => ValidationProblem(validationKey, error.Message),
         };
-
-    /// <summary>
-    /// Prevodi izuzetke slučajeva upotrebe ST-009 u HTTP odgovore:
-    /// <see cref="MaterialAccessDeniedException"/> → 403,
-    /// <see cref="AttachmentRejectedException"/> i <see cref="ArgumentException"/> → 400.
-    /// <paramref name="validationKey"/> je ključ greške u odgovoru; <c>null</c> znači naziv
-    /// parametra iz izuzetka (npr. <c>name</c>).
-    /// TODO(ST-009 Result): privremeni most M4. Koristi se samo za endpoint čiji slučaj upotrebe
-    /// još prijavljuje greške izuzecima (Create, 7mariJa); ukloniti kad i on pređe na
-    /// <see cref="MaterialResult{TValue}"/> i <see cref="ToHttp"/>.
-    /// </summary>
-    private static async Task<IResult> ExecuteAsync(string? validationKey, Func<Task<IResult>> action)
-    {
-        try
-        {
-            return await action();
-        }
-        catch (MaterialAccessDeniedException ex)
-        {
-            // Results.Forbid() zahteva šemu prijave koja podržava zabranu; ovde se vraća 403 sa porukom.
-            return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status403Forbidden);
-        }
-        catch (AttachmentRejectedException ex)
-        {
-            return ValidationProblem(validationKey ?? "files", ex.Message);
-        }
-        catch (ArgumentException ex)
-        {
-            var message = ex.ParamName is null
-                ? ex.Message
-                : ex.Message.Replace($" (Parameter '{ex.ParamName}')", string.Empty);
-
-            return ValidationProblem(validationKey ?? ex.ParamName ?? "request", message);
-        }
-    }
 
     private static IResult ValidationProblem(string key, string message) =>
         Results.ValidationProblem(new Dictionary<string, string[]> { [key] = [message] });
