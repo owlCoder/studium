@@ -10,6 +10,7 @@ namespace Domain.Activities;
 /// US-7.9: pojedinačni rok jednog studenta za jednu aktivnost (produženje roka iz ST-015).
 /// Kada postoji, ima prednost nad zajedničkim rokom aktivnosti, isto kao u ST-015
 /// (<c>StudentZadatakRok.IzracunajPrimenljiviRok</c>).
+/// Model samo čuva stanje; ulaz proverava <c>InMemoryActivityStore.SetIndividualDeadline</c>.
 /// </summary>
 public sealed class IndividualDeadline
 {
@@ -19,15 +20,6 @@ public sealed class IndividualDeadline
 
     public IndividualDeadline(Guid activityId, Guid studentId, DateTimeOffset deadline)
     {
-        if (activityId == Guid.Empty)
-        {
-            throw new ArgumentException("Aktivnost mora biti zadata.", nameof(activityId));
-        }
-        if (studentId == Guid.Empty)
-        {
-            throw new ArgumentException("Student mora biti zadat.", nameof(studentId));
-        }
-
         ActivityId = activityId;
         StudentId = studentId;
         Deadline = deadline;
