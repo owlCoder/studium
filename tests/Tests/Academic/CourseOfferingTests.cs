@@ -28,17 +28,26 @@ public class CourseOfferingTests
     private static CreateAcademicYearCommand Year(string label) =>
         new(label, new DateTime(2026, 10, 1), new DateTime(2027, 9, 30));
 
+    // Kreiranje akademske godine preko Result<Guid>.
+    private static async Task<Guid> CreateYear(CreateAcademicYearHandler handler, string label)
+    {
+        var result = await handler.HandleAsync(Year(label));
+
+        Assert.That(result.IsSuccess, Is.True, result.Error);
+
+        return result.Value;
+    }
+
     [Test]
     public async Task CreateOffering_ValidData_Succeeds()
     {
         var (yearHandler, offeringHandler, offerings) = CreateHandlers();
-        var yearId = await yearHandler.HandleAsync(Year("2026/2027"));
+        var yearId = await CreateYear(yearHandler, "2026/2027");
 
         var result = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, yearId));
 
-        Assert.That(result.IsSuccess, Is.True);
-        Assert.That(result.OfferingId, Is.Not.Null);
-        var saved = await offerings.GetByIdAsync(result.OfferingId!.Value);
+        Assert.That(result.IsSuccess, Is.True, result.Error);
+        var saved = await offerings.GetByIdAsync(result.Value);
         Assert.That(saved, Is.Not.Null);
         Assert.That(saved!.State, Is.EqualTo(OfferingState.InPreparation));
     }
@@ -47,12 +56,12 @@ public class CourseOfferingTests
     public async Task CreateOffering_SameCourseSameYear_IsRejected()
     {
         var (yearHandler, offeringHandler, _) = CreateHandlers();
-        var yearId = await yearHandler.HandleAsync(Year("2026/2027"));
+        var yearId = await CreateYear(yearHandler, "2026/2027");
         await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, yearId));
 
         var second = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, yearId));
 
-        Assert.That(second.IsSuccess, Is.False);
+        Assert.That(second.IsFailure, Is.True);
         Assert.That(second.Error, Does.Contain("već postoji"));
     }
 
@@ -60,25 +69,25 @@ public class CourseOfferingTests
     public async Task CreateOffering_SameCourseDifferentYear_Succeeds()
     {
         var (yearHandler, offeringHandler, _) = CreateHandlers();
-        var y1 = await yearHandler.HandleAsync(Year("2026/2027"));
-        var y2 = await yearHandler.HandleAsync(Year("2027/2028"));
+        var y1 = await CreateYear(yearHandler, "2026/2027");
+        var y2 = await CreateYear(yearHandler, "2027/2028");
 
         await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, y1));
         var second = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, y2));
 
-        Assert.That(second.IsSuccess, Is.True);
-        Assert.That(second.OfferingId, Is.Not.Null);
+        Assert.That(second.IsSuccess, Is.True, second.Error);
+        Assert.That(second.Value, Is.Not.EqualTo(Guid.Empty));
     }
 
     [Test]
     public async Task CreateOffering_NonExistingCourse_IsRejected()
     {
         var (yearHandler, offeringHandler, _) = CreateHandlers();
-        var yearId = await yearHandler.HandleAsync(Year("2026/2027"));
+        var yearId = await CreateYear(yearHandler, "2026/2027");
 
         var result = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(Guid.NewGuid(), yearId));
 
-        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo("Predmet ne postoji."));
     }
 
@@ -89,7 +98,7 @@ public class CourseOfferingTests
 
         var result = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(ErsId, Guid.NewGuid()));
 
-        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo("Akademska godina ne postoji."));
     }
 
@@ -97,18 +106,25 @@ public class CourseOfferingTests
     public async Task CreateAcademicYear_DuplicateLabel_IsRejected()
     {
         var (yearHandler, _, _) = CreateHandlers();
-        await yearHandler.HandleAsync(Year("2026/2027"));
 
-        Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await yearHandler.HandleAsync(Year("2026/2027")));
+        var first = await yearHandler.HandleAsync(Year("2026/2027"));
+        Assert.That(first.IsSuccess, Is.True);
+
+        var second = await yearHandler.HandleAsync(Year("2026/2027"));
+
+        Assert.That(second.IsFailure, Is.True);
+        Assert.That(second.Error, Is.Not.Empty);
     }
 
     [Test]
     public void AcademicYear_StartAfterEnd_IsRejected()
     {
-        Assert.Throws<ArgumentException>(() =>
-            new AcademicYear(Guid.NewGuid(), "2026/2027",
-                new DateTime(2027, 9, 30), new DateTime(2026, 10, 1)));
+        var result = AcademicYear.Create(
+            Guid.NewGuid(), "2026/2027",
+            new DateTime(2027, 9, 30), new DateTime(2026, 10, 1));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.Not.Empty);
     }
 
     [Test]
@@ -121,8 +137,8 @@ public class CourseOfferingTests
 
         var back = offering.ChangeState(OfferingState.Active);
 
+        Assert.That(back.IsFailure, Is.True);
         Assert.That(offering.State, Is.EqualTo(OfferingState.Completed));
-        Assert.That(back.IsSuccess, Is.False);
     }
 
     [Test]
@@ -132,7 +148,7 @@ public class CourseOfferingTests
 
         var result = offering.ChangeState(OfferingState.Completed);
 
-        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.IsFailure, Is.True);
         Assert.That(offering.State, Is.EqualTo(OfferingState.InPreparation));
     }
 
@@ -140,7 +156,7 @@ public class CourseOfferingTests
     public async Task CreateOffering_ParallelRequests_OnlyOneIsSaved()
     {
         var (yearHandler, offeringHandler, _) = CreateHandlers();
-        var yearId = await yearHandler.HandleAsync(Year("2026/2027"));
+        var yearId = await CreateYear(yearHandler, "2026/2027");
 
         var tasks = Enumerable.Range(0, 20).Select(async _ =>
         {

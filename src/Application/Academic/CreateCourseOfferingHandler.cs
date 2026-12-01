@@ -1,11 +1,12 @@
 using Application.Courses;
 using Domain.Academic;
+using Domain.Common;
 
 namespace Application.Academic;
 
 /// <summary>
 /// Otvaranje izvođenja predmeta u akademskoj godini (ST-004).
-/// Svaka provera vraća OfferingResult sa porukom umesto izuzetka.
+/// Vraća Id novog izvođenja ili poruku zašto nije otvoreno, bez izuzetaka.
 /// </summary>
 public sealed class CreateCourseOfferingHandler
 {
@@ -23,7 +24,7 @@ public sealed class CreateCourseOfferingHandler
         _courses = courses;
     }
 
-    public async Task<OfferingResult> HandleAsync(
+    public async Task<Result<Guid>> HandleAsync(
         CreateCourseOfferingCommand command,
         CancellationToken cancellationToken = default)
     {
@@ -31,29 +32,29 @@ public sealed class CreateCourseOfferingHandler
         var course = allCourses.FirstOrDefault(c => c.Id == command.CourseId);
         if (course is null)
         {
-            return OfferingResult.Failure("Predmet ne postoji.");
+            return Result<Guid>.Failure("Predmet ne postoji.");
         }
 
         if (!course.IsActive)
         {
-            return OfferingResult.Failure(
+            return Result<Guid>.Failure(
                 $"Predmet {course.Code} je deaktiviran i ne može imati novo izvođenje.");
         }
 
         var year = await _years.GetByIdAsync(command.AcademicYearId, cancellationToken);
         if (year is null)
         {
-            return OfferingResult.Failure("Akademska godina ne postoji.");
+            return Result<Guid>.Failure("Akademska godina ne postoji.");
         }
 
         var offering = new CourseOffering(Guid.NewGuid(), course.Id, year.Id);
 
         if (!await _offerings.TryAddAsync(offering, cancellationToken))
         {
-            return OfferingResult.Failure(
+            return Result<Guid>.Failure(
                 $"Izvođenje predmeta {course.Code} za godinu {year.Label} već postoji.");
         }
 
-        return OfferingResult.Success(offering.Id);
+        return Result<Guid>.Success(offering.Id);
     }
 }
