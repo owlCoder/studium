@@ -10,6 +10,8 @@ else if (args.Length > 0 && args[0] == "st-009")
     await St009Scenario.RunAsync();
 else if (args.Length > 0 && args[0] == "st-007")
     PrintSupportedFeatures();
+else if (args.Length > 0 && args[0] == "st-005")
+    St005Scenario.Run();
 else
     await CatalogDemo.RunAsync();
 
