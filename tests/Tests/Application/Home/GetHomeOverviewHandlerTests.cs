@@ -35,6 +35,8 @@ public sealed class GetHomeOverviewHandlerTests
         _staff = new Mock<IStaffOfferingsReader>();
         _student = new Mock<IStudentOfferingsReader>();
         _counter = new Mock<IOpenActivityCounter>();
+        _counter.Setup(x => x.CountOpenAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+    .ReturnsAsync(Result<int>.Ok(0));
         SetupStaff();
         SetupStudent();
     }
