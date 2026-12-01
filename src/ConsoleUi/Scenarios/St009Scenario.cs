@@ -87,10 +87,10 @@ public static class St009Scenario
             externalLinks,
             new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)]));
         var enteredLink = new ExternalLinkField(Console.In, Console.Out).Read(demoMaterial.Id);
-        if (enteredLink is not null)
+        if (enteredLink.IsSuccess)
         {
             var addedLink = await addLinkHandler.HandleAsync(
-                new AddMaterialExternalLinkCommand(demoTeacherId, demoMaterial.Id, enteredLink.Url.AbsoluteUri));
+                new AddMaterialExternalLinkCommand(demoTeacherId, demoMaterial.Id, enteredLink.Value.Url.AbsoluteUri));
             Console.WriteLine(addedLink.IsSuccess
                 ? "Veza je sačuvana."
                 : $"Veza nije sačuvana: {addedLink.Error.Message}");

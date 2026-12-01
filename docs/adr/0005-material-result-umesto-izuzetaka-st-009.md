@@ -60,6 +60,8 @@ Kod je string oblika `oblast.razlog`. Pozivalac odlučuje na osnovu koda, a kori
 | `prilog.cuvanje_neuspesno` | greška skladišta | rezultat po datoteci (US-06) |
 | `veza.validacija` | neispravna spoljna veza (US-03) | 400 |
 | `veza.duplikat` | veza sa istim id već postoji | 400 |
+| `veza.nije_uneta` | US-03, konzola: korisnik je pritisnuo Enter bez adrese | — (samo konzola) |
+| `unos.prekinut` | US-03, konzola: kraj ulaza pre unosa veze | — (samo konzola) |
 | `konfiguracija.neispravna` | neispravna podešavanja | greška pri pokretanju |
 | `zahtev.otkazan` | `CancellationToken` je otkazan | otvoreno pitanje (trenutno 400) |
 
@@ -109,10 +111,11 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - (US-02) `UpdateMaterialDetailsHandler.HandleAsync` vraća `Task<MaterialResult<Unit>>` umesto `bool`; provere naziva i vremena izmene preseljene su iz `Material.UpdateDetails` u handler;
   - (US-08) `PublishMaterialHandler.HandleAsync` vraća `Task<MaterialResult<Unit>>`; enum `PublishMaterialOutcome` je uklonjen (`materijal.nije_pronadjen`, `materijal.nije_nacrt`); provera stanja preseljena je iz `Material.Publish` u handler;
   - `Material` ima prazan konstruktor; `UpdateDetails` i `Publish` ne proveravaju podatke (provere konstruktora su most M7);
-  - HTTP ponašanje endpointa se ne menja (isti statusi, isti ključevi i tekstovi poruka).
   - (US-03, josicivana) `IMaterialExternalLinkRepository.AddAsync` vraća `Task<MaterialResult<Unit>>` (kodovi `veza.duplikat`, `zahtev.otkazan`); `ListByMaterialAsync`, `GetByIdAsync` i `RemoveAsync` zadržavaju potpise (vodič 4.2), bez `ThrowIfCancellationRequested`;
   - (US-03) `AddMaterialExternalLinkHandler.HandleAsync` vraća `Task<MaterialResult<Guid>>` umesto `Guid?` (kodovi `materijal.nije_pronadjen`, `materijal.pristup_odbijen`, `veza.validacija`);
   - (US-03) provere spoljne veze preseljene su iz konstruktora `MaterialExternalLink` u novu klasu `MaterialExternalLinkRules` (`ValidateUrl`, `Create`), koju koriste handler i `ExternalLinkField`; `MaterialExternalLink` ima prazan konstruktor i ne proverava podatke;
+  - (US-03) `ExternalLinkField.Read` vraća `MaterialResult<MaterialExternalLink>` umesto `MaterialExternalLink?` (kodovi `veza.validacija`, `veza.nije_uneta`, `unos.prekinut`); tekst koji polje ispisuje se ne menja;
+  - HTTP ponašanje endpointa se ne menja (isti statusi, isti ključevi i tekstovi poruka).
 - **Uticaj na čuvanje i migraciju podataka:** nema.
 - **Testovi koji proveravaju odluku:**
   - `tests/Tests/Application/MaterialResultTests.cs`
