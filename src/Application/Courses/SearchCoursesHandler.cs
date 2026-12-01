@@ -1,3 +1,5 @@
+using Domain.Courses;
+
 namespace Application.Courses;
 
 public sealed class SearchCoursesHandler
@@ -10,16 +12,22 @@ public sealed class SearchCoursesHandler
     }
 
     public async Task<IReadOnlyList<CourseSearchResult>> HandleAsync(string? query,
-                                                                     CancellationToken cancellationToken = default)
+                              CancellationToken cancellationToken = default)
     {
         var term = query?.Trim();
         var courses = await _reader.ListAsync(cancellationToken);
 
-        return courses.Where(courses => string.IsNullOrEmpty(term)
-                           || courses.Code.Contains(term, StringComparison.OrdinalIgnoreCase)
-                           || courses.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
-                           .OrderBy(courses => courses.Code, StringComparer.OrdinalIgnoreCase)
-                           .Select(courses => new CourseSearchResult(courses.Id, courses.Code, courses.Name, courses.Description, courses.IsActive))
-                           .ToArray();
+        var matching = courses.Where(course => Matches(course, term));
+        var ordered = matching.OrderBy(Course => Course.Code, StringComparer.OrdinalIgnoreCase);
+
+        return ordered.Select(ToResult).ToArray();
     }
+
+    private static bool Matches(Course course, string? term) =>
+           string.IsNullOrEmpty(term)
+        || course.Code.Contains(term, StringComparison.OrdinalIgnoreCase)
+        || course.Name.Contains(term, StringComparison.OrdinalIgnoreCase);
+
+    private static CourseSearchResult ToResult(Course course) =>
+        new(course.Id, course.Code, course.Name, course.Description, course.IsActive);
 }
