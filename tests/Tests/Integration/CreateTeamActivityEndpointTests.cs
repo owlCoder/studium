@@ -1,6 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
-using Application.Activities;
+using Application.TeamActivities;
 using Infrastructure.Demo;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Tests.Integration;
 
 [TestFixture]
-public sealed class CreateActivityEndpointTests
+public sealed class CreateTeamActivityEndpointTests
 {
     private static readonly Guid ExistingOfferingId = DemoActivityOfferings.ErsOfferingId;
     private const string ExistingOfferingSlug = "ERS-2026-27-00001";
@@ -26,13 +26,13 @@ public sealed class CreateActivityEndpointTests
 
     private sealed record ActivityResponse(
         Guid Id,
-        Guid ContextId,
+        Guid OfferingId,
         string Name,
         string Description,
         DateTime StartDate,
         DateTime EndDate);
 
-    private static string CreateActivityPath(string contextSlug) => $"/Course/{contextSlug}/CreateActivity";
+    private static string CreateActivityPath(string contextSlug) => $"/Course/{contextSlug}/CreateTeamActivity";
 
     private static CreateActivityBody ValidBody(
         string name = "Timski projekat",
@@ -44,7 +44,7 @@ public sealed class CreateActivityEndpointTests
 
     private static async Task AssertNothingStoredAsync(WebApplicationFactory<Program> factory)
     {
-        var repository = factory.Services.GetRequiredService<IActivityRepository>();
+        var repository = factory.Services.GetRequiredService<ITeamActivityRepository>();
 
         var stored = await repository.ListAsync();
 
@@ -70,7 +70,7 @@ public sealed class CreateActivityEndpointTests
         Assert.Multiple(() =>
         {
             Assert.That(created!.Id, Is.Not.EqualTo(Guid.Empty));
-            Assert.That(created.ContextId, Is.EqualTo(ExistingOfferingId));
+            Assert.That(created.OfferingId, Is.EqualTo(ExistingOfferingId));
             Assert.That(created.Name, Is.EqualTo("Timski projekat"));
             Assert.That(created.Description, Is.EqualTo("Prva faza"));
             Assert.That(created.StartDate, Is.EqualTo(Start));
@@ -160,6 +160,6 @@ public sealed class CreateActivityEndpointTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
 
         var created = await response.Content.ReadFromJsonAsync<ActivityResponse>();
-        Assert.That(created!.ContextId, Is.EqualTo(ExistingOfferingId));
+        Assert.That(created!.OfferingId, Is.EqualTo(ExistingOfferingId));
     }
 }

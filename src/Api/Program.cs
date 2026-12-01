@@ -11,7 +11,9 @@ using Application.Enrollments;
 using Application.Identity;
 using Api.Contracts;
 using Application.Activities;
+using Application.TeamActivities;
 using Infrastructure.Activities;
+using Infrastructure.TeamActivities;
 using Infrastructure.Demo;
 using Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication;
@@ -137,16 +139,16 @@ builder.Services.AddSingleton<IMaterialExternalLinkRepository, InMemoryMaterialE
 builder.Services.AddScoped<AddMaterialExternalLinkHandler>();
 
 // Memorijski adapter mora biti singleton da bi aktivnosti preživele između zahteva.
-builder.Services.AddSingleton<IActivityRepository>(_ => DemoData.CreateActivityRepository());
+builder.Services.AddSingleton<ITeamActivityRepository>(_ => DemoData.CreateTeamActivityRepository());
 // ST-004: aktivnosti se vezuju za izvođenje predmeta. Ruta, rukovaoci, domen i
 // repozitorijum ostaju isti; menja se samo čitalac konteksta. Demo spisak izvođenja
 // (DemoActivityOfferings) se zamenjuje ST-004 čitaocem kada njihov model uđe u main.
-builder.Services.AddSingleton<IActivityContextReader>(serviceProvider =>
-    new OfferingActivityContextReader(
+builder.Services.AddSingleton<ITeamActivityContextReader>(serviceProvider =>
+    new OfferingTeamActivityContextReader(
         serviceProvider.GetRequiredService<ICourseReader>(),
         DemoActivityOfferings.Create()));
-builder.Services.AddScoped<CreateActivityHandler>();
-builder.Services.AddScoped<ListActivitiesHandler>();
+builder.Services.AddScoped<CreateTeamActivityHandler>();
+builder.Services.AddScoped<ListTeamActivitiesHandler>();
 
 var app = builder.Build();
 
@@ -212,15 +214,15 @@ app.MapGet("/courses", async (
 // Demonstracioni tok aktivnosti: memorijski adapter i bez autentifikacije.
 // Ne predstavlja završenu funkcionalnost ST-021 niti proveru prava nad izvođenjem.
 // Oznaka konteksta je oblika OZNAKA-xxxxx, npr. ERS-11111; razrešava je
-// IActivityContextReader, pa se kasnije može zameniti oznakom izvođenja predmeta.
-app.MapPost("/Course/{contextSlug}/CreateActivity", async (
+// ITeamActivityContextReader, pa se kasnije može zameniti oznakom izvođenja predmeta.
+app.MapPost("/Course/{contextSlug}/CreateTeamActivity", async (
     string contextSlug,
-    CreateActivityRequest request,
-    CreateActivityHandler handler,
+    CreateTeamActivityRequest request,
+    CreateTeamActivityHandler handler,
     CancellationToken cancellationToken) =>
 {
     var result = await handler.HandleAsync(
-        new CreateActivityCommand(
+        new CreateTeamActivityCommand(
             contextSlug,
             request.Name,
             request.Description,
@@ -230,29 +232,29 @@ app.MapPost("/Course/{contextSlug}/CreateActivity", async (
 
     return result.Status switch
     {
-        CreateActivityStatus.Created => Results.Json(
-            result.Activity,
+        CreateTeamActivityStatus.Created => Results.Json(
+            result.TeamActivity,
             statusCode: StatusCodes.Status201Created),
-        CreateActivityStatus.ContextNotFound => Results.Problem(
+        CreateTeamActivityStatus.ContextNotFound => Results.Problem(
             title: "Predmet ili izvođenje nije pronađeno",
             detail: result.Error,
             statusCode: StatusCodes.Status404NotFound),
-        CreateActivityStatus.InvalidRequest => Results.ValidationProblem(
+        CreateTeamActivityStatus.InvalidRequest => Results.ValidationProblem(
             new Dictionary<string, string[]>
             {
                 ["activity"] = new[] { result.Error ?? "Nevažeći podaci aktivnosti." }
             }),
-        CreateActivityStatus.Conflict => Results.Problem(
+        CreateTeamActivityStatus.Conflict => Results.Problem(
             title: "Aktivnost već postoji",
             detail: result.Error,
             statusCode: StatusCodes.Status409Conflict),
-        CreateActivityStatus.Canceled => Results.StatusCode(StatusCodes.Status499ClientClosedRequest),
+        CreateTeamActivityStatus.Canceled => Results.StatusCode(StatusCodes.Status499ClientClosedRequest),
         _ => Results.Problem(statusCode: StatusCodes.Status500InternalServerError)
     };
 });
 
-app.MapGet("/ListActivities", async (
-    ListActivitiesHandler handler,
+app.MapGet("/ListTeamActivities", async (
+    ListTeamActivitiesHandler handler,
     CancellationToken cancellationToken) =>
 {
     var result = await handler.HandleAsync(cancellationToken);
