@@ -1,7 +1,6 @@
 
+using Api.Courses.Access;
 using Application.Courses;
-using Api.Identity;
-using Application.Users;
 using Domain.Users;
 
 namespace Api.Courses;
@@ -16,7 +15,9 @@ public static class CourseEndpoints
     {
         app.MapGet("/courses", SearchAsync);
         app.MapGet("/courses/{id:guid}", GetAsync);
-        app.MapPut("/courses/{id:guid}", UpdateAsync);
+        // ST-003: izmenu predmeta sme samo aktivan administrator.
+        app.MapPut("/courses/{id:guid}", UpdateAsync)
+            .RequireRoles(UserRole.Administrator);
 
         return app;
     }
@@ -39,21 +40,8 @@ public static class CourseEndpoints
             : CourseErrorResults.From(result.Error);
     }
 
-    private static async Task<IResult> UpdateAsync(Guid id, UpdateCourseRequest request, HttpContext httpContext, UpdateCourseHandler handler, AdministratorGuard administratorGuard, CancellationToken cancellationToken)
+    private static async Task<IResult> UpdateAsync(Guid id, UpdateCourseRequest request, UpdateCourseHandler handler, CancellationToken cancellationToken)
     {
-        if (!httpContext.User.TryGetSessionUserId(out var userId))
-        {
-            return Results.Unauthorized();
-        }
-
-        var admin = await administratorGuard.CheckAdministratorAsync(userId, cancellationToken);
-        if (!admin.IsSuccess)
-        {
-            return admin.Error.Code == ActivationErrorCodes.NotAuthenticated
-                ? Results.Unauthorized()
-                : Results.Forbid();
-        }
-
         var command = new UpdateCourseCommand(id, request.Code ?? string.Empty, request.Name ?? string.Empty, request.Description ?? string.Empty);
 
         var result = await handler.HandleAsync(command, cancellationToken);

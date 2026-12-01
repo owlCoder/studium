@@ -7,6 +7,9 @@ using Api.Identity;
 using Api.Materials;
 using Api.Reviews;
 using Api.Courses;
+using Api.Courses.Access;
+using Application.Courses.Access;
+using Infrastructure.Courses.Access;
 using Api.TeachingSessions;
 using Application.Courses;
 using Application.Users;
@@ -63,6 +66,10 @@ builder.Services.AddSingleton<ICourseReader, InMemoryCourseStoreReader>();
 builder.Services.AddScoped<ListCoursesHandler>();
 builder.Services.AddSingleton<IUserRepository>(_ => new InMemoryUserRepository(DemoUsers.Seed()));
 builder.Services.AddScoped<AdministratorGuard>();
+// ST-003: provera identiteta, uloge i stanja naloga pri svakom zahtevu (RequireRoles).
+builder.Services.AddScoped<IRequestIdentityResolver, SessionRequestIdentityResolver>();
+builder.Services.AddScoped<IAccountReader, UserRepositoryAccountReader>();
+builder.Services.AddScoped<AuthorizeRequestHandler>();
 builder.Services.AddScoped<SearchCoursesHandler>();
 builder.Services.AddScoped<GetCourseHandler>();
 // Users: status i deaktivacija (Stefan)
