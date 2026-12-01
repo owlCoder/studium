@@ -47,50 +47,128 @@ public sealed class AttachmentUploadPolicyTests
     }
 
     [Test]
-    public void Constructor_RejectsNullExtensionList()
+    public void Constructor_DoesNotValidateAndSkipsBlankExtensions()
     {
-        Assert.Throws<ArgumentNullException>(() => new AttachmentUploadPolicy(null!, TwentyMegabytes));
+        var policy = new AttachmentUploadPolicy(new[] { ".pdf", "   ", null }, 0);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(policy.AllowedExtensions, Is.EquivalentTo(new[] { ".pdf" }));
+            Assert.That(policy.MaxSizeInBytes, Is.EqualTo(0));
+        });
+    }
+
+    // Provera konfiguracije: Create vraća MaterialResult umesto izuzetka (ADR-0005).
+
+    private const string InvalidConfiguration = "konfiguracija.neispravna";
+
+    [Test]
+    public void Create_ValidConfiguration_ReturnsPolicyWithSameValues()
+    {
+        var extensions = new[] { ".pdf", ".docx", ".pptx", ".xlsx", ".txt", ".png", ".jpg", ".jpeg", ".zip" };
+
+        var result = AttachmentUploadPolicy.Create(extensions, TwentyMegabytes);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Error.Code, Is.Empty);
+            Assert.That(result.Value.AllowedExtensions, Is.EquivalentTo(extensions));
+            Assert.That(result.Value.MaxSizeInBytes, Is.EqualTo(TwentyMegabytes));
+        });
     }
 
     [Test]
-    public void Constructor_RejectsEmptyExtensionList()
+    public void Create_NormalizesExtensions()
     {
-        var ex = Assert.Throws<ArgumentException>(
-            () => new AttachmentUploadPolicy(Array.Empty<string>(), TwentyMegabytes));
+        var result = AttachmentUploadPolicy.Create(new[] { ".PDF", "  .Docx ", ".pdf" }, TwentyMegabytes);
 
-        Assert.That(ex!.ParamName, Is.EqualTo("allowedExtensions"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Value.AllowedExtensions, Is.EquivalentTo(new[] { ".pdf", ".docx" }));
+        });
+    }
+
+    [Test]
+    public void Create_MinimalPositiveMaxSize_Succeeds()
+    {
+        var result = AttachmentUploadPolicy.Create(new[] { ".pdf" }, 1);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Value.MaxSizeInBytes, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void Create_NullExtensionList_Fails()
+    {
+        var result = AttachmentUploadPolicy.Create(null, TwentyMegabytes);
+
+        AssertInvalidConfiguration(result, "Mora biti zadata bar jedna dozvoljena ekstenzija priloga.");
+    }
+
+    [Test]
+    public void Create_EmptyExtensionList_Fails()
+    {
+        var result = AttachmentUploadPolicy.Create(Array.Empty<string>(), TwentyMegabytes);
+
+        AssertInvalidConfiguration(result, "Mora biti zadata bar jedna dozvoljena ekstenzija priloga.");
     }
 
     [TestCase(null)]
     [TestCase("")]
     [TestCase("   ")]
-    public void Constructor_RejectsBlankExtension(string? extension)
+    public void Create_BlankExtension_Fails(string? extension)
     {
-        var ex = Assert.Throws<ArgumentException>(
-            () => new AttachmentUploadPolicy(new[] { ".pdf", extension! }, TwentyMegabytes));
+        var result = AttachmentUploadPolicy.Create(new[] { ".pdf", extension }, TwentyMegabytes);
 
-        Assert.That(ex!.ParamName, Is.EqualTo("allowedExtensions"));
+        AssertInvalidConfiguration(result, "Dozvoljena ekstenzija ne sme biti prazna.");
     }
 
     [TestCase("pdf")]
     [TestCase(".")]
     [TestCase(".p df")]
-    public void Constructor_RejectsMalformedExtension(string extension)
+    public void Create_MalformedExtension_Fails(string extension)
     {
-        var ex = Assert.Throws<ArgumentException>(
-            () => new AttachmentUploadPolicy(new[] { extension }, TwentyMegabytes));
+        var result = AttachmentUploadPolicy.Create(new[] { extension }, TwentyMegabytes);
 
-        Assert.That(ex!.ParamName, Is.EqualTo("allowedExtensions"));
+        AssertInvalidConfiguration(result, $"Ekstenzija '{extension}' nije ispravna; očekuje se oblik '.pdf'.");
     }
 
     [TestCase(0)]
     [TestCase(-1)]
-    public void Constructor_RejectsNonPositiveMaxSize(long maxSize)
+    public void Create_NonPositiveMaxSize_Fails(long maxSize)
     {
-        var ex = Assert.Throws<ArgumentOutOfRangeException>(
-            () => new AttachmentUploadPolicy(new[] { ".pdf" }, maxSize));
+        var result = AttachmentUploadPolicy.Create(new[] { ".pdf" }, maxSize);
 
-        Assert.That(ex!.ParamName, Is.EqualTo("maxSizeInBytes"));
+        AssertInvalidConfiguration(result, "Maksimalna veličina priloga mora biti veća od nule.");
+    }
+
+    [Test]
+    public void Create_InvalidConfiguration_FallbackAllowsNoFile()
+    {
+        var result = AttachmentUploadPolicy.Create(Array.Empty<string>(), TwentyMegabytes);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Value.AllowedExtensions, Is.Empty);
+            Assert.That(result.Value.IsAllowedFileName("skripta.pdf"), Is.False);
+        });
+    }
+
+    private static void AssertInvalidConfiguration(
+        MaterialResult<AttachmentUploadPolicy> result, string expectedMessage)
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(InvalidConfiguration));
+            Assert.That(result.Error.Message, Is.EqualTo(expectedMessage));
+        });
     }
 
     // US-05, tačka 2: provera konkretne datoteke.
@@ -200,9 +278,10 @@ public sealed class AttachmentUploadPolicyTests
     }
 
     [Test]
-    public void DescribeRejection_UnknownReason_Throws()
+    public void DescribeRejection_UnknownReason_ReturnsGeneralMessage()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => AgreedPolicy().DescribeRejection((AttachmentRejectionReason)99, "a.pdf"));
+        Assert.That(
+            AgreedPolicy().DescribeRejection((AttachmentRejectionReason)99, " a.pdf "),
+            Is.EqualTo("Datoteka 'a.pdf' nije priložena."));
     }
 }
