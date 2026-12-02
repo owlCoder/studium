@@ -1,0 +1,64 @@
+
+@baseUrl = http://localhost:49701
+
+### Prikaz predmeta
+GET {{baseUrl}}/courses
+
+### Izmena predmeta ERS
+PUT {{baseUrl}}/courses/11111111-1111-1111-1111-111111111111
+X-Demo-UserId: 00000000-0000-0000-0000-0000000000a1
+Content-Type: application/json
+
+{
+  "code": "ERS",
+  "name": "Elementi razvoja softvera - izmenjen naziv",
+  "description": "Testiranje izmene predmeta"
+}
+
+### Ponovni prikaz predmeta
+GET {{baseUrl}}/courses
+
+### Pokusaj izmene ERS u postojecu oznaku OIB
+PUT {{baseUrl}}/courses/11111111-1111-1111-1111-111111111111
+X-Demo-UserId: 00000000-0000-0000-0000-0000000000a1
+Content-Type: application/json
+
+{
+  "code": "OIB",
+  "name": "Test duple oznake",
+  "description": "Test"
+}
+
+### Izmena nepostojeceg predmeta
+PUT {{baseUrl}}/courses/33333333-3333-3333-3333-333333333333
+X-Demo-UserId: 00000000-0000-0000-0000-0000000000a1
+Content-Type: application/json
+
+{
+  "code": "TEST",
+  "name": "Nepostojeci predmet",
+  "description": "Test"
+}
+
+### Student pokusava da izmeni predmet
+PUT {{baseUrl}}/courses/11111111-1111-1111-1111-111111111111
+X-Demo-UserId: 00000000-0000-0000-0000-0000000000b1
+Content-Type: application/json
+
+{
+  "code": "ERS",
+  "name": "Nedozvoljena izmena",
+  "description": "Test pristupa"
+}
+
+### Pokusaj promene oznake ERS u novu oznaku
+PUT {{baseUrl}}/courses/11111111-1111-1111-1111-111111111111
+X-Demo-UserId: 00000000-0000-0000-0000-0000000000a1
+Content-Type: application/json
+
+{
+  "code": "NOVI-ERS",
+  "name": "Elementi razvoja softvera",
+  "description": "Test zabrane promene oznake"
+}
+
