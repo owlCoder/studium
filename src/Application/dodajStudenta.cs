@@ -13,6 +13,16 @@ public interface IGroupMembershipRepository
     Task<Domain.Entities.GroupMembership?> GetActiveAsync(Guid groupId, Guid studentId, CancellationToken cancellationToken);
     Task<IReadOnlyList<Domain.Entities.GroupMembership>> GetActiveByStudentIdAsync(Guid studentId, CancellationToken cancellationToken);
     Task SaveChangesAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<Domain.Entities.GroupMembership>> GetByGroupIdAsync(Guid groupId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<Domain.Entities.GroupMembership>> GetByStudentIdAsync(Guid studentId, CancellationToken cancellationToken);
+
+     Task MoveAsync(
+        Guid fromGroupId,
+        Guid studentId,
+        DateTime endDate,
+        Domain.Entities.GroupMembership newMembership,
+        CancellationToken cancellationToken);
 }
 
 public interface IGroupLookup

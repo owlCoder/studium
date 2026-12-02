@@ -67,6 +67,9 @@ builder.Services.AddScoped<AddStudentToGroupHandler>();
 builder.Services.AddScoped<RemoveStudentFromGroupHandler>();
 builder.Services.AddScoped<ListStudentGroupsHandler>();
 
+// Sprint 2: MĆ, SČ, KG, ID, AO, LP (jedna linija; vidi Sprint2Registration.cs)
+builder.Services.AddSprint2Features();
+
 builder.Services.AddScoped<Application.Content.IContentReader, Infrastructure.Content.DummyContentReader>();
 builder.Services.AddScoped<Application.Groups.IStudentGroupReader, Infrastructure.Groups.DummyStudentGroupReader>();
 builder.Services.AddScoped<Application.Content.GetStudentContentHandler>();
@@ -110,12 +113,15 @@ builder.Services.AddAuthorization(options =>
 builder.Services.AddSingleton<IContentTargetAudienceRepository, InMemoryContentTargetAudienceRepository>();
 builder.Services.AddScoped<SetContentTargetAudienceHandler>();
 
-// DEMO: ovi lookup-i dozvoljavaju sve, zato ih registrujemo samo u Development okruzenju.
-// Prava provera vlasnistva dolazi iz modula ST-008/ST-019 (tudji zadaci).
+// Priča NP: validacija ciljnih grupa je stvarna (nad IGroupRepository) u svim okruzenjima;
+// grupa mora da postoji i da pripada izvodjenju sadrzaja. Nema vise demo varijante "uvek true".
+builder.Services.AddSingleton<IGroupLookupForAudience, RepositoryGroupLookupForAudience>();
+
+// DEMO: ovaj lookup dozvoljava sve nad sadrzajem, zato ga registrujemo samo u Development okruzenju.
+// Prava provera vlasnistva nad sadrzajem dolazi iz modula ST-008/ST-019 (tudji zadaci).
 if (builder.Environment.IsDevelopment())
 {
     builder.Services.AddSingleton<IContentLookupForAudience, DemoContentLookup>();
-    builder.Services.AddSingleton<IGroupLookupForAudience, DemoGroupLookupForAudience>();
 }
 /* -------------------------------------------------------- */
 
@@ -313,6 +319,9 @@ if (app.Environment.IsDevelopment())
         catch (InvalidOperationException ex) { return Results.Conflict(ex.Message); }                        // 409
     })
     .RequireAuthorization();
+
+    // Sprint 2 (Development): dodatne rute priča koje se dodaju kroz Sprint2Registration.* fajlove (npr. AO).
+    app.MapSprint2DevelopmentEndpoints();
 }
 /* ---------------------------------------------------------------- */
 
@@ -321,10 +330,9 @@ app.Run();
 public record MinimalApiAddStudentRequest(Guid StudentId, DateTime StartDate);
 public record MinimalApiRemoveStudentRequest(DateTime EndDate);
 
-/* ---------- ST-020: in-memory i demo implementacije ---------- */
 public class InMemoryContentTargetAudienceRepository : IContentTargetAudienceRepository
 {
-    private readonly Dictionary<Guid, Domain.Entities.ContentTargetAudience> _storage = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, Domain.Entities.ContentTargetAudience> _storage = new();
 
     public Task AddOrUpdateAsync(Domain.Entities.ContentTargetAudience audience, CancellationToken cancellationToken)
     {
@@ -344,15 +352,9 @@ public class InMemoryContentTargetAudienceRepository : IContentTargetAudienceRep
 public class DemoContentLookup : IContentLookupForAudience
 {
     public Task<bool> ExistsAsync(Guid contentId, CancellationToken cancellationToken) => Task.FromResult(true);
-    public Task<Guid> GetCourseExecutionIdAsync(Guid contentId, CancellationToken cancellationToken) => Task.FromResult(Guid.NewGuid());
+    public Task<Guid> GetCourseExecutionIdAsync(Guid contentId, CancellationToken cancellationToken) => Task.FromResult(DemoData.ErsCourseId);
 
-    // Za demo svrhe vraćamo true da ne blokira lokalni rad
     public Task<bool> CanInstructorEditContentAsync(Guid contentId, Guid instructorId, CancellationToken cancellationToken) => Task.FromResult(true);
-}
-
-public class DemoGroupLookupForAudience : IGroupLookupForAudience
-{
-    public Task<bool> AllGroupsBelongToCourseExecutionAsync(List<Guid> groupIds, Guid courseExecutionId, CancellationToken cancellationToken) => Task.FromResult(true);
 }
 
 public record SetContentTargetAudienceRequest(

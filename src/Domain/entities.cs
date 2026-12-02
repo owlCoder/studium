@@ -6,7 +6,9 @@ public class GroupMembership
     public Guid GroupId { get; set; }
     public Guid StudentId { get; set; }
     public DateTime StartDate { get; set; }
-    public DateTime? EndDate { get; set; } 
+    public DateTime? EndDate { get; set; }
+
+    public bool IsActive => EndDate == null;
 
     public void Remove(DateTime endDate)
     {
@@ -29,7 +31,7 @@ public enum GroupType
     Vezbe
 }
 
-public class Group //8
+public class Group 
 {
     public Guid Id { get; set; }
 
@@ -38,4 +40,14 @@ public class Group //8
     public GroupType Type { get; set; } 
 
     public Guid CourseId { get; set; }
+
+    public void Rename(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new ArgumentException("Naziv grupe ne sme biti prazan.");
+        }
+
+        Name = name.Trim();
+    }
 }

@@ -59,7 +59,73 @@ public class InMemoryGroupMembershipRepository : Application.Groups.IGroupMember
 
     public Task SaveChangesAsync(CancellationToken cancellationToken)
     {
-        // Kod in-memory liste čuvanje se dešava u memoriji, pa je ovde prazno
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<Domain.Entities.GroupMembership>> GetByGroupIdAsync(
+        Guid groupId,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        lock (_lock)
+        {
+            IReadOnlyList<Domain.Entities.GroupMembership> result = _memberships
+                .Where(m => m.GroupId == groupId)
+                .OrderBy(m => m.StartDate)
+                .ToList();
+
+            return Task.FromResult(result);
+        }
+    }
+
+    public Task<IReadOnlyList<Domain.Entities.GroupMembership>> GetByStudentIdAsync(
+        Guid studentId,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        lock (_lock)
+        {
+            IReadOnlyList<Domain.Entities.GroupMembership> result = _memberships
+                .Where(m => m.StudentId == studentId)
+                .OrderBy(m => m.StartDate)
+                .ToList();
+
+            return Task.FromResult(result);
+        }
+    }
+
+    public Task MoveAsync(
+        Guid fromGroupId,
+        Guid studentId,
+        DateTime endDate,
+        Domain.Entities.GroupMembership newMembership,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        lock (_lock)
+        {
+            var current = _memberships.FirstOrDefault(m =>
+                m.GroupId == fromGroupId && m.StudentId == studentId && m.EndDate == null);
+
+            if (current == null)
+            {
+                throw new KeyNotFoundException("Aktivno clanstvo studenta u izvornoj grupi nije pronadjeno.");
+            }
+
+            var alreadyInTarget = _memberships.Any(m =>
+                m.GroupId == newMembership.GroupId && m.StudentId == studentId && m.EndDate == null);
+
+            if (alreadyInTarget)
+            {
+                throw new InvalidOperationException("Student je vec u ovoj grupi.");
+            }
+            current.Remove(endDate);
+            _memberships.Add(newMembership);
+        }
+
         return Task.CompletedTask;
     }
 }
