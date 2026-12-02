@@ -14,7 +14,7 @@ Kao student želim da za izabrani individualni zadatak pogledam svoju važeću p
 
 ## Od prijave do repozitorijuma
 
-- `HttpCurrentStudent` implementira `ICurrentUser` i čita `NameIdentifier` autentifikovanog korisnika. Nedostajući ili nevažeći identitet zaustavlja čitanje.
+- `HttpCurrentStudent` implementira `ICurrentUser`, čita `NameIdentifier` autentifikovanog korisnika i proverava studentsku ulogu u evidenciji korisnika. Demo šema prepoznaje i poznate sintetičke studentske identitete. Bez važećeg studentskog identiteta zahtev se odbija pre čitanja predaje.
 - `GetOwnSubmissionHandler` prosleđuje ID zadatka i prijavljenog studenta u `ISubmissionRepository.FindCurrentAsync`. Dodatno proverava da vraćeni zapis pripada tom studentu i zadatku.
 - `InMemorySubmissionRepository` je jedna instanca po procesu API-ja. Za par zadatak–student čuva najviše jednu predaju, koja je ujedno važeća. `FindCurrentAsync` vraća tu predaju ili `null`. Ponovni `AddAsync` za isti par odbija upis i čuva prethodni zapis.
 - `OwnSubmissionController` mapira rezultat na HTTP odgovor. `ViewOwnSubmissionScenario` poziva tu rutu i prikazuje rezultat. `SubmissionDemoData` priprema sintetičku predaju za lokalnu demonstraciju.
@@ -31,7 +31,7 @@ Kada tim uvede zamenu, implementacija čuvanja treba da označi novu važeću pr
 | --- | --- |
 | `200 OK` | `text`, `submittedAt` (datum i vreme sa vremenskim pomakom) i `attachments` sa poljima `fileName`, `fileType` i `size` u bajtovima. |
 | `400 Bad Request` | ID zadatka je neispravan ili je prazan GUID. |
-| `401 Unauthorized` | Nema važećeg autentifikovanog identiteta. |
+| `401 Unauthorized` | Nema važećeg autentifikovanog studentskog identiteta. |
 | `404 Not Found` | Za prijavljenog studenta nema predaje za taj zadatak. |
 
 Demo prijava koristi sintetički identitet iz zaglavlja `X-Demo-UserId` i aktivna je samo u okruženjima `Development` i `KT1`. Zaglavlje služi lokalnom testiranju i ne dokazuje identitet u produkciji. Demo zapis se učitava samo uz `--DemoSubmissions=true` u dozvoljenom okruženju. Memorijski podaci se gube gašenjem API-ja.

@@ -16,9 +16,9 @@ public sealed class InMemorySubmissionRepositoryTests
         var otherStudent = CreateSubmission(own.AssignmentId, Guid.NewGuid(), "Tuđi rad");
         var otherAssignment = CreateSubmission(Guid.NewGuid(), own.StudentId, "Drugi zadatak");
 
-        await repository.AddAsync(own);
-        await repository.AddAsync(otherStudent);
-        await repository.AddAsync(otherAssignment);
+        Assert.That((await repository.AddAsync(own)).IsSuccess, Is.True);
+        Assert.That((await repository.AddAsync(otherStudent)).IsSuccess, Is.True);
+        Assert.That((await repository.AddAsync(otherAssignment)).IsSuccess, Is.True);
 
         Assert.That(await repository.FindCurrentAsync(own.AssignmentId, own.StudentId), Is.SameAs(own));
         Assert.That(await repository.FindCurrentAsync(otherStudent.AssignmentId, otherStudent.StudentId),
@@ -34,9 +34,11 @@ public sealed class InMemorySubmissionRepositoryTests
         var repository = new InMemorySubmissionRepository();
         var original = CreateSubmission(Guid.NewGuid(), Guid.NewGuid(), "Prvi rad");
         var duplicate = CreateSubmission(original.AssignmentId, original.StudentId, "Drugi rad");
-        await repository.AddAsync(original);
+        Assert.That((await repository.AddAsync(original)).IsSuccess, Is.True);
 
-        Assert.ThrowsAsync<InvalidOperationException>(async () => await repository.AddAsync(duplicate));
+        var result = await repository.AddAsync(duplicate);
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error?.Code, Is.EqualTo("DuplicateSubmission"));
         Assert.That(await repository.FindCurrentAsync(original.AssignmentId, original.StudentId), Is.SameAs(original));
     }
 
@@ -46,31 +48,38 @@ public sealed class InMemorySubmissionRepositoryTests
         var repository = new InMemorySubmissionRepository();
         var studentId = Guid.NewGuid();
         var other = CreateSubmission(Guid.NewGuid(), Guid.NewGuid(), "Tuđi rad");
-        await repository.AddAsync(other);
+        Assert.That((await repository.AddAsync(other)).IsSuccess, Is.True);
         var handler = new GetOwnSubmissionHandler(new SignedInStudent(studentId), repository);
 
-        Assert.That(await handler.HandleAsync(other.AssignmentId), Is.Null);
+        var result = await handler.HandleAsync(other.AssignmentId);
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error?.Code, Is.EqualTo("SubmissionNotFound"));
+        Assert.That(result.Value, Is.Null);
 
         var own = CreateSubmission(other.AssignmentId, studentId, "Moj rad");
-        await repository.AddAsync(own);
+        Assert.That((await repository.AddAsync(own)).IsSuccess, Is.True);
 
-        Assert.That(await handler.HandleAsync(own.AssignmentId), Is.SameAs(own));
+        var found = await handler.HandleAsync(own.AssignmentId);
+        Assert.That(found.IsSuccess, Is.True);
+        Assert.That(found.Value, Is.SameAs(own));
     }
 
     private static Submission CreateSubmission(Guid assignmentId, Guid studentId, string text)
     {
-        return new Submission(Guid.NewGuid(), assignmentId, studentId, text,
-            new List<Attachment> { new Attachment("rad.pdf", "application/pdf", 1024) },
-            new DateTimeOffset(2026, 11, 23, 12, 0, 0, TimeSpan.Zero));
+        return Submission.Create(Guid.NewGuid(), assignmentId, studentId, text,
+            new List<Attachment> { Attachment.Create("rad.pdf", "application/pdf", 1024).Value! },
+            new DateTimeOffset(2026, 11, 23, 12, 0, 0, TimeSpan.Zero)).Value!;
     }
 
     private sealed class SignedInStudent : ICurrentUser
     {
-        public Guid StudentId { get; }
+        private readonly Guid _studentId;
+
+        public Task<Guid> GetStudentIdAsync() => Task.FromResult(_studentId);
 
         public SignedInStudent(Guid studentId)
         {
-            StudentId = studentId;
+            _studentId = studentId;
         }
     }
 }

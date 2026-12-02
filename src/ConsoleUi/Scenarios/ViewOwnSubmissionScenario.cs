@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 using Infrastructure.Demo;
 
 namespace ConsoleUi.Scenarios;
@@ -23,46 +22,50 @@ public static class ViewOwnSubmissionScenario
             return;
         }
 
-        try
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"api/assignments/{assignmentId}/submissions/me");
+        request.Headers.Add("X-Demo-UserId", SubmissionDemoData.StudentId.ToString());
+        var sending = client.SendAsync(request);
+        await ((Task)sending).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (!sending.IsCompletedSuccessfully)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, $"api/assignments/{assignmentId}/submissions/me");
-            request.Headers.Add("X-Demo-UserId", SubmissionDemoData.StudentId.ToString());
-            using var response = await client.SendAsync(request);
+            output.WriteLine(sending.IsCanceled
+                ? "Isteklo je vreme čekanja na API."
+                : "Veza sa API-jem nije uspela.");
+            return;
+        }
 
-            switch (response.StatusCode)
-            {
-                case HttpStatusCode.OK:
-                    var submission = await response.Content.ReadFromJsonAsync<SubmissionResponse>();
-                    if (submission == null)
-                        output.WriteLine("API je vratio prazan odgovor.");
-                    else
-                        PrintSubmission(submission, output);
-                    break;
-                case HttpStatusCode.NotFound:
-                    output.WriteLine("Nemaš predaju za ovaj zadatak.");
-                    break;
-                case HttpStatusCode.Unauthorized:
-                    output.WriteLine("Demo prijava nije prihvaćena. Proveri okruženje API-ja.");
-                    break;
-                case HttpStatusCode.BadRequest:
-                    output.WriteLine("API je odbio zahtev za pregled predaje.");
-                    break;
-                default:
-                    output.WriteLine($"Pregled nije uspeo. API je vratio HTTP {(int)response.StatusCode}.");
-                    break;
-            }
-        }
-        catch (HttpRequestException)
+        using var response = sending.Result;
+        switch (response.StatusCode)
         {
-            output.WriteLine("Veza sa API-jem nije uspela.");
-        }
-        catch (OperationCanceledException)
-        {
-            output.WriteLine("Isteklo je vreme čekanja na API.");
-        }
-        catch (JsonException)
-        {
-            output.WriteLine("Odgovor API-ja nije čitljiv.");
+            case HttpStatusCode.OK:
+                var reading = response.Content.ReadFromJsonAsync<SubmissionResponse>();
+                await ((Task)reading).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                if (!reading.IsCompletedSuccessfully)
+                {
+                    output.WriteLine(reading.IsCanceled
+                        ? "Isteklo je vreme čekanja na API."
+                        : "Odgovor API-ja nije čitljiv.");
+                    break;
+                }
+
+                var submission = reading.Result;
+                if (submission == null)
+                    output.WriteLine("API je vratio prazan odgovor.");
+                else
+                    PrintSubmission(submission, output);
+                break;
+            case HttpStatusCode.NotFound:
+                output.WriteLine("Nemaš predaju za ovaj zadatak.");
+                break;
+            case HttpStatusCode.Unauthorized:
+                output.WriteLine("Demo prijava nije prihvaćena. Proveri okruženje API-ja.");
+                break;
+            case HttpStatusCode.BadRequest:
+                output.WriteLine("API je odbio zahtev za pregled predaje.");
+                break;
+            default:
+                output.WriteLine($"Pregled nije uspeo. API je vratio HTTP {(int)response.StatusCode}.");
+                break;
         }
     }
 

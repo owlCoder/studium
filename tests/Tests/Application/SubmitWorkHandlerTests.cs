@@ -2,6 +2,7 @@ using Moq;
 using NUnit.Framework;
 using Application.Submissions;
 using Domain.Submissions;
+using Domain.Results;
 
 namespace Tests.Application;
 
@@ -17,7 +18,7 @@ public class SubmitWorkHandlerTests
         var deadline = new DateTimeOffset(2026, 11, 30, 23, 59, 0, TimeSpan.Zero);
 
         var currentUser = new Mock<ICurrentUser>();
-        currentUser.Setup(x => x.StudentId).Returns(studentId);
+        currentUser.Setup(x => x.GetStudentIdAsync()).ReturnsAsync(studentId);
 
         var clock = new Mock<IClock>();
         clock.Setup(x => x.UtcNow).Returns(now);
@@ -28,7 +29,7 @@ public class SubmitWorkHandlerTests
             .ReturnsAsync(new AssignmentInfo(Guid.NewGuid(), AssignmentState.Published, deadline));
 
         var repository = new Mock<ISubmissionRepository>();
-        repository.Setup(x => x.AddAsync(It.IsAny<Submission>())).Returns(Task.CompletedTask);
+        repository.Setup(x => x.AddAsync(It.IsAny<Submission>())).ReturnsAsync(Result.Success());
 
         var handler = new SubmitWorkHandler(currentUser.Object, clock.Object, assignmentReader.Object, repository.Object);
         var command = new SubmitWorkCommand(assignmentId, "Moj rad", null);
@@ -52,7 +53,7 @@ public class SubmitWorkHandlerTests
         var deadline = new DateTimeOffset(2026, 11, 30, 23, 59, 0, TimeSpan.Zero);
 
         var currentUser = new Mock<ICurrentUser>();
-        currentUser.Setup(x => x.StudentId).Returns(Guid.NewGuid());
+        currentUser.Setup(x => x.GetStudentIdAsync()).ReturnsAsync(Guid.NewGuid());
 
         var clock = new Mock<IClock>();
         clock.Setup(x => x.UtcNow).Returns(now);
@@ -62,7 +63,7 @@ public class SubmitWorkHandlerTests
             .ReturnsAsync(new AssignmentInfo(Guid.NewGuid(), AssignmentState.Published, deadline));
 
         var repository = new Mock<ISubmissionRepository>();
-        repository.Setup(x => x.AddAsync(It.IsAny<Submission>())).Returns(Task.CompletedTask);
+        repository.Setup(x => x.AddAsync(It.IsAny<Submission>())).ReturnsAsync(Result.Success());
 
         var handler = new SubmitWorkHandler(currentUser.Object, clock.Object, assignmentReader.Object, repository.Object);
         var command = new SubmitWorkCommand(Guid.NewGuid(), "Moj rad", null);
@@ -75,10 +76,10 @@ public class SubmitWorkHandlerTests
     }
 
     [Test]
-    public void HandleAsync_EmptySubmission_IsNotSaved()
+    public async Task HandleAsync_EmptySubmission_IsNotSaved()
     {
         var currentUser = new Mock<ICurrentUser>();
-        currentUser.Setup(x => x.StudentId).Returns(Guid.NewGuid());
+        currentUser.Setup(x => x.GetStudentIdAsync()).ReturnsAsync(Guid.NewGuid());
 
         var clock = new Mock<IClock>();
         clock.Setup(x => x.UtcNow).Returns(DateTimeOffset.UtcNow);
@@ -93,10 +94,37 @@ public class SubmitWorkHandlerTests
         var handler = new SubmitWorkHandler(currentUser.Object, clock.Object, assignmentReader.Object, repository.Object);
         var command = new SubmitWorkCommand(Guid.NewGuid(), "   ", null);
 
-        Assert.ThrowsAsync<ArgumentException>(
-            async () => await handler.HandleAsync(command));
+        var result = await handler.HandleAsync(command);
+        Assert.That(result.Success, Is.False);
+        Assert.That(result.ErrorCode, Is.EqualTo("EmptySubmission"));
+        Assert.That(result.Confirmation, Is.Null);
 
         repository.Verify(x => x.AddAsync(It.IsAny<Submission>()), Times.Never);
+    }
+
+    [Test]
+    public async Task HandleAsync_DuplicateSubmissionHasNoConfirmation()
+    {
+        var student = new Mock<ICurrentUser>();
+        student.Setup(x => x.GetStudentIdAsync()).ReturnsAsync(Guid.NewGuid());
+        var clock = new Mock<IClock>();
+        var now = DateTimeOffset.UtcNow;
+        clock.SetupGet(x => x.UtcNow).Returns(now);
+        var assignmentId = Guid.NewGuid();
+        var assignments = new Mock<IAssignmentReader>();
+        assignments.Setup(x => x.GetByIdAsync(assignmentId))
+            .ReturnsAsync(new AssignmentInfo(assignmentId, AssignmentState.Published, now));
+        var repository = new Mock<ISubmissionRepository>();
+        repository.Setup(x => x.AddAsync(It.IsAny<Submission>()))
+            .ReturnsAsync(Result.Failure(new("DuplicateSubmission", "Važeća predaja već postoji.")));
+        var handler = new SubmitWorkHandler(student.Object, clock.Object, assignments.Object, repository.Object);
+
+        var result = await handler.HandleAsync(new SubmitWorkCommand(assignmentId, "Moj rad", null));
+
+        Assert.That(result.Success, Is.False);
+        Assert.That(result.ErrorCode, Is.EqualTo("DuplicateSubmission"));
+        Assert.That(result.Confirmation, Is.Null);
+        repository.Verify(x => x.AddAsync(It.IsAny<Submission>()), Times.Once);
     }
 
     // Isti test se pokreće dva puta: jednom za Nacrt, jednom za Zatvoren.
@@ -108,7 +136,7 @@ public class SubmitWorkHandlerTests
         var deadline = new DateTimeOffset(2026, 11, 30, 23, 59, 0, TimeSpan.Zero);
 
         var currentUser = new Mock<ICurrentUser>();
-        currentUser.Setup(x => x.StudentId).Returns(Guid.NewGuid());
+        currentUser.Setup(x => x.GetStudentIdAsync()).ReturnsAsync(Guid.NewGuid());
 
         var clock = new Mock<IClock>();
         clock.Setup(x => x.UtcNow).Returns(now);
@@ -139,7 +167,7 @@ public class SubmitWorkHandlerTests
         var now = new DateTimeOffset(2026, 11, 7, 20, 0, 0, TimeSpan.Zero);
 
         var currentUser = new Mock<ICurrentUser>();
-        currentUser.Setup(x => x.StudentId).Returns(Guid.NewGuid());
+        currentUser.Setup(x => x.GetStudentIdAsync()).ReturnsAsync(Guid.NewGuid());
 
         var clock = new Mock<IClock>();
         clock.Setup(x => x.UtcNow).Returns(now);
@@ -169,7 +197,7 @@ public class SubmitWorkHandlerTests
         var deadline = new DateTimeOffset(2026, 11, 30, 23, 59, 0, TimeSpan.Zero);
 
         var currentUser = new Mock<ICurrentUser>();
-        currentUser.Setup(x => x.StudentId).Returns(Guid.NewGuid());
+        currentUser.Setup(x => x.GetStudentIdAsync()).ReturnsAsync(Guid.NewGuid());
 
         // Student predaje tačno u trenutku roka.
         var clock = new Mock<IClock>();
@@ -180,7 +208,7 @@ public class SubmitWorkHandlerTests
             .ReturnsAsync(new AssignmentInfo(Guid.NewGuid(), AssignmentState.Published, deadline));
 
         var repository = new Mock<ISubmissionRepository>();
-        repository.Setup(x => x.AddAsync(It.IsAny<Submission>())).Returns(Task.CompletedTask);
+        repository.Setup(x => x.AddAsync(It.IsAny<Submission>())).ReturnsAsync(Result.Success());
 
         var handler = new SubmitWorkHandler(currentUser.Object, clock.Object, assignmentReader.Object, repository.Object);
         var command = new SubmitWorkCommand(Guid.NewGuid(), "Moj rad", null);
@@ -199,7 +227,7 @@ public class SubmitWorkHandlerTests
         var deadline = new DateTimeOffset(2026, 11, 30, 23, 59, 0, TimeSpan.Zero);
 
         var currentUser = new Mock<ICurrentUser>();
-        currentUser.Setup(x => x.StudentId).Returns(Guid.NewGuid());
+        currentUser.Setup(x => x.GetStudentIdAsync()).ReturnsAsync(Guid.NewGuid());
 
         // Student predaje jedan tick (najmanji korak vremena) posle roka.
         var clock = new Mock<IClock>();
