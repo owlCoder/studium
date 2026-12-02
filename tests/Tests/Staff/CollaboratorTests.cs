@@ -132,7 +132,7 @@ public class CollaboratorTests
 
         Assert.That(second.IsSuccess, Is.False);
         Assert.That(second.Error, Does.Contain("već angažovan"));
-        Assert.That(second.Error, Does.Contain("Assistant"));
+        Assert.That(second.Error, Does.Contain("asistent"));
 
         var active = await _assignments.ListActiveByOfferingAsync(offering);
         Assert.That(active.Count(a => a.UserId == _asistent.Id), Is.EqualTo(1));
@@ -148,7 +148,7 @@ public class CollaboratorTests
         var result = await Add().HandleAsync(new(_petar.Id, offering, _ana.Id, Responsibility.Assistant));
 
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.Error, Does.Contain("Teacher"));
+        Assert.That(result.Error, Does.Contain("nastavnik"));
     }
 
     [Test]

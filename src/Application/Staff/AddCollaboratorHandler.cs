@@ -73,7 +73,7 @@ public sealed class AddCollaboratorHandler
         if (existing is not null)
         {
             return Result<StaffMemberDto>.Failure(
-                $"Korisnik je već angažovan na ovom izvođenju kao {existing.Responsibility}.");
+                $"Korisnik je već angažovan na ovom izvođenju kao {Name(existing.Responsibility)}.");
         }
 
         bool roleMatches =
@@ -97,4 +97,12 @@ public sealed class AddCollaboratorHandler
         return Result<StaffMemberDto>.Success(
             new StaffMemberDto(user.Id, user.Username, user.FirstName, user.LastName, assignment.Responsibility));
     }
+
+    private static string Name(Responsibility responsibility) => responsibility switch
+    {
+        Responsibility.ResponsibleTeacher => "odgovorni nastavnik",
+        Responsibility.Teacher => "nastavnik",
+        Responsibility.Assistant => "asistent",
+        _ => responsibility.ToString()
+    };
 }
