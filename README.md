@@ -41,9 +41,21 @@ Sistem vodi listu podržanih vrsta aktivnosti (obaveštenje, materijal, zadatak)
 
 Jedan servis, `GetHomeOverviewHandler`, sastavlja ceo početni pregled iz izvornih evidencija: izvođenja iz US-7.1 i US-7.2, broj otvorenih aktivnosti iz US-7.3 i veze prema registru podržanih funkcija (US-7.6). Servis nema keš ni sopstvene kopije članstva, rokova i stanja, pa svaki zahtev ponovo čita izvore. Zaštićeni `GET /pocetna` vraća JSON sa listama `teaching` („Predajem”) i `enrolled` („Upisan sam”); bez važeće sesije vraća 401. Kod: `src/Application/Home`, endpoint u `src/Api/Home/HomeEndpoints.cs`. Testovi: `tests/Tests/Application/Home/GetHomeOverviewHandlerTests.cs` (spajanje US-7.1–7.3, isto izvođenje samo jednom, drugi poziv ponovo čita izvor, prazan pregled, prazan ID).
 
+### Identitet iz sesije (ST-007, US-7.5 tim 2)
+
+Početni pregled vidi samo prijavljen, aktivan nalog. Iz zahteva se čita isključivo token iz zaglavlja `Authorization: Bearer …`; ID korisnika daje sesija, nikad query, ruta ili telo zahteva. Bez važeće sesije ili sa deaktiviranim nalogom svi endpointi početnog pregleda vraćaju 401, i to već pri sledećem zahtevu, jer se stanje naloga proverava pri svakom zahtevu. Očekivani neuspeh se ne prijavljuje izuzetkom ni `null` vrednošću: `ResolveSessionUserHandler` vraća `Result` sa kodom (`TokenRequired`, `SessionNotFound`, `AccountInactive`). Sesije i stanje naloga su privremeno u memoriji dok se ne integrišu ST-001 i ST-002. Kod: `src/Application/Identity`, `src/Infrastructure/Identity`, `src/Api/Identity`. Testovi: `tests/Tests/Application/Identity`, `tests/Tests/Infrastructure/Identity`, `tests/Tests/Api/SessionIdentityEndpointTests.cs` (deaktiviran nalog dobija 401 pri sledećem zahtevu) i `tests/Tests/Architecture/SessionIdentityConventionsTests.cs`.
+
 ### Veze ka sadržaju i obavezama (ST-007, US-7.10 tim 2)
 
 Kartica na početnoj strani ima vezu ka stranici izvođenja, ka podržanim delovima predmeta i ka svakom otvorenom zadatku (`openTasks` u `GET /pocetna`). Šta je otvoreno odlučuje isto pravilo kao bedž (US-7.3, US-7.9), a vezu pravi registar (US-7.6), pa nacrt i nepodržane funkcije nemaju vezu. Ovlašćenje se proverava i pri otvaranju veze, ne samo pri prikazu: `GET /offerings/{id}`, `/offerings/{id}/{deo}` i `/offerings/{id}/assignments/{zadatakId}` vraćaju 404 za tuđ predmet i za nacrt koji otvara student, a 401 bez sesije. Kod: `src/Application/Home` (`OpenTaskLinkReader`, `CheckContentAccessHandler`), `src/Api/Home/HomeEndpoints.cs` i `src/Api/wwwroot/js/offering-links.js`. Testovi: `tests/Tests/Application/Home` (`OpenTaskLinkReaderTests`, `HomeOverviewOpenTaskLinksTests`, `CheckContentAccessHandlerTests`), `tests/Tests/Api/ContentLinkEndpointTests.cs` i `tests/Web/offering-links.test.mjs`. Ručna provera: u Development okruženju ERS ima jedan objavljen zadatak i jedan nacrt; demo student vidi vezu samo ka objavljenom, a klik na vezu ispisuje šta je otvoreno.
+
+### Učitavanje, prazno stanje i greška (ST-007, US-7.11 tim 2)
+
+Početna strana jasno razlikuje tri stanja: dok odgovor stiže prikazuje „Učitavanje predmeta…”, korisnik bez izvođenja dobija poruku da nema nijedan predmet, a kada server nije dostupan prikazuje se greška sa dugmetom „Pokušaj ponovo”. Istekla sesija (401) briše token i traži novu prijavu. Vreme poslednjeg učitavanja prikazuje se u formatu dd.MM.yyyy. HH:mm u lokalnoj zoni pregledača. Kod ne baca izuzetke i ne vraća `null`: nepoznato stanje vraća `false`, a neispravan datum prazan tekst. `GET /pocetna` šalje `Cache-Control: no-store`, pa se ne prikazuju stari podaci. Kod: `src/Api/wwwroot/js/home-status.js`, `home-page.js` i `date-format.js`. Testovi: `tests/Web/home-status.test.mjs`, `home-page.test.mjs` (test za svako od tri stanja), `date-format.test.mjs` i `tests/Tests/Api/HomeStatesPageTests.cs`. Pokretanje JS testova:
+
+    node --test "tests/Web/*.test.mjs"
+
+Ručna provera: u alatima pregledača (F12 → Network) uključiti **Offline** posle učitavanja i ponovo uneti token; pojavljuje se greška sa dugmetom, a posle vraćanja na **No throttling** dugme ponovo učitava kartice.
 
 ### Testovi prihvatanja početnog pregleda (ST-007, US-7.12 tim 2)
 
