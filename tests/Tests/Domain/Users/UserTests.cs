@@ -1,4 +1,5 @@
-﻿using System;
+﻿
+using System;
 using Domain.Users;
 using NUnit.Framework;
 
@@ -62,5 +63,18 @@ public sealed class UserTests
         Assert.That(
             () => new User(Guid.NewGuid(), "Petar", "Petrović", username, UserRole.Student),
             Throws.TypeOf<ArgumentException>());
+    }
+
+    [Test]
+    public void Constructor_RejectsUndefinedRole()
+    {
+        Assert.That(
+            () => new User(
+                Guid.NewGuid(),
+                "Petar",
+                "Petrović",
+                "petar",
+                (UserRole)999),
+            Throws.TypeOf<ArgumentOutOfRangeException>());
     }
 }
