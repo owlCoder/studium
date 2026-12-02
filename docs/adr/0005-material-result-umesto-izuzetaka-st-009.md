@@ -81,11 +81,11 @@ Svaki član tima refaktoriše svoj deo ST-009. Dok deo koda radi sa `MaterialRes
 | M6 | `CreateMaterialHandler` (poziv `IMaterialRepository.AddAsync`) | neuspeh upisa pretvara u isti izuzetak kao ranije (`OperationCanceledException` za `zahtev.otkazan`, inače `InvalidOperationException`); proverava `is { IsFailure: true }` jer Moq bez `Setup` vraća `null` | ✔ uklonjen (7mariJa): greška repozitorijuma se prosleđuje kao `Failure` |
 | M7 | konstruktor `Material` | zadržava tri provere (identifikator, izvođenje, naziv) sa `ArgumentException`, da pravilo ne nestane dok ne postoji u `CreateMaterialHandler` | ✔ uklonjen (7mariJa): provere izvođenja i naziva su u `CreateMaterialHandler`; identifikator pravi handler (`Guid.NewGuid()`) |
 
-Klase izuzetaka `MaterialAccessDeniedException` i `AttachmentRejectedException` uklanjaju njihovi vlasnici tek kada ih više niko ne koristi.
+Klase izuzetaka `MaterialAccessDeniedException` i `AttachmentRejectedException` uklanjaju njihovi vlasnici tek kada ih više niko ne koristi. ✔ `AttachmentRejectedException` je uklonjen (maartaa131).
 
 ### Odnos prema ADR-0002
 
-ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejectedException`. Pravila iz ADR-0002 (dozvoljeni tipovi, maksimalna veličina, tekst poruke) ostaju ista. Menja se samo **način prijave**: u već prebačenim delovima odbijanje se vraća kao `Failure` sa kodom `prilog.tip_nije_dozvoljen` ili `prilog.prevelik` i istom porukom. Sam ADR-0002 se ovim ne menja.
+ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejectedException`. Pravila iz ADR-0002 (dozvoljeni tipovi, maksimalna veličina, tekst poruke) ostaju ista. Menja se samo **način prijave**: u već prebačenim delovima odbijanje se vraća kao `Failure` sa kodom `prilog.tip_nije_dozvoljen` ili `prilog.prevelik` i istom porukom. Posle uklanjanja `AttachmentRejectedException` to važi za ceo ST-009. Sam ADR-0002 se ovim ne menja.
 
 ## Posledice
 
@@ -124,6 +124,11 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - (US-06) `AttachFileToMaterialHandler.HandleAsync` vraća `Task<MaterialResult<Guid>>` umesto `Guid?` (kodovi `prilog.validacija`, `prilog.tip_nije_dozvoljen`, `prilog.prevelik`, `materijal.nije_pronadjen`, `zahtev.otkazan` i greške skladišta i repozitorijuma priloga); poruke odbijanja i dalje daje `AttachmentUploadPolicy.DescribeRejection`;
   - (US-06) prevelika datoteka bez poznate dužine: brojač bajtova više ne prekida čitanje izuzetkom, već prestaje da predaje sadržaj; handler briše skraćeni sačuvani sadržaj i vraća `prilog.prevelik`, pa ni tada ne ostaju ni zapis ni datoteka;
   - (US-06) `UploadMaterialAttachmentsHandler.SaveOneAsync` je prilagođen novom povratnom tipu (kod greške → rezultat po datoteci, isto ponašanje kao ranije), a mostovi M2 i M3 su uklonjeni; `AttachmentRejectedException` u `src` više niko ne koristi (posle uklanjanja M4), pa ga vlasnik (US-05) može obrisati;
+  - (US-05, maartaa131) `AttachmentUploadPolicy.Create(allowedExtensions, maxSizeInBytes)` proverava konfiguraciju i vraća `MaterialResult<AttachmentUploadPolicy>` (kod `konfiguracija.neispravna`, iste poruke kao ranije); `null` lista ekstenzija tretira se kao prazna; kod neuspeha vrednost je polisa bez dozvoljenih tipova, pa nijedna datoteka ne prolazi;
+  - (US-05) konstruktor `AttachmentUploadPolicy` je privatan i ne proverava vrednosti (ekstenzije samo svodi na mala slova i spaja duplikate); polisa se pravi isključivo kroz `Create`, pa neispravna polisa (npr. ekstenzija `pdf` bez tačke) ne može da nastane. Pozivaoci (`St009Scenario`, `UploadMaterialAttachmentsHandlerTests`, `UploadMaterialAttachmentsResultTests`, `UploadAttachmentsFormTests`, `AttachFileToMaterialHandlerTests`) umesto `new AttachmentUploadPolicy(...)` koriste `AttachmentUploadPolicy.Create(...).Value`; vrednosti su ispravne, pa se ponašanje ne menja;
+  - (US-05) `AttachmentUploadPolicy.DescribeRejection` za nepoznat razlog vraća opštu poruku „Datoteka '<naziv>' nije priložena.” umesto izuzetka;
+  - (US-05) `AttachmentRejectedException` je obrisan; enum `AttachmentRejectionReason` je bez izmena premešten u svoj fajl (`AttachmentRejectionReason.cs`, isti namespace);
+  - (US-05) `UploadAttachmentsForm.CheckAgainstPolicy` (privatna provera na klijentu) vraća `MaterialResult` umesto `string?` sa `null` za ispravnu datoteku (kodovi `prilog.tip_nije_dozvoljen` i `prilog.prevelik`, iste poruke kao na serveru); ispis forme se ne menja;
   - HTTP ponašanje endpointa se ne menja (isti statusi, isti ključevi i tekstovi poruka).
 - **Uticaj na čuvanje i migraciju podataka:** nema.
 - **Testovi koji proveravaju odluku:**
@@ -144,6 +149,7 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - `tests/Tests/Application/CreateMaterialHandlerTests.cs` (provere izuzetaka zamenjene proverom koda; preuzeti testovi praznog naziva i izvođenja iz `MaterialTests`)
   - `tests/Tests/ConsoleUi/CreateMaterialFormTests.cs` (prolazi bez izmena, osim obrisanog testa `ThrowIfNull` čuvara)
   - `tests/Tests/Api/MaterialEndpointsApiTests.cs` i `tests/Tests/ConsoleUi/UploadAttachmentsFormTests.cs` (prolaze bez izmena, što potvrđuje da je ponašanje spolja isto)
+  - `tests/Tests/Application/AttachmentUploadPolicyTests.cs` (provere izuzetaka zamenjene proverom koda i poruke iz `Create`; dodati testovi fallback-a i opšte poruke `DescribeRejection`; testovi konstruktora uklonjeni jer je konstruktor privatan, a isto ponašanje pokrivaju testovi `Create`)
 
 ## Razmotrene alternative
 
@@ -158,4 +164,4 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
 - HTTP status za `zahtev.otkazan` (499 ili 400) i za `materijal.nije_nacrt` (400 ili 409).
 - `ByteCountingStream` u `AttachFileToMaterialHandler` nasleđuje .NET `Stream`, čiji ugovor zahteva `NotSupportedException` za `Seek`/`Write`. Da li je to dozvoljen izuzetak od pravila? Za sada je zadržan i dokumentovan u kodu: te metode se nikad ne pozivaju, a prekoračenje veličine više se ne prijavljuje izuzetkom.
 - `LocalDiskAttachmentFileStorage`: konstruktor i dalje baca `ArgumentException` za prazan korenski direktorijum (isto pitanje kao konfiguracija pri pokretanju), a `OpenReadAsync` i dalje može da baci za otkazan zahtev ili grešku diska. Prelazak `OpenReadAsync` na `MaterialResult` treba usaglasiti sa autorima objave (US-08) i preuzimanja priloga (US-11, US-12), koji ga koriste.
-- Neispravna konfiguracija pri pokretanju (`AttachmentUploadPolicy`, `MaterialAttachments:StorageRootPath` u zajedničkom `src/Api/Program.cs`): kako zaustaviti aplikaciju bez izuzetka, a da se ne promeni ponašanje drugih timova.
+- Neispravna konfiguracija pri pokretanju (`AttachmentUploadPolicy`, `MaterialAttachments:StorageRootPath` u zajedničkom `src/Api/Program.cs`): kako zaustaviti aplikaciju bez izuzetka, a da se ne promeni ponašanje drugih timova. Sama `AttachmentUploadPolicy` više ne baca izuzetak (greška se vraća iz `Create`); izuzetak pri pokretanju ostaje samo u `Program.cs`, označen sa `TODO(ST-009 Result)`, isto kao za `StorageRootPath`.

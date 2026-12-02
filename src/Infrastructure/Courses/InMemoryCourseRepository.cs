@@ -37,6 +37,12 @@ public sealed class InMemoryCourseRepository : ICourseRepository, ICourseReader
         return Task.FromResult(_courses.FirstOrDefault(c => c.Id == courseId));
     }
 
+    public Task<Course?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(_courses.FirstOrDefault(c => c.Id == id));
+    }
+
     public Task UpdateAsync(Course course, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

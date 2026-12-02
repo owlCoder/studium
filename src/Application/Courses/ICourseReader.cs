@@ -1,4 +1,4 @@
-
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,4 +12,6 @@ namespace Application.Courses;
 public interface ICourseReader
 {
     Task<IReadOnlyList<Course>> ListAsync(CancellationToken cancellationToken = default);
+
+    Task<Course?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default);
 }

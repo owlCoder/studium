@@ -35,6 +35,13 @@ public sealed partial class User
         {
             throw new ArgumentException("Korisničko ime je obavezno.", nameof(username));
         }
+        if (!Enum.IsDefined(role))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(role),
+                "Nepoznata uloga korisnika.");
+        }
+
         Id = id;
         FirstName = firstName.Trim();
         LastName = lastName.Trim();

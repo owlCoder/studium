@@ -5,9 +5,13 @@ namespace Application.Materials;
 /// datoteka i maksimalna veličina jednog priloga. Vrednosti se zadaju konfiguracijom
 /// u spoljnom sloju (<c>Api</c>). Klasa proverava naziv i veličinu konkretne datoteke,
 /// a slučaj upotrebe otpremanja odlučuje šta se dešava sa odbijenom datotekom.
+/// Konfiguracija se proverava u <see cref="Create"/>, koja grešku vraća kao
+/// <see cref="MaterialResult{TValue}"/> umesto izuzetka (ADR-0005).
 /// </summary>
 public sealed class AttachmentUploadPolicy
 {
+    private const string InvalidConfigurationCode = "konfiguracija.neispravna";
+
     /// <summary>
     /// Dozvoljene ekstenzije, malim slovima i sa vodećom tačkom (npr. <c>.pdf</c>).
     /// </summary>
@@ -18,29 +22,60 @@ public sealed class AttachmentUploadPolicy
     /// </summary>
     public long MaxSizeInBytes { get; }
 
-    public AttachmentUploadPolicy(IEnumerable<string> allowedExtensions, long maxSizeInBytes)
+    // Konstruktor je privatan: polisa se pravi samo kroz Create, koja prvo proverava vrednosti,
+    // pa neispravna polisa (npr. ekstenzija "pdf" bez tačke) ne može da nastane.
+    // Ovde se ekstenzije samo svode na mala slova bez razmaka, a duplikati se spajaju.
+    private AttachmentUploadPolicy(IEnumerable<string?> allowedExtensions, long maxSizeInBytes)
     {
-        ArgumentNullException.ThrowIfNull(allowedExtensions);
-
-        if (maxSizeInBytes <= 0)
-            throw new ArgumentOutOfRangeException(
-                nameof(maxSizeInBytes), "Maksimalna veličina priloga mora biti veća od nule.");
-
         var normalized = new HashSet<string>(StringComparer.Ordinal);
         foreach (var extension in allowedExtensions)
         {
-            normalized.Add(NormalizeExtension(extension));
+            if (!string.IsNullOrWhiteSpace(extension))
+                normalized.Add(Normalize(extension));
         }
-
-        if (normalized.Count == 0)
-            throw new ArgumentException(
-                "Mora biti zadata bar jedna dozvoljena ekstenzija priloga.", nameof(allowedExtensions));
 
         AllowedExtensions = normalized;
         MaxSizeInBytes = maxSizeInBytes;
         AllowedExtensionsDisplay = string.Join(", ", normalized.Order(StringComparer.Ordinal));
         MaxSizeDisplay = FormatSize(maxSizeInBytes);
     }
+
+    /// <summary>
+    /// Pravi polisu iz konfiguracije i proverava je: maksimalna veličina mora biti veća od nule,
+    /// mora biti zadata bar jedna ekstenzija i svaka mora biti oblika <c>.pdf</c>.
+    /// Neispravna konfiguracija vraća neuspeh sa kodom <c>konfiguracija.neispravna</c>;
+    /// tada je vrednost polisa koja ne dozvoljava nijedan tip datoteke.
+    /// </summary>
+    public static MaterialResult<AttachmentUploadPolicy> Create(
+        IEnumerable<string?>? allowedExtensions, long maxSizeInBytes)
+    {
+        if (maxSizeInBytes <= 0)
+            return Invalid("Maksimalna veličina priloga mora biti veća od nule.");
+
+        var extensions = allowedExtensions?.ToList() ?? new List<string?>();
+        foreach (var extension in extensions)
+        {
+            if (string.IsNullOrWhiteSpace(extension))
+                return Invalid("Dozvoljena ekstenzija ne sme biti prazna.");
+
+            if (!IsWellFormed(Normalize(extension)))
+                return Invalid($"Ekstenzija '{extension}' nije ispravna; očekuje se oblik '.pdf'.");
+        }
+
+        if (extensions.Count == 0)
+            return Invalid("Mora biti zadata bar jedna dozvoljena ekstenzija priloga.");
+
+        return MaterialResult<AttachmentUploadPolicy>.Success(
+            new AttachmentUploadPolicy(extensions, maxSizeInBytes));
+    }
+
+    // Fallback je polisa bez dozvoljenih tipova: ako se vrednost greškom pročita posle neuspeha,
+    // nijedna datoteka ne prolazi.
+    private static MaterialResult<AttachmentUploadPolicy> Invalid(string message) =>
+        MaterialResult<AttachmentUploadPolicy>.Failure(
+            InvalidConfigurationCode,
+            message,
+            new AttachmentUploadPolicy(Array.Empty<string>(), 0));
 
     /// <summary>
     /// Dozvoljene ekstenzije za prikaz korisniku, azbučno i odvojene zarezom
@@ -67,7 +102,7 @@ public sealed class AttachmentUploadPolicy
                 $"Dozvoljeni tipovi: {AllowedExtensionsDisplay}.",
             AttachmentRejectionReason.TooLarge =>
                 $"Datoteka '{name}' nije priložena: veća je od dozvoljenih {MaxSizeDisplay}.",
-            _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, "Nepoznat razlog odbijanja."),
+            _ => $"Datoteka '{name}' nije priložena.",
         };
     }
 
@@ -107,17 +142,11 @@ public sealed class AttachmentUploadPolicy
     public bool IsWithinMaxSize(long sizeInBytes) =>
         sizeInBytes >= 0 && sizeInBytes <= MaxSizeInBytes;
 
-    private static string NormalizeExtension(string? extension)
-    {
-        if (string.IsNullOrWhiteSpace(extension))
-            throw new ArgumentException("Dozvoljena ekstenzija ne sme biti prazna.", "allowedExtensions");
+    private static string Normalize(string extension) => extension.Trim().ToLowerInvariant();
 
-        var trimmed = extension.Trim().ToLowerInvariant();
-
-        if (trimmed.Length < 2 || trimmed[0] != '.' || trimmed.Any(char.IsWhiteSpace))
-            throw new ArgumentException(
-                $"Ekstenzija '{extension}' nije ispravna; očekuje se oblik '.pdf'.", "allowedExtensions");
-
-        return trimmed;
-    }
+    // Ispravna ekstenzija počinje tačkom, ima bar jedan znak posle nje i nema razmaka.
+    private static bool IsWellFormed(string normalizedExtension) =>
+        normalizedExtension.Length >= 2
+        && normalizedExtension[0] == '.'
+        && !normalizedExtension.Any(char.IsWhiteSpace);
 }
