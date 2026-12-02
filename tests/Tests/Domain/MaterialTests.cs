@@ -34,31 +34,9 @@ public sealed class MaterialTests
         Assert.That(material.Description, Is.Empty);
     }
 
-    [TestCase(null)]
-    [TestCase("")]
-    [TestCase("   ")]
-    public void Constructor_RejectsBlankName(string? name)
-    {
-        Assert.That(
-            () => new Material(Guid.NewGuid(), Guid.NewGuid(), name!, "Opis"),
-            Throws.TypeOf<ArgumentException>().With.Property("ParamName").EqualTo("name"));
-    }
-
-    [Test]
-    public void Constructor_RejectsEmptyId()
-    {
-        Assert.That(
-            () => new Material(Guid.Empty, Guid.NewGuid(), "Predavanje 1", null),
-            Throws.TypeOf<ArgumentException>().With.Property("ParamName").EqualTo("id"));
-    }
-
-    [Test]
-    public void Constructor_RejectsEmptyCourseOffering()
-    {
-        Assert.That(
-            () => new Material(Guid.NewGuid(), Guid.Empty, "Predavanje 1", null),
-            Throws.TypeOf<ArgumentException>().With.Property("ParamName").EqualTo("courseOfferingId"));
-    }
+    // Testovi Constructor_RejectsBlankName / RejectsEmptyId / RejectsEmptyCourseOffering su
+    // preseljeni u CreateMaterialHandlerTests: konstruktor više ne proverava podatke (ADR-0005),
+    // pravila proverava CreateMaterialHandler pre nego što napravi materijal.
 
     [Test]
     public void Constructor_AcceptsSingleCharacterName()
@@ -132,22 +110,8 @@ public sealed class MaterialTests
         });
     }
 
-    [Test]
-    public void UpdateDetails_RejectsMissingTimeAndKeepsPreviousValues()
-    {
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Staro", "Stari opis");
-
-        Assert.That(
-            () => material.UpdateDetails("Novo", "Novi opis", default),
-            Throws.TypeOf<ArgumentException>().With.Property("ParamName").EqualTo("modifiedAt"));
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(material.Name, Is.EqualTo("Staro"));
-            Assert.That(material.Description, Is.EqualTo("Stari opis"));
-            Assert.That(material.LastModifiedAt, Is.Null);
-        });
-    }
+    // Pravila izmene (prazan naziv, nezadato vreme) proverava UpdateMaterialDetailsHandler
+    // (ADR-0005), pa su ti testovi u UpdateMaterialDetailsHandlerTests.
 
     [Test]
     public void UpdateDetails_DoesNotChangeIdentityOfferingOrPublicationState()
@@ -163,25 +127,6 @@ public sealed class MaterialTests
             Assert.That(material.Id, Is.EqualTo(id));
             Assert.That(material.CourseOfferingId, Is.EqualTo(offeringId));
             Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
-        });
-    }
-
-    [TestCase(null)]
-    [TestCase("")]
-    [TestCase("   ")]
-    public void UpdateDetails_RejectsBlankNameAndKeepsPreviousValues(string? name)
-    {
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Staro", "Stari opis");
-
-        Assert.That(
-            () => material.UpdateDetails(name!, "Novi opis", EditTime),
-            Throws.TypeOf<ArgumentException>().With.Property("ParamName").EqualTo("name"));
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(material.Name, Is.EqualTo("Staro"));
-            Assert.That(material.Description, Is.EqualTo("Stari opis"));
-            Assert.That(material.LastModifiedAt, Is.Null);
         });
     }
 
@@ -219,14 +164,23 @@ public sealed class MaterialTests
         Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
     }
 
-    [Test]
-    public void Publish_AlreadyPublished_IsRejectedAndStateStaysPublished()
-    {
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", null);
-        material.Publish();
+    // Objava materijala koji nije nacrt odbija se u PublishMaterialHandler (kod materijal.nije_nacrt),
+    // pa je taj test u PublishMaterialHandlerTests.
 
-        Assert.That(() => material.Publish(), Throws.TypeOf<InvalidOperationException>());
-        Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
+    [Test]
+    public void EmptyConstructor_CreatesFallbackWithoutIdentityAndWithEmptyTexts()
+    {
+        var material = new Material();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(material.Id, Is.EqualTo(Guid.Empty));
+            Assert.That(material.CourseOfferingId, Is.EqualTo(Guid.Empty));
+            Assert.That(material.Name, Is.Empty);
+            Assert.That(material.Description, Is.Empty);
+            Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
+            Assert.That(material.LastModifiedAt, Is.Null);
+        });
     }
 
     [Test]
