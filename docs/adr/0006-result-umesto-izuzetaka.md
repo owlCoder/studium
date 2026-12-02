@@ -1,5 +1,4 @@
-# ADR-0005: Result umesto izuzetaka u poslovnim pravilima
-
+# ADR-0006: Result umesto izuzetaka u poslovnim pravilima
 
 
 - **Status:** Prihvaćen
