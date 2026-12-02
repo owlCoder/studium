@@ -2,7 +2,7 @@ using Moq;
 using NUnit.Framework;
 using Application.Users;
 using Domain.Users;
-//using Infrastructure.Users;
+using Infrastructure.Users;
 
 namespace Tests.Application;
 
