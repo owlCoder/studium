@@ -36,26 +36,19 @@ static void PrintSupportedFeatures()
         Console.WriteLine($"Da li je '{check}' podržano? {(registry.IsActivitySupported(check) ? "da" : "ne")}");
 }
 
-// ST-004 (tim 5): demo scenariji; neočekivana greška vraća izlazni kod 1.
+// ST-004 (tim 5): demo scenariji (--demo-st004, --demo-godine, --sve).
 static async Task<int> RunSt004Async(string option)
 {
-    try
+    // ST-004 demo ne baca izuzetke: greške se prikazuju iz Result-a.
+    if (option is "--demo-st004" or "--sve")
     {
-        if (option is "--demo-st004" or "--sve")
-        {
-            await St004Demo.RunAsync();
-        }
-
-        if (option is "--demo-godine" or "--sve")
-        {
-            await AcademicYearsDemo.RunAsync();
-        }
-
-        return 0;
+        await St004Demo.RunAsync();
     }
-    catch (Exception ex)
+
+    if (option is "--demo-godine" or "--sve")
     {
-        Console.Error.WriteLine($"Neočekivana greška: {ex.Message}");
-        return 1;
+        await AcademicYearsDemo.RunAsync();
     }
+
+    return 0;
 }
