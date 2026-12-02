@@ -38,9 +38,9 @@ public sealed class AttachFileToMaterialHandlerTests
     }
 
     // Dogovorena pravila tima za US-05 (iste vrednosti kao u src/Api/appsettings.json).
-    private static readonly AttachmentUploadPolicy Policy = new(
+    private static readonly AttachmentUploadPolicy Policy = AttachmentUploadPolicy.Create(
         new[] { ".pdf", ".docx", ".pptx", ".xlsx", ".txt", ".png", ".jpg", ".jpeg", ".zip" },
-        20L * 1024 * 1024);
+        20L * 1024 * 1024).Value;
 
     private AttachFileToMaterialHandler CreateHandler(
         IAttachmentFileStorage storage, AttachmentUploadPolicy? policy = null) =>
@@ -434,7 +434,7 @@ public sealed class AttachFileToMaterialHandlerTests
     }
 
     private static AttachmentUploadPolicy SmallLimitPolicy(long maxBytes) =>
-        new(new[] { ".pdf" }, maxBytes);
+        AttachmentUploadPolicy.Create(new[] { ".pdf" }, maxBytes).Value;
 
     /// <summary>Skladište koje otkaže zahtev odmah posle uspešnog čuvanja.</summary>
     private sealed class CancelAfterSaveStorage : IAttachmentFileStorage

@@ -22,12 +22,10 @@ public sealed class AttachmentUploadPolicy
     /// </summary>
     public long MaxSizeInBytes { get; }
 
-    /// <summary>
-    /// Pravi polisu bez provere vrednosti: ekstenzije se samo svode na mala slova bez razmaka,
-    /// duplikati se spajaju, a prazne stavke preskaču. Za vrednosti iz konfiguracije koristi se
-    /// <see cref="Create"/>, koja proverava pravila.
-    /// </summary>
-    public AttachmentUploadPolicy(IEnumerable<string?> allowedExtensions, long maxSizeInBytes)
+    // Konstruktor je privatan: polisa se pravi samo kroz Create, koja prvo proverava vrednosti,
+    // pa neispravna polisa (npr. ekstenzija "pdf" bez tačke) ne može da nastane.
+    // Ovde se ekstenzije samo svode na mala slova bez razmaka, a duplikati se spajaju.
+    private AttachmentUploadPolicy(IEnumerable<string?> allowedExtensions, long maxSizeInBytes)
     {
         var normalized = new HashSet<string>(StringComparer.Ordinal);
         foreach (var extension in allowedExtensions)

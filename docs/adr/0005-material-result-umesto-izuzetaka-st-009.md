@@ -119,7 +119,7 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - (US-06) prevelika datoteka bez poznate dužine: brojač bajtova više ne prekida čitanje izuzetkom, već prestaje da predaje sadržaj; handler briše skraćeni sačuvani sadržaj i vraća `prilog.prevelik`, pa ni tada ne ostaju ni zapis ni datoteka;
   - (US-06) `UploadMaterialAttachmentsHandler.SaveOneAsync` je prilagođen novom povratnom tipu (kod greške → rezultat po datoteci, isto ponašanje kao ranije), a mostovi M2 i M3 su uklonjeni; `AttachmentRejectedException` u `src` više niko ne koristi (posle uklanjanja M4), pa ga vlasnik (US-05) može obrisati;
   - (US-05, maartaa131) `AttachmentUploadPolicy.Create(allowedExtensions, maxSizeInBytes)` proverava konfiguraciju i vraća `MaterialResult<AttachmentUploadPolicy>` (kod `konfiguracija.neispravna`, iste poruke kao ranije); `null` lista ekstenzija tretira se kao prazna; kod neuspeha vrednost je polisa bez dozvoljenih tipova, pa nijedna datoteka ne prolazi;
-  - (US-05) javni konstruktor `AttachmentUploadPolicy` više ne proverava vrednosti (ekstenzije samo svodi na mala slova, spaja duplikate i preskače prazne), pa se postojeći pozivaoci i testovi drugih članova ne menjaju; vrednosti iz konfiguracije prolaze kroz `Create`;
+  - (US-05) konstruktor `AttachmentUploadPolicy` je privatan i ne proverava vrednosti (ekstenzije samo svodi na mala slova i spaja duplikate); polisa se pravi isključivo kroz `Create`, pa neispravna polisa (npr. ekstenzija `pdf` bez tačke) ne može da nastane. Pozivaoci (`St009Scenario`, `UploadMaterialAttachmentsHandlerTests`, `UploadMaterialAttachmentsResultTests`, `UploadAttachmentsFormTests`, `AttachFileToMaterialHandlerTests`) umesto `new AttachmentUploadPolicy(...)` koriste `AttachmentUploadPolicy.Create(...).Value`; vrednosti su ispravne, pa se ponašanje ne menja;
   - (US-05) `AttachmentUploadPolicy.DescribeRejection` za nepoznat razlog vraća opštu poruku „Datoteka '<naziv>' nije priložena.” umesto izuzetka;
   - (US-05) `AttachmentRejectedException` je obrisan; enum `AttachmentRejectionReason` je bez izmena premešten u svoj fajl (`AttachmentRejectionReason.cs`, isti namespace);
   - (US-05) `UploadAttachmentsForm.CheckAgainstPolicy` (privatna provera na klijentu) vraća `MaterialResult` umesto `string?` sa `null` za ispravnu datoteku (kodovi `prilog.tip_nije_dozvoljen` i `prilog.prevelik`, iste poruke kao na serveru); ispis forme se ne menja;
@@ -142,7 +142,7 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - `tests/Tests/Application/CreateMaterialHandlerTests.cs` (provere izuzetaka zamenjene proverom koda; preuzeti testovi praznog naziva i izvođenja iz `MaterialTests`)
   - `tests/Tests/ConsoleUi/CreateMaterialFormTests.cs` (prolazi bez izmena, osim obrisanog testa `ThrowIfNull` čuvara)
   - `tests/Tests/Api/MaterialEndpointsApiTests.cs` i `tests/Tests/ConsoleUi/UploadAttachmentsFormTests.cs` (prolaze bez izmena, što potvrđuje da je ponašanje spolja isto)
-  - `tests/Tests/Application/AttachmentUploadPolicyTests.cs` (provere izuzetaka zamenjene proverom koda i poruke iz `Create`; dodati testovi konstruktora bez provere, fallback-a i opšte poruke `DescribeRejection`)
+  - `tests/Tests/Application/AttachmentUploadPolicyTests.cs` (provere izuzetaka zamenjene proverom koda i poruke iz `Create`; dodati testovi fallback-a i opšte poruke `DescribeRejection`; testovi konstruktora uklonjeni jer je konstruktor privatan, a isto ponašanje pokrivaju testovi `Create`)
 
 ## Razmotrene alternative
 

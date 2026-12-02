@@ -15,9 +15,9 @@ public sealed class UploadMaterialAttachmentsResultTests
 {
     private static readonly Guid TeacherId = Guid.NewGuid();
 
-    private static readonly AttachmentUploadPolicy Policy = new(
+    private static readonly AttachmentUploadPolicy Policy = AttachmentUploadPolicy.Create(
         new[] { ".pdf", ".txt" },
-        20L * 1024 * 1024);
+        20L * 1024 * 1024).Value;
 
     private string _root = null!;
     private InMemoryMaterialRepository _materials = null!;
@@ -242,7 +242,7 @@ public sealed class UploadMaterialAttachmentsResultTests
     [Test]
     public async Task HandleAsync_ActualSizeExceedsMaxDespiteDeclaredSize_ReportedWithUs05Message()
     {
-        var policy = new AttachmentUploadPolicy(new[] { ".pdf" }, 10);
+        var policy = AttachmentUploadPolicy.Create(new[] { ".pdf" }, 10).Value;
         var handler = CreateHandler(policy: policy);
         var bytes = Encoding.UTF8.GetBytes("01234567890"); // 11 B, a prijavljeno 5 B
         var lying = new UploadedFile("velika.pdf", "application/pdf", 5, () => new NonSeekableStream(bytes));

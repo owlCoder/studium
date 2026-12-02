@@ -62,9 +62,9 @@ public static class St009Scenario
         var attachments = new InMemoryMaterialAttachmentRepository();
         var attachmentStorage = new LocalDiskAttachmentFileStorage(
             Path.Combine(Path.GetTempPath(), "studium-consoleui-attachments"));
-        var attachmentPolicy = new AttachmentUploadPolicy(
+        var attachmentPolicy = AttachmentUploadPolicy.Create(
             [".pdf", ".docx", ".pptx", ".xlsx", ".txt", ".png", ".jpg", ".jpeg", ".zip"],
-            20L * 1024 * 1024);
+            20L * 1024 * 1024).Value;
         var uploadForm = new UploadAttachmentsForm(
             new UploadMaterialAttachmentsHandler(
                 materials,

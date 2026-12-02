@@ -8,57 +8,8 @@ public sealed class AttachmentUploadPolicyTests
 {
     private const long TwentyMegabytes = 20L * 1024 * 1024;
 
-    [Test]
-    public void Constructor_StoresAgreedExtensionsAndMaxSize()
-    {
-        var extensions = new[] { ".pdf", ".docx", ".pptx", ".xlsx", ".txt", ".png", ".jpg", ".jpeg", ".zip" };
-
-        var policy = new AttachmentUploadPolicy(extensions, TwentyMegabytes);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(policy.AllowedExtensions, Is.EquivalentTo(extensions));
-            Assert.That(policy.MaxSizeInBytes, Is.EqualTo(20_971_520));
-        });
-    }
-
-    [Test]
-    public void Constructor_NormalizesExtensionsToTrimmedLowerCase()
-    {
-        var policy = new AttachmentUploadPolicy(new[] { ".PDF", "  .Docx ", ".JpEg" }, TwentyMegabytes);
-
-        Assert.That(policy.AllowedExtensions, Is.EquivalentTo(new[] { ".pdf", ".docx", ".jpeg" }));
-    }
-
-    [Test]
-    public void Constructor_MergesDuplicateExtensions()
-    {
-        var policy = new AttachmentUploadPolicy(new[] { ".pdf", ".PDF", " .pdf " }, TwentyMegabytes);
-
-        Assert.That(policy.AllowedExtensions, Is.EquivalentTo(new[] { ".pdf" }));
-    }
-
-    [Test]
-    public void Constructor_AcceptsMinimalPositiveMaxSize()
-    {
-        var policy = new AttachmentUploadPolicy(new[] { ".pdf" }, 1);
-
-        Assert.That(policy.MaxSizeInBytes, Is.EqualTo(1));
-    }
-
-    [Test]
-    public void Constructor_DoesNotValidateAndSkipsBlankExtensions()
-    {
-        var policy = new AttachmentUploadPolicy(new[] { ".pdf", "   ", null }, 0);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(policy.AllowedExtensions, Is.EquivalentTo(new[] { ".pdf" }));
-            Assert.That(policy.MaxSizeInBytes, Is.EqualTo(0));
-        });
-    }
-
     // Provera konfiguracije: Create vraća MaterialResult umesto izuzetka (ADR-0005).
+    // Konstruktor je privatan, pa se polisa u svim testovima pravi kroz Create.
 
     private const string InvalidConfiguration = "konfiguracija.neispravna";
 
@@ -173,9 +124,9 @@ public sealed class AttachmentUploadPolicyTests
 
     // US-05, tačka 2: provera konkretne datoteke.
 
-    private static AttachmentUploadPolicy AgreedPolicy() => new(
+    private static AttachmentUploadPolicy AgreedPolicy() => AttachmentUploadPolicy.Create(
         new[] { ".pdf", ".docx", ".pptx", ".xlsx", ".txt", ".png", ".jpg", ".jpeg", ".zip" },
-        TwentyMegabytes);
+        TwentyMegabytes).Value;
 
     [TestCase("skripta.pdf")]
     [TestCase("SKRIPTA.PDF")]
@@ -237,7 +188,7 @@ public sealed class AttachmentUploadPolicyTests
     [Test]
     public void AllowedExtensionsDisplay_ShowsNormalizedExtensionsOnce()
     {
-        var policy = new AttachmentUploadPolicy(new[] { " .ZIP", ".pdf", ".PDF" }, TwentyMegabytes);
+        var policy = AttachmentUploadPolicy.Create(new[] { " .ZIP", ".pdf", ".PDF" }, TwentyMegabytes).Value;
 
         Assert.That(policy.AllowedExtensionsDisplay, Is.EqualTo(".pdf, .zip"));
     }
@@ -253,7 +204,7 @@ public sealed class AttachmentUploadPolicyTests
     [TestCase(1L, "1 B")]
     public void MaxSizeDisplay_IsReadableAndNeverAboveRealLimit(long maxSize, string expected)
     {
-        var policy = new AttachmentUploadPolicy(new[] { ".pdf" }, maxSize);
+        var policy = AttachmentUploadPolicy.Create(new[] { ".pdf" }, maxSize).Value;
 
         Assert.That(policy.MaxSizeDisplay, Is.EqualTo(expected));
     }
