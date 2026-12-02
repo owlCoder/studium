@@ -118,7 +118,7 @@ public sealed class SearchCoursesHandlerTests
     [Test]
     public async Task HandleAsync_ReturnsDeactivatedCourse_MarkedAsInactive()
     { 
-        var (handler, _) = Create(new Course(Guid.NewGuid(), "ERS", "Razvoj softvera","" ,isActive: false));
+        var (handler, _) = Create(new Course(Guid.NewGuid(), "ERS", "Razvoj softvera", "") { IsActive = false });
         var result = await handler.HandleAsync("ers");
 
         Assert.That(result, Has.Count.EqualTo(1));
