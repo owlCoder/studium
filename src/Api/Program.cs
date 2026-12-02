@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Api.Home;
 using Api.Identity;
 using Api.Materials;
+using Application.Access;
 using Application.Courses;
 using Application.Dashboard;
 using Domain.Dashboard;
@@ -22,6 +23,7 @@ using Application.Materials;
 using Application.Services;
 using Infrastructure.Materials;
 using Infrastructure.Repositories;
+using Infrastructure.Access;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -36,6 +38,11 @@ builder.Services.AddSingleton<IEnrollmentRepository>(
     _ => new EnrollmentRepository(DemoData.CreateEnrollments()));
 builder.Services.AddSingleton<IOfferingAccessReader>(_ => DemoData.CreateOfferingAccessReader());
 builder.Services.AddScoped<EnrollmentService>();
+
+// ST-018 KT2 (US-09, US-10, US-11): pravila pristupa sadržaju za pretragu i obaveštenja.
+// Članstva se čitaju iz stvarnih upisa i pristupa izvođenju (gore), ne iz test podataka.
+builder.Services.AddSingleton<IMembershipReader, EnrollmentMembershipReader>();
+builder.Services.AddSingleton<IContentAccessPolicy, ContentAccessPolicy>();
 
 // US-7.6: registar podržanih funkcija (ST-007)
 builder.Services.AddSingleton<FeatureRegistry>(_ => SupportedFeatures.CreateRegistry());
