@@ -48,7 +48,7 @@ public sealed class ContentLinkEndpointTests
         _factory.Dispose();
     }
 
-    [Test] 
+    [Test]
     public async Task Pocetna_StudentDobijaVezuKaPredmetuIKaObjavljenomZadatku_ANeKaNacrtu()
     {
         using var client = ClientFor(DemoData.DemoStudentId);
@@ -86,7 +86,7 @@ public sealed class ContentLinkEndpointTests
         });
     }
 
-    [Test] 
+    [Test]
     public async Task OtvaranjeVeze_StudentNeMozeDaOtvoriNacrtZadatka()
     {
         using var client = ClientFor(DemoData.DemoStudentId);
@@ -96,7 +96,7 @@ public sealed class ContentLinkEndpointTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
-    [Test] 
+    [Test]
     public async Task OtvaranjeVeze_NastavnikOtvaraNacrtNaSvomIzvodjenju()
     {
         using var client = ClientFor(DemoData.DemoTeacherId);
@@ -106,7 +106,7 @@ public sealed class ContentLinkEndpointTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
-    [Test] 
+    [Test]
     public async Task OtvaranjeVeze_KorisnikBezClanstva_Dobija404()
     {
         using var client = ClientFor(Guid.NewGuid());
@@ -121,7 +121,7 @@ public sealed class ContentLinkEndpointTests
         });
     }
 
-    [Test] 
+    [Test]
     public async Task OtvaranjeVeze_UklonjenaAsistentkinja_Dobija404()
     {
         using var client = ClientFor(DemoData.DemoAssistantId);
@@ -131,7 +131,7 @@ public sealed class ContentLinkEndpointTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
-    [Test] 
+    [Test]
     public async Task OtvaranjeVeze_StudentOtvaraZadatkePredmeta()
     {
         using var client = ClientFor(DemoData.DemoStudentId);
@@ -141,12 +141,23 @@ public sealed class ContentLinkEndpointTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
-    [Test] 
+    [Test]
     public async Task OtvaranjeVeze_NepostojeciDeoPredmeta_Dobija404()
     {
         using var client = ClientFor(DemoData.DemoStudentId);
 
         var response = await client.GetAsync($"/offerings/{Ers}/quizzes");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [TestCase("/offerings/00000000-0000-0000-0000-000000000000")]
+    [TestCase("/offerings/33333333-0000-0000-0000-000000000001/assignments/00000000-0000-0000-0000-000000000000")]
+    public async Task OtvaranjeVeze_PrazanIdentifikator_Dobija404(string url)
+    {
+        using var client = ClientFor(DemoData.DemoStudentId);
+
+        var response = await client.GetAsync(url);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }

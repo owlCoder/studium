@@ -21,8 +21,8 @@ public sealed class St007AcceptanceTests
         scenario.Activities.Add(new Activity(taskId, ers, SupportedFeatures.Assignment,
             isPublished: true, deadline: Now.AddDays(7)));
 
-        var overview = await scenario.CreateHandler(new FixedTimeProvider(Now))
-            .HandleAsync(St007Scenario.StudentId);
+        var overview = (await scenario.CreateHandler(new FixedTimeProvider(Now))
+     .HandleAsync(St007Scenario.StudentId)).Value;
 
         var ersCard = overview.Enrolled.Single(x => x.OfferingId == ers);
         var oibCard = overview.Enrolled.Single(x => x.OfferingId == oib);
@@ -54,13 +54,15 @@ public sealed class St007AcceptanceTests
         scenario.Activities.Add(new Activity(taskId, ers, SupportedFeatures.Assignment, true, Now.AddDays(2)));
         var handler = scenario.CreateHandler(new FixedTimeProvider(Now));
 
-        var before = await handler.HandleAsync(St007Scenario.StudentId);
-
+        var before = (await handler.HandleAsync(St007Scenario.StudentId)).Value;
         scenario.Activities.ChangeDeadline(taskId, Now.AddHours(-1));   // rok pomeren u prošlost
-        var afterShortening = await handler.HandleAsync(St007Scenario.StudentId);
+
+
+        var afterShortening = (await handler.HandleAsync(St007Scenario.StudentId)).Value;
 
         scenario.Activities.ChangeDeadline(taskId, Now.AddDays(5));     // rok ponovo produžen
-        var afterExtension = await handler.HandleAsync(St007Scenario.StudentId);
+        var afterExtension = (await handler.HandleAsync(St007Scenario.StudentId)).Value;
+
 
         Assert.Multiple(() =>
         {
@@ -77,10 +79,11 @@ public sealed class St007AcceptanceTests
         var ers = scenario.AddEnrolledOffering("ERS", "Elementi razvoja softvera");
         var handler = scenario.CreateHandler(new FixedTimeProvider(Now));
 
-        var empty = await handler.HandleAsync(St007Scenario.StudentId);
+        var empty = (await handler.HandleAsync(St007Scenario.StudentId)).Value;
         var readsAfterFirst = scenario.Activities.ActivityReads;
         scenario.Activities.Add(new Activity(Guid.NewGuid(), ers, SupportedFeatures.Assignment, true, Now.AddDays(1)));
-        var withTask = await handler.HandleAsync(St007Scenario.StudentId);
+        var withTask = (await handler.HandleAsync(St007Scenario.StudentId)).Value;
+
 
         Assert.Multiple(() =>
         {

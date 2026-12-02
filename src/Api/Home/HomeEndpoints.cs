@@ -95,7 +95,7 @@ public static class HomeEndpoints
             }
 
             var overview = await handler.HandleAsync(userId, cancellationToken);
-            return Results.Ok(overview);
+            return overview.Success ? Results.Ok(overview.Value) : HomeError(overview.Error);
         }).RequireAuthorization(SessionOnlyPolicy);
 
         // US-7.10: otvaranje veze ka izvođenju. Ovlašćenje se proverava pri svakom otvaranju,
@@ -112,7 +112,7 @@ public static class HomeEndpoints
             }
 
             var offering = await handler.ForOfferingAsync(userId, offeringId, cancellationToken);
-            return offering is null ? Results.NotFound() : Results.Ok(offering);
+            return offering.Success ? Results.Ok(offering.Value) : HomeError(offering.Error);
         }).RequireAuthorization(SessionOnlyPolicy);
 
         // US-7.10: otvaranje veze ka delu predmeta (zadaci, materijali, obaveštenja).
@@ -130,7 +130,7 @@ public static class HomeEndpoints
             }
 
             var content = await handler.ForAreaAsync(userId, offeringId, area, cancellationToken);
-            return content is null ? Results.NotFound() : Results.Ok(content);
+            return content.Success ? Results.Ok(content.Value) : HomeError(content.Error);
         }).RequireAuthorization(SessionOnlyPolicy);
 
         // US-7.10: otvaranje veze ka zadatku. Nacrt i zadatak tuđeg izvođenja daju 404 za studenta.
@@ -147,7 +147,7 @@ public static class HomeEndpoints
             }
 
             var assignment = await handler.ForAssignmentAsync(userId, offeringId, activityId, cancellationToken);
-            return assignment is null ? Results.NotFound() : Results.Ok(assignment);
+            return assignment.Success ? Results.Ok(assignment.Value) : HomeError(assignment.Error);
         }).RequireAuthorization(SessionOnlyPolicy);
 
         // US-7.5: vraća ID prijavljenog korisnika, uzet isključivo iz sesije.
@@ -171,4 +171,17 @@ public static class HomeEndpoints
 
         return app;
     }
+
+    // US-7.4 i US-7.10: kod neuspjeha u HTTP status. Tuđ ili nepostojeći sadržaj daje 404,
+    // bez otkrivanja da postoji.
+    private static IResult HomeError(string error) => error switch
+    {
+        HomeErrorCodes.UserRequired => Results.Unauthorized(),
+        HomeErrorCodes.OfferingRequired => Results.NotFound(),
+        HomeErrorCodes.ActivityRequired => Results.NotFound(),
+        HomeErrorCodes.ContentNotFound => Results.NotFound(),
+        // 499: klijent je prekinuo zahtev pre odgovora.
+        HomeErrorCodes.RequestCancelled => Results.StatusCode(499),
+        _ => Results.Problem(statusCode: StatusCodes.Status500InternalServerError)
+    };
 }

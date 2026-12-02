@@ -13,9 +13,7 @@ public static class DemoActivities
 
     public static void Seed(InMemoryActivityStore store, TimeProvider time)
     {
-        ArgumentNullException.ThrowIfNull(store);
-        ArgumentNullException.ThrowIfNull(time);
-
+   
         var now = time.GetUtcNow();
 
         store.AddActivity(new Activity(PublishedAssignmentId, ErsOfferingId, SupportedFeatures.Assignment,
