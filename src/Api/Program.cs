@@ -3,6 +3,7 @@ using Api.Home;
 using Api.Identity;
 using Api.Materials;
 using Application.Courses;
+using Infrastructure.Courses;
 using Application.Dashboard;
 using Domain.Dashboard;
 using Infrastructure.Dashboard;
@@ -31,6 +32,11 @@ using Infrastructure.Repositories;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddSingleton<InMemoryCourseStore>();
+builder.Services.AddSingleton<
+    ICourseCreationRepository,
+    InMemoryCourseCreationRepository>();
+builder.Services.AddScoped<CreateCourseHandler>();
 builder.Services.AddSingleton<ICourseReader>(_ => DemoData.CreateCourseReader());
 builder.Services.AddScoped<ListCoursesHandler>();
 builder.Services.AddSingleton<IUserRepository>(_ => new InMemoryUserRepository(DemoUsers.Seed()));
