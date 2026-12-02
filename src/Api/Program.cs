@@ -115,9 +115,16 @@ builder.Services.AddSingleton<IOfferingStaffChecker>(_ => new InMemoryOfferingSt
 // ST-009 (US-05): dozvoljeni tipovi i maksimalna veličina priloga iz konfiguracije.
 // Nedostajuća ili neispravna konfiguracija zaustavlja pokretanje umesto da prihvati sve.
 var attachmentSection = builder.Configuration.GetSection("MaterialAttachments");
-builder.Services.AddSingleton(new AttachmentUploadPolicy(
-    attachmentSection.GetSection("AllowedExtensions").Get<string[]>() ?? [],
-    attachmentSection.GetValue<long>("MaxSizeInBytes")));
+var attachmentPolicy = AttachmentUploadPolicy.Create(
+    attachmentSection.GetSection("AllowedExtensions").Get<string[]>(),
+    attachmentSection.GetValue<long>("MaxSizeInBytes"));
+if (attachmentPolicy.IsFailure)
+{
+    // TODO(ST-009 Result): otvoreno pitanje iz ADR-0005 – kako zaustaviti pokretanje bez izuzetka.
+    // Do odluke se postupa isto kao za 'MaterialAttachments:StorageRootPath' ispod.
+    throw new InvalidOperationException(attachmentPolicy.Error.Message);
+}
+builder.Services.AddSingleton(attachmentPolicy.Value);
 
 // ST-009 (US-04): skladište sadržaja priloga na disku (ADR-0001) i podaci o prilozima.
 // Relativna putanja se računa od korena aplikacije; bez konfiguracije pokretanje se zaustavlja.
