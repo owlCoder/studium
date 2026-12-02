@@ -28,6 +28,8 @@ using Application.Materials;
 using Application.Services;
 using Infrastructure.Materials;
 using Infrastructure.Repositories;
+using Application.Submissions;
+using Infrastructure.Submissions;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -180,6 +182,10 @@ builder.Services.AddScoped<RemoveMaterialAttachmentHandler>();
 builder.Services.AddSingleton<IMaterialExternalLinkRepository, InMemoryMaterialExternalLinkRepository>();
 builder.Services.AddScoped<AddMaterialExternalLinkHandler>();
 
+builder.Services.AddSingleton<ISubmissionRepository, InMemorySubmissionRepository>();
+builder.Services.AddScoped<ICurrentUser, HttpCurrentStudent>();
+builder.Services.AddScoped<GetOwnSubmissionHandler>();
+
 var app = builder.Build();
 
 // US-7.7: početna strana (wwwroot/index.html) i njeni statički fajlovi.
@@ -246,6 +252,13 @@ app.MapHomeEndpoints();
 
 // ST-009: endpointi za nastavne materijale i priloge (src/Api/Materials/MaterialEndpoints.cs).
 app.MapMaterialEndpoints();
+
+if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
+    app.Configuration.GetValue<bool>("DemoSubmissions"))
+{
+    await app.Services.GetRequiredService<ISubmissionRepository>()
+        .AddAsync(SubmissionDemoData.CreateSubmission());
+}
 
 app.Run();
 
