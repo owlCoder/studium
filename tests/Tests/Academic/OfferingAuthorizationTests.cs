@@ -26,8 +26,8 @@ public sealed class OfferingAuthorizationTests
 
         _createOffering = new CreateCourseOfferingHandler(_offerings, years, courses);
         _courseId = (await courses.ListAsync()).First(c => c.IsActive).Id;
-        _yearId = await new CreateAcademicYearHandler(years).HandleAsync(
-            new CreateAcademicYearCommand("2026/2027", new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)));
+        _yearId = (await new CreateAcademicYearHandler(years).HandleAsync(
+     new CreateAcademicYearCommand("2026/2027", new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)))).Value;
     }
 
     private CreateCourseOfferingCommand CommandAs(UserRole role) =>

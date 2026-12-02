@@ -31,14 +31,18 @@ public sealed class OfferingScenarioTests
     private static CreateCourseOfferingCommand AsAdmin(Guid courseId, Guid yearId) =>
         new(new UserContext(Guid.NewGuid(), UserRole.Administrator), courseId, yearId);
 
-    // ---------- akademske godine (kod kolege, još koristi izuzetke) ----------
+    private async Task<Guid> NewYearId() =>
+        (await _createYear.HandleAsync(ValidYear())).Value;
+
+    // ---------- akademske godine ----------
 
     [Test]
     public async Task CreateYear_ReturnsNewId()
     {
-        var id = await _createYear.HandleAsync(ValidYear());
+        var result = await _createYear.HandleAsync(ValidYear());
 
-        Assert.That(id, Is.Not.EqualTo(Guid.Empty));
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.Value, Is.Not.EqualTo(Guid.Empty));
     }
 
     [Test]
@@ -46,26 +50,29 @@ public sealed class OfferingScenarioTests
     {
         await _createYear.HandleAsync(ValidYear());
 
-        Assert.CatchAsync<InvalidOperationException>(
-            async () => await _createYear.HandleAsync(ValidYear()));
+        var second = await _createYear.HandleAsync(ValidYear());
+
+        Assert.That(second.IsFailure, Is.True);
     }
 
     [Test]
-    public void CreateYear_RejectsStartAfterEnd()
+    public async Task CreateYear_RejectsStartAfterEnd()
     {
         var command = new CreateAcademicYearCommand(
             "2030/2031", new DateTime(2031, 9, 30), new DateTime(2030, 10, 1));
 
-        Assert.CatchAsync<ArgumentException>(
-            async () => await _createYear.HandleAsync(command));
+        var result = await _createYear.HandleAsync(command);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo("Početak godine mora prethoditi završetku."));
     }
 
-    // ---------- izvođenja (Result, bez izuzetaka) ----------
+    // ---------- izvođenja ----------
 
     [Test]
     public async Task CreateOffering_ReturnsNewId()
     {
-        var yearId = await _createYear.HandleAsync(ValidYear());
+        var yearId = await NewYearId();
 
         var result = await _createOffering.HandleAsync(AsAdmin(_courseId, yearId));
 
@@ -76,7 +83,7 @@ public sealed class OfferingScenarioTests
     [Test]
     public async Task CreateOffering_RejectsDuplicatePair()
     {
-        var yearId = await _createYear.HandleAsync(ValidYear());
+        var yearId = await NewYearId();
         await _createOffering.HandleAsync(AsAdmin(_courseId, yearId));
 
         var result = await _createOffering.HandleAsync(AsAdmin(_courseId, yearId));
@@ -96,7 +103,7 @@ public sealed class OfferingScenarioTests
     [Test]
     public async Task CreateOffering_RejectsUnknownCourse()
     {
-        var yearId = await _createYear.HandleAsync(ValidYear());
+        var yearId = await NewYearId();
 
         var result = await _createOffering.HandleAsync(AsAdmin(Guid.NewGuid(), yearId));
 

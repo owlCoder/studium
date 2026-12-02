@@ -32,9 +32,10 @@ public static class St004Demo
         var course = (await courseReader.ListAsync()).First(c => c.IsActive);
 
         Console.WriteLine("1. Otvori akademsku godinu 2026/2027");
-        var yearId = await createYear.HandleAsync(new CreateAcademicYearCommand(
-            "2026/2027", new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)));
-        Console.WriteLine($"   Godina otvorena (id {yearId}).");
+        var yearResult = await createYear.HandleAsync(new CreateAcademicYearCommand(
+    "2026/2027", new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)));
+        var yearId = yearResult.Value;
+        Print(yearResult, $"Godina otvorena (id {yearId}).");
 
         Console.WriteLine($"2. Administrator otvara izvođenje predmeta {course.Code} u godini 2026/2027");
         var created = await createOffering.HandleAsync(

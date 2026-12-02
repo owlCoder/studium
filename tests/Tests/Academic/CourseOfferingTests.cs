@@ -29,6 +29,9 @@ public class CourseOfferingTests
     private static CreateAcademicYearCommand Year(string label) =>
         new(label, new DateTime(2026, 10, 1), new DateTime(2027, 9, 30));
 
+    private static async Task<Guid> NewYear(CreateAcademicYearHandler handler, string label) =>
+        (await handler.HandleAsync(Year(label))).Value;
+
     private static CreateCourseOfferingCommand AsAdmin(Guid courseId, Guid yearId) =>
         new(new UserContext(Guid.NewGuid(), UserRole.Administrator), courseId, yearId);
 
@@ -38,7 +41,7 @@ public class CourseOfferingTests
     public async Task CreateOffering_ValidData_Succeeds()
     {
         var (yearHandler, offeringHandler, offerings) = CreateHandlers();
-        var yearId = await yearHandler.HandleAsync(Year("2026/2027"));
+        var yearId = await NewYear(yearHandler, "2026/2027");
 
         var result = await offeringHandler.HandleAsync(AsAdmin(ErsId, yearId));
 
@@ -52,7 +55,7 @@ public class CourseOfferingTests
     public async Task CreateOffering_SameCourseSameYear_IsRejected()
     {
         var (yearHandler, offeringHandler, _) = CreateHandlers();
-        var yearId = await yearHandler.HandleAsync(Year("2026/2027"));
+        var yearId = await NewYear(yearHandler, "2026/2027");
         await offeringHandler.HandleAsync(AsAdmin(ErsId, yearId));
 
         var second = await offeringHandler.HandleAsync(AsAdmin(ErsId, yearId));
@@ -65,8 +68,8 @@ public class CourseOfferingTests
     public async Task CreateOffering_SameCourseDifferentYear_Succeeds()
     {
         var (yearHandler, offeringHandler, _) = CreateHandlers();
-        var y1 = await yearHandler.HandleAsync(Year("2026/2027"));
-        var y2 = await yearHandler.HandleAsync(Year("2027/2028"));
+        var y1 = await NewYear(yearHandler, "2026/2027");
+        var y2 = await NewYear(yearHandler, "2027/2028");
 
         await offeringHandler.HandleAsync(AsAdmin(ErsId, y1));
         var second = await offeringHandler.HandleAsync(AsAdmin(ErsId, y2));
@@ -78,7 +81,7 @@ public class CourseOfferingTests
     public async Task CreateOffering_ParallelRequests_OnlyOneIsSaved()
     {
         var (yearHandler, offeringHandler, _) = CreateHandlers();
-        var yearId = await yearHandler.HandleAsync(Year("2026/2027"));
+        var yearId = await NewYear(yearHandler, "2026/2027");
 
         var tasks = Enumerable.Range(0, 20)
             .Select(_ => offeringHandler.HandleAsync(AsAdmin(ErsId, yearId)));
@@ -123,7 +126,7 @@ public class CourseOfferingTests
         Assert.That(offering.State, Is.EqualTo(OfferingState.InPreparation));
     }
 
-    // ---------- akademske godine (kod kolege, još koristi izuzetke) ----------
+    // ---------- akademske godine ----------
 
     [Test]
     public async Task CreateAcademicYear_DuplicateLabel_IsRejected()
@@ -131,15 +134,18 @@ public class CourseOfferingTests
         var (yearHandler, _, _) = CreateHandlers();
         await yearHandler.HandleAsync(Year("2026/2027"));
 
-        Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await yearHandler.HandleAsync(Year("2026/2027")));
+        var second = await yearHandler.HandleAsync(Year("2026/2027"));
+
+        Assert.That(second.IsFailure, Is.True);
     }
 
     [Test]
     public void AcademicYear_StartAfterEnd_IsRejected()
     {
-        Assert.Throws<ArgumentException>(() =>
-            new AcademicYear(Guid.NewGuid(), "2026/2027",
-                new DateTime(2027, 9, 30), new DateTime(2026, 10, 1)));
+        var result = AcademicYear.Create(Guid.NewGuid(), "2026/2027",
+            new DateTime(2027, 9, 30), new DateTime(2026, 10, 1));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo("Početak godine mora prethoditi završetku."));
     }
 }

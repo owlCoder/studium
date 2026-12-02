@@ -1,4 +1,6 @@
+
 using Domain.Academic;
+using Domain.Common;
 
 namespace Application.Academic;
 
@@ -11,25 +13,36 @@ public sealed class UpdateAcademicYearHandler
         _repository = repository;
     }
 
-    public async Task HandleAsync(
+    public async Task<Result> HandleAsync(
         UpdateAcademicYearCommand command,
         CancellationToken cancellationToken = default)
     {
-        var existing = await _repository.GetByIdAsync(command.Id, cancellationToken)
-            ?? throw new InvalidOperationException("Akademska godina ne postoji.");
+        var existing = await _repository.GetByIdAsync(
+            command.Id, cancellationToken);
 
-        // Konstruktor domena ponovo proverava: oznaka obavezna, pocetak pre kraja.
-        // Isti Id, pa veze ka godini ostaju ispravne.
-        var updated = new AcademicYear(
+        if (existing is null)
+        {
+            return Result.Failure("Akademska godina ne postoji.");
+        }
+
+        var updated = AcademicYear.Create(
             existing.Id,
             command.Label,
             command.StartsAt,
             command.EndsAt);
 
-        if (!await _repository.TryUpdateAsync(updated, cancellationToken))
+        if (updated.IsFailure)
         {
-            throw new InvalidOperationException(
-                $"Akademska godina '{updated.Label}' već postoji.");
+            return Result.Failure(updated.Error);
         }
+
+        if (!await _repository.TryUpdateAsync(
+            updated.Value!, cancellationToken))
+        {
+            return Result.Failure(
+                $"Akademska godina '{updated.Value!.Label}' već postoji ili nije moguće izvršiti izmenu.");
+        }
+
+        return Result.Success();
     }
 }
