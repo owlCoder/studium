@@ -17,13 +17,11 @@ Početni šablon, napravljen po uzoru na nastavni primer Logger–Blogger, sadr�
 | `ConsoleUi` | Jednostavan konzolni ulaz za demonstraciju istog slučaja upotrebe |
 | `Tests` | NUnit/Moq testovi domena, aplikacionog sloja i adaptera |
 
-Priloženi **demo katalog predmeta** prikazuje tok `API/ConsoleUi → Application → Domain` i korišćenje interfejsa umesto zavisnosti od konkretne infrastrukture. Endpoint `/demo/courses` i demo podaci **nisu kompletna implementacija ST-003**: nema čuvanja u bazi, uređivanja predmeta, prijavljivanja korisnika niti provere ovlašćenja.
+Priloženi **demo katalog predmeta** prikazuje tok `API/ConsoleUi → Application → Domain` i korišćenje interfejsa umesto zavisnosti od konkretne infrastrukture. Endpoint `/demo/courses` i demo podaci služe za demonstraciju čitanja kataloga i nisu kompletna implementacija ST-003. Izmena predmeta implementirana je kroz zaseban aplikacioni slučaj upotrebe i API endpoint, dok se podaci čuvaju u memorijskom repozitorijumu, bez trajne baze podataka.
 
-### Delimična ST-003 pretraga (grana tima 9)
+### Izmena predmeta i zaključavanje oznake (ST-003)
 
-`GET /courses?query=ers` pretražuje postojeći demonstracioni katalog po oznaci i nazivu predmeta (bez razlike između velikih i malih slova) i vraća `Id`, `Code` i `Name`. Prazan ili izostavljen `query` vraća sve demonstracione predmete, sortirane po oznaci.
-
-**Ograničenje:** i ovaj endpoint trenutno čita isključivo memorijske demo podatke (`DemoData.CreateCourseReader()`), bez trajne baze, autentifikacije, autorizacije, unosa/izmene/brisanja predmeta i provere jedinstvenosti. Ne tretirati ga kao završen ST-003 niti koristiti za stvarne podatke. Za integraciju potpunog ST-003 potrebni su zasebni zahtevi, validacija i testovi prema projektnoj specifikaciji.
+Administrator može da izmeni naziv i opis postojećeg predmeta. Promena oznake predmeta nije dozvoljena ako predmet ima aktivna izvođenja. Oznaka i naziv se validiraju, a oznaka se normalizuje uklanjanjem suvišnih razmaka i pretvaranjem u velika slova. Poslovna pravila implementirana su u `Domain/Courses/Course.cs`, a provera aktivnih izvođenja izdvojena je kroz interfejs `ICourseOfferingLookup`, koji sadrži metodu `HasActiveOfferings(Guid courseId)`. Za testiranje je napravljena lažna implementacija `FakeCourseOfferingLookup`, a u aplikaciji se koristi memorijska implementacija `InMemoryCourseOfferingLookup`. Aplikacioni sloj sadrži `UpdateCourseCommand` i `UpdateCourseHandler`, koji obrađuju zahtev za izmenu i koriste `ICourseRepository` za pronalaženje i ažuriranje predmeta. Memorijska implementacija repozitorijuma je `InMemoryCourseRepository`; ista instanca služi i kao `ICourseReader`, pa `GET /demo/courses` prikazuje izmene nastale preko `PUT` zahteva. Podaci se čuvaju samo u memoriji, bez trajne baze podataka. Izmena je dostupna kroz `PUT /courses/{courseId}`. Endpoint proverava administratorska ovlašćenja i vraća odgovarajuće HTTP statuse za uspešnu izmenu i odbijene zahteve, uključujući neispravne podatke, nedovoljna ovlašćenja, nepostojeći predmet i zauzetu oznaku. Testovi proveravaju domenska pravila, aplikacioni slučaj upotrebe i ponašanje API-ja. Ručna provera endpointa može se izvršiti pomoću zahteva iz datoteke `ST003.http`.
 
 ### Početna strana sa karticama predmeta (ST-007, US-7.7)
 
@@ -45,7 +43,9 @@ Kartica na početnoj strani ima vezu ka stranici izvođenja, ka podržanim delov
 
 Automatski testovi prihvatanja (`tests/Tests/Acceptance`) proveravaju ceo početni pregled nad pravim komponentama US-7.1–7.10 i kroz zaštićeni `GET /pocetna`: student iz dva predmeta sa jednim otvorenim zadatkom vidi oba predmeta i vezu ka zadatku, promena roka se vidi već pri sledećem zahtevu, odgovor se ne kešira i meri se vreme odgovora za korisnika sa 10 izvođenja. Podaci u testovima su sintetički. Pokretanje samo testova prihvatanja:
 
-    dotnet test Solution.sln --filter "TestCategory=Acceptance" --logger "console;verbosity=detailed"
+```bash
+dotnet test Solution.sln --filter "TestCategory=Acceptance" --logger "console;verbosity=detailed"
+```
 
 Rezultati izvršavanja i merenja: [docs/2/us-7.12-testovi-prihvatanja.md](docs/2/us-7.12-testovi-prihvatanja.md).
 
@@ -114,8 +114,7 @@ Materijali predmeta i detaljna projektna specifikacija predstavljaju izvor poslo
 3. Desni klik na projekat `ConsoleUi`, pa **Set as Startup Project**.
 4. Pokreni sa **Ctrl+F5**.
 
-Očekivani ispis polaznog demoa: naslov "STUDIUM | Demonstracija čitanja kataloga"
-i spisak predmeta (ERS, OIB). Program se završava sa kodom 0.
+Očekivani ispis polaznog demoa: naslov "STUDIUM | Demonstracija čitanja kataloga" i spisak predmeta (ERS, OIB). Program se završava sa kodom 0.
 
 Testovi: **Test → Run All Tests** (NUnit, projekat `Tests`).
 
@@ -127,21 +126,4 @@ Testovi: **Test → Run All Tests** (NUnit, projekat `Tests`).
 | `Application` | Servisi i interfejsi, provjera ovlašćenja |
 | `Infrastructure` | Repozitorijumi i čuvanje podataka |
 | `ConsoleUi` | Izvršni projekat, konzolni meniji |
-| `Api` | Rezervisano za API sloj |
-| `Tests` | NUnit testovi |
-
-Svaka funkcionalna cjelina ima svoj folder u Domain, Application i Infrastructure
-(npr. `Courses`). Novi kod ide u isti obrazac.
-
-## Rad u Git-u
-
-- Grane: `feature/st-XXX-opis-tim-5`, svaka osoba radi u svojoj grani.
-- Ne commit-ovati direktno u `main`; za svaku izmjenu otvara se Pull Request.
-- Prije rada: `git pull`.
-- Ne commit-ovati lozinke ni `.env` fajlove.
-
-## Tim 5: ST-004 i ST-005
-
-Akademske godine i izvođenja predmeta (ST-004), te nastavnici i saradnici na
-predmetu (ST-005).Plan, pravila i zavisnosti: [plan](docs/tim5/plan.md).
-Dijagrami: [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podataka](docs/tim5/dijagram-toka-podataka.drawio.png).
+| `Api` | Rez
