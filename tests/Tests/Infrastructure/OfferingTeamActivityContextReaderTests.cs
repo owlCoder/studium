@@ -1,15 +1,15 @@
-using Application.Activities;
+using Application.TeamActivities;
 using Application.Courses;
 using Domain.Courses;
 using Domain.Offerings;
-using Infrastructure.Activities;
+using Infrastructure.TeamActivities;
 using Infrastructure.Courses;
 using NUnit.Framework;
 
 namespace Tests.Infrastructure;
 
 [TestFixture]
-public sealed class OfferingActivityContextReaderTests
+public sealed class OfferingTeamActivityContextReaderTests
 {
     private static readonly Guid ErsId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid OibId = Guid.Parse("22222222-2222-2222-2222-222222222222");
@@ -39,8 +39,8 @@ public sealed class OfferingActivityContextReaderTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(lookup.Status, Is.EqualTo(ActivityContextStatus.Found));
-            Assert.That(lookup.Context!.Id, Is.EqualTo(ErsOffering));
+            Assert.That(lookup.Status, Is.EqualTo(TeamActivityContextStatus.Found));
+            Assert.That(lookup.Context!.OfferingId, Is.EqualTo(ErsOffering));
         });
     }
 
@@ -54,8 +54,8 @@ public sealed class OfferingActivityContextReaderTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(current.Context!.Id, Is.EqualTo(ErsOffering));
-            Assert.That(previous.Context!.Id, Is.EqualTo(ErsPreviousYear));
+            Assert.That(current.Context!.OfferingId, Is.EqualTo(ErsOffering));
+            Assert.That(previous.Context!.OfferingId, Is.EqualTo(ErsPreviousYear));
         });
     }
 
@@ -66,7 +66,7 @@ public sealed class OfferingActivityContextReaderTests
 
         var lookup = await reader.ResolveAsync("OIB-2026-27-00002");
 
-        Assert.That(lookup.Context!.Id, Is.EqualTo(OibOffering));
+        Assert.That(lookup.Context!.OfferingId, Is.EqualTo(OibOffering));
     }
 
     [Test]
@@ -87,11 +87,11 @@ public sealed class OfferingActivityContextReaderTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(first.Status, Is.EqualTo(ActivityContextStatus.Found));
-            Assert.That(first.Context!.Id, Is.EqualTo(currentYear));
-            Assert.That(second.Status, Is.EqualTo(ActivityContextStatus.Found));
-            Assert.That(second.Context!.Id, Is.EqualTo(nextYear));
-            Assert.That(withoutYear.Status, Is.EqualTo(ActivityContextStatus.NotFound));
+            Assert.That(first.Status, Is.EqualTo(TeamActivityContextStatus.Found));
+            Assert.That(first.Context!.OfferingId, Is.EqualTo(currentYear));
+            Assert.That(second.Status, Is.EqualTo(TeamActivityContextStatus.Found));
+            Assert.That(second.Context!.OfferingId, Is.EqualTo(nextYear));
+            Assert.That(withoutYear.Status, Is.EqualTo(TeamActivityContextStatus.NotFound));
         });
     }
 
@@ -102,7 +102,7 @@ public sealed class OfferingActivityContextReaderTests
 
         var lookup = await reader.ResolveAsync("ERS-11111");
 
-        Assert.That(lookup.Status, Is.EqualTo(ActivityContextStatus.NotFound));
+        Assert.That(lookup.Status, Is.EqualTo(TeamActivityContextStatus.NotFound));
     }
 
     [TestCase(null)]
@@ -115,7 +115,7 @@ public sealed class OfferingActivityContextReaderTests
 
         var lookup = await reader.ResolveAsync(slug);
 
-        Assert.That(lookup.Status, Is.EqualTo(ActivityContextStatus.NotFound));
+        Assert.That(lookup.Status, Is.EqualTo(TeamActivityContextStatus.NotFound));
     }
 
     [Test]
@@ -127,7 +127,7 @@ public sealed class OfferingActivityContextReaderTests
 
         var lookup = await reader.ResolveAsync("ERS-2026-27-00001", source.Token);
 
-        Assert.That(lookup.Status, Is.EqualTo(ActivityContextStatus.Canceled));
+        Assert.That(lookup.Status, Is.EqualTo(TeamActivityContextStatus.Canceled));
     }
 
     [Test]
@@ -147,7 +147,7 @@ public sealed class OfferingActivityContextReaderTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(lookup.Status, Is.EqualTo(ActivityContextStatus.Ambiguous));
+            Assert.That(lookup.Status, Is.EqualTo(TeamActivityContextStatus.Ambiguous));
             Assert.That(lookup.Context, Is.Null);
         });
     }
@@ -160,9 +160,9 @@ public sealed class OfferingActivityContextReaderTests
 
         var lookup = await reader.ResolveAsync("ERS-2026-27-00001");
 
-        Assert.That(lookup.Status, Is.EqualTo(ActivityContextStatus.NotFound));
+        Assert.That(lookup.Status, Is.EqualTo(TeamActivityContextStatus.NotFound));
     }
 
-    private static OfferingActivityContextReader CreateReader(IEnumerable<Offering> offerings) =>
+    private static OfferingTeamActivityContextReader CreateReader(IEnumerable<Offering> offerings) =>
         new(Courses, offerings);
 }

@@ -1,34 +1,34 @@
-using Application.Activities;
+using Application.TeamActivities;
 using Application.Common;
 using Application.Courses;
 using Domain.Courses;
 
-namespace Infrastructure.Activities;
+namespace Infrastructure.TeamActivities;
 
 /// <summary>
-/// Privremena implementacija porta <see cref="IActivityContextReader"/>: oznaka
+/// Privremena implementacija porta <see cref="ITeamActivityContextReader"/>: oznaka
 /// oblika <c>OZNAKA-xxxxx</c> razrešava se na kataloški predmet preko
 /// <see cref="ICourseReader"/>. Kada ST-004 uvede izvođenja predmeta, ovaj adapter
 /// se zamenjuje implementacijom koja razrešava oznaku izvođenja; domen, port
 /// repozitorijuma i slučajevi upotrebe ostaju nepromenjeni.
 /// Neuspesi se vraćaju kao status, bez izuzetaka.
 /// </summary>
-public sealed class InMemoryActivityContextReader : IActivityContextReader
+public sealed class InMemoryTeamActivityContextReader : ITeamActivityContextReader
 {
     private readonly ICourseReader _courseReader;
 
-    public InMemoryActivityContextReader(ICourseReader courseReader)
+    public InMemoryTeamActivityContextReader(ICourseReader courseReader)
     {
         _courseReader = courseReader;
     }
 
-    public async Task<ActivityContextLookup> ResolveAsync(
+    public async Task<TeamActivityContextLookup> ResolveAsync(
         string? contextSlug,
         CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested)
         {
-            return ActivityContextLookup.Canceled();
+            return TeamActivityContextLookup.Canceled();
         }
 
         try
@@ -40,19 +40,19 @@ public sealed class InMemoryActivityContextReader : IActivityContextReader
 
             return matches.Count switch
             {
-                0 => ActivityContextLookup.NotFound(
+                0 => TeamActivityContextLookup.NotFound(
                     $"Kontekst \"{contextSlug}\" nije pronađen."),
-                > 1 => ActivityContextLookup.Ambiguous(
+                > 1 => TeamActivityContextLookup.Ambiguous(
                     $"Oznaka \"{contextSlug}\" nije jedinstvena."),
-                _ => ActivityContextLookup.Found(ToContext(matches[0]))
+                _ => TeamActivityContextLookup.Found(ToContext(matches[0]))
             };
         }
         catch (OperationCanceledException)
         {
-            return ActivityContextLookup.Canceled();
+            return TeamActivityContextLookup.Canceled();
         }
     }
 
-    private static ActivityContext ToContext(Course course) =>
+    private static TeamActivityContext ToContext(Course course) =>
         new(course.Id);
 }

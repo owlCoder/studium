@@ -6,9 +6,9 @@ using NUnit.Framework;
 namespace Tests.Integration;
 
 [TestFixture]
-public sealed class ListActivitiesEndpointTests
+public sealed class ListTeamActivitiesEndpointTests
 {
-    private const string ListActivitiesPath = "/ListActivities";
+    private const string ListTeamActivitiesPath = "/ListTeamActivities";
     private const string ExistingOfferingSlug = "ERS-2026-27-00001";
     private static readonly DateTime Start = new(2026, 3, 1, 8, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime End = new(2026, 3, 15, 23, 59, 0, DateTimeKind.Utc);
@@ -21,13 +21,13 @@ public sealed class ListActivitiesEndpointTests
 
     private sealed record ActivityResponse(
         Guid Id,
-        Guid ContextId,
+        Guid OfferingId,
         string Name,
         string Description,
         DateTime StartDate,
         DateTime EndDate);
 
-    private static string CreateActivityPath(string contextSlug) => $"/Course/{contextSlug}/CreateActivity";
+    private static string CreateActivityPath(string contextSlug) => $"/Course/{contextSlug}/CreateTeamActivity";
 
     private static CreateActivityBody ValidBody(
         string name = "Timski projekat",
@@ -43,7 +43,7 @@ public sealed class ListActivitiesEndpointTests
         using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync(ListActivitiesPath);
+        var response = await client.GetAsync(ListTeamActivitiesPath);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
@@ -64,7 +64,7 @@ public sealed class ListActivitiesEndpointTests
         Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var posted = await created.Content.ReadFromJsonAsync<ActivityResponse>();
 
-        var activities = await client.GetFromJsonAsync<ActivityResponse[]>(ListActivitiesPath);
+        var activities = await client.GetFromJsonAsync<ActivityResponse[]>(ListTeamActivitiesPath);
 
         Assert.That(activities, Is.Not.Null);
         Assert.That(activities, Has.Length.EqualTo(1));
@@ -91,7 +91,7 @@ public sealed class ListActivitiesEndpointTests
             Assert.That(earlier.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         });
 
-        var activities = await client.GetFromJsonAsync<ActivityResponse[]>(ListActivitiesPath);
+        var activities = await client.GetFromJsonAsync<ActivityResponse[]>(ListTeamActivitiesPath);
 
         Assert.That(activities, Is.Not.Null);
         Assert.That(

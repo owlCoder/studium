@@ -1,6 +1,6 @@
 namespace Api.Contracts;
 
-public sealed record CreateActivityRequest(
+public sealed record CreateTeamActivityRequest(
     string Name,
     string Description,
     DateTime StartDate,

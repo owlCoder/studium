@@ -1,9 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
-using Application.Activities;
+using Application.TeamActivities;
 using Application.Courses;
 using Domain.Offerings;
-using Infrastructure.Activities;
+using Infrastructure.TeamActivities;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -14,11 +14,11 @@ namespace Tests.Integration;
 /// <summary>
 /// ST-021 + ST-004: dokaz da aktivnosti mogu da pripadaju izvođenju predmeta bez izmene
 /// ruta, rukovalaca, domena i repozitorijuma — menja se samo implementacija porta
-/// <see cref="IActivityContextReader"/>. Izvođenja se u testu zadaju lokalno, pa ovaj
+/// <see cref="ITeamActivityContextReader"/>. Izvođenja se u testu zadaju lokalno, pa ovaj
 /// prototip ne dira ST-004 demo podatke, portove ni registracije u Program.cs.
 /// </summary>
 [TestFixture]
-public sealed class OfferingActivityContextTests
+public sealed class OfferingTeamActivityContextTests
 {
     private static readonly Guid ErsId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid OibId = Guid.Parse("22222222-2222-2222-2222-222222222222");
@@ -33,7 +33,7 @@ public sealed class OfferingActivityContextTests
         using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/Course/ERS-2026-27-00001/CreateActivity", new
+        var response = await client.PostAsJsonAsync("/Course/ERS-2026-27-00001/CreateTeamActivity", new
         {
             name = "Projekat (izvođenje)",
             description = "Aktivnost vezana za izvođenje predmeta",
@@ -46,7 +46,7 @@ public sealed class OfferingActivityContextTests
         var created = await response.Content.ReadFromJsonAsync<ActivityResponse>();
         Assert.Multiple(() =>
         {
-            Assert.That(created!.ContextId, Is.EqualTo(ErsOffering));
+            Assert.That(created!.OfferingId, Is.EqualTo(ErsOffering));
             Assert.That(created.Name, Is.EqualTo("Projekat (izvođenje)"));
         });
     }
@@ -57,7 +57,7 @@ public sealed class OfferingActivityContextTests
         using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/Course/ERS-11111/CreateActivity", new
+        var response = await client.PostAsJsonAsync("/Course/ERS-11111/CreateTeamActivity", new
         {
             name = "Projekat (katalog)",
             description = "Oznaka predmeta, ne izvođenja",
@@ -74,7 +74,7 @@ public sealed class OfferingActivityContextTests
         using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
-        await client.PostAsJsonAsync("/Course/OIB-2026-27-00002/CreateActivity", new
+        await client.PostAsJsonAsync("/Course/OIB-2026-27-00002/CreateTeamActivity", new
         {
             name = "Vežbe",
             description = "Uz izvođenje OIB",
@@ -82,19 +82,19 @@ public sealed class OfferingActivityContextTests
             endDate = End
         });
 
-        var activities = await client.GetFromJsonAsync<List<ActivityResponse>>("/ListActivities");
+        var activities = await client.GetFromJsonAsync<List<ActivityResponse>>("/ListTeamActivities");
 
         Assert.That(activities, Has.Exactly(1).Matches<ActivityResponse>(activity =>
-            activity.ContextId == OibOffering && activity.Name == "Vežbe"));
+            activity.OfferingId == OibOffering && activity.Name == "Vežbe"));
     }
 
     private static WebApplicationFactory<Program> CreateFactory() =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>
             {
-                services.RemoveAll<IActivityContextReader>();
-                services.AddSingleton<IActivityContextReader>(provider =>
-                    new OfferingActivityContextReader(
+                services.RemoveAll<ITeamActivityContextReader>();
+                services.AddSingleton<ITeamActivityContextReader>(provider =>
+                    new OfferingTeamActivityContextReader(
                         provider.GetRequiredService<ICourseReader>(),
                         new[]
                         {
@@ -103,5 +103,5 @@ public sealed class OfferingActivityContextTests
                         }));
             }));
 
-    private sealed record ActivityResponse(Guid Id, Guid ContextId, string Name);
+    private sealed record ActivityResponse(Guid Id, Guid OfferingId, string Name);
 }

@@ -1,18 +1,18 @@
-using Domain.Activity;
+using Domain.TeamActivities;
 
-namespace Application.Activities;
+namespace Application.TeamActivities;
 
-public sealed record ActivityListItem(
+public sealed record TeamActivityListItem(
     Guid Id,
-    Guid ContextId,
+    Guid OfferingId,
     string Name,
     string Description,
     DateTime StartDate,
     DateTime EndDate)
 {
-    public static ActivityListItem From(Activity activity) =>
+    public static TeamActivityListItem From(TeamActivity activity) =>
         new(activity.Id,
-            activity.ContextId,
+            activity.OfferingId,
             activity.Name,
             activity.Description,
             activity.StartDate,

@@ -1,7 +1,7 @@
-using Application.Activities;
+using Application.TeamActivities;
 using Application.Courses;
 using Domain.Courses;
-using Infrastructure.Activities;
+using Infrastructure.TeamActivities;
 using Infrastructure.Courses;
 using Moq;
 using NUnit.Framework;
@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Tests.Infrastructure;
 
 [TestFixture]
-public sealed class InMemoryActivityContextReaderTests
+public sealed class InMemoryTeamActivityContextReaderTests
 {
     private static readonly Guid SoftwareEngineeringId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid DuplicateId = Guid.Parse("22222222-2222-2222-2222-000000011111");
@@ -17,7 +17,7 @@ public sealed class InMemoryActivityContextReaderTests
     private static Course SoftwareEngineering() =>
         new(SoftwareEngineeringId, "ERS", "Elementi razvoja softvera");
 
-    private static InMemoryActivityContextReader CreateReader(params Course[] courses) =>
+    private static InMemoryTeamActivityContextReader CreateReader(params Course[] courses) =>
         new(new InMemoryCourseReader(courses));
 
     [Test]
@@ -28,7 +28,7 @@ public sealed class InMemoryActivityContextReaderTests
         var lookup = await reader.ResolveAsync("ERS-11111");
 
         Assert.That(lookup.IsSuccess, Is.True);
-        Assert.That(lookup.Context!.Id, Is.EqualTo(SoftwareEngineeringId));
+        Assert.That(lookup.Context!.OfferingId, Is.EqualTo(SoftwareEngineeringId));
     }
 
     [Test]
@@ -38,8 +38,8 @@ public sealed class InMemoryActivityContextReaderTests
 
         var lookup = await reader.ResolveAsync("ers-11111");
 
-        Assert.That(lookup.Status, Is.EqualTo(ActivityContextStatus.Found));
-        Assert.That(lookup.Context!.Id, Is.EqualTo(SoftwareEngineeringId));
+        Assert.That(lookup.Status, Is.EqualTo(TeamActivityContextStatus.Found));
+        Assert.That(lookup.Context!.OfferingId, Is.EqualTo(SoftwareEngineeringId));
     }
 
     [TestCase("XXX-33333")]
@@ -54,7 +54,7 @@ public sealed class InMemoryActivityContextReaderTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(lookup.Status, Is.EqualTo(ActivityContextStatus.NotFound));
+            Assert.That(lookup.Status, Is.EqualTo(TeamActivityContextStatus.NotFound));
             Assert.That(lookup.Context, Is.Null);
             Assert.That(lookup.Error, Is.Not.Null.And.Not.Empty);
         });
@@ -71,7 +71,7 @@ public sealed class InMemoryActivityContextReaderTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(lookup.Status, Is.EqualTo(ActivityContextStatus.Ambiguous));
+            Assert.That(lookup.Status, Is.EqualTo(TeamActivityContextStatus.Ambiguous));
             Assert.That(lookup.Context, Is.Null);
         });
     }
@@ -82,13 +82,13 @@ public sealed class InMemoryActivityContextReaderTests
         var courseReader = new Mock<ICourseReader>();
         courseReader.Setup(x => x.ListAsync(It.IsAny<CancellationToken>()))
             .ThrowsAsync(new OperationCanceledException());
-        var reader = new InMemoryActivityContextReader(courseReader.Object);
+        var reader = new InMemoryTeamActivityContextReader(courseReader.Object);
 
         var lookup = await reader.ResolveAsync("ERS-11111");
 
         Assert.Multiple(() =>
         {
-            Assert.That(lookup.Status, Is.EqualTo(ActivityContextStatus.Canceled));
+            Assert.That(lookup.Status, Is.EqualTo(TeamActivityContextStatus.Canceled));
             Assert.That(lookup.Context, Is.Null);
             Assert.That(lookup.Error, Is.Not.Null.And.Not.Empty);
         });
@@ -105,7 +105,7 @@ public sealed class InMemoryActivityContextReaderTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(lookup.Status, Is.EqualTo(ActivityContextStatus.Canceled));
+            Assert.That(lookup.Status, Is.EqualTo(TeamActivityContextStatus.Canceled));
             Assert.That(lookup.Context, Is.Null);
         });
     }
