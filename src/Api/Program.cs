@@ -3,6 +3,7 @@ using Api.Home;
 using Api.Identity;
 using Api.Materials;
 using Application.Access;
+using Application.Search;
 using Application.Courses;
 using Application.Dashboard;
 using Domain.Dashboard;
@@ -24,6 +25,7 @@ using Application.Services;
 using Infrastructure.Materials;
 using Infrastructure.Repositories;
 using Infrastructure.Access;
+using Infrastructure.Search;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -43,6 +45,17 @@ builder.Services.AddScoped<EnrollmentService>();
 // Članstva se čitaju iz stvarnih upisa i pristupa izvođenju (gore), ne iz test podataka.
 builder.Services.AddSingleton<IMembershipReader, EnrollmentMembershipReader>();
 builder.Services.AddSingleton<IContentAccessPolicy, ContentAccessPolicy>();
+
+// ST-018 KT2 (US-16): pretraga sadržaja preko svih izvora (izvođenja, zadaci, materijali, obaveštenja).
+// Do baze i integracije ST-008/ST-009/ST-011 zadaci, materijali i obaveštenja su demo podaci u memoriji.
+builder.Services.AddSingleton<IAssignmentListReader>(_ => new InMemoryAssignmentListReader(SearchDemoCatalog.CreateAssignments()));
+builder.Services.AddSingleton<ISearchableContentSource, OfferingSearchSource>();
+builder.Services.AddSingleton<ISearchableContentSource, AssignmentSearchSource>();
+builder.Services.AddSingleton<ISearchableContentSource>(_ => new InMemoryMaterialSearchSource(SearchDemoCatalog.CreateMaterials()));
+builder.Services.AddSingleton<ISearchableContentSource>(_ => SearchDemoData.CreateAnnouncementSource());
+// Uloge dok se ne integriše ST-001/ST-002: demo nastavnik ERS-a je nastavnik, svi ostali su studenti.
+builder.Services.AddSingleton<IUserRoleReader>(_ => new InMemoryUserRoleReader(new[] { (DemoData.ErsTeacherId, UserRole.Teacher) }));
+builder.Services.AddScoped<SearchContentHandler>();
 
 // US-7.6: registar podržanih funkcija (ST-007)
 builder.Services.AddSingleton<FeatureRegistry>(_ => SupportedFeatures.CreateRegistry());
