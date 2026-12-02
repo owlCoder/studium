@@ -20,7 +20,7 @@ public sealed class DemoSessionTests
         Assert.Multiple(() =>
         {
             Assert.That(token, Has.Length.EqualTo(64));
-            Assert.That(sessionUser, Is.EqualTo(DemoData.DemoStudentId));
+            Assert.That(sessionUser.Value, Is.EqualTo(DemoData.DemoStudentId));
             Assert.That(isActive, Is.True);
         });
     }
@@ -52,9 +52,9 @@ public sealed class DemoSessionTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(student, Is.EqualTo(DemoData.DemoStudentId));
-            Assert.That(teacher, Is.EqualTo(DemoData.DemoTeacherId));
-            Assert.That(assistant, Is.EqualTo(DemoData.DemoAssistantId));
+            Assert.That(student.Value, Is.EqualTo(DemoData.DemoStudentId));
+            Assert.That(teacher.Value, Is.EqualTo(DemoData.DemoTeacherId));
+            Assert.That(assistant.Value, Is.EqualTo(DemoData.DemoAssistantId));
         });
     }
 }

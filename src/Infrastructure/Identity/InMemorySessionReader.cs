@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using Application.Identity;
+using Domain.Common;
 
 namespace Infrastructure.Identity;
 
@@ -10,19 +11,20 @@ public sealed class InMemorySessionReader : ISessionReader
 {
     private readonly ConcurrentDictionary<string, Guid> _userByTokenHash = new(StringComparer.Ordinal);
 
-    public void Register(string sessionToken, Guid userId)
+        public Result Register(string sessionToken, Guid userId)
     {
         if (string.IsNullOrWhiteSpace(sessionToken))
         {
-            throw new ArgumentException("Token sesije je obavezan.", nameof(sessionToken));
+            return Result.Fail(SessionErrorCodes.TokenRequired);
         }
 
         if (userId == Guid.Empty)
         {
-            throw new ArgumentException("Korisnik mora biti zadat.", nameof(userId));
+            return Result.Fail(SessionErrorCodes.UserRequired);
         }
 
         _userByTokenHash[Hash(sessionToken)] = userId;
+        return Result.Ok();
     }
 
     public bool Revoke(string sessionToken)
@@ -31,20 +33,17 @@ public sealed class InMemorySessionReader : ISessionReader
             && _userByTokenHash.TryRemove(Hash(sessionToken), out _);
     }
 
-    public Task<Guid?> FindUserIdAsync(
+       public Task<Result<Guid>> FindUserIdAsync(
         string sessionToken,
         CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        if (string.IsNullOrWhiteSpace(sessionToken))
+        if (string.IsNullOrWhiteSpace(sessionToken)
+            || !_userByTokenHash.TryGetValue(Hash(sessionToken), out var userId))
         {
-            return Task.FromResult<Guid?>(null);
+            return Task.FromResult(Result<Guid>.Fail(SessionErrorCodes.SessionNotFound, Guid.Empty));
         }
 
-        return _userByTokenHash.TryGetValue(Hash(sessionToken), out var userId)
-            ? Task.FromResult<Guid?>(userId)
-            : Task.FromResult<Guid?>(null);
+        return Task.FromResult(Result<Guid>.Ok(userId));
     }
 
     private static string Hash(string sessionToken)

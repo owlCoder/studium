@@ -33,35 +33,34 @@ public sealed class SessionAuthenticationHandler : AuthenticationHandler<Authent
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         var token = ReadBearerToken(Request);
-        if (token is null)
+        if (token.Length == 0)
         {
             return AuthenticateResult.NoResult();
         }
 
-        var userId = await _resolveSessionUser.HandleAsync(token, Context.RequestAborted);
-        if (userId is null)
+                var session = await _resolveSessionUser.HandleAsync(token, Context.RequestAborted);
+        if (!session.Success)
         {
             // Ista poruka za nevažeću sesiju i neaktivan nalog, da se ne otkriva razlog.
             return AuthenticateResult.Fail("Sesija ne važi.");
         }
 
         var identity = new ClaimsIdentity(
-            new[] { new Claim(ClaimTypes.NameIdentifier, userId.Value.ToString()) },
+        new[] { new Claim(ClaimTypes.NameIdentifier, session.Value.ToString()) },
             SchemeName);
 
         return AuthenticateResult.Success(
             new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
     }
 
-    private static string? ReadBearerToken(HttpRequest request)
+       private static string ReadBearerToken(HttpRequest request)
     {
         var header = request.Headers.Authorization.ToString();
         if (!header.StartsWith(BearerPrefix, StringComparison.OrdinalIgnoreCase))
         {
-            return null;
+            return string.Empty;
         }
 
-        var token = header[BearerPrefix.Length..].Trim();
-        return token.Length == 0 ? null : token;
+        return header[BearerPrefix.Length..].Trim();
     }
 }

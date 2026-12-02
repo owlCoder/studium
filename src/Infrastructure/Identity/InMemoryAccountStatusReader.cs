@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Application.Identity;
+using Domain.Common;
 
 namespace Infrastructure.Identity;
 
@@ -8,32 +9,31 @@ public sealed class InMemoryAccountStatusReader : IAccountStatusReader
 {
     private readonly ConcurrentDictionary<Guid, bool> _isActiveByUser = new();
 
-    public void Activate(Guid userId)
+        public Result Activate(Guid userId)
     {
-        EnsureUser(userId);
-        _isActiveByUser[userId] = true;
+        return SetActive(userId, true);
     }
 
-    public void Deactivate(Guid userId)
+    public Result Deactivate(Guid userId)
     {
-        EnsureUser(userId);
-        _isActiveByUser[userId] = false;
+        return SetActive(userId, false);
     }
 
     public Task<bool> IsActiveAsync(
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
         return Task.FromResult(_isActiveByUser.TryGetValue(userId, out var isActive) && isActive);
     }
 
-    private static void EnsureUser(Guid userId)
+        private Result SetActive(Guid userId, bool isActive)
     {
         if (userId == Guid.Empty)
         {
-            throw new ArgumentException("Korisnik mora biti zadat.", nameof(userId));
+            return Result.Fail(SessionErrorCodes.UserRequired);
         }
+
+        _isActiveByUser[userId] = isActive;
+        return Result.Ok();
     }
 }

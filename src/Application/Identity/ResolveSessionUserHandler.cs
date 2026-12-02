@@ -1,3 +1,4 @@
+using Domain.Common;
 namespace Application.Identity;
 
 
@@ -12,22 +13,24 @@ public sealed class ResolveSessionUserHandler
         _accounts = accounts;
     }
 
-    public async Task<Guid?> HandleAsync(
-        string? sessionToken,
+    public async Task<Result<Guid>> HandleAsync(
+        string sessionToken,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(sessionToken))
         {
-            return null;
+            return Result<Guid>.Fail(SessionErrorCodes.TokenRequired, Guid.Empty);
         }
 
-        var userId = await _sessions.FindUserIdAsync(sessionToken, cancellationToken);
-        if (userId is null || userId.Value == Guid.Empty)
+                var session = await _sessions.FindUserIdAsync(sessionToken, cancellationToken);
+        if (!session.Success)
         {
-            return null;
+            return session;
         }
 
-        var isActive = await _accounts.IsActiveAsync(userId.Value, cancellationToken);
-        return isActive ? userId : null;
+        var isActive = await _accounts.IsActiveAsync(session.Value, cancellationToken);
+        return isActive
+            ? session
+            : Result<Guid>.Fail(SessionErrorCodes.AccountInactive, Guid.Empty);
     }
-}
+    }

@@ -1,5 +1,6 @@
 using Infrastructure.Identity;
 using NUnit.Framework;
+using Application.Identity;
 
 namespace Tests.Infrastructure.Identity;
 
@@ -13,7 +14,7 @@ public sealed class InMemorySessionReaderTests
         var userId = Guid.NewGuid();
         reader.Register("token-a", userId);
 
-        Assert.That(await reader.FindUserIdAsync("token-a"), Is.EqualTo(userId));
+        Assert.That((await reader.FindUserIdAsync("token-a")).Value, Is.EqualTo(userId));
     }
 
     [Test]
@@ -22,7 +23,7 @@ public sealed class InMemorySessionReaderTests
         var reader = new InMemorySessionReader();
         reader.Register("token-a", Guid.NewGuid());
 
-        Assert.That(await reader.FindUserIdAsync("token-b"), Is.Null);
+        Assert.That((await reader.FindUserIdAsync("token-b")).Error, Is.EqualTo(SessionErrorCodes.SessionNotFound));
     }
 
     [Test]
@@ -32,7 +33,7 @@ public sealed class InMemorySessionReaderTests
         reader.Register("token-a", Guid.NewGuid());
 
         Assert.That(reader.Revoke("token-a"), Is.True);
-        Assert.That(await reader.FindUserIdAsync("token-a"), Is.Null);
+        Assert.That((await reader.FindUserIdAsync("token-a")).Success, Is.False);
     }
 
     [Test]
@@ -40,7 +41,7 @@ public sealed class InMemorySessionReaderTests
     {
         var reader = new InMemorySessionReader();
 
-        Assert.Throws<ArgumentException>(() => reader.Register(" ", Guid.NewGuid()));
-        Assert.Throws<ArgumentException>(() => reader.Register("token-a", Guid.Empty));
+        Assert.That(reader.Register(" ", Guid.NewGuid()).Error, Is.EqualTo(SessionErrorCodes.TokenRequired));
+        Assert.That(reader.Register("token-a", Guid.Empty).Error, Is.EqualTo(SessionErrorCodes.UserRequired));
     }
 }

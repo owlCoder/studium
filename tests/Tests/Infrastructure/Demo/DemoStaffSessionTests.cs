@@ -25,7 +25,7 @@ public sealed class DemoStaffSessionTests
         Assert.Multiple(() =>
         {
             Assert.That(token, Has.Length.EqualTo(64));
-            Assert.That(sessionUser, Is.EqualTo(DemoData.DemoTeacherId));
+            Assert.That(sessionUser.Value, Is.EqualTo(DemoData.DemoTeacherId));
             Assert.That(isActive, Is.True);
         });
     }
@@ -43,7 +43,7 @@ public sealed class DemoStaffSessionTests
         Assert.Multiple(() =>
         {
             Assert.That(token, Has.Length.EqualTo(64));
-            Assert.That(sessionUser, Is.EqualTo(DemoData.DemoAssistantId));
+            Assert.That(sessionUser.Value, Is.EqualTo(DemoData.DemoAssistantId));
             Assert.That(isActive, Is.True);
         });
     }
@@ -59,7 +59,7 @@ public sealed class DemoStaffSessionTests
         var assistant = DemoSession.StartForDemoAssistant(sessions, accounts);
 
         Assert.That(new[] { student, teacher, assistant }, Is.Unique);
-        Assert.That(await sessions.FindUserIdAsync(student), Is.EqualTo(DemoData.DemoStudentId));
+        Assert.That((await sessions.FindUserIdAsync(student)).Value, Is.EqualTo(DemoData.DemoStudentId));
     }
 
     [Test]
