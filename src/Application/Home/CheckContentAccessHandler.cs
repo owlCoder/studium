@@ -8,13 +8,13 @@ namespace Application.Home;
 
 public sealed class CheckContentAccessHandler
 {
-    private readonly ListMyOfferingsHandler _myOfferings;
+    private readonly IMyOfferingsQuery _myOfferings;
     private readonly IActivityReader _activities;
     private readonly IIndividualDeadlineReader _individualDeadlines;
     private readonly FeatureRegistry _registry;
 
     public CheckContentAccessHandler(
-        ListMyOfferingsHandler myOfferings,
+         IMyOfferingsQuery myOfferings,
         IActivityReader activities,
         IIndividualDeadlineReader individualDeadlines,
         FeatureRegistry registry)
@@ -32,8 +32,7 @@ public sealed class CheckContentAccessHandler
     {
         RequireIds(userId, offeringId);
 
-        var offerings = await _myOfferings.HandleAsync(userId, cancellationToken);
-
+        var offerings = (await _myOfferings.HandleAsync(userId, cancellationToken)).Value;
         var teaching = offerings.Teaching.FirstOrDefault(row => row.OfferingId == offeringId);
         if (teaching is not null)
         {

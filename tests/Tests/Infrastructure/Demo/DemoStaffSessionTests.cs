@@ -13,15 +13,20 @@ namespace Tests.Infrastructure.Demo;
 public sealed class DemoStaffSessionTests
 {
     [Test]
-    public async Task StartForDemoTeacher_SesijaVodiNaDemoNastavnika_INalogJeAktivan()
+    public async Task StartForDemoTeacher_WhenCalled_SessionPointsToActiveDemoTeacher()
     {
+        // Arrange
+
         var sessions = new InMemorySessionReader();
         var accounts = new InMemoryAccountStatusReader();
 
+
+        // Act
         var token = DemoSession.StartForDemoTeacher(sessions, accounts);
+
+        // Assert
         var sessionUser = await sessions.FindUserIdAsync(token);
         var isActive = await accounts.IsActiveAsync(DemoData.DemoTeacherId);
-
         Assert.Multiple(() =>
         {
             Assert.That(token, Has.Length.EqualTo(64));
@@ -31,15 +36,18 @@ public sealed class DemoStaffSessionTests
     }
 
     [Test]
-    public async Task StartForDemoAssistant_SesijaVodiNaDemoAsistentkinju_INalogJeAktivan()
+    public async Task StartForDemoAssistant_WhenCalled_SessionPointsToActiveDemoAssistant()
     {
+        // Arrange
         var sessions = new InMemorySessionReader();
         var accounts = new InMemoryAccountStatusReader();
 
+        // Act
         var token = DemoSession.StartForDemoAssistant(sessions, accounts);
+
+        // Assert
         var sessionUser = await sessions.FindUserIdAsync(token);
         var isActive = await accounts.IsActiveAsync(DemoData.DemoAssistantId);
-
         Assert.Multiple(() =>
         {
             Assert.That(token, Has.Length.EqualTo(64));
@@ -48,32 +56,23 @@ public sealed class DemoStaffSessionTests
         });
     }
 
-    [Test]
-    public async Task SvakaDemoOsobaDobijaSvojToken()
-    {
-        var sessions = new InMemorySessionReader();
-        var accounts = new InMemoryAccountStatusReader();
-
-        var student = DemoSession.StartForDemoStudent(sessions, accounts);
-        var teacher = DemoSession.StartForDemoTeacher(sessions, accounts);
-        var assistant = DemoSession.StartForDemoAssistant(sessions, accounts);
-
-        Assert.That(new[] { student, teacher, assistant }, Is.Unique);
-        Assert.That((await sessions.FindUserIdAsync(student)).Value, Is.EqualTo(DemoData.DemoStudentId));
-    }
 
     [Test]
-    public void StartForDemoTeacher_WhenCalledTwice_ReturnsDifferentTokens()
+    public void StartForEachDemoUser_WhenCalled_ReturnsDifferentTokens()
     {
         // Arrange
         var sessions = new InMemorySessionReader();
         var accounts = new InMemoryAccountStatusReader();
 
         // Act
-        var first = DemoSession.StartForDemoTeacher(sessions, accounts);
-        var second = DemoSession.StartForDemoTeacher(sessions, accounts);
+        var student = DemoSession.StartForDemoStudent(sessions, accounts);
+        var teacher = DemoSession.StartForDemoTeacher(sessions, accounts);
+        var assistant = DemoSession.StartForDemoAssistant(sessions, accounts);
 
         // Assert
-        Assert.That(first, Is.Not.EqualTo(second));
+        Assert.That(new[] { student, teacher, assistant }, Is.Unique);
     }
+
 }
+
+

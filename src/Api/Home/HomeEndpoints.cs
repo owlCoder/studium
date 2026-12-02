@@ -51,18 +51,34 @@ public static class HomeEndpoints
         // US-7.2: obe liste prijavljenog korisnika („Predajem” i „Upisan sam”), bez duplikata.
         app.MapGet("/api/moja-izvodjenja", async (
             ClaimsPrincipal user,
-            ListMyOfferingsHandler handler,
+            IMyOfferingsQuery handler,
             CancellationToken cancellationToken) =>
         {
             var raw = user.FindFirstValue(ClaimTypes.NameIdentifier);
             if (!Guid.TryParse(raw, out var userId))
             {
                 return Results.Unauthorized();
+
             }
 
-            var offerings = await handler.HandleAsync(userId, cancellationToken);
-            return Results.Ok(offerings);
+            var result = await handler.HandleAsync(userId, cancellationToken);
+
+            if (result.Success)
+            {
+                return Results.Ok(result.Value);
+            }
+
+
+            return result.Error switch
+            {
+                MyOfferingsErrorCodes.UserRequired => Results.Unauthorized(),
+                // 499: klijent je prekinuo zahtev pre odgovora.
+                MyOfferingsErrorCodes.RequestCancelled => Results.StatusCode(499),
+                _ => Results.Problem(statusCode: StatusCodes.Status500InternalServerError)
+            };
         }).RequireAuthorization(SessionOnlyPolicy);
+
+
 
         // US-7.4: ceo početni pregled u jednom JSON odgovoru, bez keširanja.
         app.MapGet("/pocetna", async (

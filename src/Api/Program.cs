@@ -46,7 +46,7 @@ builder.Services.AddScoped<ListStudentOfferingsHandler>();
 
 // US-7.2: izvođenja na kojima je korisnik angažovan, uz listu upisa iz US-7.1
 builder.Services.AddSingleton<IStaffOfferingsReader>(_ => DemoData.CreateStaffOfferingsReader());
-builder.Services.AddScoped<ListMyOfferingsHandler>();
+builder.Services.AddScoped<IMyOfferingsQuery, ListMyOfferingsHandler>();
 
 // US-7.3: pravo pravilo otvorene aktivnosti 
 builder.Services.AddSingleton(TimeProvider.System);

@@ -7,13 +7,13 @@ namespace Application.Home;
 
 public sealed class GetHomeOverviewHandler
 {
-    private readonly ListMyOfferingsHandler _myOfferings;
+    private readonly IMyOfferingsQuery _myOfferings;
     private readonly IOpenActivityCounter _openActivities;
     private readonly FeatureRegistry _registry;
     private readonly IOpenTaskLinkReader _openTasks;
 
     public GetHomeOverviewHandler(
-        ListMyOfferingsHandler myOfferings,
+        IMyOfferingsQuery myOfferings,
         IOpenActivityCounter openActivities,
         FeatureRegistry registry)
         : this(myOfferings, openActivities, registry, NoOpenTaskLinks.Instance)
@@ -21,7 +21,7 @@ public sealed class GetHomeOverviewHandler
     }
 
     public GetHomeOverviewHandler(
-        ListMyOfferingsHandler myOfferings,
+        IMyOfferingsQuery myOfferings,
         IOpenActivityCounter openActivities,
         FeatureRegistry registry,
         IOpenTaskLinkReader openTasks)
@@ -42,8 +42,7 @@ public sealed class GetHomeOverviewHandler
         }
 
 
-        var offerings = await _myOfferings.HandleAsync(userId, cancellationToken);
-
+        var offerings = (await _myOfferings.HandleAsync(userId, cancellationToken)).Value;
         var teaching = offerings.Teaching
             .Select(row => new HomeOfferingDto(
                 row.OfferingId,

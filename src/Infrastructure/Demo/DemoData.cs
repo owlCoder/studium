@@ -118,22 +118,18 @@ public static class DemoData
         var ersOffering = new Offering(Guid.Parse("33333333-0000-0000-0000-000000000001"), ers.Id, "2026/27");
         var oibOffering = new Offering(Guid.Parse("33333333-0000-0000-0000-000000000002"), oib.Id, "2026/27");
 
-
-        var removedFromErs = new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000004"),
-            ersOffering.Id, DemoAssistantId, Responsibility.Assistant);
-        removedFromErs.Remove(DemoTeacherId, new DateTime(2026, 10, 1, 8, 0, 0, DateTimeKind.Utc));
+        // Asistentkinja je bila na ERS, pa je uklonjena: ERS se njoj više ne vraća.
+        var assistantOnErs = new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000004"), ersOffering.Id, DemoAssistantId, Responsibility.Assistant);
+        var removedFromErs = new TeachingAssignmentService().Remove(assistantOnErs, DemoTeacherId, new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero)).Value;
 
         return new InMemoryStaffOfferingsReader(
             new[] { ers, oib },
             new[] { ersOffering, oibOffering },
             new[]
             {
-                new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000001"),
-                    ersOffering.Id, DemoTeacherId, Responsibility.ResponsibleTeacher),
-                new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000002"),
-                    oibOffering.Id, DemoTeacherId, Responsibility.Teacher),
-                new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000003"),
-                    oibOffering.Id, DemoAssistantId, Responsibility.Assistant),
+                new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000001"), ersOffering.Id, DemoTeacherId, Responsibility.ResponsibleTeacher),
+                new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000002"), oibOffering.Id, DemoTeacherId, Responsibility.Teacher),
+                new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000003"), oibOffering.Id, DemoAssistantId, Responsibility.Assistant),
                 removedFromErs
             });
     }

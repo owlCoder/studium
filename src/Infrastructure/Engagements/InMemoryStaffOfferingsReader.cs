@@ -12,53 +12,47 @@ namespace Infrastructure.Engagements;
 
 public sealed class InMemoryStaffOfferingsReader : IStaffOfferingsReader
 {
-    // Indeks na user_id -> aktivna angažovanja tog korisnika.
-    private readonly Dictionary<Guid, TeachingAssignment[]> _activeAssignmentsByUser;
+    private readonly Dictionary<Guid, List<TeachingAssignment>> _activeAssignmentsByUser = new();
+    private readonly Dictionary<Guid, Offering> _offeringsById = new();
+    private readonly Dictionary<Guid, Course> _coursesById = new();
 
-    private readonly Dictionary<Guid, Offering> _offeringsById;
-    private readonly Dictionary<Guid, Course> _coursesById;
-
-    public InMemoryStaffOfferingsReader(
-        IEnumerable<Course> courses,
-        IEnumerable<Offering> offerings,
-        IEnumerable<TeachingAssignment> assignments)
+    public InMemoryStaffOfferingsReader(IEnumerable<Course> courses, IEnumerable<Offering> offerings, IEnumerable<TeachingAssignment> assignments)
     {
-        _coursesById = courses.ToDictionary(course => course.Id);
-        _offeringsById = offerings.ToDictionary(offering => offering.Id);
+        foreach (var course in courses)
+            _coursesById.TryAdd(course.Id, course);
 
-        _activeAssignmentsByUser = assignments
-            .Where(assignment => assignment.IsActive)
-            .GroupBy(assignment => assignment.UserId)
-            .ToDictionary(group => group.Key, group => group.ToArray());
+        foreach (var offering in offerings)
+            _offeringsById.TryAdd(offering.Id, offering);
+
+        foreach (var assignment in assignments.Where(assignment => assignment.IsActive))
+        {
+            if (!_activeAssignmentsByUser.TryGetValue(assignment.UserId, out var userAssignments))
+            {
+                userAssignments = new List<TeachingAssignment>();
+                _activeAssignmentsByUser[assignment.UserId] = userAssignments;
+            }
+
+            userAssignments.Add(assignment);
+        }
     }
 
-    public Task<IReadOnlyList<TeachingOfferingDto>> ListActiveForUserAsync(
-        Guid userId,
-        CancellationToken cancellationToken = default)
+    
+    public Task<IReadOnlyList<TeachingOfferingDto>> ListActiveForUserAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
         if (!_activeAssignmentsByUser.TryGetValue(userId, out var assignments))
-        {
             return Task.FromResult<IReadOnlyList<TeachingOfferingDto>>(Array.Empty<TeachingOfferingDto>());
-        }
 
         var result = new List<TeachingOfferingDto>();
         foreach (var assignment in assignments)
         {
-            if (!_offeringsById.TryGetValue(assignment.OfferingId, out var offering))
-            {
+           if (!_offeringsById.TryGetValue(assignment.OfferingId, out var offering) || !_coursesById.TryGetValue(offering.CourseId, out var course))
                 continue;
-            }
-            if (!_coursesById.TryGetValue(offering.CourseId, out var course))
-            {
-                continue;
-            }
 
-            result.Add(new TeachingOfferingDto(
-                offering.Id, course.Name, offering.AcademicYear, assignment.Responsibility));
+            result.Add(new TeachingOfferingDto(offering.Id, course.Name, offering.AcademicYear, assignment.Responsibility));
         }
 
         return Task.FromResult<IReadOnlyList<TeachingOfferingDto>>(result);
+
+
     }
 }
