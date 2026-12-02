@@ -13,6 +13,15 @@ else if (first == "st-009")
     await St009Scenario.RunAsync();
 else if (first == "st-007")
     PrintSupportedFeatures();
+else if (first == "st-011")
+{
+    using var client = new HttpClient
+    {
+        BaseAddress = new Uri("http://127.0.0.1:5098"),
+        Timeout = TimeSpan.FromSeconds(10)
+    };
+    await CreateAssignmentScenario.RunAsync(client, Console.In, Console.Out);
+}
 // ST-004 (tim 5): dotnet run --project src/ConsoleUi -- --demo-st004 | --demo-godine | --sve
 else if (first is "--demo-st004" or "--demo-godine" or "--sve")
     return await RunSt004Async(first);
