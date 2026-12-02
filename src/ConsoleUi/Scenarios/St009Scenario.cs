@@ -83,6 +83,8 @@ public static class St009Scenario
         var enteredLink = new ExternalLinkField(Console.In, Console.Out).Read(demoMaterial.Id);
         if (enteredLink is not null)
         {
+            // TODO(ST-009 Result): privremeni most M5. AddMaterialExternalLinkHandler (josicivana) još
+            // prijavljuje zabranu izuzetkom; zameniti proverom IsFailure kad pređe na MaterialResult.
             try
             {
                 await addLinkHandler.HandleAsync(

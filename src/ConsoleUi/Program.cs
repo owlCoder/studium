@@ -6,6 +6,8 @@ Console.OutputEncoding = Encoding.UTF8;
 
 if (args.Length > 0 && args[0] == "st-017")
     await St017Scenario.RunAsync();
+else if (args.Length > 0 && args[0] == "st-018")
+    await St018Scenario.RunAsync();
 else if (args.Length > 0 && args[0] == "st-031-032")
     await St031St032Scenario.RunAsync();
 else if (args.Length > 0 && args[0] == "st-009")
