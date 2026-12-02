@@ -205,3 +205,18 @@ U Visual Studio-u: desni klik na `ConsoleUi` → *Properties* → *Debug* → *C
 
 - Izvođenja: [arhitektura](docs/st-004-arhitektura.drawio.png) ([izvor](docs/st-004-arhitektura.drawio)), [tok podataka (DFD)](docs/st-004-dfd.drawio.png) ([izvor](docs/st-004-dfd.drawio))
 - Akademske godine: [arhitektura](docs/5/st-004-akademske-godine-arhitektura.png) ([izvor](docs/5/st-004-akademske-godine-arhitektura.drawio)), [tok podataka (DFD)](docs/5/st-004-akademske-godine-dfd.png) ([izvor](docs/5/st-004-akademske-godine-dfd.drawio))
+
+
+### Javni ugovori (šta ST-004 nudi drugima)
+
+| Ugovor | Ko ga koristi | Šta vraća |
+| --- | --- | --- |
+| `ICourseOfferingLookup.HasActiveOfferings(courseId)` | ST-003 | da li predmet ima izvođenje u stanju Aktivno |
+| `IOfferingStateReader.GetStateAsync(offeringId)` | ST-006 | stanje izvođenja ili `null` ako ne postoji |
+| `CourseOffering.Id` | ST-005, ST-006 | identifikator izvođenja |
+
+### Dokumenti
+
+- [ADR-0006: Result umesto izuzetaka](docs/adr/0006-result-umesto-izuzetaka.md)
+- [Upotreba AI alata (ST-004 izvođenja)](docs/tim5/upotreba-ai-st004.md)
+- [Plan tima 5](docs/tim5/plan.md)
