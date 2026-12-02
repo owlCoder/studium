@@ -1,4 +1,4 @@
-using Domain.Results;
+using Domain.Common;
 using NUnit.Framework;
 
 namespace Tests.Domain;
@@ -6,59 +6,43 @@ namespace Tests.Domain;
 [TestFixture]
 public sealed class ResultTests
 {
-    [TestCase(null, "Poruka")]
-    [TestCase(" ", "Poruka")]
-    [TestCase("Code", null)]
-    [TestCase("Code", " ")]
-    public void Failure_WithInvalidError_StillReturnsFailure(string? code, string? message)
+    [Test]
+    public void Success_HasNoError()
     {
-        AssertInvalidError(new Error(code!, message!));
+        var result = Result.Success();
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.IsFailure, Is.False);
+        Assert.That(result.Error, Is.Empty);
     }
 
     [Test]
-    public void Failure_WithNullError_StillReturnsFailure()
+    public void Failure_KeepsErrorMessage()
     {
-        AssertInvalidError(null);
+        var result = Result.Failure("Greška.");
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo("Greška."));
     }
 
     [Test]
-    public void Success_WithNullValue_ReturnsFailure()
+    public void GenericSuccess_CarriesValue()
     {
-        var result = Result<string>.Success(null!);
+        var id = Guid.NewGuid();
 
-        Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.Value, Is.Null);
-        Assert.That(result.Error?.Code, Is.EqualTo("MissingResultValue"));
-        Assert.That(result.Error?.Message, Is.Not.Empty);
+        var result = Result<Guid>.Success(id);
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.Value, Is.EqualTo(id));
     }
 
     [Test]
-    public void Factories_PreserveValidValueAndError()
+    public void GenericFailure_HasDefaultValue()
     {
-        var error = new Error("Rejected", "Zahtev je odbijen.");
-        var success = Result<int>.Success(0);
-        var failure = Result<string>.Failure(error);
+        var result = Result<Guid>.Failure("Ne postoji.");
 
-        Assert.That(Result.Success().IsSuccess, Is.True);
-        Assert.That(success.IsSuccess, Is.True);
-        Assert.That(success.Value, Is.Zero);
-        Assert.That(success.Error, Is.Null);
-        Assert.That(Result.Failure(error).Error, Is.SameAs(error));
-        Assert.That(failure.IsSuccess, Is.False);
-        Assert.That(failure.Error, Is.SameAs(error));
-        Assert.That(failure.Value, Is.Null);
-    }
-
-    private static void AssertInvalidError(Error? error)
-    {
-        var result = Result.Failure(error);
-        var genericResult = Result<string>.Failure(error);
-
-        Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.Error?.Code, Is.EqualTo("MissingResultError"));
-        Assert.That(result.Error?.Message, Is.Not.Empty);
-        Assert.That(genericResult.IsSuccess, Is.False);
-        Assert.That(genericResult.Error, Is.EqualTo(result.Error));
-        Assert.That(genericResult.Value, Is.Null);
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo("Ne postoji."));
+        Assert.That(result.Value, Is.EqualTo(Guid.Empty));
     }
 }
