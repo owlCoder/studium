@@ -1,4 +1,4 @@
-// US-7.7: testovi komponente kartice. Pokretanje: node --test tests/Web/
+// US-7.7: testovi komponente kartice. Pokretanje: node --test "tests/Web/*.test.mjs"
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -64,15 +64,15 @@ test("razmaci oko naziva i godine se uklanjaju", () => {
 for (const field of ["offeringId", "courseName", "academicYear"]) {
   test(`kartica odbija izvođenje bez polja ${field}`, () => {
     for (const bad of [undefined, null, "", "   ", 42]) {
-      assert.equal(toOfferingCardModel({ ...ers, [field]: bad }), null);
-      assert.equal(createOfferingCard({ ...ers, [field]: bad }, fakeDocument), null);
+      assert.deepEqual(toOfferingCardModel({ ...ers, [field]: bad }), { ok: false, error: "OfferingInvalid"});
+      assert.equal(createOfferingCard({ ...ers, [field]: bad }, fakeDocument).children.length, 0);
     }
   });
 }
 
 test("kartica odbija prazno izvođenje", () => {
-  assert.equal(toOfferingCardModel(null), null);
-  assert.equal(toOfferingCardModel("ERS"), null);
+  assert.equal(toOfferingCardModel(null).ok, false);
+  assert.equal(toOfferingCardModel("ERS").ok, false);
 });
 
 test("lista sa dva predmeta daje dve kartice istim redom kao odgovor", () => {

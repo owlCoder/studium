@@ -1,6 +1,7 @@
 using Domain.Dashboard;
 using NUnit.Framework;
 
+
 namespace Tests.Domain.Dashboard;
 
 [TestFixture]
@@ -46,49 +47,125 @@ public sealed class FeatureRegistryTests
     }
 
     [Test]
-    public void TryBuildLink_PravaVezuZaPodrzanuVrstu()
+    public void BuildLink_PodrzanaVrsta_VracaVezu()
     {
         var offeringId = Guid.NewGuid();
         var itemId = Guid.NewGuid();
 
-        var link = CreateRegistry().TryBuildLink("assignment", offeringId, itemId);
+        var link = CreateRegistry().BuildLink("assignment", offeringId, itemId);
 
-        Assert.That(link, Is.EqualTo($"/offerings/{offeringId}/assignments/{itemId}"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(link.Success, Is.True);
+            Assert.That(link.Value, Is.EqualTo($"/offerings/{offeringId}/assignments/{itemId}"));
+        });
     }
 
     [Test]
-    public void TryBuildLink_NepodrzanaVrstaNemaVezu()
+    public void BuildLink_NepodrzanaVrsta_NemaVezu()
     {
-        Assert.That(CreateRegistry().TryBuildLink("quiz", Guid.NewGuid(), Guid.NewGuid()), Is.Null);
+        var link = CreateRegistry().BuildLink("quiz", Guid.NewGuid(), Guid.NewGuid());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(link.Success, Is.False);
+            Assert.That(link.Error, Is.EqualTo(FeatureRegistryErrorCodes.UnsupportedActivityType));
+            Assert.That(link.Value, Is.Empty);
+        });
     }
 
     [Test]
-    public void TryBuildLink_PrazanIdentifikatorNemaVezu()
+    public void BuildLink_PrazanIdentifikator_NemaVezu()
     {
-        Assert.That(CreateRegistry().TryBuildLink("assignment", Guid.Empty, Guid.NewGuid()), Is.Null);
+        var link = CreateRegistry().BuildLink("assignment", Guid.Empty, Guid.NewGuid());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(link.Success, Is.False);
+            Assert.That(link.Error, Is.EqualTo(FeatureRegistryErrorCodes.IdentifierRequired));
+            Assert.That(link.Value, Is.Empty);
+        });
     }
 
     [Test]
-    public void Constructor_OdbijaDuplikatVrste()
+    public void Create_IspravnaLista_VracaUspehIRegistar()
     {
-        Assert.That(() => new FeatureRegistry(new[]
+        var result = FeatureRegistry.Create(new[]
+        {
+            new SupportedActivityType("assignment", FunctionalArea.Assignments, "/offerings/{offeringId}/assignments/{itemId}")
+        });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Success, Is.True);
+            Assert.That(result.Error, Is.Empty);
+            Assert.That(result.Value.IsActivitySupported("assignment"), Is.True);
+        });
+    }
+
+    [Test]
+    public void Create_DuplikatVrste_VracaNeuspehSaKodom()
+    {
+        var result = FeatureRegistry.Create(new[]
         {
             new SupportedActivityType("assignment", FunctionalArea.Assignments, "/a/{itemId}"),
             new SupportedActivityType("Assignment", FunctionalArea.Assignments, "/b/{itemId}")
-        }), Throws.TypeOf<ArgumentException>());
+        });
+
+        AssertFailure(result, FeatureRegistryErrorCodes.DuplicateActivityType);
     }
 
     [Test]
-    public void SupportedActivityType_OdbijaPraznuOznaku()
+    public void Create_PraznaOznaka_VracaNeuspehSaKodom()
     {
-        Assert.That(() => new SupportedActivityType(" ", FunctionalArea.Assignments, "/a"),
-            Throws.TypeOf<ArgumentException>());
+        var result = FeatureRegistry.Create(new[]
+        {
+            new SupportedActivityType(" ", FunctionalArea.Assignments, "/a")
+        });
+
+        AssertFailure(result, FeatureRegistryErrorCodes.ActivityCodeRequired);
     }
 
     [Test]
-    public void SupportedActivityType_OdbijaApsolutnuIliPraznuVezu()
+    public void Create_ApsolutnaIliPraznaVeza_VracaNeuspehSaKodom()
     {
-        Assert.That(() => new SupportedActivityType("assignment", FunctionalArea.Assignments, "https://x.y"),
-            Throws.TypeOf<ArgumentException>());
+        var absolute = FeatureRegistry.Create(new[]
+        {
+            new SupportedActivityType("assignment", FunctionalArea.Assignments, "https://x.y")
+        });
+        var empty = FeatureRegistry.Create(new[]
+        {
+            new SupportedActivityType("assignment", FunctionalArea.Assignments, "")
+        });
+
+        AssertFailure(absolute, FeatureRegistryErrorCodes.InvalidLinkTemplate);
+        AssertFailure(empty, FeatureRegistryErrorCodes.InvalidLinkTemplate);
+    }
+
+    [Test]
+    public void Create_NepoznataOblast_VracaNeuspehSaKodom()
+    {
+        var result = FeatureRegistry.Create(new[]
+        {
+            new SupportedActivityType("quiz", (FunctionalArea)99, "/q/{itemId}")
+        });
+
+        AssertFailure(result, FeatureRegistryErrorCodes.UnknownFunctionalArea);
+    }
+
+    [Test]
+    public void Create_NullLista_VracaNeuspehSaKodom()
+    {
+        AssertFailure(FeatureRegistry.Create(null), FeatureRegistryErrorCodes.ActivityTypesRequired);
+    }
+
+    private static void AssertFailure(global::Domain.Common.Result<FeatureRegistry> result, string expectedError)
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Success, Is.False);
+            Assert.That(result.Error, Is.EqualTo(expectedError));
+            Assert.That(result.Value.SupportedActivityTypes, Is.Empty);
+        });
     }
 }

@@ -26,4 +26,12 @@ public sealed class SupportedFeaturesTests
     {
         Assert.That(SupportedFeatures.CreateRegistry().IsActivitySupported("quiz"), Is.False);
     }
+
+    [Test]
+    public void ActivityTypes_ProlazeProveruRegistra()
+    {
+        var result = FeatureRegistry.Create(SupportedFeatures.ActivityTypes);
+
+        Assert.That(result.Success, Is.True, result.Error);
+    }
 }
