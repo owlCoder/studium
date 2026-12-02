@@ -22,6 +22,15 @@ else if (first == "st-011")
     };
     await CreateAssignmentScenario.RunAsync(client, Console.In, Console.Out);
 }
+else if (first == "st-012")
+{
+    using var client = new HttpClient
+    {
+        BaseAddress = new Uri("http://127.0.0.1:5098"),
+        Timeout = TimeSpan.FromSeconds(10)
+    };
+    await ViewOwnSubmissionScenario.RunAsync(client, Console.In, Console.Out);
+}
 // ST-004 (tim 5): dotnet run --project src/ConsoleUi -- --demo-st004 | --demo-godine | --sve
 else if (first is "--demo-st004" or "--demo-godine" or "--sve")
     return await RunSt004Async(first);
