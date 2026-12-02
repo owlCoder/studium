@@ -64,7 +64,7 @@ public sealed class StaffRoleLabelTests
             counter.Object,
             new FeatureRegistry(Array.Empty<SupportedActivityType>()));
 
-        var result = await handler.HandleAsync(userId);
+        var result = (await handler.HandleAsync(userId)).Value;
 
         Assert.Multiple(() =>
         {

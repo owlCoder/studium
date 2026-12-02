@@ -1,5 +1,6 @@
 using Application.Activities;
 using Application.Engagements;
+using Domain.Common;
 using Domain.Dashboard;
 
 namespace Application.Home;
@@ -26,36 +27,40 @@ public sealed class GetHomeOverviewHandler
         FeatureRegistry registry,
         IOpenTaskLinkReader openTasks)
     {
-        _myOfferings = myOfferings ?? throw new ArgumentNullException(nameof(myOfferings));
-        _openActivities = openActivities ?? throw new ArgumentNullException(nameof(openActivities));
-        _registry = registry ?? throw new ArgumentNullException(nameof(registry));
-        _openTasks = openTasks ?? throw new ArgumentNullException(nameof(openTasks));
+        _myOfferings = myOfferings;
+        _openActivities = openActivities;
+        _registry = registry;
+        _openTasks = openTasks;
     }
 
-    public async Task<HomeOverviewDto> HandleAsync(
-        Guid userId,
-        CancellationToken cancellationToken = default)
+    public async Task<Result<HomeOverviewDto>> HandleAsync(
+     Guid userId,
+     CancellationToken cancellationToken = default)
     {
         if (userId == Guid.Empty)
         {
-            throw new ArgumentException("Korisnik mora biti zadat.", nameof(userId));
+            return Result<HomeOverviewDto>.Fail(HomeErrorCodes.UserRequired, new HomeOverviewDto());
         }
 
+        var offerings = await _myOfferings.HandleAsync(userId, cancellationToken);
+        if (!offerings.Success)
+        {
+            return Result<HomeOverviewDto>.Fail(offerings.Error, new HomeOverviewDto());
+        }
 
-        var offerings = (await _myOfferings.HandleAsync(userId, cancellationToken)).Value;
-        var teaching = offerings.Teaching
+        // Izvođenje koje korisnik predaje nema bedž otvorenih obaveza, pa je broj 0.
+        var teaching = offerings.Value.Teaching
             .Select(row => new HomeOfferingDto(
                 row.OfferingId,
                 row.CourseName,
                 row.AcademicYear,
                 row.RoleName,
-                OpenActivities: null,
+                0,
                 LinksFor(row.OfferingId)))
             .ToArray();
 
-
-        var enrolled = new List<HomeOfferingDto>(offerings.Enrolled.Count);
-        foreach (var row in offerings.Enrolled)
+        var enrolled = new List<HomeOfferingDto>(offerings.Value.Enrolled.Count);
+        foreach (var row in offerings.Value.Enrolled)
         {
             var open = (await _openActivities.CountOpenAsync(userId, row.OfferingId, cancellationToken)).Value;
             var openTasks = await _openTasks.ListForStudentAsync(userId, row.OfferingId, cancellationToken);
@@ -64,17 +69,16 @@ public sealed class GetHomeOverviewHandler
                 row.OfferingId,
                 row.CourseName,
                 row.AcademicYear,
-                Role: null,
-                OpenActivities: open,
+                string.Empty,
+                open,
                 LinksFor(row.OfferingId))
             {
                 OpenTasks = openTasks
             });
         }
 
-        return new HomeOverviewDto(teaching, enrolled);
+        return Result<HomeOverviewDto>.Ok(new HomeOverviewDto(teaching, enrolled));
     }
-
 
     private IReadOnlyList<HomeLinkDto> LinksFor(Guid offeringId)
     {
