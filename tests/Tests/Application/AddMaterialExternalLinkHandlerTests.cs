@@ -156,6 +156,40 @@ public sealed class AddMaterialExternalLinkHandlerTests
         AssertFailure(result, "materijal.nije_pronadjen", "Materijal ne postoji.");
     }
 
+    [Test]
+    public async Task HandleAsync_CanceledRequest_ReturnsCanceledNotAccessDenied()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var result = await CreateHandler().HandleAsync(
+            new AddMaterialExternalLinkCommand(TeacherId, _material.Id, "https://example.org/video"),
+            cts.Token);
+
+        AssertFailure(result, "zahtev.otkazan", "Zahtev je otkazan.");
+        Assert.That(await _links.ListByMaterialAsync(_material.Id), Is.Empty);
+    }
+
+    [Test]
+    public async Task HandleAsync_CanceledRequest_IsReportedBeforeMaterialAndAccessCheck()
+    {
+        var materials = new Mock<IMaterialRepository>(MockBehavior.Strict);
+        var links = new Mock<IMaterialExternalLinkRepository>(MockBehavior.Strict);
+        var staff = new Mock<IOfferingStaffChecker>(MockBehavior.Strict);
+        var handler = new AddMaterialExternalLinkHandler(materials.Object, links.Object, staff.Object);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var result = await handler.HandleAsync(
+            new AddMaterialExternalLinkCommand(OtherUserId, Guid.NewGuid(), "www.example.org"),
+            cts.Token);
+
+        AssertFailure(result, "zahtev.otkazan", "Zahtev je otkazan.");
+        materials.VerifyNoOtherCalls();
+        links.VerifyNoOtherCalls();
+        staff.VerifyNoOtherCalls();
+    }
+
     [TestCase("veza.duplikat", "Veza sa identifikatorom")]
     [TestCase("zahtev.otkazan", "Zahtev je otkazan.")]
     public async Task HandleAsync_StorageFailure_IsPassedToCaller(string code, string message)

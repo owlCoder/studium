@@ -39,12 +39,18 @@ public sealed class AddMaterialExternalLinkHandler
     /// Vraća identifikator nove veze. Neuspeh (vrednost je <see cref="Guid.Empty"/>):
     /// <c>materijal.nije_pronadjen</c>, <c>materijal.pristup_odbijen</c> (korisnik nije zadat ili
     /// ne pripada nastavnom osoblju izvođenja), <c>veza.validacija</c> (adresa nije puna web adresa),
+    /// <c>zahtev.otkazan</c> (otkazan zahtev, proverava se pre svega ostalog),
     /// ili greška upisa iz skladišta (<c>veza.duplikat</c>, <c>zahtev.otkazan</c>).
     /// </summary>
     public async Task<MaterialResult<Guid>> HandleAsync(
         AddMaterialExternalLinkCommand command,
         CancellationToken cancellationToken = default)
     {
+        // Otkazan zahtev se proverava prvi: provera osoblja za otkazan zahtev vraća false,
+        // pa bi se inače pogrešno prijavio kao materijal.pristup_odbijen (isto kao US-01).
+        if (cancellationToken.IsCancellationRequested)
+            return MaterialResult<Guid>.Failure("zahtev.otkazan", "Zahtev je otkazan.", Guid.Empty);
+
         var material = await _materials.GetByIdAsync(command.MaterialId, cancellationToken);
         if (material is null)
         {

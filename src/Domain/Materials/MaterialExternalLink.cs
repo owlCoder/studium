@@ -35,12 +35,12 @@ public sealed class MaterialExternalLink
 
     /// <summary>
     /// Pravi vezu od već proverenih podataka. Adresa se čuva bez okolnih razmaka;
-    /// ako nije apsolutna adresa, čuva se <see cref="EmptyUrl"/>.
+    /// ako nije apsolutna adresa ili nije zadata (<c>null</c>), čuva se <see cref="EmptyUrl"/>.
     /// </summary>
-    public MaterialExternalLink(Guid id, Guid materialId, string url)
+    public MaterialExternalLink(Guid id, Guid materialId, string? url)
     {
         Id = id;
         MaterialId = materialId;
-        Url = Uri.TryCreate(url.Trim(), UriKind.Absolute, out var parsedUrl) ? parsedUrl : EmptyUrl;
+        Url = Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var parsedUrl) ? parsedUrl : EmptyUrl;
     }
 }
