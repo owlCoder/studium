@@ -36,7 +36,7 @@ export function toOfferingCardModel(offering) {
         yearLabel: `Akademska godina ${academicYear}`,
         ariaLabel: `${title}, akademska godina ${academicYear}`,
         roleLabel: optionalText(offering.roleLabel),
-        // US-7.9: broj otvorenih obaveza za bedž; null znači da se bedž ne prikazuje (0 ili nema broja).
+        // US-7.9: broj otvorenih obaveza za bedž; 0 znači da se bedž ne prikazuje (0 ili nema broja).
         openActivities: badgeCount(offering.openActivities)
     };
 }
@@ -110,7 +110,7 @@ export function createOfferingCard(offering, doc = globalThis.document) {
     }
 
     // US-7.9: bedž sa brojem otvorenih obaveza; kada je broj 0, bedža nema.
-    if (model.openActivities !== null) {
+    if (model.openActivities > 0) {
         const label = openActivitiesLabel(model.openActivities);
         const badge = doc.createElement("span");
         badge.className = `${CARD_CLASS}__badge`;
@@ -145,7 +145,7 @@ export function renderOfferingCards(list, offerings, doc = globalThis.document) 
 }
 
 function badgeCount(value) {
-    return Number.isInteger(value) && value > 0 ? value : null;
+    return Number.isInteger(value) && value > 0 ? value : 0;
 }
 function optionalText(value)
 {
