@@ -1,4 +1,4 @@
-﻿
+
 using System;
 using Domain.Users;
 using NUnit.Framework;

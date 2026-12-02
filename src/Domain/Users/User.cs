@@ -1,4 +1,3 @@
-
 namespace Domain.Users;
 
 public enum UserRole
@@ -24,22 +23,18 @@ public sealed partial class User
         {
             throw new ArgumentException("ID korisnika ne smije biti prazan.", nameof(id));
         }
-
         if (string.IsNullOrWhiteSpace(firstName))
         {
             throw new ArgumentException("Ime je obavezno.", nameof(firstName));
         }
-
         if (string.IsNullOrWhiteSpace(lastName))
         {
             throw new ArgumentException("Prezime je obavezno.", nameof(lastName));
         }
-
         if (string.IsNullOrWhiteSpace(username))
         {
             throw new ArgumentException("Korisničko ime je obavezno.", nameof(username));
         }
-
         if (!Enum.IsDefined(role))
         {
             throw new ArgumentOutOfRangeException(
@@ -50,7 +45,7 @@ public sealed partial class User
         Id = id;
         FirstName = firstName.Trim();
         LastName = lastName.Trim();
-        Username = username.Trim().ToLowerInvariant();
+        Username = username.Trim().ToLowerInvariant(); // Normalizacija
         Role = role;
     }
 }
