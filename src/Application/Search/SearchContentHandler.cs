@@ -28,12 +28,14 @@ public sealed class SearchContentHandler
         SearchContentRequest request,
         CancellationToken cancellationToken = default)
     {
-        var error = Validate(request);
-        if (error is not null)
-            return SearchContentResult.Invalid(error);
+        if (request?.User is null)
+            return SearchContentResult.Invalid("Korisnik mora biti zadat.");
 
-        var user = request.User!;
-        var query = new SearchQuery(request.Text!, request.OfferingId, request.Types);
+        // Proveru teksta, izvođenja i vrsta radi sam upit (SearchQuery.TryCreate), bez izuzetka.
+        if (!SearchQuery.TryCreate(request.Text, request.OfferingId, request.Types, out var query, out var queryError))
+            return SearchContentResult.Invalid(queryError);
+
+        var user = request.User;
 
         // Pravo pristupa se pita jednom po paru (izvođenje, stanje), ne za svaku stavku.
         var decisions = new Dictionary<(Guid OfferingId, ContentState State), bool>();
@@ -75,18 +77,5 @@ public sealed class SearchContentHandler
             .ToList();
 
         return SearchContentResult.Found(results);
-    }
-
-    private static string? Validate(SearchContentRequest? request)
-    {
-        if (request?.User is null)
-            return "Korisnik mora biti zadat.";
-        if (string.IsNullOrWhiteSpace(request.Text))
-            return "Upit za pretragu ne sme biti prazan.";
-        if (request.OfferingId == Guid.Empty)
-            return "Izvođenje mora biti zadato ili izostavljeno.";
-        if (request.Types is not null && request.Types.Any(t => !Enum.IsDefined(t)))
-            return "Nepoznata vrsta sadržaja.";
-        return null;
     }
 }
