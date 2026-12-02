@@ -1,13 +1,15 @@
 using System.Globalization;
 using System.Security.Claims;
+using Application.Access;
 using Application.Notifications;
+using Domain.Notifications;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;
 
 /// <summary>
-/// Obaveštenja prijavljenog korisnika (ST-017, KT2 US-05 i US-06).
+/// Obaveštenja prijavljenog korisnika (ST-017, KT2 US-05, US-06, US-07 i US-08).
 /// Korisnik se uzima iz prijave (claim NameIdentifier), nikad iz parametra zahteva.
 /// Vreme se prikazuje u vremenskoj zoni Beograda, a ne u UTC.
 /// </summary>
@@ -24,11 +26,19 @@ public sealed class NotificationsController : ControllerBase
 
     private readonly ListMyNotificationsHandler _list;
     private readonly MarkNotificationReadHandler _markRead;
+    private readonly OpenNotificationHandler _open;
+    private readonly IUserRoleReader _roles;
 
-    public NotificationsController(ListMyNotificationsHandler list, MarkNotificationReadHandler markRead)
+    public NotificationsController(
+        ListMyNotificationsHandler list,
+        MarkNotificationReadHandler markRead,
+        OpenNotificationHandler open,
+        IUserRoleReader roles)
     {
         _list = list;
         _markRead = markRead;
+        _open = open;
+        _roles = roles;
     }
 
     /// <summary>GET /api/notifications: moja obaveštenja i broj nepročitanih.</summary>
@@ -70,6 +80,46 @@ public sealed class NotificationsController : ControllerBase
         return result == MarkNotificationReadResult.Marked
             ? NoContent()
             : NotFound(new { message = "Obaveštenje nije pronađeno." });
+    }
+
+    /// <summary>
+    /// POST /api/notifications/{id}/open: otvori moje obaveštenje (US-07, US-08).
+    /// Obaveštenje se označi kao pročitano. Ako je izvor dostupan, vraća vezu ka njemu;
+    /// inače vraća razlog, bez otkrivanja sadržaja izvora:
+    /// 404 nije pronađeno (i za tuđe), 410 povučeno, 403 više nema pristup.
+    /// </summary>
+    [HttpPost("{id:guid}/open")]
+    public async Task<IActionResult> Open(Guid id, CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId))
+            return Unauthorized(new { message = "Korisnik nije autentifikovan." });
+
+        var role = await _roles.GetRoleAsync(userId, cancellationToken);
+        var result = await _open.HandleAsync(id, new UserContext(userId, role), cancellationToken);
+
+        return result.Outcome switch
+        {
+            OpenNotificationOutcome.Opened when result.Source is { } source =>
+                Ok(new { link = LinkFor(source) }),
+            OpenNotificationOutcome.Withdrawn => StatusCode(StatusCodes.Status410Gone, new { message = result.Message }),
+            OpenNotificationOutcome.NoAccess => StatusCode(StatusCodes.Status403Forbidden, new { message = result.Message }),
+            _ => NotFound(new { message = OpenNotificationResult.NotFound().Message })
+        };
+    }
+
+    private static string LinkFor(SourceReference source)
+    {
+        var section = source.Type switch
+        {
+            SourceType.CourseOffering => "offerings",
+            SourceType.Announcement => "announcements",
+            SourceType.Material => "materials",
+            SourceType.Assignment => "assignments",
+            SourceType.Submission => "submissions",
+            _ => "content"
+        };
+
+        return $"/{section}/{source.Id}";
     }
 
     private bool TryGetUserId(out Guid userId)
