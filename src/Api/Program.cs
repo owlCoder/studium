@@ -1,16 +1,47 @@
 using Api;
+using Api.Authentication;
+using Api.CourseEnrollments;
+using Api.Home;
+using Api.Identity;
+using Api.Materials;
 using Application;
-using Application.Courses;
-using Application.Groups;
+using Application.Access;
+using Application.Activities;
+using Application.Assignments;
 using Application.ContentAudience;
+using Application.CourseEnrollments;
+using Application.Courses;
+using Application.Dashboard;
+using Application.Engagements;
+using Application.Enrollments;
+using Application.Groups;
+using Application.Home;
+using Application.Identity;
+using Application.Interfaces;
+using Application.Materials;
+using Application.Services;
+using Application.Submissions;
+using Application.Users;
+using Domain.Dashboard;
+using Domain.Staff;
 using Infrastructure;
+using Infrastructure.Activities;
+using Infrastructure.Assignments;
+using Infrastructure.CourseEnrollments;
+using Infrastructure.Courses;
+using Infrastructure.Dashboard;
 using Infrastructure.Demo;
 using Infrastructure.Groups;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Authentication.Cookies;
+using Infrastructure.Identity;
+using Infrastructure.Materials;
+using Infrastructure.Repositories;
+using Infrastructure.Submissions;
+using Infrastructure.Users;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -22,14 +53,180 @@ using System.Threading.Tasks;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
-
+// ST-019/ST-020: Swagger (kontroleri se dodaju niže, u bloku iz main grane).
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+builder.Services.AddSingleton<InMemoryCourseStore>();
+builder.Services.AddSingleton<
+    ICourseCreationRepository,
+    InMemoryCourseCreationRepository>();
+builder.Services.AddScoped<CreateCourseHandler>();
 builder.Services.AddSingleton<ICourseReader>(_ => DemoData.CreateCourseReader());
 builder.Services.AddScoped<ListCoursesHandler>();
+builder.Services.AddSingleton<IUserRepository>(_ => new InMemoryUserRepository(DemoUsers.Seed()));
+builder.Services.AddScoped<AdministratorGuard>();
 builder.Services.AddScoped<SearchCoursesHandler>();
+builder.Services.AddScoped<GetCourseHandler>();
+
+// Iz main (ST-006): upisi i pristup izvođenju preko kontrolera.
+builder.Services.AddControllers();
+// ST-006: jedna evidencija članstva za upis, pretragu i prekid (bez nezavisnih kopija).
+builder.Services.AddSingleton(_ => new InMemoryCourseEnrollmentRepository(DemoData.CreateEnrollments()));
+builder.Services.AddSingleton<IEnrollmentRepository>(sp => sp.GetRequiredService<InMemoryCourseEnrollmentRepository>());
+builder.Services.AddSingleton<ICourseEnrollmentRepository>(sp => sp.GetRequiredService<InMemoryCourseEnrollmentRepository>());
+builder.Services.AddSingleton<IOfferingAccessReader>(_ => DemoData.CreateOfferingAccessReader());
+builder.Services.AddScoped<EnrollmentService>();
+builder.Services.AddScoped<EnrollStudentHandler>();
+
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<InMemoryAssignmentDraftWriter>();
+builder.Services.AddSingleton<IAssignmentDraftWriter>(
+    services => services.GetRequiredService<InMemoryAssignmentDraftWriter>());
+builder.Services.AddSingleton<IAssignmentRepository>(
+    services => services.GetRequiredService<InMemoryAssignmentDraftWriter>());
+builder.Services.AddScoped<IAssignmentCreationAccess>(services =>
+{
+    var user = services.GetRequiredService<IHttpContextAccessor>().HttpContext?.User;
+    var offeringAccess = services.GetRequiredService<IOfferingAccessReader>();
+    var usesSession = user?.Identity?.AuthenticationType == SessionAuthenticationHandler.SchemeName;
+    if (usesSession)
+    {
+        // Sesija daje identitet, a uloga nastavnika se proverava za traženo izvođenje.
+        offeringAccess = new SessionAssignmentOfferingAccess(services.GetRequiredService<IStaffOfferingsReader>());
+    }
+
+    UserContext? currentUser = null;
+    if (user?.Identity?.IsAuthenticated == true &&
+        (usesSession || user.IsInRole(nameof(UserRole.Teacher))) &&
+        Guid.TryParse(user.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId) &&
+        userId != Guid.Empty)
+    {
+        currentUser = new UserContext(userId, UserRole.Teacher);
+    }
+
+    return new AssignmentCreationAccess(currentUser, offeringAccess);
+});
+builder.Services.AddScoped<CreateAssignmentHandler>();
+
+// US-7.6: registar podržanih funkcija (ST-007); neispravna konfiguracija zaustavlja pokretanje.
+var featureRegistry = SupportedFeatures.CreateRegistry();
+if (!featureRegistry.IsSuccess)
+{
+    Console.Error.WriteLine($"Registar podržanih funkcija nije ispravan: {featureRegistry.Error}");
+    Environment.ExitCode = 1;
+    return;
+}
+builder.Services.AddSingleton(featureRegistry.Value!);
+builder.Services.AddScoped<FilterSupportedActivitiesHandler>();
+// US-7.1: izvođenja na koja je student upisan
+builder.Services.AddSingleton<IStudentOfferingsReader>(_ => DemoData.CreateStudentOfferingsReader());
+builder.Services.AddScoped<ListStudentOfferingsHandler>();
+
+// US-7.2: izvođenja na kojima je korisnik angažovan, uz listu upisa iz US-7.1
+builder.Services.AddSingleton<IStaffOfferingsReader>(_ => DemoData.CreateStaffOfferingsReader());
+builder.Services.AddScoped<IMyOfferingsQuery, ListMyOfferingsHandler>();
+
+// US-7.3: pravo pravilo otvorene aktivnosti
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<InMemoryActivityStore>();
+builder.Services.AddSingleton<IActivityReader>(sp => sp.GetRequiredService<InMemoryActivityStore>());
+builder.Services.AddSingleton<IActivitySubmissionReader>(sp => sp.GetRequiredService<InMemoryActivityStore>());
+// US-7.9: pojedinačni rokovi (ST-015); kad ST-015 uđe u main, ovde ide adapter nad njihovim IRokoviRepository.
+builder.Services.AddSingleton<IIndividualDeadlineReader>(sp => sp.GetRequiredService<InMemoryActivityStore>());
+builder.Services.AddSingleton<IOpenActivityCounter, OpenActivityCounter>();
+
+// US-7.4: servis početnog pregleda (spaja US-7.1, US-7.2 i US-7.3; veze prema US-7.6)
+builder.Services.AddScoped<GetHomeOverviewHandler>();
+
+// US-7.10: veze ka svakom otvorenom zadatku i provera ovlašćenja pri otvaranju veze
+builder.Services.AddSingleton<IOpenTaskLinkReader, OpenTaskLinkReader>();
+builder.Services.AddScoped<CheckContentAccessHandler>();
+
+// US-7.5: identitet iz sesije. Privremeni memorijski adapteri dok se ne integrišu ST-001 i ST-002;
+// tada se samo ove dve registracije porta preusmere na njihove evidencije.
+builder.Services.AddSingleton<InMemorySessionReader>();
+builder.Services.AddSingleton<ISessionReader>(sp => sp.GetRequiredService<InMemorySessionReader>());
+builder.Services.AddSingleton<InMemoryAccountStatusReader>();
+builder.Services.AddSingleton<IAccountStatusReader>(sp => sp.GetRequiredService<InMemoryAccountStatusReader>());
+builder.Services.AddScoped<ResolveSessionUserHandler>();
+
+// Integracija ST-007 i main: u aplikaciji postoje dve prijave.
+//  - StudiumSession (US-7.5): token sesije u zaglavlju "Authorization: Bearer ...";
+//  - Demo (main, drugi tim): zaglavlje X-Demo-UserId, samo u Development/KT1.
+// Podrazumevana šema samo prosleđuje zahtev: sa Bearer tokenom ide na sesiju, inače na Demo.
+// Tako [Authorize] kontroleri drugog tima rade kao i pre, a ST-007 endpointi traže
+// politiku "StudiumSessionOnly", pa za njih važi SAMO sesija (ID se nikad ne uzima iz zahteva).
+const string DefaultScheme = "StudiumOrDemo";
+const string SessionOnlyPolicy = HomeEndpoints.SessionOnlyPolicy;
+
+builder.Services
+    .AddAuthentication(DefaultScheme)
+    .AddPolicyScheme(DefaultScheme, DefaultScheme, options =>
+    {
+        options.ForwardDefaultSelector = context =>
+            context.Request.Headers.Authorization.ToString()
+                .StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+                ? SessionAuthenticationHandler.SchemeName
+                : DemoAuthHandler.SchemeName;
+    })
+    .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(
+        SessionAuthenticationHandler.SchemeName, _ => { })
+    .AddScheme<AuthenticationSchemeOptions, DemoAuthHandler>(
+        DemoAuthHandler.SchemeName, _ => { });
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(SessionOnlyPolicy, policy => policy
+        .AddAuthenticationSchemes(SessionAuthenticationHandler.SchemeName)
+        .RequireAuthenticatedUser());
+});
+
+// ST-009: memorijsko skladište materijala do odluke o bazi (ADR).
+builder.Services.AddSingleton<IMaterialRepository, InMemoryMaterialRepository>();
+builder.Services.AddScoped<CreateMaterialHandler>();
+// ST-005 još nije integrisan: privremeni adapter bez angažovanja odbija sve (403).
+builder.Services.AddSingleton<IOfferingStaffChecker>(_ => new InMemoryOfferingStaffChecker());
+
+// ST-009 (US-05): dozvoljeni tipovi i maksimalna veličina priloga iz konfiguracije.
+// Nedostajuća ili neispravna konfiguracija zaustavlja pokretanje umesto da prihvati sve.
+var attachmentSection = builder.Configuration.GetSection("MaterialAttachments");
+var attachmentPolicy = AttachmentUploadPolicy.Create(
+    attachmentSection.GetSection("AllowedExtensions").Get<string[]>(),
+    attachmentSection.GetValue<long>("MaxSizeInBytes"));
+if (attachmentPolicy.IsFailure)
+{
+    // TODO(ST-009 Result): otvoreno pitanje iz ADR-0005 – kako zaustaviti pokretanje bez izuzetka.
+    // Do odluke se postupa isto kao za 'MaterialAttachments:StorageRootPath' ispod.
+    throw new InvalidOperationException(attachmentPolicy.Error.Message);
+}
+builder.Services.AddSingleton(attachmentPolicy.Value);
+
+// ST-009 (US-04): skladište sadržaja priloga na disku (ADR-0001) i podaci o prilozima.
+// Relativna putanja se računa od korena aplikacije; bez konfiguracije pokretanje se zaustavlja.
+var storageRootPath = attachmentSection.GetValue<string>("StorageRootPath");
+if (string.IsNullOrWhiteSpace(storageRootPath))
+{
+    throw new InvalidOperationException(
+        "Nije zadat 'MaterialAttachments:StorageRootPath' (direktorijum za priloge).");
+}
+builder.Services.AddSingleton<IAttachmentFileStorage>(new LocalDiskAttachmentFileStorage(
+    Path.Combine(builder.Environment.ContentRootPath, storageRootPath)));
+builder.Services.AddSingleton<IMaterialAttachmentRepository, InMemoryMaterialAttachmentRepository>();
+builder.Services.AddScoped<AttachFileToMaterialHandler>();
+builder.Services.AddScoped<UploadMaterialAttachmentsHandler>();
+builder.Services.AddScoped<RemoveMaterialAttachmentHandler>();
+
+// ST-009 (US-03): memorijsko skladište spoljnih veza materijala do odluke o bazi (ADR-0003).
+// HTTP endpoint za dodavanje veze još nije dodat.
+builder.Services.AddSingleton<IMaterialExternalLinkRepository, InMemoryMaterialExternalLinkRepository>();
+builder.Services.AddScoped<AddMaterialExternalLinkHandler>();
+
+builder.Services.AddSingleton<ISubmissionRepository, InMemorySubmissionRepository>();
+builder.Services.AddScoped<ICurrentUser, HttpCurrentStudent>();
+builder.Services.AddScoped<GetOwnSubmissionHandler>();
+
+builder.Services.AddScoped<CreateUserHandler>();
 
 builder.Services.AddSingleton<IGroupMembershipRepository, InMemoryGroupMembershipRepository>();
 
@@ -74,35 +271,9 @@ builder.Services.AddScoped<Application.Content.IContentReader, Infrastructure.Co
 builder.Services.AddScoped<Application.Groups.IStudentGroupReader, Infrastructure.Groups.DummyStudentGroupReader>();
 builder.Services.AddScoped<Application.Content.GetStudentContentHandler>();
 
-/* ---------- AUTENTIFIKACIJA: SAMO KT1 (nije produkcioni tok) ----------
- * "TestScheme" je privremena cookie sema bez ikakvog toka izdavanja identiteta: ovaj modul nema
- * login endpoint ni izdavanje sesije, pa u stvarnom hostu NIJEDAN zahtev ne dobija identitet i
- * svi zasticeni endpointi vracaju 401 (fail-closed). Identitet iz zaglavlja (X-Test-User /
- * X-Test-Role) postoji samo u testovima, preko TestAuthenticationHandler-a.
- *
- * Stvarna autentifikacija (ST-002) nije u main grani: nalazi se na grani feature/st-002-prijava
- * (LoginHandler, /api/auth/login) i ne izdaje sesiju. Povezivanje se dogovara sa timom ST-002;
- * ovaj PR ga namerno ne uvodi. Naziv seme se ne menja da se ne bi sudarale paralelne izmene.
- * Kada se poveze ST-002, ovaj blok se zamenjuje, a testovi u RealAuthenticationHostTests
- * (401 bez stvarnog identiteta) treba da ostanu zeleni.
- * ----------------------------------------------------------------------- */
-
-builder.Services.AddAuthentication("TestScheme")
-    .AddCookie("TestScheme", options =>
-    {
-        options.Events.OnRedirectToLogin = context =>
-        {
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            return Task.CompletedTask;
-        };
-
-        options.Events.OnRedirectToAccessDenied = context =>
-        {
-            context.Response.StatusCode = StatusCodes.Status403Forbidden;
-            return Task.CompletedTask;
-        };
-    });
-
+// ST-019: politika za rute grupa (vlasništvo nad grupom proverava IsUserOwnerOfGroup).
+// Autentifikacija (sesija + Demo šema, "StudiumOrDemo") se konfiguriše gore, iz main grane.
+// Identitet u testovima daje TestAuthenticationHandler preko zaglavlja X-Test-*.
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("GroupOwnerPolicy", policy =>
@@ -128,26 +299,62 @@ if (builder.Environment.IsDevelopment())
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
-    {
-        app.UseSwagger();
-        app.UseSwaggerUI();
-    }
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
 
 if (!DemoAdapterPolicy.IsAllowed(app.Environment))
-    {
-        app.Logger.LogWarning(
-            "Autentifikacija je KT1-only (nema izdavanja identiteta): zasticeni endpointi vracaju 401 " +
-            "dok se ne poveze ST-002. Demo adapteri su iskljuceni u okruzenju {Environment}.",
-            app.Environment.EnvironmentName);
-    }
+{
+    app.Logger.LogWarning(
+        "Demo adapteri grupa i studenata su iskljuceni u okruzenju {Environment}: provere grupa i studenata " +
+        "odbijaju sve dok se ne poveze pravi izvor podataka.",
+        app.Environment.EnvironmentName);
+}
 
+// US-7.7: početna strana (wwwroot/index.html) i njeni statički fajlovi.
+// Stranica ne sadrži podatke; kartice dobija tek preko zaštićenog GET /pocetna.
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
+// US-7.7: samo u Development okruženju pravi se sesija demo studenta,
+// da se kartice mogu prikazati dok ST-002 ne uvede prijavu.
+if (app.Environment.IsDevelopment())
+{
+    var demoToken = DemoSession.StartForDemoStudent(
+        app.Services.GetRequiredService<InMemorySessionReader>(),
+        app.Services.GetRequiredService<InMemoryAccountStatusReader>());
+    app.Logger.LogInformation("Demo token sesije studenta (samo Development): {DemoToken}", demoToken);
+
+
+    // US-7.8: demo nastavnik i asistentkinja, da se vidi sekcija „Predajem” sa oznakom uloge.
+    var sessions = app.Services.GetRequiredService<InMemorySessionReader>();
+    var accounts = app.Services.GetRequiredService<InMemoryAccountStatusReader>();
+    app.Logger.LogInformation("Demo token sesije nastavnika (samo Development): {DemoToken}",
+        DemoSession.StartForDemoTeacher(sessions, accounts));
+    app.Logger.LogInformation("Demo token sesije asistentkinje (samo Development): {DemoToken}",
+        DemoSession.StartForDemoAssistant(sessions, accounts));
+
+    // US-7.10: demo zadaci na ERS (jedan objavljen, jedan nacrt), da se vide veze ka zadacima.
+    DemoActivities.Seed(
+        app.Services.GetRequiredService<InMemoryActivityStore>(),
+        app.Services.GetRequiredService<TimeProvider>());
+
+}
+
+
+// US-7.5: svaki zahtev prolazi proveru sesije pre endpointa.
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapControllers();
-
 /* ---------- Postojece rute (ugovor iz main grane; ne menjati uz ST-019/ST-020) ---------- */
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+
+// Iz main (ST-006): kontroleri, npr. EnrollmentsController ([Authorize], prijava preko Demo šeme).
+app.MapControllers();
+
+// ST-006: endpoint za upis studenta je u src/Api/CourseEnrollments/EnrollmentEndpoints.cs.
+app.MapEnrollmentEndpoints();
 
 // Javno dostupan demonstracioni endpoint, bez autentifikacije:
 // ne predstavlja funkcionalnost ST-003 i ne koristiti ga za stvarne podatke.
@@ -325,6 +532,38 @@ if (app.Environment.IsDevelopment())
 }
 /* ---------------------------------------------------------------- */
 
+app.MapGet("/courses/{id:guid}", async (
+    Guid id,
+    GetCourseHandler handler,
+    CancellationToken cancellationToken) =>
+{
+    var course = await handler.HandleAsync(id, cancellationToken);
+
+    return course is null
+        ? Results.NotFound(new { error = "Predmet ne postoji." })
+        : Results.Ok(course);
+});
+
+
+// ST-007: endpointi početnog pregleda (US-7.1, 7.2, 7.4, 7.5, 7.6, 7.10) su u src/Api/Home/HomeEndpoints.cs.
+app.MapHomeEndpoints();
+
+
+// ST-009: endpointi za nastavne materijale i priloge (src/Api/Materials/MaterialEndpoints.cs).
+app.MapMaterialEndpoints();
+
+if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
+    app.Configuration.GetValue<bool>("DemoSubmissions"))
+{
+    var demoSubmission = SubmissionDemoData.CreateSubmission();
+    var seeded = demoSubmission.IsSuccess
+        ? await app.Services.GetRequiredService<ISubmissionRepository>().AddAsync(demoSubmission.Value)
+        : Domain.Results.Result.Failure(demoSubmission.Error);
+
+    if (!seeded.IsSuccess)
+        app.Logger.LogError("Demo predaja nije sačuvana ({Code}). {Message}", seeded.Error.Code, seeded.Error.Message);
+}
+
 app.Run();
 
 public record MinimalApiAddStudentRequest(Guid StudentId, DateTime StartDate);
@@ -363,4 +602,15 @@ public record SetContentTargetAudienceRequest(
 );
 /* -------------------------------------------------------------- */
 
+// US-7.5: omogućava HTTP testove preko WebApplicationFactory<Program>.
 public partial class Program { }
+
+file sealed class SessionAssignmentOfferingAccess(IStaffOfferingsReader staffOfferings) : IOfferingAccessReader
+{
+    public async Task<bool> IsTeacherOfOfferingAsync(Guid teacherId, Guid offeringId)
+    {
+        var offerings = await staffOfferings.ListActiveForUserAsync(teacherId);
+        return offerings.Any(offering => offering.OfferingId == offeringId &&
+            (offering.Role == Responsibility.ResponsibleTeacher || offering.Role == Responsibility.Teacher));
+    }
+}
