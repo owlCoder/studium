@@ -33,25 +33,52 @@ public static class HomeEndpoints
                 return Results.Unauthorized();
             }
 
-            var offerings = await handler.HandleAsync(studentId, cancellationToken);
-            return Results.Ok(offerings);
+            var result = await handler.HandleAsync(studentId, cancellationToken);
+            if (result.IsSuccess)
+            {
+                return Results.Ok(result.Value);
+            }
+
+            return result.Error switch
+            {
+                StudentOfferingErrorCodes.StudentRequired => Results.Unauthorized(),
+                // 499: klijent je prekinuo zahtev pre odgovora.
+                StudentOfferingErrorCodes.RequestCancelled => Results.StatusCode(499),
+                _ => Results.Problem(statusCode: StatusCodes.Status500InternalServerError)
+            };
         }).RequireAuthorization(SessionOnlyPolicy);
 
         // US-7.2: obe liste prijavljenog korisnika („Predajem” i „Upisan sam”), bez duplikata.
         app.MapGet("/api/moja-izvodjenja", async (
             ClaimsPrincipal user,
-            ListMyOfferingsHandler handler,
+            IMyOfferingsQuery handler,
             CancellationToken cancellationToken) =>
         {
             var raw = user.FindFirstValue(ClaimTypes.NameIdentifier);
             if (!Guid.TryParse(raw, out var userId))
             {
                 return Results.Unauthorized();
+
             }
 
-            var offerings = await handler.HandleAsync(userId, cancellationToken);
-            return Results.Ok(offerings);
+            var result = await handler.HandleAsync(userId, cancellationToken);
+
+            if (result.IsSuccess)
+            {
+                return Results.Ok(result.Value);
+            }
+
+
+            return result.Error switch
+            {
+                MyOfferingsErrorCodes.UserRequired => Results.Unauthorized(),
+                // 499: klijent je prekinuo zahtev pre odgovora.
+                MyOfferingsErrorCodes.RequestCancelled => Results.StatusCode(499),
+                _ => Results.Problem(statusCode: StatusCodes.Status500InternalServerError)
+            };
         }).RequireAuthorization(SessionOnlyPolicy);
+
+
 
         // US-7.4: ceo početni pregled u jednom JSON odgovoru, bez keširanja.
         app.MapGet("/pocetna", async (
@@ -68,7 +95,7 @@ public static class HomeEndpoints
             }
 
             var overview = await handler.HandleAsync(userId, cancellationToken);
-            return Results.Ok(overview);
+            return overview.IsSuccess ? Results.Ok(overview.Value) : HomeError(overview.Error);
         }).RequireAuthorization(SessionOnlyPolicy);
 
         // US-7.10: otvaranje veze ka izvođenju. Ovlašćenje se proverava pri svakom otvaranju,
@@ -85,7 +112,7 @@ public static class HomeEndpoints
             }
 
             var offering = await handler.ForOfferingAsync(userId, offeringId, cancellationToken);
-            return offering is null ? Results.NotFound() : Results.Ok(offering);
+            return offering.IsSuccess ? Results.Ok(offering.Value) : HomeError(offering.Error);
         }).RequireAuthorization(SessionOnlyPolicy);
 
         // US-7.10: otvaranje veze ka delu predmeta (zadaci, materijali, obaveštenja).
@@ -103,7 +130,7 @@ public static class HomeEndpoints
             }
 
             var content = await handler.ForAreaAsync(userId, offeringId, area, cancellationToken);
-            return content is null ? Results.NotFound() : Results.Ok(content);
+            return content.IsSuccess ? Results.Ok(content.Value) : HomeError(content.Error);
         }).RequireAuthorization(SessionOnlyPolicy);
 
         // US-7.10: otvaranje veze ka zadatku. Nacrt i zadatak tuđeg izvođenja daju 404 za studenta.
@@ -120,7 +147,7 @@ public static class HomeEndpoints
             }
 
             var assignment = await handler.ForAssignmentAsync(userId, offeringId, activityId, cancellationToken);
-            return assignment is null ? Results.NotFound() : Results.Ok(assignment);
+            return assignment.IsSuccess ? Results.Ok(assignment.Value) : HomeError(assignment.Error);
         }).RequireAuthorization(SessionOnlyPolicy);
 
         // US-7.5: vraća ID prijavljenog korisnika, uzet isključivo iz sesije.
@@ -144,4 +171,17 @@ public static class HomeEndpoints
 
         return app;
     }
+
+    // US-7.4 i US-7.10: kod neuspjeha u HTTP status. Tuđ ili nepostojeći sadržaj daje 404,
+    // bez otkrivanja da postoji.
+    private static IResult HomeError(string error) => error switch
+    {
+        HomeErrorCodes.UserRequired => Results.Unauthorized(),
+        HomeErrorCodes.OfferingRequired => Results.NotFound(),
+        HomeErrorCodes.ActivityRequired => Results.NotFound(),
+        HomeErrorCodes.ContentNotFound => Results.NotFound(),
+        // 499: klijent je prekinuo zahtev pre odgovora.
+        HomeErrorCodes.RequestCancelled => Results.StatusCode(499),
+        _ => Results.Problem(statusCode: StatusCodes.Status500InternalServerError)
+    };
 }

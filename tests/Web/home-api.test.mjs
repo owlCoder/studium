@@ -35,26 +35,38 @@ test("vraća listu upisanih izvođenja iz odgovora", async () => {
     const enrolled = [{ offeringId: "1", courseName: "Elementi razvoja softvera", academicYear: "2026/27" }];
     const { fetchFn } = fakeFetch(200, { teaching: [], enrolled });
 
-    const overview = await fetchHomeOverview("abc", fetchFn);
+    const result = await fetchHomeOverview("abc", fetchFn);
 
-    assert.deepEqual(overview.enrolled, enrolled);
-    assert.deepEqual(overview.teaching, []);
+    assert.equal(result.ok, true);
+    assert.deepEqual(result.overview.enrolled, enrolled);
+    assert.deepEqual(result.overview.teaching, []);
 });
 
 test("odgovor bez liste daje praznu listu umesto greške", async () => {
     const { fetchFn } = fakeFetch(200, {});
 
-    const overview = await fetchHomeOverview("abc", fetchFn);
+    const result = await fetchHomeOverview("abc", fetchFn);
 
-    assert.deepEqual(overview.enrolled, []);
-    assert.deepEqual(overview.teaching, []);
+    assert.equal(result.ok, true);
+    assert.deepEqual(result.overview.enrolled, []);
+    assert.deepEqual(result.overview.teaching, []);
+});
+
+test("odgovor koji nije ispravan JSON je neuspeh, a ne prazna lista", async () => {
+    const fetchFn = async () => ({ status: 200, ok: true, json: async () => { throw new SyntaxError("bad json"); } });
+
+    const result = await fetchHomeOverview("abc", fetchFn);
+
+    assert.equal(result.ok, false);
+    assert.equal(result.message, "Početni pregled trenutno nije dostupan.");
 });
 
 test("bez tokena se zahtev ne šalje", async () => {
     const { fetchFn, calls } = fakeFetch(200, {});
 
     for (const token of [undefined, null, "", "   "]) {
-        await assert.rejects(() => fetchHomeOverview(token, fetchFn), { name: "HomeApiError", status: 401 });
+        const result = await fetchHomeOverview(token, fetchFn);
+        assert.deepEqual(result, { ok: false, status: 401, message: "Niste prijavljeni.", isUnauthorized: true });
     }
     assert.equal(calls.length, 0);
 });
@@ -62,17 +74,22 @@ test("bez tokena se zahtev ne šalje", async () => {
 test("401 sa servera znači da sesija ne važi", async () => {
     const { fetchFn } = fakeFetch(401, null);
 
-    await assert.rejects(
-        () => fetchHomeOverview("istekao", fetchFn),
-        error => error.isUnauthorized === true && error.message === "Sesija ne važi. Prijavite se ponovo.");
+    const result = await fetchHomeOverview("istekao", fetchFn);
+
+    assert.equal(result.ok, false);
+    assert.equal(result.isUnauthorized, true);
+    assert.equal(result.message, "Sesija ne važi. Prijavite se ponovo.");
 });
 
 test("greška servera ne vraća podatke", async () => {
     const { fetchFn } = fakeFetch(500, { enrolled: [{ courseName: "ne sme da se prikaže" }] });
 
-    await assert.rejects(
-        () => fetchHomeOverview("abc", fetchFn),
-        error => error.status === 500 && error.isUnauthorized === false);
+    const result = await fetchHomeOverview("abc", fetchFn);
+
+    assert.equal(result.ok, false);
+    assert.equal(result.status, 500);
+    assert.equal(result.isUnauthorized, false);
+    assert.equal("overview" in result, false);
 });
 
 test("nedostupan server daje razumljivu grešku", async () => {
@@ -80,7 +97,7 @@ test("nedostupan server daje razumljivu grešku", async () => {
         throw new TypeError("Failed to fetch");
     };
 
-    await assert.rejects(
-        () => fetchHomeOverview("abc", fetchFn),
-        { name: "HomeApiError", status: 0, message: "Server nije dostupan." });
+    const result = await fetchHomeOverview("abc", fetchFn);
+
+    assert.deepEqual(result, { ok: false, status: 0, message: "Server nije dostupan.", isUnauthorized: false });
 });

@@ -1,9 +1,18 @@
 using Application.Academic;
 using Domain.Academic;
+using Domain.Courses;
 
 namespace Infrastructure.Academic;
 
-public sealed class InMemoryCourseOfferingRepository : ICourseOfferingRepository
+/// <summary>
+/// Memorijsko skladište izvođenja (ST-004).
+/// Implementira i ugovore za druge timove:
+/// - ICourseOfferingLookup (ST-003): da li predmet ima aktivna izvođenja
+/// - IOfferingStateReader (ST-006 i ostali): stanje izvođenja
+/// Operacije upisa vraćaju true/false umesto izuzetka.
+/// </summary>
+public sealed class InMemoryCourseOfferingRepository
+    : ICourseOfferingRepository, ICourseOfferingLookup, IOfferingStateReader
 {
     private readonly List<CourseOffering> _offerings = new();
     private readonly object _lock = new();
@@ -41,6 +50,7 @@ public sealed class InMemoryCourseOfferingRepository : ICourseOfferingRepository
         }
     }
 
+    // ST-004: čuva izmenjeno izvođenje (promena stanja, arhiviranje). Vraća false ako ne postoji.
     public Task<bool> UpdateAsync(CourseOffering offering, CancellationToken cancellationToken = default)
     {
         lock (_lock)
@@ -53,6 +63,26 @@ public sealed class InMemoryCourseOfferingRepository : ICourseOfferingRepository
 
             _offerings[index] = offering;
             return Task.FromResult(true);
+        }
+    }
+
+    // ST-003: predmet ima aktivno izvođenje ako je bar jedno izvođenje u stanju Aktivno.
+    public bool HasActiveOfferings(Guid courseId)
+    {
+        lock (_lock)
+        {
+            return _offerings.Any(o =>
+                o.CourseId == courseId && o.State == OfferingState.Active);
+        }
+    }
+
+    // ST-006 i ostali: stanje izvođenja, ili null ako izvođenje ne postoji.
+    public Task<OfferingState?> GetStateAsync(Guid offeringId, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            var offering = _offerings.FirstOrDefault(o => o.Id == offeringId);
+            return Task.FromResult(offering?.State);
         }
     }
 }

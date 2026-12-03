@@ -1,12 +1,14 @@
 using Application.Materials;
 using Domain.Materials;
 using Infrastructure.Materials;
+using Moq;
 using NUnit.Framework;
 
 namespace Tests.Application;
 
 /// <summary>
-/// ST-009, US-03: dodavanje spoljne veze materijalu.
+/// ST-009, US-03: dodavanje spoljne veze materijalu. Greške se proveravaju kroz
+/// <see cref="MaterialResult{TValue}"/> (kod i poruka), bez izuzetaka (ADR-0005).
 /// </summary>
 [TestFixture]
 public sealed class AddMaterialExternalLinkHandlerTests
@@ -27,25 +29,34 @@ public sealed class AddMaterialExternalLinkHandlerTests
         await _materials.AddAsync(_material);
     }
 
-    private AddMaterialExternalLinkHandler CreateHandler() =>
-        new(
-            _materials,
-            _links,
-            new InMemoryOfferingStaffChecker([(TeacherId, _material.CourseOfferingId)]));
+    private InMemoryOfferingStaffChecker Staff() => new([(TeacherId, _material.CourseOfferingId)]);
 
-    private Task<Guid?> AddAsync(Guid userId, string url, Guid? materialId = null) =>
+    private AddMaterialExternalLinkHandler CreateHandler() => new(_materials, _links, Staff());
+
+    private Task<MaterialResult<Guid>> AddAsync(Guid userId, string url, Guid? materialId = null) =>
         CreateHandler().HandleAsync(
             new AddMaterialExternalLinkCommand(userId, materialId ?? _material.Id, url));
+
+    private static void AssertFailure(MaterialResult<Guid> result, string code, string messagePart)
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(code));
+            Assert.That(result.Error.Message, Does.Contain(messagePart));
+            Assert.That(result.Value, Is.EqualTo(Guid.Empty));
+        });
+    }
 
     // Pozitivno ponašanje
 
     [Test]
     public async Task HandleAsync_TeacherAddsLink_LinkIsSavedForMaterial()
     {
-        var id = await AddAsync(TeacherId, "https://example.org/video-1");
+        var result = await AddAsync(TeacherId, "https://example.org/video-1");
 
-        Assert.That(id, Is.Not.Null);
-        var saved = await _links.GetByIdAsync(id!.Value);
+        Assert.That(result.IsSuccess, Is.True);
+        var saved = await _links.GetByIdAsync(result.Value);
         Assert.Multiple(() =>
         {
             Assert.That(saved!.MaterialId, Is.EqualTo(_material.Id));
@@ -69,34 +80,31 @@ public sealed class AddMaterialExternalLinkHandlerTests
     [Test]
     public async Task HandleAsync_TrimsAddress()
     {
-        var id = await AddAsync(TeacherId, "  https://example.org/a  ");
+        var result = await AddAsync(TeacherId, "  https://example.org/a  ");
 
-        var saved = await _links.GetByIdAsync(id!.Value);
+        var saved = await _links.GetByIdAsync(result.Value);
         Assert.That(saved!.Url.AbsoluteUri, Is.EqualTo("https://example.org/a"));
     }
 
     // Negativno ponašanje
 
     [Test]
-    public async Task HandleAsync_UnknownMaterial_ReturnsNullAndSavesNothing()
+    public async Task HandleAsync_UnknownMaterial_ReturnsNotFoundAndSavesNothing()
     {
         var unknownMaterialId = Guid.NewGuid();
 
-        var id = await AddAsync(TeacherId, "https://example.org/video", unknownMaterialId);
+        var result = await AddAsync(TeacherId, "https://example.org/video", unknownMaterialId);
 
-        Assert.Multiple(async () =>
-        {
-            Assert.That(id, Is.Null);
-            Assert.That(await _links.ListByMaterialAsync(unknownMaterialId), Is.Empty);
-        });
+        AssertFailure(result, "materijal.nije_pronadjen", "Materijal ne postoji.");
+        Assert.That(await _links.ListByMaterialAsync(unknownMaterialId), Is.Empty);
     }
 
     [Test]
     public async Task HandleAsync_UserNotOnStaff_IsDeniedAndSavesNothing()
     {
-        Assert.That(
-            () => AddAsync(OtherUserId, "https://example.org/video"),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        var result = await AddAsync(OtherUserId, "https://example.org/video");
+
+        AssertFailure(result, "materijal.pristup_odbijen", "Samo nastavno osoblje izvođenja");
         Assert.That(await _links.ListByMaterialAsync(_material.Id), Is.Empty);
     }
 
@@ -106,56 +114,130 @@ public sealed class AddMaterialExternalLinkHandlerTests
         var otherMaterial = new Material(Guid.NewGuid(), Guid.NewGuid(), "Drugi predmet", null);
         await _materials.AddAsync(otherMaterial);
 
-        Assert.That(
-            () => AddAsync(TeacherId, "https://example.org/video", otherMaterial.Id),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        var result = await AddAsync(TeacherId, "https://example.org/video", otherMaterial.Id);
+
+        AssertFailure(result, "materijal.pristup_odbijen", "Samo nastavno osoblje izvođenja");
         Assert.That(await _links.ListByMaterialAsync(otherMaterial.Id), Is.Empty);
     }
 
     [Test]
     public async Task HandleAsync_EmptyUser_IsDenied()
     {
-        Assert.That(
-            () => AddAsync(Guid.Empty, "https://example.org/video"),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        var result = await AddAsync(Guid.Empty, "https://example.org/video");
+
+        AssertFailure(result, "materijal.pristup_odbijen", "Samo nastavno osoblje izvođenja");
         Assert.That(await _links.ListByMaterialAsync(_material.Id), Is.Empty);
     }
 
-    [TestCase("www.example.org")]
-    [TestCase("javascript:alert(1)")]
-    [TestCase("")]
-    public async Task HandleAsync_InvalidAddress_IsRejectedAndSavesNothing(string url)
+    [TestCase("www.example.org", "Adresa veze mora biti puna adresa")]
+    [TestCase("javascript:alert(1)", "http:// ili https://")]
+    [TestCase("", "Adresa veze je obavezna.")]
+    public async Task HandleAsync_InvalidAddress_IsRejectedAndSavesNothing(string url, string messagePart)
     {
-        Assert.That(
-            () => AddAsync(TeacherId, url),
-            Throws.InstanceOf<ArgumentException>().With.Property("ParamName").EqualTo("url"));
+        var result = await AddAsync(TeacherId, url);
+
+        AssertFailure(result, "veza.validacija", messagePart);
         Assert.That(await _links.ListByMaterialAsync(_material.Id), Is.Empty);
     }
 
     [Test]
-    public void HandleAsync_UserWithoutRightsGetsDenialBeforeAddressCheck()
+    public async Task HandleAsync_UserWithoutRightsGetsDenialBeforeAddressCheck()
     {
-        Assert.That(
-            () => AddAsync(OtherUserId, "www.example.org"),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        var result = await AddAsync(OtherUserId, "www.example.org");
+
+        AssertFailure(result, "materijal.pristup_odbijen", "Samo nastavno osoblje izvođenja");
     }
 
     [Test]
-    public void HandleAsync_RejectsNullCommand()
+    public async Task HandleAsync_UnknownMaterialIsReportedBeforeAccessCheck()
     {
-        Assert.That(() => CreateHandler().HandleAsync(null!), Throws.ArgumentNullException);
+        var result = await AddAsync(OtherUserId, "www.example.org", Guid.NewGuid());
+
+        AssertFailure(result, "materijal.nije_pronadjen", "Materijal ne postoji.");
     }
 
     [Test]
-    public void Constructor_RejectsMissingDependencies()
+    public async Task HandleAsync_CanceledRequest_ReturnsCanceledNotAccessDenied()
     {
-        var staff = new InMemoryOfferingStaffChecker();
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
 
-        Assert.Multiple(() =>
+        var result = await CreateHandler().HandleAsync(
+            new AddMaterialExternalLinkCommand(TeacherId, _material.Id, "https://example.org/video"),
+            cts.Token);
+
+        AssertFailure(result, "zahtev.otkazan", "Zahtev je otkazan.");
+        Assert.That(await _links.ListByMaterialAsync(_material.Id), Is.Empty);
+    }
+
+    [Test]
+    public async Task HandleAsync_CanceledRequest_IsReportedBeforeMaterialAndAccessCheck()
+    {
+        var materials = new Mock<IMaterialRepository>(MockBehavior.Strict);
+        var links = new Mock<IMaterialExternalLinkRepository>(MockBehavior.Strict);
+        var staff = new Mock<IOfferingStaffChecker>(MockBehavior.Strict);
+        var handler = new AddMaterialExternalLinkHandler(materials.Object, links.Object, staff.Object);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var result = await handler.HandleAsync(
+            new AddMaterialExternalLinkCommand(OtherUserId, Guid.NewGuid(), "www.example.org"),
+            cts.Token);
+
+        AssertFailure(result, "zahtev.otkazan", "Zahtev je otkazan.");
+        materials.VerifyNoOtherCalls();
+        links.VerifyNoOtherCalls();
+        staff.VerifyNoOtherCalls();
+    }
+
+    [TestCase("veza.duplikat", "Veza sa identifikatorom")]
+    [TestCase("zahtev.otkazan", "Zahtev je otkazan.")]
+    public async Task HandleAsync_StorageFailure_IsPassedToCaller(string code, string message)
+    {
+        var links = new Mock<IMaterialExternalLinkRepository>();
+        links
+            .Setup(l => l.AddAsync(It.IsAny<MaterialExternalLink>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<Unit>.Failure(code, message, new Unit()));
+        var handler = new AddMaterialExternalLinkHandler(_materials, links.Object, Staff());
+
+        var result = await handler.HandleAsync(
+            new AddMaterialExternalLinkCommand(TeacherId, _material.Id, "https://example.org/video"));
+
+        AssertFailure(result, code, message);
+    }
+
+    [Test]
+    public async Task HandleAsync_InvalidAddress_StorageIsNotCalled()
+    {
+        var links = new Mock<IMaterialExternalLinkRepository>(MockBehavior.Strict);
+        var handler = new AddMaterialExternalLinkHandler(_materials, links.Object, Staff());
+
+        await handler.HandleAsync(new AddMaterialExternalLinkCommand(TeacherId, _material.Id, "www.example.org"));
+
+        links.VerifyNoOtherCalls();
+    }
+
+    // Granično ponašanje
+
+    [Test]
+    public async Task HandleAsync_SameAddressTwice_IsSavedAsTwoLinks()
+    {
+        var first = await AddAsync(TeacherId, "https://example.org/isto");
+        var second = await AddAsync(TeacherId, "https://example.org/isto");
+
+        Assert.Multiple(async () =>
         {
-            Assert.That(() => new AddMaterialExternalLinkHandler(null!, _links, staff), Throws.ArgumentNullException);
-            Assert.That(() => new AddMaterialExternalLinkHandler(_materials, null!, staff), Throws.ArgumentNullException);
-            Assert.That(() => new AddMaterialExternalLinkHandler(_materials, _links, null!), Throws.ArgumentNullException);
+            Assert.That(first.IsSuccess && second.IsSuccess, Is.True);
+            Assert.That(first.Value, Is.Not.EqualTo(second.Value));
+            Assert.That(await _links.ListByMaterialAsync(_material.Id), Has.Count.EqualTo(2));
         });
+    }
+
+    [Test]
+    public async Task HandleAsync_MinimalAbsoluteAddress_IsAccepted()
+    {
+        var result = await AddAsync(TeacherId, "http://a");
+
+        Assert.That(result.IsSuccess, Is.True);
     }
 }

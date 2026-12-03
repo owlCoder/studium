@@ -1,3 +1,5 @@
+using System.Diagnostics.Contracts;
+
 namespace Application.Materials;
 
 /// <summary>
@@ -9,21 +11,6 @@ public sealed record RemoveMaterialAttachmentCommand(
     Guid AttachmentId);
 
 /// <summary>
-/// Ishod uklanjanja priloga (ST-009, US-07).
-/// </summary>
-public enum RemoveMaterialAttachmentOutcome
-{
-    /// <summary>Zapis priloga je uklonjen iz materijala.</summary>
-    Removed,
-
-    /// <summary>Materijal ne postoji.</summary>
-    MaterialNotFound,
-
-    /// <summary>Prilog ne postoji, pripada drugom materijalu ili je već uklonjen.</summary>
-    AttachmentNotFound
-}
-
-/// <summary>
 /// Slučaj upotrebe: nastavnik uklanja prilog iz materijala (ST-009, US-07, tačke 1 i 2).
 /// Redosled: materijal mora postojati → korisnik mora pripadati nastavnom osoblju
 /// izvođenja materijala (ST-005) → prilog mora postojati i pripadati tom materijalu →
@@ -33,6 +20,8 @@ public enum RemoveMaterialAttachmentOutcome
 /// Zapis se uklanja pre datoteke: ako brisanje datoteke ne uspe, ostaje samo sadržaj bez
 /// zapisa, koji niko ne vidi niti može da preuzme, a nikad zapis priloga bez datoteke
 /// (poslovno pravilo ST-009).
+/// Ishod je uspeh kada je prilog uklonjen, a inače neuspeh sa kodom <c>materijal.nije_pronadjen</c>,
+/// <c>materijal.pristup_odbijen</c>, <c>prilog.nije_pronadjen</c>, <c>zahtev.otkazan</c>.
 /// </summary>
 public sealed class RemoveMaterialAttachmentHandler
 {
@@ -47,29 +36,19 @@ public sealed class RemoveMaterialAttachmentHandler
         IAttachmentFileStorage storage,
         IOfferingStaffChecker staffChecker)
     {
-        ArgumentNullException.ThrowIfNull(materials);
-        ArgumentNullException.ThrowIfNull(attachments);
-        ArgumentNullException.ThrowIfNull(storage);
-        ArgumentNullException.ThrowIfNull(staffChecker);
-
         _materials = materials;
         _attachments = attachments;
         _storage = storage;
         _staffChecker = staffChecker;
     }
 
-    /// <exception cref="MaterialAccessDeniedException">
-    /// Korisnik nije zadat ili ne pripada nastavnom osoblju izvođenja materijala.
-    /// </exception>
-    public async Task<RemoveMaterialAttachmentOutcome> HandleAsync(
+    public async Task<MaterialResult<Unit>> HandleAsync(
         RemoveMaterialAttachmentCommand command,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(command);
-
         var material = await _materials.GetByIdAsync(command.MaterialId, cancellationToken);
         if (material is null)
-            return RemoveMaterialAttachmentOutcome.MaterialNotFound;
+            return Failure("materijal.nije_pronadjen", "Materijal ne postoji.");
 
         var isStaff = command.RequestingUserId != Guid.Empty
             && await _staffChecker.IsStaffOnOfferingAsync(
@@ -79,35 +58,38 @@ public sealed class RemoveMaterialAttachmentHandler
 
         if (!isStaff)
         {
-            throw new MaterialAccessDeniedException(
-                "Samo nastavno osoblje izvođenja može uklanjati priloge materijala.");
+            return Failure("materijal.pristup_odbijen", "Samo nastavno osoblje izvođenja može uklanjati priloge materijala.");
         }
 
-        var attachment = await _attachments.GetByIdAsync(command.AttachmentId, cancellationToken);
-        if (attachment is null || attachment.MaterialId != material.Id)
-            return RemoveMaterialAttachmentOutcome.AttachmentNotFound;
+        var found = await _attachments.GetByIdAsync(command.AttachmentId, cancellationToken);
+        if (found.IsFailure)
+            return Failure(found.Error.Code, found.Error.Message);
+
+        var attachment = found.Value;
+
+        // Prilog drugog materijala se prijavljuje isto kao nepostojeći, da se ne otkrije da postoji.
+        if (attachment.MaterialId != material.Id)
+            return Failure("prilog.nije_pronadjen", "Prilog ne postoji.");
 
         // Istovremeni zahtev je mogao da ukloni isti prilog između čitanja i uklanjanja.
         var removed = await _attachments.RemoveAsync(attachment.Id, cancellationToken);
-        if (!removed)
-            return RemoveMaterialAttachmentOutcome.AttachmentNotFound;
+        if (removed.IsFailure)
+            return removed;
 
         await TryDeleteStoredContentAsync(attachment.StorageKey);
-        return RemoveMaterialAttachmentOutcome.Removed;
+        return MaterialResult<Unit>.Success(new Unit());
     }
+
+    private static MaterialResult<Unit> Failure(string code, string message) =>
+        MaterialResult<Unit>.Failure(code, message, new Unit());
 
     private async Task TryDeleteStoredContentAsync(string storageKey)
     {
-        try
-        {
-            // Bez tokena otkazivanja: zapis je već uklonjen, pa datoteka treba da se obriše
-            // i kada je zahtev u međuvremenu otkazan.
-            await _storage.DeleteAsync(storageKey, CancellationToken.None);
-        }
-        catch (Exception)
-        {
-            // Prilog je uklonjen iz materijala; zaostali sadržaj nema zapis, pa ga korisnik
-            // ne vidi niti može da preuzme. Greška brisanja ne sme da poništi uspešno uklanjanje.
-        }
+        // Bez tokena otkazivanja: zapis je već uklonjen, pa datoteka treba da se obriše
+        // i kada je zahtev u međuvremenu otkazan.
+        // Ishod brisanja se namerno ne prosleđuje: prilog je uklonjen iz materijala, a zaostali
+        // sadržaj nema zapis, pa ga korisnik ne vidi niti može da preuzme. Greška brisanja
+        // ne sme da poništi uspešno uklanjanje.
+        _ = await _storage.DeleteAsync(storageKey, CancellationToken.None);
     }
 }
