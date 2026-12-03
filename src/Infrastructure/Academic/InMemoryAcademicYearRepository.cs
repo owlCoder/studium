@@ -11,14 +11,20 @@ public sealed class InMemoryAcademicYearRepository : IAcademicYearRepository
     public Task<bool> ExistsByLabelAsync(string label, CancellationToken cancellationToken = default)
     {
         var normalized = label.Trim();
-        var exists = _years.Any(y =>
-            string.Equals(y.Label, normalized, StringComparison.OrdinalIgnoreCase));
-        return Task.FromResult(exists);
+        lock (_lock)
+        {
+            var exists = _years.Any(y =>
+                string.Equals(y.Label, normalized, StringComparison.OrdinalIgnoreCase));
+            return Task.FromResult(exists);
+        }
     }
 
     public Task<AcademicYear?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        return Task.FromResult(_years.FirstOrDefault(y => y.Id == id));
+        lock (_lock)
+        {
+            return Task.FromResult(_years.FirstOrDefault(y => y.Id == id));
+        }
     }
 
     public Task<bool> TryAddAsync(AcademicYear year, CancellationToken cancellationToken = default)

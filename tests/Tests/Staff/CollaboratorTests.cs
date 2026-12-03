@@ -61,16 +61,20 @@ public class CollaboratorTests
 
     private async Task<Guid> CreateOfferingAsync(OfferingState state = OfferingState.Active)
     {
-        var offering = new CourseOffering(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var created = CourseOffering.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        Assert.That(created.IsSuccess, Is.True, created.Error);
+        var offering = created.Value!;
 
         if (state is OfferingState.Active or OfferingState.Completed)
         {
-            offering.ChangeState(OfferingState.Active);
+            var activated = offering.ChangeState(OfferingState.Active);
+            Assert.That(activated.IsSuccess, Is.True, activated.Error);
         }
 
         if (state == OfferingState.Completed)
         {
-            offering.ChangeState(OfferingState.Completed);
+            var completed = offering.ChangeState(OfferingState.Completed);
+            Assert.That(completed.IsSuccess, Is.True, completed.Error);
         }
 
         var added = await _offerings.TryAddAsync(offering);
@@ -419,17 +423,17 @@ public class CollaboratorTests
         var offering = await CreateOfferingAsync();
         await SeedResponsibleAsync(offering, _petar);
         await AddOkAsync(offering, _petar, _asistent, Responsibility.Assistant);
-        var assignment = await _assignments.GetActiveAsync(offering, _asistent.Id);
-        Assert.That(assignment, Is.Not.Null);
 
         await RemoveOkAsync(offering, _petar, _asistent);
 
         // red nije obrisan: ostaje sa podacima ko je i kada uklonjen
-        Assert.That(assignment!.IsActive, Is.False);
-        Assert.That(assignment.RemovedBy, Is.EqualTo(_petar.Id));
-        Assert.That(assignment.RemovedAt, Is.EqualTo(Now.UtcDateTime));
-        Assert.That(assignment.UserId, Is.EqualTo(_asistent.Id));
-        Assert.That(assignment.OfferingId, Is.EqualTo(offering));
+        Assert.That(await _assignments.GetActiveAsync(offering, _asistent.Id), Is.Null);
+        var all = await _assignments.ListAllByOfferingAsync(offering);
+        var removed = all.Single(a => a.UserId == _asistent.Id);
+        Assert.That(removed.IsActive, Is.False);
+        Assert.That(removed.RemovedBy, Is.EqualTo(_petar.Id));
+        Assert.That(removed.RemovedAt, Is.EqualTo(Now));
+        Assert.That(removed.OfferingId, Is.EqualTo(offering));
         // nalog uklonjenog saradnika i dalje postoji u imeniku (autorstvo ostaje čitljivo)
         Assert.That(await _users.GetByIdAsync(_asistent.Id), Is.Not.Null);
     }

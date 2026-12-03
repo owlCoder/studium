@@ -6,6 +6,7 @@ import {
   attachContentLinks,
   createOfferingLinks,
   describeOpenedContent,
+  hasOfferingLinks,
   isSafeRelativeHref,
   openContentLink,
   toLinkModels
@@ -20,7 +21,7 @@ const ers = {
   offeringId: ERS,
   courseName: "Elementi razvoja softvera",
   academicYear: "2026/27",
-  role: null,
+  role: "",
   openActivities: 1,
   links: [
     { rel: "izvodjenje", href: `/offerings/${ERS}` },
@@ -88,8 +89,22 @@ test("veze ka nepoznatim funkcijama i spoljnim adresama se ne prikazuju", () => 
 });
 
 test("kartica bez veza nema blok sa vezama", () => {
-  assert.equal(createOfferingLinks({ ...ers, links: [], openTasks: [] }, fakeDocument), null);
-  assert.equal(createOfferingLinks({ courseName: "Baze podataka" }, fakeDocument), null);
+  const card = createOfferingCard({ ...ers, links: [], openTasks: [] }, fakeDocument);
+
+  assert.equal(hasOfferingLinks({ ...ers, links: [], openTasks: [] }), false);
+  assert.equal(hasOfferingLinks({ courseName: "Baze podataka" }), false);
+  assert.equal(card.byClass("offering-card__links"), null);
+});
+
+test("neispravno izvođenje daje prazne liste veza, bez izuzetka", () => {
+  assert.deepEqual(toLinkModels(undefined), { pageLinks: [], taskLinks: [] });
+  assert.deepEqual(toLinkModels("x"), { pageLinks: [], taskLinks: [] });
+});
+
+test("neispravan rok ne ruši vezu: prikazuje se bez roka", () => {
+  const { taskLinks } = toLinkModels({ ...ers, openTasks: [{ ...ers.openTasks[0], deadline: "nije datum" }] });
+
+  assert.equal(taskLinks[0].label, "Zadatak");
 });
 
 test("nacrt koji server ne pošalje ne pojavljuje se na kartici", () => {
@@ -114,34 +129,46 @@ test("otvaranje veze šalje token u zaglavlju i vraća podatke", async () => {
     return { ok: true, status: 200, json: async () => ({ courseName: "Elementi razvoja softvera", academicYear: "2026/27" }) };
   };
 
-  const content = await openContentLink(`/offerings/${ERS}`, " tok ", fetchFn);
+  const result = await openContentLink(`/offerings/${ERS}`, " tok ", fetchFn);
 
+  assert.equal(result.ok, true);
   assert.equal(seen.url, `/offerings/${ERS}`);
   assert.equal(seen.options.headers.Authorization, "Bearer tok");
-  assert.equal(describeOpenedContent(content), "Otvoren predmet: Elementi razvoja softvera (2026/27).");
+  assert.equal(describeOpenedContent(result.content), "Otvoren predmet: Elementi razvoja softvera (2026/27).");
 });
 
 test("server proverava ovlašćenje pri otvaranju: 404 daje poruku o pristupu", async () => {
   const fetchFn = async () => ({ ok: false, status: 404 });
 
-  await assert.rejects(
-    openContentLink(`/offerings/${ERS}/assignments/${TASK}`, "tok", fetchFn),
-    error => error.status === 404 && /nemate pristup/.test(error.message));
+  const result = await openContentLink(`/offerings/${ERS}/assignments/${TASK}`, "tok", fetchFn);
+
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 404);
+  assert.match(result.message, /nemate pristup/);
 });
 
 test("bez sesije ili sa istekom sesije veza se ne otvara", async () => {
-  await assert.rejects(openContentLink(`/offerings/${ERS}`, "", async () => ({})), error => error.isUnauthorized);
-  await assert.rejects(
-    openContentLink(`/offerings/${ERS}`, "tok", async () => ({ ok: false, status: 401 })),
-    error => error.isUnauthorized);
+  const noSession = await openContentLink(`/offerings/${ERS}`, "", async () => ({}));
+  const expired = await openContentLink(`/offerings/${ERS}`, "tok", async () => ({ ok: false, status: 401 }));
+
+  assert.equal(noSession.isUnauthorized, true);
+  assert.equal(expired.isUnauthorized, true);
 });
 
 test("neispravna veza se ne šalje serveru", async () => {
   let called = false;
-  await assert.rejects(
-    openContentLink("https://zli-sajt.example", "tok", async () => { called = true; }),
-    error => error.status === 400);
+  const result = await openContentLink("https://zli-sajt.example", "tok", async () => { called = true; });
+
+  assert.equal(result.status, 400);
   assert.equal(called, false);
+});
+
+test("server nije dostupan: ishod bez izuzetka", async () => {
+  const result = await openContentLink(`/offerings/${ERS}`, "tok", () => Promise.reject(new Error("mreža")));
+
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 0);
+  assert.equal(result.message, "Server nije dostupan.");
 });
 
 test("jedan klik na vezu otvara sadržaj i ispisuje rezultat", async () => {

@@ -24,15 +24,17 @@ public sealed class LocalDiskAttachmentFileStorage : IAttachmentFileStorage
         Directory.CreateDirectory(_rootPath);
     }
 
-    public async Task<string> SaveAsync(Stream content, CancellationToken cancellationToken = default)
+    public async Task<MaterialResult<string>> SaveAsync(Stream content, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(content);
-        cancellationToken.ThrowIfCancellationRequested();
+        if (cancellationToken.IsCancellationRequested)
+            return SaveCancelled();
 
         var storageKey = Guid.NewGuid().ToString("N");
         var finalPath = Path.Combine(_rootPath, storageKey);
         var tempPath = finalPath + TempExtension;
 
+        // Granica infrastrukture: disk, tok sadržaja i .NET otkazivanje prijavljuju greške
+        // izuzecima. Hvataju se ovde i odmah pretvaraju u MaterialResult, pa ne putuju dalje.
         try
         {
             await using (var target = new FileStream(
@@ -44,13 +46,23 @@ public sealed class LocalDiskAttachmentFileStorage : IAttachmentFileStorage
 
             File.Move(tempPath, finalPath);
         }
-        catch
+        catch (OperationCanceledException)
         {
             TryDelete(tempPath);
-            throw;
+            return SaveCancelled();
+        }
+        catch (IOException)
+        {
+            TryDelete(tempPath);
+            return SaveFailed();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            TryDelete(tempPath);
+            return SaveFailed();
         }
 
-        return storageKey;
+        return MaterialResult<string>.Success(storageKey);
     }
 
     public Task<Stream?> OpenReadAsync(string storageKey, CancellationToken cancellationToken = default)
@@ -73,24 +85,54 @@ public sealed class LocalDiskAttachmentFileStorage : IAttachmentFileStorage
         return Task.FromResult<Stream?>(stream);
     }
 
-    public Task<bool> DeleteAsync(string storageKey, CancellationToken cancellationToken = default)
+    public Task<MaterialResult<bool>> DeleteAsync(string storageKey, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromResult(MaterialResult<bool>.Failure(CancelledCode, CancelledMessage, false));
+        }
 
         if (!IsValidKey(storageKey))
         {
-            return Task.FromResult(false);
+            return Task.FromResult(MaterialResult<bool>.Success(false));
         }
 
         var path = Path.Combine(_rootPath, storageKey);
         if (!File.Exists(path))
         {
-            return Task.FromResult(false);
+            return Task.FromResult(MaterialResult<bool>.Success(false));
         }
 
-        File.Delete(path);
-        return Task.FromResult(true);
+        // Granica infrastrukture: File.Delete prijavljuje greške diska izuzecima.
+        try
+        {
+            File.Delete(path);
+        }
+        catch (IOException)
+        {
+            return Task.FromResult(DeleteFailed());
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Task.FromResult(DeleteFailed());
+        }
+
+        return Task.FromResult(MaterialResult<bool>.Success(true));
     }
+
+    private const string CancelledCode = "zahtev.otkazan";
+    private const string CancelledMessage = "Zahtev je otkazan.";
+    private const string StorageFailedCode = "prilog.cuvanje_neuspesno";
+
+    // Poruke ne sadrže tekst izuzetka, jer bi on mogao da otkrije putanje na disku.
+    private static MaterialResult<string> SaveCancelled() =>
+        MaterialResult<string>.Failure(CancelledCode, CancelledMessage, string.Empty);
+
+    private static MaterialResult<string> SaveFailed() =>
+        MaterialResult<string>.Failure(StorageFailedCode, "Sadržaj priloga nije sačuvan.", string.Empty);
+
+    private static MaterialResult<bool> DeleteFailed() =>
+        MaterialResult<bool>.Failure(StorageFailedCode, "Sadržaj priloga nije obrisan.", false);
 
     // Ključ mora biti tačno u formatu koji skladište generiše (32 heksadecimalna znaka),
     // čime se sprečava pristup putanjama van korenskog direktorijuma (npr. "..\\").

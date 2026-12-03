@@ -25,11 +25,6 @@ public sealed class EditMaterialDetailsForm
         TextReader input,
         TextWriter output)
     {
-        ArgumentNullException.ThrowIfNull(repository);
-        ArgumentNullException.ThrowIfNull(handler);
-        ArgumentNullException.ThrowIfNull(input);
-        ArgumentNullException.ThrowIfNull(output);
-
         _repository = repository;
         _handler = handler;
         _input = input;
@@ -74,27 +69,16 @@ public sealed class EditMaterialDetailsForm
             return false;
         }
 
-        bool updated;
-        try
-        {
-            updated = await _handler.HandleAsync(
-                new UpdateMaterialDetailsCommand(requestingUserId, materialId, newName, newDescription),
-                cancellationToken);
-        }
-        catch (MaterialAccessDeniedException ex)
-        {
-            _output.WriteLine($"Izmena nije sačuvana: {ex.Message}");
-            return false;
-        }
-        catch (ArgumentException ex)
-        {
-            _output.WriteLine($"Izmena nije sačuvana: {ex.Message}");
-            return false;
-        }
+        // Greška se ne hvata izuzetkom, nego se čita iz rezultata (ADR-0005).
+        var result = await _handler.HandleAsync(
+            new UpdateMaterialDetailsCommand(requestingUserId, materialId, newName, newDescription),
+            cancellationToken);
 
-        if (!updated)
+        if (result.IsFailure)
         {
-            _output.WriteLine("Materijal nije pronađen.");
+            _output.WriteLine(result.Error.Code == "materijal.nije_pronadjen"
+                ? "Materijal nije pronađen."
+                : $"Izmena nije sačuvana: {result.Error.Message}");
             return false;
         }
 

@@ -1,8 +1,11 @@
+using Domain.Common;
+
 namespace Domain.Academic;
 
 /// <summary>
 /// Izvođenje predmeta u jednoj akademskoj godini (ST-004).
 /// Par (CourseId, AcademicYearId) jednoznačno određuje izvođenje.
+/// Greške se vraćaju kao Result, bez bacanja izuzetaka.
 /// </summary>
 public sealed class CourseOffering
 {
@@ -12,23 +15,8 @@ public sealed class CourseOffering
     public OfferingState State { get; private set; }
     public bool IsArchived { get; private set; }
 
-    public CourseOffering(Guid id, Guid courseId, Guid academicYearId)
+    private CourseOffering(Guid id, Guid courseId, Guid academicYearId)
     {
-        if (id == Guid.Empty)
-        {
-            throw new ArgumentException("Identifikator mora biti zadat.", nameof(id));
-        }
-
-        if (courseId == Guid.Empty)
-        {
-            throw new ArgumentException("Predmet mora biti zadat.", nameof(courseId));
-        }
-
-        if (academicYearId == Guid.Empty)
-        {
-            throw new ArgumentException("Akademska godina mora biti zadata.", nameof(academicYearId));
-        }
-
         Id = id;
         CourseId = courseId;
         AcademicYearId = academicYearId;
@@ -37,9 +25,33 @@ public sealed class CourseOffering
     }
 
     /// <summary>
-    /// Dozvoljeni prelazi: U pripremi → Aktivno → Završeno. Nazad nije dozvoljeno.
+    /// Pravi novo izvođenje u stanju "U pripremi" ili vraća razlog odbijanja.
     /// </summary>
-    public void ChangeState(OfferingState newState)
+    public static Result<CourseOffering> Create(Guid id, Guid courseId, Guid academicYearId)
+    {
+        if (id == Guid.Empty)
+        {
+            return Result<CourseOffering>.Failure("Identifikator mora biti zadat.");
+        }
+
+        if (courseId == Guid.Empty)
+        {
+            return Result<CourseOffering>.Failure("Predmet mora biti zadat.");
+        }
+
+        if (academicYearId == Guid.Empty)
+        {
+            return Result<CourseOffering>.Failure("Akademska godina mora biti zadata.");
+        }
+
+        return Result<CourseOffering>.Success(new CourseOffering(id, courseId, academicYearId));
+    }
+
+    /// <summary>
+    /// Dozvoljeni prelazi: U pripremi → Aktivno → Završeno. Nazad nije dozvoljeno.
+    /// Ako prelaz nije dozvoljen, stanje ostaje nepromenjeno.
+    /// </summary>
+    public Result ChangeState(OfferingState newState)
     {
         bool allowed =
             (State == OfferingState.InPreparation && newState == OfferingState.Active) ||
@@ -47,10 +59,18 @@ public sealed class CourseOffering
 
         if (!allowed)
         {
-            throw new InvalidOperationException(
-                $"Prelaz iz stanja {State} u stanje {newState} nije dozvoljen.");
+            return Result.Failure($"Prelaz iz stanja {Name(State)} u stanje {Name(newState)} nije dozvoljen.");
         }
 
         State = newState;
+        return Result.Success();
     }
+
+    private static string Name(OfferingState state) => state switch
+    {
+        OfferingState.InPreparation => "U pripremi",
+        OfferingState.Active => "Aktivno",
+        OfferingState.Completed => "Završeno",
+        _ => state.ToString()
+    };
 }

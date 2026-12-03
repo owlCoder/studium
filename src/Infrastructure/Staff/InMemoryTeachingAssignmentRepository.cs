@@ -31,6 +31,19 @@ public sealed class InMemoryTeachingAssignmentRepository : ITeachingAssignmentRe
         }
     }
 
+    /// <summary>Svi redovi izvođenja, uključujući uklonjene (za proveru autorstva).</summary>
+    public Task<IReadOnlyList<TeachingAssignment>> ListAllByOfferingAsync(
+        Guid offeringId, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            IReadOnlyList<TeachingAssignment> all = _assignments
+                .Where(a => a.OfferingId == offeringId)
+                .ToList();
+            return Task.FromResult(all);
+        }
+    }
+
     public Task<bool> TryAddAsync(
         TeachingAssignment assignment, CancellationToken cancellationToken = default)
     {

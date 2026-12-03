@@ -62,11 +62,17 @@ public sealed class RemoveCollaboratorHandler
             return Result.Failure("Odgovornog nastavnika uklanja administrator.");
         }
 
-        // Sve provere su gore, pa Remove ne može da baci izuzetak.
-        // Soft delete: red se čuva (RemovedAt/RemovedBy), da autorstvo ranijih zapisa ostane.
-        assignment.Remove(command.ActorId, _time.GetUtcNow().UtcDateTime);
+        // Soft delete: red se čuva, ali sa upisanim ko (RemovedBy) i kada (RemovedAt) ga je uklonio,
+        // da autorstvo ranijih zapisa ostane. Klasa je nepromenljiva, pa se red zamenjuje novim objektom.
+        var removed = new TeachingAssignment(
+            assignment.Id,
+            assignment.OfferingId,
+            assignment.UserId,
+            assignment.Responsibility,
+            command.ActorId,
+            _time.GetUtcNow());
 
-        if (!await _assignments.UpdateAsync(assignment, cancellationToken))
+        if (!await _assignments.UpdateAsync(removed, cancellationToken))
         {
             return Result.Failure("Saradnik nije angažovan na ovom izvođenju.");
         }

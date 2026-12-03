@@ -16,7 +16,7 @@ public sealed class AssignmentTests
         var courseOfferingId = Guid.NewGuid();
 
         var assignment = Assignment.CreateDraft(
-            id, courseOfferingId, "Domaći 1", "Opis zadatka", "Uputstvo za izradu", Deadline);
+            id, courseOfferingId, "Domaći 1", "Opis zadatka", "Uputstvo za izradu", Deadline).Value!;
 
         Assert.Multiple(() =>
         {
@@ -33,19 +33,21 @@ public sealed class AssignmentTests
     [Test]
     public void CreateDraft_ShouldRejectEmptyAssignmentId()
     {
-        var exception = Assert.Throws<ArgumentException>(() => Assignment.CreateDraft(
-            Guid.Empty, Guid.NewGuid(), "Domaći 1", "Opis", "Uputstvo", Deadline));
-
-        Assert.That(exception!.ParamName, Is.EqualTo("id"));
+        var result = Assignment.CreateDraft(
+            Guid.Empty, Guid.NewGuid(), "Domaći 1", "Opis", "Uputstvo", Deadline);
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error?.Code, Is.EqualTo("InvalidAssignmentId"));
+        Assert.That(result.Value, Is.Null);
     }
 
     [Test]
     public void CreateDraft_ShouldRejectEmptyCourseOfferingId()
     {
-        var exception = Assert.Throws<ArgumentException>(() => Assignment.CreateDraft(
-            Guid.NewGuid(), Guid.Empty, "Domaći 1", "Opis", "Uputstvo", Deadline));
-
-        Assert.That(exception!.ParamName, Is.EqualTo("courseOfferingId"));
+        var result = Assignment.CreateDraft(
+            Guid.NewGuid(), Guid.Empty, "Domaći 1", "Opis", "Uputstvo", Deadline);
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error?.Code, Is.EqualTo("InvalidCourseOfferingId"));
+        Assert.That(result.Value, Is.Null);
     }
 
     [TestCase(null)]
@@ -53,17 +55,18 @@ public sealed class AssignmentTests
     [TestCase(" ")]
     public void CreateDraft_ShouldRejectMissingTitle(string? title)
     {
-        var exception = Assert.Throws<ArgumentException>(() => Assignment.CreateDraft(
-            Guid.NewGuid(), Guid.NewGuid(), title!, "Opis", "Uputstvo", Deadline));
-
-        Assert.That(exception!.ParamName, Is.EqualTo("title"));
+        var result = Assignment.CreateDraft(
+            Guid.NewGuid(), Guid.NewGuid(), title!, "Opis", "Uputstvo", Deadline);
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error?.Code, Is.EqualTo("MissingAssignmentTitle"));
+        Assert.That(result.Value, Is.Null);
     }
 
     [Test]
     public void GetMissingPublicationFields_ReturnsOnlyMissingFields()
     {
         var assignment = Assignment.CreateDraft(
-            Guid.NewGuid(), Guid.NewGuid(), "Zadatak", " \t", "Uputstvo", null);
+            Guid.NewGuid(), Guid.NewGuid(), "Zadatak", " \t", "Uputstvo", null).Value!;
 
         Assert.That(assignment.GetMissingPublicationFields(), Is.EqualTo(new[] { "opis", "rok" }));
     }
@@ -72,7 +75,7 @@ public sealed class AssignmentTests
     public void GetMissingPublicationFields_ReturnsEmptyListForCompleteDraft()
     {
         var assignment = Assignment.CreateDraft(
-            Guid.NewGuid(), Guid.NewGuid(), "Zadatak", "Opis", "Uputstvo", Deadline);
+            Guid.NewGuid(), Guid.NewGuid(), "Zadatak", "Opis", "Uputstvo", Deadline).Value!;
 
         Assert.That(assignment.GetMissingPublicationFields(), Is.Empty);
     }
@@ -81,7 +84,7 @@ public sealed class AssignmentTests
     public void GetPublicationError_ReturnsNullWithoutPublishingCompleteDraft()
     {
         var assignment = Assignment.CreateDraft(
-            Guid.NewGuid(), Guid.NewGuid(), "Zadatak", "Opis", "Uputstvo", Deadline);
+            Guid.NewGuid(), Guid.NewGuid(), "Zadatak", "Opis", "Uputstvo", Deadline).Value!;
 
         Assert.That(assignment.GetPublicationError(), Is.Null);
         Assert.That(assignment.Status, Is.EqualTo(AssignmentStatus.Draft));
@@ -91,7 +94,7 @@ public sealed class AssignmentTests
     public void GetPublicationError_ReportsMissingFields()
     {
         var assignment = Assignment.CreateDraft(
-            Guid.NewGuid(), Guid.NewGuid(), "Zadatak", "Opis", "Uputstvo", null);
+            Guid.NewGuid(), Guid.NewGuid(), "Zadatak", "Opis", "Uputstvo", null).Value!;
 
         Assert.That(assignment.GetPublicationError(), Is.EqualTo("Nedostaju obavezni podaci: rok."));
     }
@@ -100,7 +103,7 @@ public sealed class AssignmentTests
     public void GetPublicationError_ReportsAlreadyPublishedAssignment()
     {
         var assignment = Assignment.CreateDraft(
-            Guid.NewGuid(), Guid.NewGuid(), "Zadatak", "Opis", "Uputstvo", Deadline);
+            Guid.NewGuid(), Guid.NewGuid(), "Zadatak", "Opis", "Uputstvo", Deadline).Value!;
         Assert.That(assignment.Publish(), Is.Null);
 
         Assert.That(assignment.GetPublicationError(), Is.EqualTo("Samo zadatak u nacrtu može da se objavi."));
@@ -110,7 +113,7 @@ public sealed class AssignmentTests
     public void IsVisibleToStudents_BecomesTrueAfterPublication()
     {
         var assignment = Assignment.CreateDraft(
-            Guid.NewGuid(), Guid.NewGuid(), "Zadatak", "Opis", "Uputstvo", Deadline);
+            Guid.NewGuid(), Guid.NewGuid(), "Zadatak", "Opis", "Uputstvo", Deadline).Value!;
 
         Assert.That(assignment.IsVisibleToStudents(), Is.False);
         Assert.That(assignment.Publish(), Is.Null);
@@ -121,7 +124,7 @@ public sealed class AssignmentTests
     public void IsVisibleToStudents_RemainsFalseAfterRejectedPublication()
     {
         var assignment = Assignment.CreateDraft(
-            Guid.NewGuid(), Guid.NewGuid(), "Zadatak", "Opis", "Uputstvo", null);
+            Guid.NewGuid(), Guid.NewGuid(), "Zadatak", "Opis", "Uputstvo", null).Value!;
 
         Assert.That(assignment.Publish(), Is.Not.Null);
         Assert.That(assignment.IsVisibleToStudents(), Is.False);
@@ -131,7 +134,7 @@ public sealed class AssignmentTests
     public void Publish_PublishesCompleteDraft()
     {
         var assignment = Assignment.CreateDraft(
-            Guid.NewGuid(), Guid.NewGuid(), "Zadatak", "Opis", "Uputstvo", Deadline);
+            Guid.NewGuid(), Guid.NewGuid(), "Zadatak", "Opis", "Uputstvo", Deadline).Value!;
 
         var error = assignment.Publish();
 
@@ -143,7 +146,7 @@ public sealed class AssignmentTests
     public void Publish_ReportsMissingFieldsAndKeepsDraft()
     {
         var assignment = Assignment.CreateDraft(
-            Guid.NewGuid(), Guid.NewGuid(), "Zadatak", "Opis", "  ", null);
+            Guid.NewGuid(), Guid.NewGuid(), "Zadatak", "Opis", "  ", null).Value!;
 
         var error = assignment.Publish();
 
@@ -155,7 +158,7 @@ public sealed class AssignmentTests
     public void Publish_RejectsAlreadyPublishedAssignment()
     {
         var assignment = Assignment.CreateDraft(
-            Guid.NewGuid(), Guid.NewGuid(), "Zadatak", "Opis", "Uputstvo", Deadline);
+            Guid.NewGuid(), Guid.NewGuid(), "Zadatak", "Opis", "Uputstvo", Deadline).Value!;
         Assert.That(assignment.Publish(), Is.Null);
 
         var error = assignment.Publish();
