@@ -47,14 +47,12 @@ public sealed class GetMyAttendanceHandler
     /// pa student ne može tražiti tuđi pregled (US4, N1).
     /// </summary>
     public async Task<MyAttendanceResult> HandleAsync(
-        UserContext user,
+        UserContext? user,
         Guid offeringId,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(user);
-
         // 1. Provera pristupa: samo student sa aktivnim članstvom na ovom izvođenju.
-        if (!await CanViewAsync(user, offeringId, cancellationToken))
+        if (user is null || !await CanViewAsync(user, offeringId, cancellationToken))
         {
             return MyAttendanceResult.Forbidden();
         }
@@ -85,11 +83,11 @@ public sealed class GetMyAttendanceHandler
 
     /// <summary>Lični pregled je samo za studente koji su aktivni članovi izvođenja.</summary>
     private async Task<bool> CanViewAsync(
-        UserContext user,
+        UserContext? user,
         Guid offeringId,
         CancellationToken cancellationToken)
     {
-        if (user.Role != UserRole.Student)
+        if (user is null || user.Role != UserRole.Student)
         {
             return false;
         }
@@ -122,10 +120,7 @@ public sealed class GetMyAttendanceHandler
         return attendance?.StateOf(studentId) ?? AttendanceState.Neevidentirano;
     }
 
-    /// <summary>Prebrojava stanja i predaje brojeve kalkulatoru iz Domain sloja.</summary>
-    private static AttendanceSummary Summarize(IReadOnlyCollection<SessionAttendanceItem> items) =>
-        new(
-            present: items.Count(i => i.State == AttendanceState.Prisutan),
-            absent: items.Count(i => i.State == AttendanceState.Odsutan),
-            unrecorded: items.Count(i => i.State == AttendanceState.Neevidentirano));
+    /// <summary>Prebrojava stanja u kalkulatoru iz Domain sloja (uvek uspeva).</summary>
+    private static AttendanceSummary Summarize(IEnumerable<SessionAttendanceItem> items) =>
+        AttendanceSummary.FromStates(items.Select(i => i.State));
 }

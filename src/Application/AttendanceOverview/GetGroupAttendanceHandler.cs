@@ -43,12 +43,14 @@ public sealed class GetGroupAttendanceHandler
     // ── Osnovna metoda ──────────────────────────────────────────────────────
 
     public async Task<GroupAttendanceResult> HandleAsync(
-        UserContext user,
-        GroupAttendanceQuery query,
+        UserContext? user,
+        GroupAttendanceQuery? query,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(user);
-        ArgumentNullException.ThrowIfNull(query);
+        if (query is null)
+        {
+            return GroupAttendanceResult.InvalidInput("Filteri pregleda moraju biti zadati.");
+        }
 
         // 1a. Provera unosa (US2, N2): ne čita se nikakav podatak.
         if (query.From is { } from && query.To is { } to && to < from)
@@ -57,7 +59,7 @@ public sealed class GetGroupAttendanceHandler
         }
 
         // 1b. Provera pristupa (US2, N1): nastavnik ili asistent angažovan na izvođenju.
-        if (!await CanViewAsync(user, query.OfferingId, cancellationToken))
+        if (user is null || !await CanViewAsync(user, query.OfferingId, cancellationToken))
         {
             return GroupAttendanceResult.Forbidden();
         }
@@ -165,9 +167,6 @@ public sealed class GetGroupAttendanceHandler
         return forSession.Intersect(groupMembers).ToHashSet();
     }
 
-    private static AttendanceSummary Summarize(IReadOnlyCollection<AttendanceState> states) =>
-        new(
-            present: states.Count(s => s == AttendanceState.Prisutan),
-            absent: states.Count(s => s == AttendanceState.Odsutan),
-            unrecorded: states.Count(s => s == AttendanceState.Neevidentirano));
+    private static AttendanceSummary Summarize(IEnumerable<AttendanceState> states) =>
+        AttendanceSummary.FromStates(states);
 }

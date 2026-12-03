@@ -1,21 +1,31 @@
+using Domain.Attendance;
+using Domain.Common;
+
 namespace Domain.AttendanceOverview;
 
 /// <summary>
 /// Zbirni pregled prisustva jednog studenta (ST-034).
 /// <para>
-/// Ulaz su već prebrojana stanja održanih, podobnih termina: otkazani termini i
-/// termini u kojima student nije bio član ciljne grupe izbacuju se pre ove klase.
+/// Ulaz su stanja održanih, podobnih termina: otkazani termini i termini u kojima
+/// student nije bio član ciljne grupe izbacuju se pre ove klase.
 /// </para>
 /// <para>
 /// Procenat = Prisutan / (Prisutan + Odsutan) × 100. Stanje Neevidentirano se
 /// prikazuje zasebno i ne ulazi u imenilac. Bez ijednog stanja Prisutan ili Odsutan
 /// procenat ne postoji (<c>null</c>) i prikazuje se „Nema evidencije”.
 /// </para>
+/// <para>
+/// Bez izuzetaka (ADR-0006): objekat nastaje samo preko <see cref="Create"/> ili
+/// <see cref="FromStates"/>, pa neispravan pregled ne može da postoji.
+/// </para>
 /// </summary>
 public sealed class AttendanceSummary
 {
     /// <summary>Tekst koji se prikazuje umesto procenta kada nema evidentiranih stanja.</summary>
     public const string NoRecordsText = "Nema evidencije";
+
+    /// <summary>Poruka kada je neki broj termina negativan.</summary>
+    public const string NegativeCountError = "Broj termina ne može biti negativan.";
 
     // ── Svojstva ────────────────────────────────────────────────────────────
 
@@ -39,18 +49,10 @@ public sealed class AttendanceSummary
     /// </summary>
     public decimal? Percentage { get; }
 
-    // ── Konstruktor ─────────────────────────────────────────────────────────
+    // ── Konstruktor (privatan) ──────────────────────────────────────────────
 
-    /// <summary>
-    /// Pravi pregled iz prebrojanih stanja. Negativni brojevi se odbijaju.
-    /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">Ako je neki broj negativan.</exception>
-    public AttendanceSummary(int present, int absent, int unrecorded)
+    private AttendanceSummary(int present, int absent, int unrecorded)
     {
-        EnsureNotNegative(present, nameof(present));
-        EnsureNotNegative(absent, nameof(absent));
-        EnsureNotNegative(unrecorded, nameof(unrecorded));
-
         Present = present;
         Absent = absent;
         Unrecorded = unrecorded;
@@ -58,6 +60,43 @@ public sealed class AttendanceSummary
     }
 
     // ── Osnovne metode ──────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Pravi pregled iz prebrojanih stanja. Negativan broj daje neuspeh sa porukom,
+    /// a ne izuzetak.
+    /// </summary>
+    public static Result<AttendanceSummary> Create(int present, int absent, int unrecorded)
+    {
+        if (present < 0 || absent < 0 || unrecorded < 0)
+        {
+            return Result<AttendanceSummary>.Failure(NegativeCountError);
+        }
+
+        return Result<AttendanceSummary>.Success(new AttendanceSummary(present, absent, unrecorded));
+    }
+
+    /// <summary>
+    /// Prebrojava stanja termina. Brojevi nastaju brojanjem pa ne mogu biti negativni,
+    /// zato ova metoda uvek uspeva.
+    /// </summary>
+    public static AttendanceSummary FromStates(IEnumerable<AttendanceState> states)
+    {
+        var present = 0;
+        var absent = 0;
+        var unrecorded = 0;
+
+        foreach (var state in states)
+        {
+            switch (state)
+            {
+                case AttendanceState.Prisutan: present++; break;
+                case AttendanceState.Odsutan: absent++; break;
+                default: unrecorded++; break;
+            }
+        }
+
+        return new AttendanceSummary(present, absent, unrecorded);
+    }
 
     /// <summary>
     /// Tekst za prikaz procenta: npr. „80%”, „66,67%” ili „Nema evidencije”.
@@ -95,16 +134,5 @@ public sealed class AttendanceSummary
         // Računa se u decimal tipu da se izbegnu greške zaokruživanja tipa double.
         var raw = (decimal)present / denominator * 100m;
         return Math.Round(raw, 2, MidpointRounding.AwayFromZero);
-    }
-
-    private static void EnsureNotNegative(int value, string paramName)
-    {
-        if (value < 0)
-        {
-            throw new ArgumentOutOfRangeException(
-                paramName,
-                value,
-                "Broj termina ne može biti negativan.");
-        }
     }
 }

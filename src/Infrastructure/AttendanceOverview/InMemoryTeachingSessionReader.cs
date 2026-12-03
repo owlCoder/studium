@@ -14,8 +14,11 @@ public sealed class InMemoryTeachingSessionReader : ITeachingSessionReader
     /// <summary>Dodaje termin u memorijsko skladište; vraća isti objekat radi nizanja poziva.</summary>
     public InMemoryTeachingSessionReader Add(TeachingSession session)
     {
-        ArgumentNullException.ThrowIfNull(session);
-        _sessions.Add(session);
+        if (session is not null)
+        {
+            _sessions.Add(session);
+        }
+
         return this;
     }
 

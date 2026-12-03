@@ -1,4 +1,5 @@
 using Domain.AttendanceOverview;
+using Domain.Attendance;
 using NUnit.Framework;
 
 namespace Tests.Domain;
@@ -16,7 +17,7 @@ public sealed class AttendanceSummaryTests
     public void Percentage_SpecificationExample_IsEightyPercent()
     {
         // Primer iz specifikacije: 4 Prisutan, 1 Odsutan, 2 Neevidentirano → 4/5 = 80%.
-        var summary = new AttendanceSummary(present: 4, absent: 1, unrecorded: 2);
+        var summary = Summary(present: 4, absent: 1, unrecorded: 2);
 
         Assert.Multiple(() =>
         {
@@ -30,7 +31,7 @@ public sealed class AttendanceSummaryTests
     [Test]
     public void Percentage_AllPresent_IsHundredPercent()
     {
-        var summary = new AttendanceSummary(present: 5, absent: 0, unrecorded: 0);
+        var summary = Summary(present: 5, absent: 0, unrecorded: 0);
 
         Assert.That(summary.Percentage, Is.EqualTo(100m));
     }
@@ -41,7 +42,7 @@ public sealed class AttendanceSummaryTests
     public void Percentage_UnrecordedIsNotInDenominator()
     {
         // Da se Neevidentirano računa kao odsustvo, rezultat bi bio 4/7 = 57,14%.
-        var summary = new AttendanceSummary(present: 4, absent: 1, unrecorded: 2);
+        var summary = Summary(present: 4, absent: 1, unrecorded: 2);
 
         Assert.That(summary.Percentage, Is.Not.EqualTo(57.14m));
     }
@@ -49,7 +50,7 @@ public sealed class AttendanceSummaryTests
     [Test]
     public void Percentage_TwoOfThree_IsRoundedToTwoDecimals()
     {
-        var summary = new AttendanceSummary(present: 2, absent: 1, unrecorded: 0);
+        var summary = Summary(present: 2, absent: 1, unrecorded: 0);
 
         Assert.Multiple(() =>
         {
@@ -62,7 +63,7 @@ public sealed class AttendanceSummaryTests
     public void Percentage_ExactHalfAtThirdDecimal_RoundsUp()
     {
         // 1 / (1 + 31) = 1/32 = 3,125% (tačno na polovini) → zaokružuje se naviše na 3,13%.
-        var summary = new AttendanceSummary(present: 1, absent: 31, unrecorded: 0);
+        var summary = Summary(present: 1, absent: 31, unrecorded: 0);
 
         Assert.That(summary.Percentage, Is.EqualTo(3.13m));
     }
@@ -71,7 +72,7 @@ public sealed class AttendanceSummaryTests
     public void Percentage_NoPresentOrAbsent_ShowsNoRecords()
     {
         // Samo Neevidentirano: nema osnove za procenat, ni 0% ni deljenje nulom.
-        var summary = new AttendanceSummary(present: 0, absent: 0, unrecorded: 3);
+        var summary = Summary(present: 0, absent: 0, unrecorded: 3);
 
         Assert.Multiple(() =>
         {
@@ -85,7 +86,7 @@ public sealed class AttendanceSummaryTests
     [Test]
     public void Percentage_NoSessionsAtAll_ShowsNoRecords()
     {
-        var summary = new AttendanceSummary(present: 0, absent: 0, unrecorded: 0);
+        var summary = Summary(present: 0, absent: 0, unrecorded: 0);
 
         Assert.Multiple(() =>
         {
@@ -98,7 +99,7 @@ public sealed class AttendanceSummaryTests
     public void Percentage_AllAbsent_IsZeroPercent_NotNoRecords()
     {
         // 0% je stvaran rezultat kada postoje zapisi Odsutan; razlikuje se od „Nema evidencije”.
-        var summary = new AttendanceSummary(present: 0, absent: 4, unrecorded: 0);
+        var summary = Summary(present: 0, absent: 4, unrecorded: 0);
 
         Assert.Multiple(() =>
         {
@@ -108,15 +109,57 @@ public sealed class AttendanceSummaryTests
         });
     }
 
-    // ── Negativni scenariji ─────────────────────────────────────────────────
+    // ── Negativni scenariji (bez izuzetaka, ADR-0006) ──────────────────────
 
     [TestCase(-1, 0, 0)]
     [TestCase(0, -1, 0)]
     [TestCase(0, 0, -1)]
-    public void Constructor_RejectsNegativeCounts(int present, int absent, int unrecorded)
+    public void Create_NegativeCount_ReturnsFailureWithReason(int present, int absent, int unrecorded)
     {
-        Assert.That(
-            () => new AttendanceSummary(present, absent, unrecorded),
-            Throws.TypeOf<ArgumentOutOfRangeException>());
+        var result = AttendanceSummary.Create(present, absent, unrecorded);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(AttendanceSummary.NegativeCountError));
+            Assert.That(result.Value, Is.Null);
+        });
     }
+
+    // ── Brojanje stanja ─────────────────────────────────────────────────────
+
+    [Test]
+    public void FromStates_CountsEachStateSeparately()
+    {
+        var states = new[]
+        {
+            AttendanceState.Prisutan, AttendanceState.Prisutan, AttendanceState.Prisutan,
+            AttendanceState.Prisutan, AttendanceState.Odsutan,
+            AttendanceState.Neevidentirano, AttendanceState.Neevidentirano
+        };
+
+        var summary = AttendanceSummary.FromStates(states);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(summary.Present, Is.EqualTo(4));
+            Assert.That(summary.Absent, Is.EqualTo(1));
+            Assert.That(summary.Unrecorded, Is.EqualTo(2));
+            Assert.That(summary.PercentageText(), Is.EqualTo("80%"));
+        });
+    }
+
+    [Test]
+    public void FromStates_NoStates_ShowsNoRecords()
+    {
+        var summary = AttendanceSummary.FromStates(Array.Empty<AttendanceState>());
+
+        Assert.That(summary.PercentageText(), Is.EqualTo(AttendanceSummary.NoRecordsText));
+    }
+
+    // ── Pomoćne funkcije ────────────────────────────────────────────────────
+
+    /// <summary>Ispravan pregled za testove; ulazni brojevi su uvek nenegativni.</summary>
+    private static AttendanceSummary Summary(int present, int absent, int unrecorded) =>
+        AttendanceSummary.Create(present, absent, unrecorded).Value!;
 }
