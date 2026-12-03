@@ -1,4 +1,5 @@
 using Application.Academic;
+using Application.Access;
 using Domain.Academic;
 using Infrastructure.Academic;
 using NUnit.Framework;
@@ -7,6 +8,9 @@ namespace Tests;
 
 public class CourseOfferingStateTests
 {
+    private static readonly UserContext Admin =
+        new(Guid.NewGuid(), UserRole.Administrator);
+
     private InMemoryCourseOfferingRepository _repository = null!;
     private ChangeOfferingStateHandler _handler = null!;
 
@@ -48,7 +52,7 @@ public class CourseOfferingStateTests
     {
         var offering = await AddOfferingAsync();
 
-        await _handler.HandleAsync(new ChangeOfferingStateCommand(offering.Id, OfferingState.Active));
+        await _handler.HandleAsync(Admin, new ChangeOfferingStateCommand(offering.Id, OfferingState.Active));
 
         var stored = await _repository.GetByIdAsync(offering.Id);
         Assert.That(stored!.State, Is.EqualTo(OfferingState.Active));
@@ -58,9 +62,9 @@ public class CourseOfferingStateTests
     public async Task Handler_ActiveToCompleted_ChangesStoredState()
     {
         var offering = await AddOfferingAsync();
-        await _handler.HandleAsync(new ChangeOfferingStateCommand(offering.Id, OfferingState.Active));
+        await _handler.HandleAsync(Admin, new ChangeOfferingStateCommand(offering.Id, OfferingState.Active));
 
-        await _handler.HandleAsync(new ChangeOfferingStateCommand(offering.Id, OfferingState.Completed));
+        await _handler.HandleAsync(Admin, new ChangeOfferingStateCommand(offering.Id, OfferingState.Completed));
 
         var stored = await _repository.GetByIdAsync(offering.Id);
         Assert.That(stored!.State, Is.EqualTo(OfferingState.Completed));
@@ -71,7 +75,7 @@ public class CourseOfferingStateTests
     {
         var command = new ChangeOfferingStateCommand(Guid.NewGuid(), OfferingState.Active);
 
-        Assert.ThrowsAsync<InvalidOperationException>(() => _handler.HandleAsync(command));
+        Assert.ThrowsAsync<InvalidOperationException>(() => _handler.HandleAsync(Admin, command));
     }
 
     [Test]
@@ -80,7 +84,7 @@ public class CourseOfferingStateTests
         var offering = await AddOfferingAsync();
 
         Assert.ThrowsAsync<InvalidOperationException>(
-            () => _handler.HandleAsync(new ChangeOfferingStateCommand(offering.Id, OfferingState.Completed)));
+            () => _handler.HandleAsync(Admin, new ChangeOfferingStateCommand(offering.Id, OfferingState.Completed)));
 
         var stored = await _repository.GetByIdAsync(offering.Id);
         Assert.That(stored!.State, Is.EqualTo(OfferingState.InPreparation));
@@ -90,10 +94,10 @@ public class CourseOfferingStateTests
     public async Task Handler_GoingBackwards_IsRejected()
     {
         var offering = await AddOfferingAsync();
-        await _handler.HandleAsync(new ChangeOfferingStateCommand(offering.Id, OfferingState.Active));
+        await _handler.HandleAsync(Admin, new ChangeOfferingStateCommand(offering.Id, OfferingState.Active));
 
         Assert.ThrowsAsync<InvalidOperationException>(
-            () => _handler.HandleAsync(new ChangeOfferingStateCommand(offering.Id, OfferingState.InPreparation)));
+            () => _handler.HandleAsync(Admin, new ChangeOfferingStateCommand(offering.Id, OfferingState.InPreparation)));
 
         var stored = await _repository.GetByIdAsync(offering.Id);
         Assert.That(stored!.State, Is.EqualTo(OfferingState.Active));

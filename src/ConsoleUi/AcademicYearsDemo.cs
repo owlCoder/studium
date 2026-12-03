@@ -1,5 +1,6 @@
 
 using Application.Academic;
+using Application.Access;
 using Domain.Academic;
 using Domain.Common;
 using Infrastructure.Academic;
@@ -21,6 +22,8 @@ public static class AcademicYearsDemo
         var create = new CreateAcademicYearHandler(repository);
         var list = new ListAcademicYearsHandler(repository);
         var update = new UpdateAcademicYearHandler(repository);
+        var admin = new UserContext(Guid.NewGuid(), UserRole.Administrator);
+
 
         Console.WriteLine();
         Console.WriteLine("=== ST-004 | Akademske godine ===");
@@ -29,7 +32,7 @@ public static class AcademicYearsDemo
 
         Console.WriteLine("\n1) Kreiranje dve godine");
 
-        var createResult1 = await create.HandleAsync(
+        var createResult1 = await create.HandleAsync(admin,
             new CreateAcademicYearCommand(
                 "2026/2027",
                 new DateTime(2026, 10, 1),
@@ -43,7 +46,7 @@ public static class AcademicYearsDemo
 
         var id1 = createResult1.Value!;
 
-        var createResult2 = await create.HandleAsync(
+        var createResult2 = await create.HandleAsync(admin,
             new CreateAcademicYearCommand(
                 "2027/2028",
                 new DateTime(2027, 10, 1),
@@ -72,7 +75,7 @@ public static class AcademicYearsDemo
 
         await ExpectRejectedAsync(
             "Duplikat oznake (sa razmacima)",
-            async () => (Result)await create.HandleAsync(
+            async () => (Result)await create.HandleAsync(admin,
                 new CreateAcademicYearCommand(
                     " 2026/2027 ",
                     new DateTime(2030, 10, 1),
@@ -80,7 +83,7 @@ public static class AcademicYearsDemo
 
         await ExpectRejectedAsync(
             "Pocetak posle kraja",
-            async () => (Result)await create.HandleAsync(
+            async () => (Result)await create.HandleAsync(admin,
                 new CreateAcademicYearCommand(
                     "2028/2029",
                     new DateTime(2029, 9, 30),
@@ -88,7 +91,7 @@ public static class AcademicYearsDemo
 
         await ExpectRejectedAsync(
             "Prazna oznaka",
-            async () => (Result)await create.HandleAsync(
+            async () => (Result)await create.HandleAsync(admin,
                 new CreateAcademicYearCommand(
                     "   ",
                     new DateTime(2029, 10, 1),
@@ -105,7 +108,7 @@ public static class AcademicYearsDemo
         Console.WriteLine(
             "\n5) Izmena godine 2027/2028 (novi krajnji datum)");
 
-        var updateResult = await update.HandleAsync(
+        var updateResult = await update.HandleAsync(admin,
             new UpdateAcademicYearCommand(
                 id2,
                 "2027/2028",
@@ -129,7 +132,7 @@ public static class AcademicYearsDemo
 
         await ExpectRejectedAsync(
             "Oznaka vec zauzeta drugom godinom",
-            () => update.HandleAsync(
+            () => update.HandleAsync(admin,
                 new UpdateAcademicYearCommand(
                     id2,
                     "2026/2027",
@@ -138,7 +141,7 @@ public static class AcademicYearsDemo
 
         await ExpectRejectedAsync(
             "Pocetak posle kraja",
-            () => update.HandleAsync(
+            () => update.HandleAsync(admin,
                 new UpdateAcademicYearCommand(
                     id1,
                     "2026/2027",
@@ -147,7 +150,7 @@ public static class AcademicYearsDemo
 
         await ExpectRejectedAsync(
             "Nepostojeca godina",
-            () => update.HandleAsync(
+            () => update.HandleAsync(admin,
                 new UpdateAcademicYearCommand(
                     Guid.NewGuid(),
                     "2099/2100",

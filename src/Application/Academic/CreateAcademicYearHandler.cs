@@ -1,3 +1,4 @@
+using Application.Access;
 using Domain.Academic;
 using Domain.Common;
 
@@ -13,9 +14,16 @@ public sealed class CreateAcademicYearHandler
     }
 
     public async Task<Result<Guid>> HandleAsync(
+        UserContext user,
         CreateAcademicYearCommand command,
         CancellationToken cancellationToken = default)
     {
+        // Provera uloge ide prva, pre bilo kakve validacije ili čitanja podataka.
+        if (!AdminGuard.CanManage(user))
+        {
+            return Result<Guid>.Failure(AdminGuard.DeniedMessage);
+        }
+
         var created = AcademicYear.Create(
             Guid.NewGuid(),
             command.Label,

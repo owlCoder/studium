@@ -1,3 +1,4 @@
+using Application.Access;
 using Application.Courses;
 using Domain.Academic;
 
@@ -20,9 +21,16 @@ public sealed class CreateCourseOfferingHandler
     }
 
     public async Task<Guid> HandleAsync(
+        UserContext user,
         CreateCourseOfferingCommand command,
         CancellationToken cancellationToken = default)
     {
+        // Provera uloge ide prva, pre bilo kakvog čitanja podataka.
+        if (!AdminGuard.CanManage(user))
+        {
+            throw new UnauthorizedAccessException(AdminGuard.DeniedMessage);
+        }
+
         var allCourses = await _courses.ListAsync(cancellationToken);
         var course = allCourses.FirstOrDefault(c => c.Id == command.CourseId)
             ?? throw new InvalidOperationException("Predmet ne postoji.");
@@ -45,6 +53,5 @@ public sealed class CreateCourseOfferingHandler
         }
 
         return offering.Id;
-
     }
 }

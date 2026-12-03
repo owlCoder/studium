@@ -1,5 +1,5 @@
-
 using Application.Academic;
+using Application.Access;
 using Domain.Academic;
 using Infrastructure.Academic;
 using Infrastructure.Demo;
@@ -10,6 +10,9 @@ namespace Tests.Academic;
 [TestFixture]
 public class CourseOfferingTests
 {
+    private static readonly UserContext Admin =
+        new(Guid.NewGuid(), UserRole.Administrator);
+
     private static readonly Guid ErsId =
         Guid.Parse("11111111-1111-1111-1111-111111111111");
 
@@ -40,7 +43,7 @@ public class CourseOfferingTests
         CreateAcademicYearHandler handler,
         string label)
     {
-        var result = await handler.HandleAsync(Year(label));
+        var result = await handler.HandleAsync(Admin, Year(label));
 
         Assert.That(result.IsSuccess, Is.True, result.Error);
 
@@ -54,7 +57,7 @@ public class CourseOfferingTests
 
         var yearId = await CreateYear(yearHandler, "2026/2027");
 
-        var id = await offeringHandler.HandleAsync(
+        var id = await offeringHandler.HandleAsync(Admin,
             new CreateCourseOfferingCommand(ErsId, yearId));
 
         var saved = await offerings.GetByIdAsync(id);
@@ -70,11 +73,11 @@ public class CourseOfferingTests
 
         var yearId = await CreateYear(yearHandler, "2026/2027");
 
-        await offeringHandler.HandleAsync(
+        await offeringHandler.HandleAsync(Admin,
             new CreateCourseOfferingCommand(ErsId, yearId));
 
         Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await offeringHandler.HandleAsync(
+            await offeringHandler.HandleAsync(Admin,
                 new CreateCourseOfferingCommand(ErsId, yearId)));
     }
 
@@ -86,10 +89,10 @@ public class CourseOfferingTests
         var y1 = await CreateYear(yearHandler, "2026/2027");
         var y2 = await CreateYear(yearHandler, "2027/2028");
 
-        await offeringHandler.HandleAsync(
+        await offeringHandler.HandleAsync(Admin,
             new CreateCourseOfferingCommand(ErsId, y1));
 
-        var second = await offeringHandler.HandleAsync(
+        var second = await offeringHandler.HandleAsync(Admin,
             new CreateCourseOfferingCommand(ErsId, y2));
 
         Assert.That(second, Is.Not.EqualTo(Guid.Empty));
@@ -100,11 +103,11 @@ public class CourseOfferingTests
     {
         var (yearHandler, _, _) = CreateHandlers();
 
-        var first = await yearHandler.HandleAsync(Year("2026/2027"));
+        var first = await yearHandler.HandleAsync(Admin, Year("2026/2027"));
 
         Assert.That(first.IsSuccess, Is.True);
 
-        var second = await yearHandler.HandleAsync(Year("2026/2027"));
+        var second = await yearHandler.HandleAsync(Admin, Year("2026/2027"));
 
         Assert.That(second.IsFailure, Is.True);
         Assert.That(second.Error, Is.Not.Empty);
@@ -165,7 +168,7 @@ public class CourseOfferingTests
         {
             try
             {
-                await offeringHandler.HandleAsync(
+                await offeringHandler.HandleAsync(Admin,
                     new CreateCourseOfferingCommand(ErsId, yearId));
 
                 return true;

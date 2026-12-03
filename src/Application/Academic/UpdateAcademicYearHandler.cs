@@ -1,4 +1,4 @@
-
+using Application.Access;
 using Domain.Academic;
 using Domain.Common;
 
@@ -14,9 +14,16 @@ public sealed class UpdateAcademicYearHandler
     }
 
     public async Task<Result> HandleAsync(
+        UserContext user,
         UpdateAcademicYearCommand command,
         CancellationToken cancellationToken = default)
     {
+        // Provera uloge ide prva, pre bilo kakve validacije ili čitanja podataka.
+        if (!AdminGuard.CanManage(user))
+        {
+            return Result.Failure(AdminGuard.DeniedMessage);
+        }
+
         var existing = await _repository.GetByIdAsync(
             command.Id, cancellationToken);
 
