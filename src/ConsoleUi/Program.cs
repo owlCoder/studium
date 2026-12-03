@@ -1,13 +1,64 @@
+
+
 using System.Text;
 using ConsoleUi;
 using ConsoleUi.Scenarios;
 using Infrastructure.Dashboard;
+using Application;
+using Infrastructure;
+using Infrastructure.Demo;
 
 Console.OutputEncoding = Encoding.UTF8;
 
 var first = args.Length > 0 ? args[0] : string.Empty;
 
-if (first == "st-031-032")
+if (first == "--st-019")
+{
+    Console.WriteLine("STUDIUM | ST-019: Grupe studenta");
+
+    var membershipRepository = new InMemoryGroupMembershipRepository();
+    var groupRepository = new InMemoryGroupRepository(DemoData.CreateGroups());
+
+    var studentId = DemoData.ActiveStudentId;
+    var startDate = DateTime.UtcNow;
+
+    await membershipRepository.AddAsync(
+        new Domain.Entities.GroupMembership
+        {
+            Id = Guid.NewGuid(),
+            GroupId = DemoData.LecturesGroupId,
+            StudentId = studentId,
+            StartDate = startDate
+        },
+        CancellationToken.None);
+
+    await membershipRepository.AddAsync(
+        new Domain.Entities.GroupMembership
+        {
+            Id = Guid.NewGuid(),
+            GroupId = DemoData.ExercisesGroupId,
+            StudentId = studentId,
+            StartDate = startDate
+        },
+        CancellationToken.None);
+
+    var handler = new ListStudentGroupsHandler(
+        membershipRepository,
+        groupRepository);
+
+    var groups = await handler.HandleAsync(
+        studentId,
+        CancellationToken.None);
+
+    Console.WriteLine($"Student: {studentId}");
+    Console.WriteLine("Grupe kojima student pripada:");
+
+    foreach (var group in groups)
+    {
+        Console.WriteLine($"{group.Name} — {group.Type}");
+    }
+}
+else if (first == "st-031-032")
     await St031St032Scenario.RunAsync();
 else if (first == "st-009")
     await St009Scenario.RunAsync();
@@ -76,3 +127,4 @@ static async Task<int> RunSt004Async(string option)
 
     return 0;
 }
+
