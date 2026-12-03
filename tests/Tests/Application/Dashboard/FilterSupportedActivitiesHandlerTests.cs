@@ -24,7 +24,7 @@ public sealed class FilterSupportedActivitiesHandlerTests
             new DashboardActivity("announcement", offeringId, Guid.NewGuid(), "Pomeren termin")
         };
 
-        var result = CreateHandler().Handle(activities).Value!;
+        var result = CreateHandler().Handle(activities);
 
         Assert.Multiple(() =>
         {
@@ -47,7 +47,7 @@ public sealed class FilterSupportedActivitiesHandlerTests
             new DashboardActivity("announcement", offeringId, Guid.NewGuid(), "Obaveštenje")
         };
 
-        var result = CreateHandler().Handle(activities).Value!;
+        var result = CreateHandler().Handle(activities);
 
         Assert.Multiple(() =>
         {
@@ -62,10 +62,10 @@ public sealed class FilterSupportedActivitiesHandlerTests
         var activities = new[]
         {
             new DashboardActivity("quiz", Guid.NewGuid(), Guid.NewGuid(), "Kviz"),
-            new DashboardActivity("", Guid.NewGuid(), Guid.NewGuid(), "Bez vrste")
+            new DashboardActivity(null, Guid.NewGuid(), Guid.NewGuid(), "Bez vrste")
         };
 
-        var result = CreateHandler().Handle(activities).Value!;
+        var result = CreateHandler().Handle(activities);
 
         Assert.Multiple(() =>
         {
@@ -78,22 +78,14 @@ public sealed class FilterSupportedActivitiesHandlerTests
     [Test]
     public void Handle_PraznaListaDajePrazanPregled()
     {
-        var result = CreateHandler().Handle(Array.Empty<DashboardActivity>()).Value!;
+        var result = CreateHandler().Handle(Array.Empty<DashboardActivity>());
 
         Assert.That(result.TotalCount, Is.Zero);
     }
 
     [Test]
-    public void Handle_NullLista_VracaNeuspehSaKodomIPrazanPregled()
+    public void Handle_OdbijaNullListu()
     {
-        var result = CreateHandler().Handle(null);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.IsSuccess, Is.False);
-            Assert.That(result.Error, Is.EqualTo(DashboardActivityErrorCodes.ActivitiesRequired));
-            Assert.That(result.Value!.TotalCount, Is.Zero);
-            Assert.That(result.Value!.Items, Is.Empty);
-        });
+        Assert.That(() => CreateHandler().Handle(null!), Throws.TypeOf<ArgumentNullException>());
     }
 }

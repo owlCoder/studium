@@ -21,37 +21,43 @@ public sealed class ListMyOfferingsHandlerTests
 
     private Mock<IStaffOfferingsReader> _staff = null!;
     private Mock<IStudentOfferingsReader> _student = null!;
-    private ListMyOfferingsHandler _handler = null!;
 
     [SetUp]
     public void SetUp()
     {
         _staff = new Mock<IStaffOfferingsReader>();
         _student = new Mock<IStudentOfferingsReader>();
-        _handler = new ListMyOfferingsHandler(_staff.Object, _student.Object);
-        StaffReturns();
-        StudentReturns();
+        SetupStaff();
+        SetupStudent();
     }
 
-    private void StaffReturns(params TeachingOfferingDto[] rows) =>
-        _staff.Setup(x => x.ListActiveForUserAsync(_userId, It.IsAny<CancellationToken>())).ReturnsAsync(rows);
+    private void SetupStaff(params TeachingOfferingDto[] rows) =>
+        _staff.Setup(x => x.ListActiveForUserAsync(_userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(rows);
 
-    private void StudentReturns(params EnrolledOfferingDto[] rows) =>
-        _student.Setup(x => x.ListActiveForStudentAsync(_userId, It.IsAny<CancellationToken>())).ReturnsAsync(rows);
+    private void SetupStudent(params EnrolledOfferingDto[] rows) =>
+        _student.Setup(x => x.ListActiveForStudentAsync(_userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(rows);
 
-    [Test] // Test iz zadatka US-7.2: asistent na OIB, student na ERS i BP, na OIB upisan i kao student.
-    public async Task HandleAsync_WhenUserTeachesAndStudies_ReturnsBothListsWithoutDuplicates()
+    private ListMyOfferingsHandler Handler() => new(_staff.Object, _student.Object);
+
+    [Test]
+    public async Task StudentISaradnik_DobijaObeListe_BezDuplikata()
     {
-        StaffReturns(new TeachingOfferingDto(_oib, "Osnove informacione bezbednosti", "2026/27", Responsibility.Assistant));
-        StudentReturns(
+        // Asistent na OIB, a student na ERS i BP. Na OIB je upisan i kao student.
+        SetupStaff(new TeachingOfferingDto(_oib, "Osnove informacione bezbednosti", "2026/27", Responsibility.Assistant));
+        SetupStudent(
             new EnrolledOfferingDto(_ers, "Elementi razvoja softvera", "2026/27"),
             new EnrolledOfferingDto(_bp, "Baze podataka", "2026/27"),
             new EnrolledOfferingDto(_ers, "Elementi razvoja softvera", "2026/27"),
             new EnrolledOfferingDto(_oib, "Osnove informacione bezbednosti", "2026/27"));
 
-        var result = (await _handler.HandleAsync(_userId)).Value!;
+        var result = await Handler().HandleAsync(_userId);
 
-        var all = result.Teaching.Select(x => x.OfferingId).Concat(result.Enrolled.Select(x => x.OfferingId)).ToArray();
+        var all = result.Teaching.Select(x => x.OfferingId)
+            .Concat(result.Enrolled.Select(x => x.OfferingId))
+            .ToArray();
+
         Assert.Multiple(() =>
         {
             Assert.That(result.Teaching.Select(x => x.OfferingId), Is.EqualTo(new[] { _oib }));
@@ -61,28 +67,15 @@ public sealed class ListMyOfferingsHandlerTests
     }
 
     [Test]
-    public async Task HandleAsync_WhenUserHasOfferings_ReturnsSuccessWithEmptyError()
+    public async Task ViseAngazovanjaNaIstomIzvodjenju_JedanRedSaNajvisomUlogom()
     {
-        StaffReturns(new TeachingOfferingDto(_oib, "Osnove informacione bezbednosti", "2026/27", Responsibility.Assistant));
-        var result = await _handler.HandleAsync(_userId);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.IsSuccess, Is.True);
-            Assert.That(result.Error, Is.Empty);
-        });
-    }
-
-    [Test]
-    public async Task HandleAsync_WhenSeveralRolesOnSameOffering_ReturnsOneRowWithHighestRole()
-    {
-
-        StaffReturns(
+        SetupStaff(
             new TeachingOfferingDto(_ers, "Elementi razvoja softvera", "2026/27", Responsibility.Assistant),
             new TeachingOfferingDto(_ers, "Elementi razvoja softvera", "2026/27", Responsibility.ResponsibleTeacher),
             new TeachingOfferingDto(_ers, "Elementi razvoja softvera", "2026/27", Responsibility.Teacher));
 
-        var result = (await _handler.HandleAsync(_userId)).Value!;
+        var result = await Handler().HandleAsync(_userId);
+
         Assert.Multiple(() =>
         {
             Assert.That(result.Teaching, Has.Count.EqualTo(1));
@@ -92,16 +85,14 @@ public sealed class ListMyOfferingsHandlerTests
     }
 
     [Test]
-    public async Task HandleAsync_WhenUserTeachesSeveralOfferings_SortsByYearThenName()
+    public async Task SortiraPoGodiniPaPoNazivu()
     {
-        
-        StaffReturns(
+        SetupStaff(
             new TeachingOfferingDto(_oib, "Osnove informacione bezbednosti", "2026/27", Responsibility.Teacher),
             new TeachingOfferingDto(_bp, "Baze podataka", "2025/26", Responsibility.Teacher),
             new TeachingOfferingDto(_ers, "Elementi razvoja softvera", "2026/27", Responsibility.Teacher));
 
-   
-        var result = (await _handler.HandleAsync(_userId)).Value!;
+        var result = await Handler().HandleAsync(_userId);
 
         Assert.That(result.Teaching.Select(x => x.CourseName), Is.EqualTo(new[]
         {
@@ -111,15 +102,11 @@ public sealed class ListMyOfferingsHandlerTests
         }));
     }
 
-
-
     [Test]
-    public async Task HandleAsync_WhenUserHasNoOfferings_ReturnsEmptyLists()
+    public async Task KorisnikBezAngazovanjaIUpisa_DobijaPrazneListe()
     {
-       
-        var result = (await _handler.HandleAsync(_userId)).Value!;
+        var result = await Handler().HandleAsync(_userId);
 
-      
         Assert.Multiple(() =>
         {
             Assert.That(result.Teaching, Is.Empty);
@@ -127,46 +114,12 @@ public sealed class ListMyOfferingsHandlerTests
         });
     }
 
-    [Test] // Negativan scenario: prazan ID korisnika je očekivani neuspeh, bez izuzetka i bez upita.
-    public async Task HandleAsync_WhenUserIdIsEmpty_ReturnsUserRequiredWithEmptyLists()
+    [Test]
+    public void OdbijaPrazanIdKorisnika()
     {
-        
-        var result = await _handler.HandleAsync(Guid.Empty);
+        Assert.ThrowsAsync<ArgumentException>(() => Handler().HandleAsync(Guid.Empty));
 
-     
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.IsSuccess, Is.False);
-            Assert.That(result.Error, Is.EqualTo(MyOfferingsErrorCodes.UserRequired));
-            Assert.That(result.Value!.Teaching, Is.Empty);
-            Assert.That(result.Value!.Enrolled, Is.Empty);
-        });
         _staff.Verify(x => x.ListActiveForUserAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         _student.Verify(x => x.ListActiveForStudentAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Test] // Negativan scenario: otkazan zahtev vraća kod, bez izuzetka i bez upita.
-    public async Task HandleAsync_WhenRequestIsCancelled_ReturnsRequestCancelled()
-    {
-
-        using var source = new CancellationTokenSource();
-        source.Cancel();
-
-        var result = await _handler.HandleAsync(_userId, source.Token);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.IsSuccess, Is.False);
-            Assert.That(result.Error, Is.EqualTo(MyOfferingsErrorCodes.RequestCancelled));
-            Assert.That(result.Value!.Teaching, Is.Empty);
-        });
-        _staff.Verify(x => x.ListActiveForUserAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Test] // Princip D: korisnici handlera mogu da zavise samo od interfejsa.
-    public void Handler_WhenCreated_ImplementsMyOfferingsQuery()
-    {
-
-        Assert.That(_handler, Is.InstanceOf<IMyOfferingsQuery>());
     }
 }

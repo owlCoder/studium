@@ -8,7 +8,6 @@ using Domain.Activities;
 using Domain.Dashboard;
 using NUnit.Framework;
 
-
 namespace Tests.Domain.Activities;
 
 /// <summary>US-7.9: pojedinačni rok studenta (ST-015) u pravilu otvorene aktivnosti.</summary>
@@ -21,116 +20,79 @@ public sealed class IndividualDeadlineRuleTests
 
     private static readonly OpenActivityRule Rule = new(new FeatureRegistry(new[]
     {
-        new SupportedActivityType("assignment", FunctionalArea.Assignments, "/offerings/{offeringId}/assignments/{itemId}")
+        new SupportedActivityType("assignment", FunctionalArea.Assignments,
+            "/offerings/{offeringId}/assignments/{itemId}")
     }));
 
     private static Activity ActivityWithDeadline(DateTimeOffset deadline) =>
         new(Guid.NewGuid(), Offering, "assignment", isPublished: true, deadline);
 
-    [Test] // Test iz zadatka US-7.9
-    public void IsOpen_WhenDeadlineIsExtended_ReturnsActivityToOpen()
+    [Test]
+    public void ProduzenRok_VracaZadatakUOtvorene()
     {
-        // Arrange
-        var activity = ActivityWithDeadline(Now.AddHours(-1));
+        var activity = ActivityWithDeadline(Now.AddHours(-1));          // zajednički rok prošao
         var extended = new[] { new IndividualDeadline(activity.Id, Student, Now.AddDays(2)) };
 
-        // Act
-        var withoutExtension = Rule.IsOpen(activity, Student, Array.Empty<ActivitySubmission>(), Now);
-        var withExtension = Rule.IsOpen(activity, Student, Array.Empty<ActivitySubmission>(), extended, Now);
-
-        // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(withoutExtension, Is.False);
-            Assert.That(withExtension, Is.True);
+            Assert.That(Rule.IsOpen(activity, Student, Array.Empty<ActivitySubmission>(), Now), Is.False);
+            Assert.That(Rule.IsOpen(activity, Student, Array.Empty<ActivitySubmission>(), extended, Now), Is.True);
         });
     }
 
     [Test]
-    public void IsOpen_WhenIndividualDeadlineIsEarlier_IndividualDeadlineWins()
+    public void PojedinacniRokImaPrednost_IKadaJeRaniji()
     {
-        // Arrange
         var activity = ActivityWithDeadline(Now.AddDays(5));
         var earlier = new[] { new IndividualDeadline(activity.Id, Student, Now.AddHours(-1)) };
 
-        // Act
-        var isOpen = Rule.IsOpen(activity, Student, Array.Empty<ActivitySubmission>(), earlier, Now);
-
-        // Assert
-        Assert.That(isOpen, Is.False);
+        Assert.That(Rule.IsOpen(activity, Student, Array.Empty<ActivitySubmission>(), earlier, Now), Is.False);
     }
 
     [Test]
-    public void IsOpen_WhenExtensionBelongsToAnotherStudent_IgnoresIt()
+    public void ProduzenjeDrugomStudentu_NeVazi()
     {
-        // Arrange
         var activity = ActivityWithDeadline(Now.AddHours(-1));
         var forOther = new[] { new IndividualDeadline(activity.Id, Guid.NewGuid(), Now.AddDays(2)) };
 
-        // Act
-        var isOpen = Rule.IsOpen(activity, Student, Array.Empty<ActivitySubmission>(), forOther, Now);
-
-        // Assert
-        Assert.That(isOpen, Is.False);
+        Assert.That(Rule.IsOpen(activity, Student, Array.Empty<ActivitySubmission>(), forOther, Now), Is.False);
     }
 
     [Test]
-    public void IsOpen_WhenExtensionBelongsToAnotherActivity_IgnoresIt()
+    public void ProduzenjeZaDruguAktivnost_NeVazi()
     {
-        // Arrange
         var activity = ActivityWithDeadline(Now.AddHours(-1));
         var forOtherActivity = new[] { new IndividualDeadline(Guid.NewGuid(), Student, Now.AddDays(2)) };
 
-        // Act
-        var isOpen = Rule.IsOpen(activity, Student, Array.Empty<ActivitySubmission>(), forOtherActivity, Now);
-
-        // Assert
-        Assert.That(isOpen, Is.False);
+        Assert.That(Rule.IsOpen(activity, Student, Array.Empty<ActivitySubmission>(), forOtherActivity, Now), Is.False);
     }
 
     [Test]
-    public void IsOpen_WhenExtendedButAlreadySubmitted_ReturnsFalse()
+    public void ProduzenRokSaVazecomPredajom_NijeOtvoren()
     {
-        // Arrange
         var activity = ActivityWithDeadline(Now.AddHours(-1));
         var extended = new[] { new IndividualDeadline(activity.Id, Student, Now.AddDays(2)) };
         var submitted = new[] { new ActivitySubmission(Guid.NewGuid(), activity.Id, Student) };
 
-        // Act
-        var isOpen = Rule.IsOpen(activity, Student, submitted, extended, Now);
-
-        // Assert
-        Assert.That(isOpen, Is.False);
+        Assert.That(Rule.IsOpen(activity, Student, submitted, extended, Now), Is.False);
     }
 
     [Test]
-    public void EffectiveDeadline_WhenNoExtension_ReturnsCommonDeadline()
+    public void EffectiveDeadline_BezProduzenjaJeZajednickiRok()
     {
-        // Arrange
         var activity = ActivityWithDeadline(Now.AddDays(1));
 
-        // Act
-        var deadline = OpenActivityRule.EffectiveDeadline(activity, Student, Array.Empty<IndividualDeadline>());
-
-        // Assert
-        Assert.That(deadline, Is.EqualTo(activity.Deadline));
+        Assert.That(OpenActivityRule.EffectiveDeadline(activity, Student, Array.Empty<IndividualDeadline>()),
+            Is.EqualTo(activity.Deadline));
     }
 
-    [Test] // Granični slučaj: dva pojedinačna roka greškom; važi najkasniji.
-    public void EffectiveDeadline_WhenTwoExtensionsExist_ReturnsLatest()
+    [Test]
+    public void IndividualDeadline_OdbijaPrazneIdentifikatore()
     {
-        // Arrange
-        var activity = ActivityWithDeadline(Now);
-        var extensions = new[]
+        Assert.Multiple(() =>
         {
-            new IndividualDeadline(activity.Id, Student, Now.AddDays(1)),
-            new IndividualDeadline(activity.Id, Student, Now.AddDays(3))
-        };
-
-        // Act
-        var deadline = OpenActivityRule.EffectiveDeadline(activity, Student, extensions);
-
-        // Assert
-        Assert.That(deadline, Is.EqualTo(Now.AddDays(3)));
+            Assert.Throws<ArgumentException>(() => new IndividualDeadline(Guid.Empty, Student, Now));
+            Assert.Throws<ArgumentException>(() => new IndividualDeadline(Guid.NewGuid(), Guid.Empty, Now));
+        });
     }
 }

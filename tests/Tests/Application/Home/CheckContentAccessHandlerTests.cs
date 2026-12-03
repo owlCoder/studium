@@ -67,9 +67,9 @@ public sealed class CheckContentAccessHandlerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(access.IsSuccess, Is.True);
-            Assert.That(access.Value!.CourseName, Is.EqualTo("Elementi razvoja softvera"));
-            Assert.That(access.Value!.Role, Is.Empty);
+            Assert.That(access, Is.Not.Null);
+            Assert.That(access!.CourseName, Is.EqualTo("Elementi razvoja softvera"));
+            Assert.That(access.Role, Is.Null);
         });
     }
 
@@ -78,7 +78,7 @@ public sealed class CheckContentAccessHandlerTests
     {
         var access = await Handler().ForOfferingAsync(_assistant, _ers);
 
-        Assert.That(access.Value!.Role, Is.EqualTo("Assistant"));
+        Assert.That(access?.Role, Is.EqualTo("Assistant"));
     }
 
     [Test]
@@ -91,8 +91,8 @@ public sealed class CheckContentAccessHandlerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(offering.Error, Is.EqualTo(HomeErrorCodes.ContentNotFound));
-            Assert.That(assignment.Error, Is.EqualTo(HomeErrorCodes.ContentNotFound));
+            Assert.That(offering, Is.Null);
+            Assert.That(assignment, Is.Null);
         });
     }
 
@@ -105,20 +105,20 @@ public sealed class CheckContentAccessHandlerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(access.IsSuccess, Is.True);
-            Assert.That(access.Value!.ActivityId, Is.EqualTo(taskId));
-            Assert.That(access.Value!.Deadline, Is.EqualTo(Deadline));
+            Assert.That(access, Is.Not.Null);
+            Assert.That(access!.ActivityId, Is.EqualTo(taskId));
+            Assert.That(access.Deadline, Is.EqualTo(Deadline));
         });
     }
 
-    [Test]
+    [Test] 
     public async Task StudentNeOtvaraNacrtZadatka_NiPrekoRucnoUpisaneVeze()
     {
         var draft = AddTask(_ers, published: false);
 
         var access = await Handler().ForAssignmentAsync(_student, _ers, draft);
 
-        Assert.That(access.Error, Is.EqualTo(HomeErrorCodes.ContentNotFound));
+        Assert.That(access, Is.Null);
     }
 
     [Test]
@@ -128,11 +128,7 @@ public sealed class CheckContentAccessHandlerTests
 
         var access = await Handler().ForAssignmentAsync(_assistant, _ers, draft);
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(access.IsSuccess, Is.True);
-            Assert.That(access.Value!.IsPublished, Is.False);
-        });
+        Assert.That(access?.IsPublished, Is.False);
     }
 
     [Test]
@@ -142,7 +138,7 @@ public sealed class CheckContentAccessHandlerTests
 
         var access = await Handler().ForAssignmentAsync(_student, _ers, otherTask);
 
-        Assert.That(access.Error, Is.EqualTo(HomeErrorCodes.ContentNotFound));
+        Assert.That(access, Is.Null);
     }
 
     [Test]
@@ -152,7 +148,7 @@ public sealed class CheckContentAccessHandlerTests
 
         var access = await Handler().ForAssignmentAsync(_student, _ers, quiz);
 
-        Assert.That(access.Error, Is.EqualTo(HomeErrorCodes.ContentNotFound));
+        Assert.That(access, Is.Null);
     }
 
     [Test]
@@ -162,9 +158,9 @@ public sealed class CheckContentAccessHandlerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(access.IsSuccess, Is.True);
-            Assert.That(access.Value!.Area, Is.EqualTo("assignments"));
-            Assert.That(access.Value!.CourseName, Is.EqualTo("Elementi razvoja softvera"));
+            Assert.That(access, Is.Not.Null);
+            Assert.That(access!.Area, Is.EqualTo("assignments"));
+            Assert.That(access.CourseName, Is.EqualTo("Elementi razvoja softvera"));
         });
     }
 
@@ -175,7 +171,7 @@ public sealed class CheckContentAccessHandlerTests
     {
         var access = await Handler().ForAreaAsync(_student, _ers, area);
 
-        Assert.That(access.Error, Is.EqualTo(HomeErrorCodes.ContentNotFound));
+        Assert.That(access, Is.Null);
     }
 
     [Test]
@@ -183,24 +179,18 @@ public sealed class CheckContentAccessHandlerTests
     {
         var access = await Handler().ForAreaAsync(_stranger, _ers, "assignments");
 
-        Assert.That(access.Error, Is.EqualTo(HomeErrorCodes.ContentNotFound));
+        Assert.That(access, Is.Null);
     }
 
 
     [Test]
-    public async Task PrazniIdentifikatori_VracajuKodGreske()
+    public void OdbijaPrazneIdentifikatore()
     {
-        var noUser = await Handler().ForOfferingAsync(Guid.Empty, _ers);
-        var noOffering = await Handler().ForOfferingAsync(_student, Guid.Empty);
-        var noActivity = await Handler().ForAssignmentAsync(_student, _ers, Guid.Empty);
-
         Assert.Multiple(() =>
         {
-            Assert.That(noUser.Error, Is.EqualTo(HomeErrorCodes.UserRequired));
-            Assert.That(noOffering.Error, Is.EqualTo(HomeErrorCodes.OfferingRequired));
-            Assert.That(noActivity.Error, Is.EqualTo(HomeErrorCodes.ActivityRequired));
-            Assert.That(noUser.Value!.CourseName, Is.Empty);
-            Assert.That(noActivity.Value!.ActivityType, Is.Empty);
+            Assert.ThrowsAsync<ArgumentException>(() => Handler().ForOfferingAsync(Guid.Empty, _ers));
+            Assert.ThrowsAsync<ArgumentException>(() => Handler().ForOfferingAsync(_student, Guid.Empty));
+            Assert.ThrowsAsync<ArgumentException>(() => Handler().ForAssignmentAsync(_student, _ers, Guid.Empty));
         });
     }
 }

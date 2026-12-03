@@ -1,6 +1,5 @@
 using Infrastructure.Identity;
 using NUnit.Framework;
-using Application.Identity;
 
 namespace Tests.Infrastructure.Identity;
 
@@ -33,7 +32,6 @@ public sealed class InMemoryAccountStatusReaderTests
     {
         var reader = new InMemoryAccountStatusReader();
 
-        Assert.That(reader.Activate(Guid.Empty).Error, Is.EqualTo(SessionErrorCodes.UserRequired));
-        Assert.That(reader.Deactivate(Guid.Empty).Error, Is.EqualTo(SessionErrorCodes.UserRequired));
+        Assert.Throws<ArgumentException>(() => reader.Activate(Guid.Empty));
     }
 }

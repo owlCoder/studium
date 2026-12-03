@@ -9,10 +9,9 @@ using Domain.Dashboard;
 using Infrastructure.Activities;
 using NUnit.Framework;
 
-
 namespace Tests.Application.Activities;
 
-/// <summary>US-7.9: brojač otvorenih aktivnosti primenjuje pojedinačni rok studenta (ST-015).</summary>
+/// <summary>US-7.9: brojač otvorenih aktivnosti primenjuje individualni rok studenta (ST-015).</summary>
 [TestFixture]
 public sealed class OpenActivityCounterIndividualDeadlineTests
 {
@@ -20,7 +19,8 @@ public sealed class OpenActivityCounterIndividualDeadlineTests
 
     private static FeatureRegistry Registry() => new(new[]
     {
-        new SupportedActivityType("assignment", FunctionalArea.Assignments, "/offerings/{offeringId}/assignments/{itemId}")
+        new SupportedActivityType("assignment", FunctionalArea.Assignments,
+            "/offerings/{offeringId}/assignments/{itemId}")
     });
 
     private Guid _student;
@@ -37,60 +37,54 @@ public sealed class OpenActivityCounterIndividualDeadlineTests
         _counter = new OpenActivityCounter(_store, _store, _store, Registry(), new FixedTimeProvider(Now));
     }
 
-    [Test] // Test iz zadatka US-7.9
-    public async Task CountOpenAsync_WhenDeadlineIsExtended_ReturnsTaskToOpen()
+    // Test iz US-7.9: produžen rok vraća zadatak u otvorene.
+    [Test]
+    public async Task ProduzenRok_VracaZadatakUOtvorene()
     {
-        // Arrange
         var task = new Activity(Guid.NewGuid(), _offering, "assignment", true, Now.AddHours(-2));
         _store.AddActivity(task);
 
-        // Act
         var before = await _counter.CountOpenAsync(_student, _offering);
+
         _store.SetIndividualDeadline(new IndividualDeadline(task.Id, _student, Now.AddDays(3)));
+
         var after = await _counter.CountOpenAsync(_student, _offering);
 
-        // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(before.Value, Is.EqualTo(0), "Zajednički rok je prošao.");
-            Assert.That(after.Value, Is.EqualTo(1), "Produžen rok vraća zadatak u otvorene.");
+            Assert.That(before, Is.EqualTo(0), "Zajednički rok je prošao.");
+            Assert.That(after, Is.EqualTo(1), "Produžen rok vraća zadatak u otvorene.");
         });
     }
 
     [Test]
-    public async Task CountOpenAsync_WhenOneStudentGetsExtension_OtherStudentCountIsUnchanged()
+    public async Task ProduzenjeJednogStudenta_NeMenjaBrojDrugom()
     {
-        // Arrange
         var other = Guid.NewGuid();
         var task = new Activity(Guid.NewGuid(), _offering, "assignment", true, Now.AddHours(-2));
         _store.AddActivity(task);
         _store.SetIndividualDeadline(new IndividualDeadline(task.Id, _student, Now.AddDays(3)));
 
-        // Act
         var mine = await _counter.CountOpenAsync(_student, _offering);
         var theirs = await _counter.CountOpenAsync(other, _offering);
 
-        // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(mine.Value, Is.EqualTo(1));
-            Assert.That(theirs.Value, Is.EqualTo(0));
+            Assert.That(mine, Is.EqualTo(1));
+            Assert.That(theirs, Is.EqualTo(0));
         });
     }
 
-    [Test] // Konstruktor iz US-7.3 (bez ST-015) i dalje radi i primenjuje samo zajednički rok.
-    public async Task CountOpenAsync_WhenCounterHasNoDeadlineSource_UsesCommonDeadline()
+    [Test]
+    public async Task BezIzvoraPojedinacnihRokova_VaziZajednickiRok()
     {
-        // Arrange
+        // Stari konstruktor iz US-7.3 (bez ST-015) i dalje radi.
         var task = new Activity(Guid.NewGuid(), _offering, "assignment", true, Now.AddHours(-2));
         _store.AddActivity(task);
         _store.SetIndividualDeadline(new IndividualDeadline(task.Id, _student, Now.AddDays(3)));
+
         var withoutSt015 = new OpenActivityCounter(_store, _store, Registry(), new FixedTimeProvider(Now));
 
-        // Act
-        var result = await withoutSt015.CountOpenAsync(_student, _offering);
-
-        // Assert
-        Assert.That(result.Value, Is.EqualTo(0));
+        Assert.That(await withoutSt015.CountOpenAsync(_student, _offering), Is.EqualTo(0));
     }
 }

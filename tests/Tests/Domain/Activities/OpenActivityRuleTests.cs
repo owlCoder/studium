@@ -8,7 +8,6 @@ using Domain.Activities;
 using Domain.Dashboard;
 using NUnit.Framework;
 
-
 namespace Tests.Domain.Activities;
 
 [TestFixture]
@@ -21,143 +20,113 @@ public sealed class OpenActivityRuleTests
     // Registar kao kod Milene (US-7.6): "assignment" je podržan, "quiz" nije.
     private static readonly OpenActivityRule Rule = new(new FeatureRegistry(new[]
     {
-        new SupportedActivityType("assignment", FunctionalArea.Assignments, "/offerings/{offeringId}/assignments/{itemId}")
+        new SupportedActivityType("assignment", FunctionalArea.Assignments,
+            "/offerings/{offeringId}/assignments/{itemId}")
     }));
 
-    private static Activity NewActivity(bool published = true, DateTimeOffset? deadline = null, string type = "assignment") =>
+    private static Activity NewActivity(
+        bool published = true,
+        DateTimeOffset? deadline = null,
+        string type = "assignment") =>
         new(Guid.NewGuid(), Offering, type, published, deadline ?? Now.AddDays(3));
 
     [Test]
-    public void IsOpen_WhenPublishedWithFutureDeadlineAndNoSubmission_ReturnsTrue()
+    public void ObjavljenaSaRokomUBuducnostiBezPredaje_JeOtvorena()
     {
-        // Arrange
         var activity = NewActivity();
 
-        // Act
-        var isOpen = Rule.IsOpen(activity, Student, Array.Empty<ActivitySubmission>(), Now);
-
-        // Assert
-        Assert.That(isOpen, Is.True);
+        Assert.That(Rule.IsOpen(activity, Student, Array.Empty<ActivitySubmission>(), Now), Is.True);
     }
 
     [Test]
-    public void IsOpen_WhenNotPublished_ReturnsFalse()
+    public void NeobjavljenaAktivnost_NijeOtvorena()
     {
-        // Arrange
         var activity = NewActivity(published: false);
 
-        // Act
-        var isOpen = Rule.IsOpen(activity, Student, Array.Empty<ActivitySubmission>(), Now);
-
-        // Assert
-        Assert.That(isOpen, Is.False);
+        Assert.That(Rule.IsOpen(activity, Student, Array.Empty<ActivitySubmission>(), Now), Is.False);
     }
 
     [Test]
-    public void IsOpen_WhenDeadlineHasPassed_ReturnsFalse()
+    public void RokProsao_NijeOtvorena()
     {
-        // Arrange
         var activity = NewActivity(deadline: Now.AddMinutes(-1));
 
-        // Act
-        var isOpen = Rule.IsOpen(activity, Student, Array.Empty<ActivitySubmission>(), Now);
-
-        // Assert
-        Assert.That(isOpen, Is.False);
-    }
-
-    [Test] // Granični slučaj: u trenutku roka aktivnost više nije otvorena.
-    public void IsOpen_WhenNowIsExactlyTheDeadline_ReturnsFalse()
-    {
-        // Arrange
-        var activity = NewActivity(deadline: Now);
-
-        // Act
-        var isOpen = Rule.IsOpen(activity, Student, Array.Empty<ActivitySubmission>(), Now);
-
-        // Assert
-        Assert.That(isOpen, Is.False);
+        Assert.That(Rule.IsOpen(activity, Student, Array.Empty<ActivitySubmission>(), Now), Is.False);
     }
 
     [Test]
-    public void IsOpen_WhenStudentHasValidSubmission_ReturnsFalse()
+    public void TacnoUTrenutkuRoka_NijeOtvorena()
     {
-        // Arrange
+        var activity = NewActivity(deadline: Now);
+
+        Assert.That(Rule.IsOpen(activity, Student, Array.Empty<ActivitySubmission>(), Now), Is.False);
+    }
+
+    [Test]
+    public void SaVazecomPredajom_NijeOtvorena()
+    {
         var activity = NewActivity();
         var submissions = new[] { new ActivitySubmission(Guid.NewGuid(), activity.Id, Student) };
 
-        // Act
-        var isOpen = Rule.IsOpen(activity, Student, submissions, Now);
-
-        // Assert
-        Assert.That(isOpen, Is.False);
+        Assert.That(Rule.IsOpen(activity, Student, submissions, Now), Is.False);
     }
 
     [Test]
-    public void IsOpen_WhenSubmissionIsWithdrawn_ReturnsTrue()
+    public void PovucenaPredaja_NijeVazeca_AktivnostOstajeOtvorena()
     {
-        // Arrange
         var activity = NewActivity();
-        var submissions = new[] { new ActivitySubmission(Guid.NewGuid(), activity.Id, Student, ActivitySubmissionState.Withdrawn) };
+        var submissions = new[]
+        {
+            new ActivitySubmission(Guid.NewGuid(), activity.Id, Student, ActivitySubmissionState.Withdrawn)
+        };
 
-        // Act
-        var isOpen = Rule.IsOpen(activity, Student, submissions, Now);
-
-        // Assert
-        Assert.That(isOpen, Is.True);
+        Assert.That(Rule.IsOpen(activity, Student, submissions, Now), Is.True);
     }
 
     [Test]
-    public void IsOpen_WhenOnlyAnotherStudentSubmitted_ReturnsTrue()
+    public void PredajaDrugogStudenta_NeZatvaraAktivnost()
     {
-        // Arrange
         var activity = NewActivity();
         var submissions = new[] { new ActivitySubmission(Guid.NewGuid(), activity.Id, Guid.NewGuid()) };
 
-        // Act
-        var isOpen = Rule.IsOpen(activity, Student, submissions, Now);
-
-        // Assert
-        Assert.That(isOpen, Is.True);
+        Assert.That(Rule.IsOpen(activity, Student, submissions, Now), Is.True);
     }
 
     [TestCase("quiz")]
     [TestCase("team-assignment")]
-    public void IsOpen_WhenTypeIsNotSupported_ReturnsFalse(string type)
+    public void NepodrzanaVrsta_SeNeBroji(string type)
     {
-        // Arrange
         var activity = NewActivity(type: type);
 
-        // Act
-        var isOpen = Rule.IsOpen(activity, Student, Array.Empty<ActivitySubmission>(), Now);
-
-        // Assert
-        Assert.That(isOpen, Is.False);
+        Assert.That(Rule.IsOpen(activity, Student, Array.Empty<ActivitySubmission>(), Now), Is.False);
     }
 
     [Test]
-    public void IsOpen_WhenTypeDiffersOnlyInCaseAndSpaces_ReturnsTrue()
+    public void CountOpen_IstaAktivnostDvaput_BrojiSeJednom()
     {
-        // Arrange
-        var activity = NewActivity(type: "  Assignment ");
-
-        // Act
-        var isOpen = Rule.IsOpen(activity, Student, Array.Empty<ActivitySubmission>(), Now);
-
-        // Assert
-        Assert.That(isOpen, Is.True);
-    }
-
-    [Test]
-    public void CountOpen_WhenSameActivityAppearsTwice_CountsItOnce()
-    {
-        // Arrange
         var activity = NewActivity();
 
-        // Act
-        var count = Rule.CountOpen(new[] { activity, activity }, Student, Array.Empty<ActivitySubmission>(), Now);
+        var count = Rule.CountOpen(
+            new[] { activity, activity }, Student, Array.Empty<ActivitySubmission>(), Now);
 
-        // Assert
         Assert.That(count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void VrstaSeUporedjujeBezObziraNaVelikaSlova()
+    {
+        var activity = NewActivity(type: "  Assignment ");
+
+        Assert.That(Rule.IsOpen(activity, Student, Array.Empty<ActivitySubmission>(), Now), Is.True);
+    }
+
+    [Test]
+    public void Aktivnost_OdbijaPrazanIdentifikatorIVrstu()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.Throws<ArgumentException>(() => new Activity(Guid.Empty, Offering, "assignment", true, Now));
+            Assert.Throws<ArgumentException>(() => new Activity(Guid.NewGuid(), Offering, " ", true, Now));
+        });
     }
 }

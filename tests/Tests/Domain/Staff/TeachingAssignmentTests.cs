@@ -9,55 +9,70 @@ using NUnit.Framework;
 namespace Tests.Domain.Staff;
 
 [TestFixture]
-public sealed class TeachingAssignmentTests
+internal class TeachingAssignmentTests
 {
-    [Test]
-    public void Constructor_WhenCreated_IsActiveWithGivenRole()
-    {
-        // Act
-        var assignment = new TeachingAssignment(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Responsibility.Teacher);
+    private static TeachingAssignment NewAssignment() =>
+        new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Responsibility.Assistant);
 
-        // Assert
+    [Test]
+    public void NovoAngazovanje_JeAktivno()
+    {
+        var assignment = NewAssignment();
+
         Assert.Multiple(() =>
         {
             Assert.That(assignment.IsActive, Is.True);
-            Assert.That(assignment.Responsibility, Is.EqualTo(Responsibility.Teacher));
-            Assert.That(assignment.RemovedBy, Is.EqualTo(Guid.Empty));
+            Assert.That(assignment.RemovedAt, Is.Null);
         });
     }
-
-    [Test] // Podrazumevani objekat je prazan, a ne null, i nema stvarnu ulogu.
-    public void DefaultConstructor_WhenCreated_HasEmptyIdAndUnknownRole()
-    {
-        // Act
-        var assignment = new TeachingAssignment();
-
-        // Assert
-        Assert.Multiple(() =>
-        {
-            Assert.That(assignment.Id, Is.EqualTo(Guid.Empty));
-            Assert.That(assignment.Responsibility, Is.EqualTo(Responsibility.Unknown));
-            Assert.That(assignment.IsActive, Is.True);
-        });
-    }
-
 
     [Test]
-    public void Constructor_WhenRemovedByIsGiven_IsNotActive()
+    public void Remove_ZapisujeKoJeIKadaUklonio_IAngazovanjeViseNijeAktivno()
     {
-        // Arrange
-        var removedAt = new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero);
+        var assignment = NewAssignment();
+        var removedBy = Guid.NewGuid();
+        var removedAt = new DateTime(2026, 10, 1, 8, 0, 0, DateTimeKind.Utc);
 
-        // Act
-        var assignment = new TeachingAssignment(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Responsibility.Assistant, Guid.NewGuid(), removedAt);
+        assignment.Remove(removedBy, removedAt);
 
-        // Assert
         Assert.Multiple(() =>
         {
             Assert.That(assignment.IsActive, Is.False);
             Assert.That(assignment.RemovedAt, Is.EqualTo(removedAt));
+            Assert.That(assignment.RemovedBy, Is.EqualTo(removedBy));
         });
     }
 
-}
+    [Test]
+    public void Remove_DvaPuta_JeOdbijeno()
+    {
+        var assignment = NewAssignment();
+        assignment.Remove(Guid.NewGuid(), DateTime.UtcNow);
 
+        Assert.That(
+            () => assignment.Remove(Guid.NewGuid(), DateTime.UtcNow),
+            Throws.TypeOf<InvalidOperationException>());
+    }
+
+    [Test]
+    public void Remove_BezIdentitetaKoUklanja_JeOdbijeno()
+    {
+        var assignment = NewAssignment();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                () => assignment.Remove(Guid.Empty, DateTime.UtcNow),
+                Throws.TypeOf<ArgumentException>());
+            Assert.That(assignment.IsActive, Is.True);
+        });
+    }
+
+    [Test]
+    public void Constructor_OdbijaPraznogKorisnika()
+    {
+        Assert.That(
+            () => new TeachingAssignment(Guid.NewGuid(), Guid.NewGuid(), Guid.Empty, Responsibility.Teacher),
+            Throws.TypeOf<ArgumentException>());
+    }
+}

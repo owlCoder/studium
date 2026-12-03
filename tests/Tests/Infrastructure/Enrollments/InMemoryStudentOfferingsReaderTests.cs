@@ -115,17 +115,14 @@ public sealed class InMemoryStudentOfferingsReaderTests
     }
 
     [Test]
-    public async Task ListActive_WhenRequestIsCancelled_DoesNotThrow()
+    public void ListActiveForStudentAsync_RespectsCancellation()
     {
-        // Arrange
-        var reader = Reader(Enroll(Student, _ersOffering));
+        var reader = Reader();
         using var source = new CancellationTokenSource();
         source.Cancel();
 
-        // Act
-        var result = await reader.ListActiveForStudentAsync(Student, source.Token);
-
-        // Assert
-        Assert.That(result, Has.Count.EqualTo(1));
+        Assert.That(
+            () => reader.ListActiveForStudentAsync(Student, source.Token),
+            Throws.TypeOf<OperationCanceledException>());
     }
 }

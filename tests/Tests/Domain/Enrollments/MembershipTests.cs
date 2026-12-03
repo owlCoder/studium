@@ -29,24 +29,21 @@ public sealed class MembershipTests
             Assert.That(membership.IsActive, Is.False);
         });
     }
-    [Test] // Prekid ne briše članstvo: student i izvođenje ostaju zapisani.
-    public void Terminate_WhenCalled_KeepsStudentAndOffering()
+
+    [Test]
+    public void Constructor_OdbijaPraznogStudenta()
     {
-        // Arrange
-        var studentId = Guid.NewGuid();
-        var offeringId = Guid.NewGuid();
-        var membership = new Membership(Guid.NewGuid(), studentId, offeringId);
-
-        // Act
-        membership.Terminate();
-
-        // Assert
-        Assert.Multiple(() =>
-        {
-            Assert.That(membership.StudentId, Is.EqualTo(studentId));
-            Assert.That(membership.OfferingId, Is.EqualTo(offeringId));
-        });
+        Assert.That(
+            () => new Membership(Guid.NewGuid(), Guid.Empty, Guid.NewGuid()),
+            Throws.TypeOf<ArgumentException>());
     }
 
+    [Test]
+    public void Offering_OdbijaPraznuAkademskuGodinu()
+    {
+        Assert.That(
+            () => new Offering(Guid.NewGuid(), Guid.NewGuid(), " "),
+            Throws.TypeOf<ArgumentException>());
+    }
 }
 

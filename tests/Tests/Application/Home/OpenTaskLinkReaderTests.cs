@@ -14,7 +14,7 @@ public sealed class OpenTaskLinkReaderTests
     private static readonly Guid Student = Guid.NewGuid();
     private static readonly Guid Ers = Guid.NewGuid();
 
-
+    
     private static readonly FeatureRegistry Registry = new(new[]
     {
         new SupportedActivityType("assignment", FunctionalArea.Assignments,
@@ -56,7 +56,7 @@ public sealed class OpenTaskLinkReaderTests
         });
     }
 
-    [Test]
+    [Test] 
     public async Task VezaKaNacrtuZadatka_SeNePojavljujeStudentu()
     {
         var published = AddTask(published: true);
@@ -93,7 +93,7 @@ public sealed class OpenTaskLinkReaderTests
         Assert.That(links, Is.Empty);
     }
 
-    [Test]
+    [Test] 
     public async Task ProduzenRok_VracaVezuSaPojedinacnimRokom()
     {
         var taskId = AddTask(daysToDeadline: -1);
@@ -116,17 +116,12 @@ public sealed class OpenTaskLinkReaderTests
     }
 
     [Test]
-    public async Task PrazniIdentifikatori_DajuPraznuListu()
+    public void OdbijaPrazneIdentifikatore()
     {
-        AddTask();
-
-        var noStudent = await Reader().ListForStudentAsync(Guid.Empty, Ers);
-        var noOffering = await Reader().ListForStudentAsync(Student, Guid.Empty);
-
         Assert.Multiple(() =>
         {
-            Assert.That(noStudent, Is.Empty);
-            Assert.That(noOffering, Is.Empty);
+            Assert.ThrowsAsync<ArgumentException>(() => Reader().ListForStudentAsync(Guid.Empty, Ers));
+            Assert.ThrowsAsync<ArgumentException>(() => Reader().ListForStudentAsync(Student, Guid.Empty));
         });
     }
 }
