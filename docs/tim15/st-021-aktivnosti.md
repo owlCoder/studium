@@ -28,11 +28,19 @@ Oznaka se normalizuje: zadržavaju se slova, cifre, `-`, `_` i `.`, svaki drugi 
 Koristi demo izvođenje iz `DemoActivityOfferings`; ERS 2026/27 daje `ERS-2026-27-00001` kao oznaku konteksta.
 
 ```bash
+# Demo token se ispisuje pri pokretanju API-ja u Development okruženju.
+TOKEN="<demo-token>"
+
 curl -X POST http://localhost:5000/Course/ERS-2026-27-00001/CreateTeamActivity \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"name":"Timski projekat","description":"Prva faza","startDate":"2026-03-01T08:00:00Z","endDate":"2026-03-15T23:59:00Z"}'
 ```
 
+## Pristup
+
+Obe rute zahtevaju prijavljenog korisnika (sesija, politika `StudiumSessionOnly`); bez sesije se vraća `401`. Kreiranje aktivnosti sme samo **nastavno osoblje izvođenja** (`ITeamActivityStaffChecker`, ST-005; odvojen od provere koju koriste materijali ST-009); student dobija `403`, a identitet se uzima isključivo iz sesije, nikada iz zaglavlja ili tela zahteva. Demo angažovanja: nastavnik je odgovorni na ERS i nastavnik na OIB izvođenju, asistentkinja je asistent na OIB.
+
 ## Ograničenja
 
-Timske aktivnosti se čuvaju samo u memoriji procesa preko porta `ITeamActivityRepository` (`InMemoryTeamActivityRepository`) i gube se pri ponovnom pokretanju. Nema trajne baze, autentifikacije ni autorizacije, a `GET /ListTeamActivities` vraća aktivnosti svih izvođenja (port nije kontekstno ograničen).
+Timske aktivnosti se čuvaju samo u memoriji procesa preko porta `ITeamActivityRepository` (`InMemoryTeamActivityRepository`) i gube se pri ponovnom pokretanju. Nema trajne baze, a `GET /ListTeamActivities` vraća aktivnosti svih izvođenja (port nije kontekstno ograničen).

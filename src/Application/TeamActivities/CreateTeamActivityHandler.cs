@@ -14,13 +14,16 @@ public sealed class CreateTeamActivityHandler
 {
     private readonly ITeamActivityRepository _repository;
     private readonly ITeamActivityContextReader _contextReader;
+    private readonly ITeamActivityStaffChecker _staffChecker;
 
     public CreateTeamActivityHandler(
         ITeamActivityRepository repository,
-        ITeamActivityContextReader contextReader)
+        ITeamActivityContextReader contextReader,
+        ITeamActivityStaffChecker staffChecker)
     {
         _repository = repository;
         _contextReader = contextReader;
+        _staffChecker = staffChecker;
     }
 
     public async Task<CreateTeamActivityResult> HandleAsync(
@@ -40,6 +43,36 @@ public sealed class CreateTeamActivityHandler
                 _ => CreateTeamActivityResult.InvalidRequest(
                     lookup.Error ?? $"Oznaka konteksta \"{command.ContextSlug}\" nije jedinstvena.")
             };
+        }
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return CreateTeamActivityResult.Canceled();
+        }
+
+        bool isStaff;
+        try
+        {
+            isStaff = await _staffChecker.IsStaffOnOfferingAsync(
+                command.RequestingUserId,
+                lookup.Context!.OfferingId,
+                cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return CreateTeamActivityResult.Canceled();
+        }
+
+        // Adapter može da otkazivanje prijavi kao `false`; token je tada i dalje
+        // otkazan, pa se zahtev prijavljuje kao 499, a ne kao 403.
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return CreateTeamActivityResult.Canceled();
+        }
+
+        if (!isStaff)
+        {
+            return CreateTeamActivityResult.Forbidden();
         }
 
         var creation = TeamActivity.TryCreate(

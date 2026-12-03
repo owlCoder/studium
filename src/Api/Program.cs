@@ -149,6 +149,8 @@ builder.Services.AddSingleton<ITeamActivityContextReader>(serviceProvider =>
         DemoActivityOfferings.Create()));
 builder.Services.AddScoped<CreateTeamActivityHandler>();
 builder.Services.AddScoped<ListTeamActivitiesHandler>();
+// ST-021: provera osoblja za timske aktivnosti je odvojena od ST-009 materijala.
+builder.Services.AddSingleton<ITeamActivityStaffChecker>(_ => DemoData.CreateTeamActivityStaffChecker());
 
 var app = builder.Build();
 
@@ -211,23 +213,32 @@ app.MapGet("/courses", async (
     return Results.Ok(courses);
 });
 
-// Demonstracioni tok aktivnosti: memorijski adapter i bez autentifikacije.
-// Ne predstavlja završenu funkcionalnost ST-021 niti proveru prava nad izvođenjem.
-// Oznaka konteksta je oblika OZNAKA-xxxxx, npr. ERS-11111; razrešava je
-// ITeamActivityContextReader, pa se kasnije može zameniti oznakom izvođenja predmeta.
+// ST-021: aktivnost kreira samo nastavno osoblje izvođenja. Identitet dolazi isključivo
+// iz sesije (US-7.5); nema zaglavlja koje klijent bira.
+// Oznaka konteksta je oblika OZNAKA-GODINA-xxxxx (npr. ERS-2026-27-00001); razrešava
+// je ITeamActivityContextReader, pa se kasnije može zameniti ST-004 čitaocem.
 app.MapPost("/Course/{contextSlug}/CreateTeamActivity", async (
     string contextSlug,
     CreateTeamActivityRequest request,
+    ClaimsPrincipal user,
     CreateTeamActivityHandler handler,
     CancellationToken cancellationToken) =>
 {
+    if (!user.TryGetSessionUserId(out var requestingUserId))
+    {
+        return Results.Problem(
+            title: "Korisnik nije prijavljen",
+            statusCode: StatusCodes.Status401Unauthorized);
+    }
+
     var result = await handler.HandleAsync(
         new CreateTeamActivityCommand(
             contextSlug,
             request.Name,
             request.Description,
             request.StartDate,
-            request.EndDate),
+            request.EndDate,
+            requestingUserId),
         cancellationToken);
 
     return result.Status switch
@@ -248,10 +259,14 @@ app.MapPost("/Course/{contextSlug}/CreateTeamActivity", async (
             title: "Aktivnost već postoji",
             detail: result.Error,
             statusCode: StatusCodes.Status409Conflict),
+        CreateTeamActivityStatus.Forbidden => Results.Problem(
+            title: "Nedovoljno ovlašćenje",
+            detail: result.Error,
+            statusCode: StatusCodes.Status403Forbidden),
         CreateTeamActivityStatus.Canceled => Results.StatusCode(StatusCodes.Status499ClientClosedRequest),
         _ => Results.Problem(statusCode: StatusCodes.Status500InternalServerError)
     };
-});
+}).RequireAuthorization(SessionOnlyPolicy);
 
 app.MapGet("/ListTeamActivities", async (
     ListTeamActivitiesHandler handler,
@@ -262,7 +277,7 @@ app.MapGet("/ListTeamActivities", async (
     return result.IsSuccess
         ? Results.Ok(result.Activities)
         : Results.StatusCode(StatusCodes.Status499ClientClosedRequest);
-});
+}).RequireAuthorization(SessionOnlyPolicy);
 
 // ST-007: endpointi početnog pregleda (US-7.1, 7.2, 7.4, 7.5, 7.6, 7.10) su u src/Api/Home/HomeEndpoints.cs.
 app.MapHomeEndpoints();

@@ -9,6 +9,7 @@ namespace Tests.Application;
 public sealed class CreateTeamActivityHandlerTests
 {
     private static readonly Guid OfferingId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly Guid ActorId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000002");
     private const string ContextSlug = "ERS-11111";
     private static readonly DateTime Start = new(2026, 3, 1, 8, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime End = new(2026, 3, 15, 23, 59, 0, DateTimeKind.Utc);
@@ -16,7 +17,7 @@ public sealed class CreateTeamActivityHandlerTests
     private static CreateTeamActivityCommand Command(
         string contextSlug = ContextSlug,
         string name = "Timski projekat") =>
-        new(contextSlug, name, "Prva faza", Start, End);
+        new(contextSlug, name, "Prva faza", Start, End, ActorId);
 
     private static Mock<ITeamActivityContextReader> ContextReaderReturning(TeamActivityContextLookup lookup)
     {
@@ -28,6 +29,15 @@ public sealed class CreateTeamActivityHandlerTests
 
     private static Mock<ITeamActivityContextReader> ExistingContext() =>
         ContextReaderReturning(TeamActivityContextLookup.Found(new TeamActivityContext(OfferingId)));
+
+    private static Mock<ITeamActivityStaffChecker> StaffOnTheOffering()
+    {
+        var checker = new Mock<ITeamActivityStaffChecker>();
+        checker.Setup(x => x.IsStaffOnOfferingAsync(
+                It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        return checker;
+    }
 
     private static Mock<ITeamActivityRepository> RepositoryReturning(TeamActivityAddResult outcome)
     {
@@ -46,7 +56,7 @@ public sealed class CreateTeamActivityHandlerTests
             .Callback<TeamActivity?, CancellationToken>((activity, _) => stored = activity)
             .ReturnsAsync(TeamActivityAddResult.Added());
 
-        var handler = new CreateTeamActivityHandler(repository.Object, ExistingContext().Object);
+        var handler = new CreateTeamActivityHandler(repository.Object, ExistingContext().Object, StaffOnTheOffering().Object);
 
         var result = await handler.HandleAsync(Command());
 
@@ -72,7 +82,8 @@ public sealed class CreateTeamActivityHandlerTests
         var handler = new CreateTeamActivityHandler(
             repository.Object,
             ContextReaderReturning(TeamActivityContextLookup.NotFound(
-                $"Kontekst \"{ContextSlug}\" nije pronađen.")).Object);
+                $"Kontekst \"{ContextSlug}\" nije pronađen.")).Object,
+            StaffOnTheOffering().Object);
 
         var result = await handler.HandleAsync(Command());
 
@@ -91,7 +102,7 @@ public sealed class CreateTeamActivityHandlerTests
     public async Task HandleAsync_ReturnsInvalidRequestWhenDomainValidationFails()
     {
         var repository = new Mock<ITeamActivityRepository>();
-        var handler = new CreateTeamActivityHandler(repository.Object, ExistingContext().Object);
+        var handler = new CreateTeamActivityHandler(repository.Object, ExistingContext().Object, StaffOnTheOffering().Object);
 
         var result = await handler.HandleAsync(Command(name: " "));
 
@@ -110,10 +121,10 @@ public sealed class CreateTeamActivityHandlerTests
     public async Task HandleAsync_ReturnsInvalidRequestWhenIntervalIsReversed()
     {
         var repository = new Mock<ITeamActivityRepository>();
-        var handler = new CreateTeamActivityHandler(repository.Object, ExistingContext().Object);
+        var handler = new CreateTeamActivityHandler(repository.Object, ExistingContext().Object, StaffOnTheOffering().Object);
 
         var result = await handler.HandleAsync(new CreateTeamActivityCommand(
-            ContextSlug, "Aktivnost", "Opis", End, Start));
+            ContextSlug, "Aktivnost", "Opis", End, Start, ActorId));
 
         Assert.That(result.Status, Is.EqualTo(CreateTeamActivityStatus.InvalidRequest));
         repository.Verify(
@@ -125,7 +136,7 @@ public sealed class CreateTeamActivityHandlerTests
     public async Task HandleAsync_ReturnsConflictWhenStoreReportsDuplicateId()
     {
         var repository = RepositoryReturning(TeamActivityAddResult.DuplicateId());
-        var handler = new CreateTeamActivityHandler(repository.Object, ExistingContext().Object);
+        var handler = new CreateTeamActivityHandler(repository.Object, ExistingContext().Object, StaffOnTheOffering().Object);
 
         var result = await handler.HandleAsync(Command());
 
@@ -141,7 +152,7 @@ public sealed class CreateTeamActivityHandlerTests
     public async Task HandleAsync_ReturnsCanceledWhenStoreCancelsTheOperation()
     {
         var repository = RepositoryReturning(TeamActivityAddResult.Canceled());
-        var handler = new CreateTeamActivityHandler(repository.Object, ExistingContext().Object);
+        var handler = new CreateTeamActivityHandler(repository.Object, ExistingContext().Object, StaffOnTheOffering().Object);
 
         var result = await handler.HandleAsync(Command());
 
@@ -156,7 +167,7 @@ public sealed class CreateTeamActivityHandlerTests
     public async Task HandleAsync_ReturnsInvalidRequestWhenStoreRejectsActivity()
     {
         var repository = RepositoryReturning(TeamActivityAddResult.InvalidActivity());
-        var handler = new CreateTeamActivityHandler(repository.Object, ExistingContext().Object);
+        var handler = new CreateTeamActivityHandler(repository.Object, ExistingContext().Object, StaffOnTheOffering().Object);
 
         var result = await handler.HandleAsync(Command());
 
@@ -168,7 +179,7 @@ public sealed class CreateTeamActivityHandlerTests
     {
         var repository = RepositoryReturning(TeamActivityAddResult.Added());
         var reader = ExistingContext();
-        var handler = new CreateTeamActivityHandler(repository.Object, reader.Object);
+        var handler = new CreateTeamActivityHandler(repository.Object, reader.Object, StaffOnTheOffering().Object);
         using var source = new CancellationTokenSource();
 
         await handler.HandleAsync(Command(), source.Token);
@@ -182,7 +193,7 @@ public sealed class CreateTeamActivityHandlerTests
     {
         var repository = RepositoryReturning(TeamActivityAddResult.Added());
         var reader = ExistingContext();
-        var handler = new CreateTeamActivityHandler(repository.Object, reader.Object);
+        var handler = new CreateTeamActivityHandler(repository.Object, reader.Object, StaffOnTheOffering().Object);
 
         var result = await handler.HandleAsync(Command("ers-11111"));
 
@@ -196,7 +207,8 @@ public sealed class CreateTeamActivityHandlerTests
         var repository = new Mock<ITeamActivityRepository>();
         var handler = new CreateTeamActivityHandler(
             repository.Object,
-            ContextReaderReturning(TeamActivityContextLookup.Canceled()).Object);
+            ContextReaderReturning(TeamActivityContextLookup.Canceled()).Object,
+            StaffOnTheOffering().Object);
 
         var result = await handler.HandleAsync(Command());
 
@@ -213,7 +225,8 @@ public sealed class CreateTeamActivityHandlerTests
         var handler = new CreateTeamActivityHandler(
             repository.Object,
             ContextReaderReturning(TeamActivityContextLookup.Ambiguous(
-                $"Oznaka \"{ContextSlug}\" nije jedinstvena.")).Object);
+                $"Oznaka \"{ContextSlug}\" nije jedinstvena.")).Object,
+            StaffOnTheOffering().Object);
 
         var result = await handler.HandleAsync(Command());
 
@@ -222,6 +235,95 @@ public sealed class CreateTeamActivityHandlerTests
             Assert.That(result.Status, Is.EqualTo(CreateTeamActivityStatus.InvalidRequest));
             Assert.That(result.Error, Does.Contain(ContextSlug));
         });
+        repository.Verify(
+            x => x.AddAsync(It.IsAny<TeamActivity>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Test]
+    public async Task HandleAsync_ReturnsForbiddenWhenUserIsNotStaffOnTheOffering()
+    {
+        var repository = new Mock<ITeamActivityRepository>();
+        var checker = new Mock<ITeamActivityStaffChecker>();
+        checker.Setup(x => x.IsStaffOnOfferingAsync(
+                ActorId, OfferingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        var handler = new CreateTeamActivityHandler(repository.Object, ExistingContext().Object, checker.Object);
+
+        var result = await handler.HandleAsync(Command());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Status, Is.EqualTo(CreateTeamActivityStatus.Forbidden));
+            Assert.That(result.Error, Is.Not.Null.And.Not.Empty);
+        });
+        repository.Verify(
+            x => x.AddAsync(It.IsAny<TeamActivity>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Test]
+    public async Task HandleAsync_ReturnsCanceledWhenRequestIsAlreadyCanceled()
+    {
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+        var repository = new Mock<ITeamActivityRepository>();
+        var handler = new CreateTeamActivityHandler(
+            repository.Object,
+            ExistingContext().Object,
+            StaffOnTheOffering().Object);
+
+        var result = await handler.HandleAsync(Command(), source.Token);
+
+        Assert.That(result.Status, Is.EqualTo(CreateTeamActivityStatus.Canceled));
+        repository.Verify(
+            x => x.AddAsync(It.IsAny<TeamActivity>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Test]
+    public async Task HandleAsync_ReturnsCanceledWhenStaffCheckObservesCancellation()
+    {
+        using var source = new CancellationTokenSource();
+        var checker = new Mock<ITeamActivityStaffChecker>();
+        checker.Setup(x => x.IsStaffOnOfferingAsync(
+                It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Callback(() => source.Cancel())
+            .ReturnsAsync(false);
+        var repository = new Mock<ITeamActivityRepository>();
+        var handler = new CreateTeamActivityHandler(
+            repository.Object,
+            ExistingContext().Object,
+            checker.Object);
+
+        var result = await handler.HandleAsync(Command(), source.Token);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Status, Is.EqualTo(CreateTeamActivityStatus.Canceled));
+            Assert.That(result.Status, Is.Not.EqualTo(CreateTeamActivityStatus.Forbidden));
+        });
+        repository.Verify(
+            x => x.AddAsync(It.IsAny<TeamActivity>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Test]
+    public async Task HandleAsync_ReturnsCanceledWhenStaffCheckerThrows()
+    {
+        var checker = new Mock<ITeamActivityStaffChecker>();
+        checker.Setup(x => x.IsStaffOnOfferingAsync(
+                It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new OperationCanceledException());
+        var repository = new Mock<ITeamActivityRepository>();
+        var handler = new CreateTeamActivityHandler(
+            repository.Object,
+            ExistingContext().Object,
+            checker.Object);
+
+        var result = await handler.HandleAsync(Command());
+
+        Assert.That(result.Status, Is.EqualTo(CreateTeamActivityStatus.Canceled));
         repository.Verify(
             x => x.AddAsync(It.IsAny<TeamActivity>(), It.IsAny<CancellationToken>()),
             Times.Never);

@@ -18,7 +18,7 @@ public sealed class CreateTeamActivityEndpointTests
     private static readonly DateTime Start = new(2026, 3, 1, 8, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime End = new(2026, 3, 15, 23, 59, 0, DateTimeKind.Utc);
 
-    private sealed record CreateActivityBody(
+    private sealed record CreateTeamActivityBody(
         string Name,
         string Description,
         DateTime StartDate,
@@ -32,9 +32,9 @@ public sealed class CreateTeamActivityEndpointTests
         DateTime StartDate,
         DateTime EndDate);
 
-    private static string CreateActivityPath(string contextSlug) => $"/Course/{contextSlug}/CreateTeamActivity";
+    private static string CreateTeamActivityPath(string contextSlug) => $"/Course/{contextSlug}/CreateTeamActivity";
 
-    private static CreateActivityBody ValidBody(
+    private static CreateTeamActivityBody ValidBody(
         string name = "Timski projekat",
         DateTime? startDate = null,
         DateTime? endDate = null) =>
@@ -53,13 +53,13 @@ public sealed class CreateTeamActivityEndpointTests
     }
 
     [Test]
-    public async Task PostCreateActivity_ForExistingOfferingSlug_ReturnsCreated()
+    public async Task PostCreateTeamActivity_ForExistingOfferingSlug_ReturnsCreated()
     {
         using var factory = CreateFactory();
-        using var client = factory.CreateClient();
+        using var client = SessionClients.CreateForTeacher(factory);
 
         var response = await client.PostAsJsonAsync(
-            CreateActivityPath(ExistingOfferingSlug),
+            CreateTeamActivityPath(ExistingOfferingSlug),
             ValidBody());
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
@@ -79,26 +79,26 @@ public sealed class CreateTeamActivityEndpointTests
     }
 
     [Test]
-    public async Task PostCreateActivity_WithCatalogCourseSlug_ReturnsNotFound()
+    public async Task PostCreateTeamActivity_WithCatalogCourseSlug_ReturnsNotFound()
     {
         using var factory = CreateFactory();
-        using var client = factory.CreateClient();
+        using var client = SessionClients.CreateForTeacher(factory);
 
         var response = await client.PostAsJsonAsync(
-            CreateActivityPath(CatalogCourseSlug),
+            CreateTeamActivityPath(CatalogCourseSlug),
             ValidBody());
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
     [Test]
-    public async Task PostCreateActivity_ForUnknownOfferingSlug_ReturnsNotFoundAndDoesNotStore()
+    public async Task PostCreateTeamActivity_ForUnknownOfferingSlug_ReturnsNotFoundAndDoesNotStore()
     {
         using var factory = CreateFactory();
-        using var client = factory.CreateClient();
+        using var client = SessionClients.CreateForTeacher(factory);
 
         var response = await client.PostAsJsonAsync(
-            CreateActivityPath(MissingContextSlug),
+            CreateTeamActivityPath(MissingContextSlug),
             ValidBody());
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
@@ -106,13 +106,13 @@ public sealed class CreateTeamActivityEndpointTests
     }
 
     [Test]
-    public async Task PostCreateActivity_WithBlankName_ReturnsBadRequestAndDoesNotStore()
+    public async Task PostCreateTeamActivity_WithBlankName_ReturnsBadRequestAndDoesNotStore()
     {
         using var factory = CreateFactory();
-        using var client = factory.CreateClient();
+        using var client = SessionClients.CreateForTeacher(factory);
 
         var response = await client.PostAsJsonAsync(
-            CreateActivityPath(ExistingOfferingSlug),
+            CreateTeamActivityPath(ExistingOfferingSlug),
             ValidBody(name: " "));
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
@@ -120,13 +120,13 @@ public sealed class CreateTeamActivityEndpointTests
     }
 
     [Test]
-    public async Task PostCreateActivity_WithReversedInterval_ReturnsBadRequestAndDoesNotStore()
+    public async Task PostCreateTeamActivity_WithReversedInterval_ReturnsBadRequestAndDoesNotStore()
     {
         using var factory = CreateFactory();
-        using var client = factory.CreateClient();
+        using var client = SessionClients.CreateForTeacher(factory);
 
         var response = await client.PostAsJsonAsync(
-            CreateActivityPath(ExistingOfferingSlug),
+            CreateTeamActivityPath(ExistingOfferingSlug),
             ValidBody(startDate: End, endDate: Start));
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
@@ -134,13 +134,13 @@ public sealed class CreateTeamActivityEndpointTests
     }
 
     [Test]
-    public async Task PostCreateActivity_WithRawIdentifier_ReturnsNotFound()
+    public async Task PostCreateTeamActivity_WithRawIdentifier_ReturnsNotFound()
     {
         using var factory = CreateFactory();
-        using var client = factory.CreateClient();
+        using var client = SessionClients.CreateForTeacher(factory);
 
         var response = await client.PostAsJsonAsync(
-            CreateActivityPath(ExistingOfferingId.ToString()),
+            CreateTeamActivityPath(ExistingOfferingId.ToString()),
             ValidBody());
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
@@ -148,18 +148,46 @@ public sealed class CreateTeamActivityEndpointTests
     }
 
     [Test]
-    public async Task PostCreateActivity_WithLowercaseSlug_ReturnsCreated()
+    public async Task PostCreateTeamActivity_WithLowercaseSlug_ReturnsCreated()
     {
         using var factory = CreateFactory();
-        using var client = factory.CreateClient();
+        using var client = SessionClients.CreateForTeacher(factory);
 
         var response = await client.PostAsJsonAsync(
-            CreateActivityPath(ExistingOfferingSlug.ToLowerInvariant()),
+            CreateTeamActivityPath(ExistingOfferingSlug.ToLowerInvariant()),
             ValidBody());
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
 
         var created = await response.Content.ReadFromJsonAsync<ActivityResponse>();
         Assert.That(created!.OfferingId, Is.EqualTo(ExistingOfferingId));
+    }
+
+    [Test]
+    public async Task PostCreateTeamActivity_WithoutSession_ReturnsUnauthorized()
+    {
+        using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync(
+            CreateTeamActivityPath(ExistingOfferingSlug),
+            ValidBody());
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        await AssertNothingStoredAsync(factory);
+    }
+
+    [Test]
+    public async Task PostCreateTeamActivity_ByStudent_ReturnsForbidden()
+    {
+        using var factory = CreateFactory();
+        using var client = SessionClients.CreateForStudent(factory);
+
+        var response = await client.PostAsJsonAsync(
+            CreateTeamActivityPath(ExistingOfferingSlug),
+            ValidBody());
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        await AssertNothingStoredAsync(factory);
     }
 }
