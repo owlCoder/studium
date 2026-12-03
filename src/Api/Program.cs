@@ -1,5 +1,6 @@
 
 using System.Security.Claims;
+using Api.Attendance;
 using Api.Home;
 using Api.Identity;
 using Api.Materials;
@@ -211,6 +212,9 @@ builder.Services.AddSingleton<ISubmissionRepository, InMemorySubmissionRepositor
 builder.Services.AddScoped<ICurrentUser, HttpCurrentStudent>();
 builder.Services.AddScoped<GetOwnSubmissionHandler>();
 
+// ST-034: pregled prisustva studenta (handleri i demo adapteri, src/Api/Attendance).
+builder.Services.AddAttendanceOverview();
+
 var app = builder.Build();
 
 // US-7.7: početna strana (wwwroot/index.html) i njeni statički fajlovi.
@@ -294,6 +298,9 @@ app.MapHomeEndpoints();
 
 // ST-009: endpointi za nastavne materijale i priloge (src/Api/Materials/MaterialEndpoints.cs).
 app.MapMaterialEndpoints();
+
+// ST-034: endpointi pregleda prisustva (src/Api/Attendance/AttendanceOverviewEndpoints.cs).
+app.MapAttendanceOverviewEndpoints();
 
 if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
     app.Configuration.GetValue<bool>("DemoSubmissions"))
