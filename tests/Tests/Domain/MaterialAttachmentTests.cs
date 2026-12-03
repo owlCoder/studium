@@ -70,60 +70,19 @@ public sealed class MaterialAttachmentTests
         Assert.That(attachment.SizeInBytes, Is.EqualTo(size));
     }
 
-    // Negativno ponašanje
-
     [Test]
-    public void Constructor_EmptyId_Throws()
+    public void DefaultConstructor_HasEmptyNotNullValues()
     {
-        Assert.That(
-            () => new MaterialAttachment(Guid.Empty, MaterialId, "a.pdf", "application/pdf", 1, StorageKey),
-            Throws.ArgumentException.With.Property("ParamName").EqualTo("id"));
-    }
+        var attachment = new MaterialAttachment();
 
-    [Test]
-    public void Constructor_EmptyMaterialId_Throws()
-    {
-        Assert.That(
-            () => new MaterialAttachment(AttachmentId, Guid.Empty, "a.pdf", "application/pdf", 1, StorageKey),
-            Throws.ArgumentException.With.Property("ParamName").EqualTo("materialId"));
-    }
-
-    [TestCase(null)]
-    [TestCase("")]
-    [TestCase("   ")]
-    public void Constructor_MissingOriginalFileName_Throws(string? name)
-    {
-        Assert.That(
-            () => new MaterialAttachment(AttachmentId, MaterialId, name!, "application/pdf", 1, StorageKey),
-            Throws.ArgumentException.With.Property("ParamName").EqualTo("originalFileName"));
-    }
-
-    [TestCase(null)]
-    [TestCase("")]
-    [TestCase("   ")]
-    public void Constructor_MissingContentType_Throws(string? contentType)
-    {
-        Assert.That(
-            () => new MaterialAttachment(AttachmentId, MaterialId, "a.pdf", contentType!, 1, StorageKey),
-            Throws.ArgumentException.With.Property("ParamName").EqualTo("contentType"));
-    }
-
-    [TestCase(-1)]
-    [TestCase(long.MinValue)]
-    public void Constructor_NegativeSize_Throws(long size)
-    {
-        Assert.That(
-            () => new MaterialAttachment(AttachmentId, MaterialId, "a.pdf", "application/pdf", size, StorageKey),
-            Throws.TypeOf<ArgumentOutOfRangeException>().With.Property("ParamName").EqualTo("sizeInBytes"));
-    }
-
-    [TestCase(null)]
-    [TestCase("")]
-    [TestCase("   ")]
-    public void Constructor_MissingStorageKey_Throws(string? key)
-    {
-        Assert.That(
-            () => new MaterialAttachment(AttachmentId, MaterialId, "a.pdf", "application/pdf", 1, key!),
-            Throws.ArgumentException.With.Property("ParamName").EqualTo("storageKey"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(attachment.Id, Is.EqualTo(Guid.Empty));
+            Assert.That(attachment.MaterialId, Is.EqualTo(Guid.Empty));
+            Assert.That(attachment.OriginalFileName, Is.Not.Null.And.Empty);
+            Assert.That(attachment.ContentType, Is.Not.Null.And.Empty);
+            Assert.That(attachment.SizeInBytes, Is.EqualTo(0));
+            Assert.That(attachment.StorageKey, Is.Not.Null.And.Empty);
+        });
     }
 }

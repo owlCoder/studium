@@ -75,6 +75,10 @@ test("tri stanja imaju tri različite poruke", () => {
     assert.equal(messages.size, 3);
 });
 
-test("nepoznato stanje se odbija", () => {
-    assert.throws(() => renderHomeStatus(new FakeElement("p"), "nesto", { doc: fakeDocument }), TypeError);
+test("nepoznato stanje vraća false i ne menja poruku", () => {
+    const status = new FakeElement("p");
+    renderHomeStatus(status, HomeState.EMPTY, { doc: fakeDocument });
+
+    assert.equal(renderHomeStatus(status, "nesto", { doc: fakeDocument }), false);
+    assert.equal(status.getAttribute("data-state"), "empty");
 });
