@@ -32,11 +32,6 @@ public static class DemoData
         });
     }
 
-    public static ICourseOfferingLookup CreateCourseOfferingLookup()
-    {
-        return new InMemoryCourseOfferingLookup(new[] { ErsId, OibId });
-    }
-
     public static IOfferingAccessReader CreateOfferingAccessReader()
     {
         return new InMemoryOfferingAccessReader(new[]

@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-
+using Domain.Common;
 using Domain.Courses;
 
 namespace Application.Courses;
@@ -10,34 +10,40 @@ public sealed class CreateCourseHandler
 {
     private readonly ICourseCreationRepository _repository;
 
-    public CreateCourseHandler(
-        ICourseCreationRepository repository)
+    public CreateCourseHandler(ICourseCreationRepository repository)
     {
         _repository = repository;
     }
 
-    public async Task<Guid> HandleAsync(
+    public async Task<Result<Guid>> HandleAsync(
         CreateCourseCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(command.Code))
+            return Result<Guid>.Failure("Oznaka predmeta je obavezna.");
+
+        if (string.IsNullOrWhiteSpace(command.Name))
+            return Result<Guid>.Failure("Naziv predmeta je obavezan.");
+
+        string normalizedCode = command.Code.Trim().ToUpperInvariant();
+
+        if (await _repository.ExistsByCodeAsync(normalizedCode, cancellationToken))
+        {
+            return Result<Guid>.Failure(
+                $"Predmet sa oznakom '{normalizedCode}' već postoji.");
+        }
+
         var course = new Course(
             Guid.NewGuid(),
-            command.Code,
+            normalizedCode,
             command.Name,
             command.Description);
 
-        var codeExists = await _repository.ExistsByCodeAsync(
-            course.Code,
-            cancellationToken);
+        var addResult = await _repository.AddAsync(course, cancellationToken);
 
-        if (codeExists)
-        {
-            throw new InvalidOperationException(
-                $"Predmet sa oznakom '{course.Code}' već postoji.");
-        }
+        if (addResult.IsFailure)
+            return Result<Guid>.Failure(addResult.Error);
 
-        await _repository.AddAsync(course, cancellationToken);
-
-        return course.Id;
+        return Result<Guid>.Success(course.Id);
     }
 }
