@@ -25,23 +25,43 @@ Priloženi **demo katalog predmeta** prikazuje tok `API/ConsoleUi → Applicatio
 
 **Ograničenje:** i ovaj endpoint trenutno čita isključivo memorijske demo podatke (`DemoData.CreateCourseReader()`), bez trajne baze, autentifikacije, autorizacije, unosa/izmene/brisanja predmeta i provere jedinstvenosti. Ne tretirati ga kao završen ST-003 niti koristiti za stvarne podatke. Za integraciju potpunog ST-003 potrebni su zasebni zahtevi, validacija i testovi prema projektnoj specifikaciji.
 
-### Početna strana sa karticama predmeta (ST-007, US-7.7)
+### Izvođenja studenta (ST-007, US-7.1 tim 2)
+
+Prijavljeni student dobija listu izvođenja na koja je aktivno upisan (naziv predmeta i akademska godina) preko zaštićenog `GET /api/student/izvodjenja`. ID studenta se uzima isključivo iz sesije (US-7.5), nikad iz zahtjeva. Prekinuto članstvo se ne briše, već dobija status `Terminated` i ne prikazuje se, pa istorija ostaje sačuvana. Isto izvođenje se vraća samo jednom, sortirano po akademskoj godini pa po nazivu. Očekivani neuspjeh se ne prijavljuje izuzetkom ni `null` vrijednošću: slučaj upotrebe vraća `Result` sa kodom (`StudentRequired` → 401, `RequestCancelled` → 499). Kod: `src/Domain/Offerings`, `src/Domain/Enrollments`, `src/Domain/Common`, `src/Application/Enrollments`, `src/Infrastructure/Enrollments`. Testovi: `tests/Tests/Domain/Enrollments`, `tests/Tests/Domain/Common`, `tests/Tests/Application/Enrollments`, `tests/Tests/Infrastructure/Enrollments`, `tests/Tests/Architecture/StudentOfferingsConventionsTests.cs`.
+
+### Početna strana sa karticama predmeta (ST-007, US-7.7 tim 2)
 
 `GET /` otvara početnu stranu (`src/Api/wwwroot`). Student posle unosa tokena sesije vidi kartice svojih predmeta (naziv i akademska godina) iz zaštićenog `GET /pocetna`. U Development okruženju API pri pokretanju ispisuje demo token studenta. Detalji, dijagram toka i testovi: [docs/2/us-7.7-kartice-izvodjenja.md](docs/2/us-7.7-kartice-izvodjenja.md), odluka: [ADR-0004](docs/adr/0004-web-prikaz-pocetne-strane.md).
 
-### Registar podržanih funkcija (ST-007, US-7.6)
+### Otvorene aktivnosti i bedž (ST-007, US-7.3 i US-7.9 tim 2)
+
+Za svako izvođenje na koje je student upisan sistem broji otvorene aktivnosti (objavljene, podržane u registru US-7.6, sa rokom u budućnosti i bez važeće predaje) i prikazuje ih kao bedž na kartici; kada je broj 0, bedža nema. Pojedinačni produžen rok studenta (ST-015) važi umesto zajedničkog. Pravilo postoji na jednom mestu (`OpenActivityRule`), broj se ne kešira, a očekivani neuspeh se vraća kao `Result` sa kodom, bez izuzetaka i `null` vrednosti. Kod: `src/Domain/Activities`, `src/Application/Activities`, `src/Infrastructure/Activities`, bedž u `src/Api/wwwroot/js/offering-card.js`. Detalji, dijagram toka i testovi: [docs/2/us-7.3-7.9-otvorene-aktivnosti.md](docs/2/us-7.3-7.9-otvorene-aktivnosti.md).
+
+### Registar podržanih funkcija (ST-007, US-7.6 tim 2)
 
 Sistem vodi listu podržanih vrsta aktivnosti (obaveštenje, materijal, zadatak) i funkcionalnih oblasti, kako početni pregled ne bi prikazivao veze ka funkcijama koje ne rade. Lista je u `src/Infrastructure/Dashboard/SupportedFeatures.cs`, a pravila u `src/Domain/Dashboard/FeatureRegistry.cs`. Nepodržana vrsta aktivnosti se ne broji u otvorenim aktivnostima (US-7.3) i nema vezu na početnoj strani (US-7.4, US-7.10). `GET /features` vraća podržane vrste i oblasti, a `GET /features/activity-types/{vrsta}` proverava da li je vrsta podržana; isti spisak ispisuje i konzolna aplikacija (`dotnet run --project src/ConsoleUi -- st-007`). Testovi: `tests/Tests/Domain/Dashboard`, `tests/Tests/Application/Dashboard`, `tests/Tests/Infrastructure/Dashboard`.
 
-### Servis početnog pregleda (ST-007, US-7.4)
+### Servis početnog pregleda (ST-007, US-7.4 tim 2)
 
 Jedan servis, `GetHomeOverviewHandler`, sastavlja ceo početni pregled iz izvornih evidencija: izvođenja iz US-7.1 i US-7.2, broj otvorenih aktivnosti iz US-7.3 i veze prema registru podržanih funkcija (US-7.6). Servis nema keš ni sopstvene kopije članstva, rokova i stanja, pa svaki zahtev ponovo čita izvore. Zaštićeni `GET /pocetna` vraća JSON sa listama `teaching` („Predajem”) i `enrolled` („Upisan sam”); bez važeće sesije vraća 401. Kod: `src/Application/Home`, endpoint u `src/Api/Home/HomeEndpoints.cs`. Testovi: `tests/Tests/Application/Home/GetHomeOverviewHandlerTests.cs` (spajanje US-7.1–7.3, isto izvođenje samo jednom, drugi poziv ponovo čita izvor, prazan pregled, prazan ID).
 
-### Veze ka sadržaju i obavezama (ST-007, US-7.10)
+### Identitet iz sesije (ST-007, US-7.5 tim 2)
+
+Početni pregled vidi samo prijavljen, aktivan nalog. Iz zahteva se čita isključivo token iz zaglavlja `Authorization: Bearer …`; ID korisnika daje sesija, nikad query, ruta ili telo zahteva. Bez važeće sesije ili sa deaktiviranim nalogom svi endpointi početnog pregleda vraćaju 401, i to već pri sledećem zahtevu, jer se stanje naloga proverava pri svakom zahtevu. Očekivani neuspeh se ne prijavljuje izuzetkom ni `null` vrednošću: `ResolveSessionUserHandler` vraća `Result` sa kodom (`TokenRequired`, `SessionNotFound`, `AccountInactive`). Sesije i stanje naloga su privremeno u memoriji dok se ne integrišu ST-001 i ST-002. Kod: `src/Application/Identity`, `src/Infrastructure/Identity`, `src/Api/Identity`. Testovi: `tests/Tests/Application/Identity`, `tests/Tests/Infrastructure/Identity`, `tests/Tests/Api/SessionIdentityEndpointTests.cs` (deaktiviran nalog dobija 401 pri sledećem zahtevu) i `tests/Tests/Architecture/SessionIdentityConventionsTests.cs`.
+
+### Veze ka sadržaju i obavezama (ST-007, US-7.10 tim 2)
 
 Kartica na početnoj strani ima vezu ka stranici izvođenja, ka podržanim delovima predmeta i ka svakom otvorenom zadatku (`openTasks` u `GET /pocetna`). Šta je otvoreno odlučuje isto pravilo kao bedž (US-7.3, US-7.9), a vezu pravi registar (US-7.6), pa nacrt i nepodržane funkcije nemaju vezu. Ovlašćenje se proverava i pri otvaranju veze, ne samo pri prikazu: `GET /offerings/{id}`, `/offerings/{id}/{deo}` i `/offerings/{id}/assignments/{zadatakId}` vraćaju 404 za tuđ predmet i za nacrt koji otvara student, a 401 bez sesije. Kod: `src/Application/Home` (`OpenTaskLinkReader`, `CheckContentAccessHandler`), `src/Api/Home/HomeEndpoints.cs` i `src/Api/wwwroot/js/offering-links.js`. Testovi: `tests/Tests/Application/Home` (`OpenTaskLinkReaderTests`, `HomeOverviewOpenTaskLinksTests`, `CheckContentAccessHandlerTests`), `tests/Tests/Api/ContentLinkEndpointTests.cs` i `tests/Web/offering-links.test.mjs`. Ručna provera: u Development okruženju ERS ima jedan objavljen zadatak i jedan nacrt; demo student vidi vezu samo ka objavljenom, a klik na vezu ispisuje šta je otvoreno.
 
-### Testovi prihvatanja početnog pregleda (ST-007, US-7.12)
+### Učitavanje, prazno stanje i greška (ST-007, US-7.11 tim 2)
+
+Početna strana jasno razlikuje tri stanja: dok odgovor stiže prikazuje „Učitavanje predmeta…”, korisnik bez izvođenja dobija poruku da nema nijedan predmet, a kada server nije dostupan prikazuje se greška sa dugmetom „Pokušaj ponovo”. Istekla sesija (401) briše token i traži novu prijavu. Vreme poslednjeg učitavanja prikazuje se u formatu dd.MM.yyyy. HH:mm u lokalnoj zoni pregledača. Kod ne baca izuzetke i ne vraća `null`: nepoznato stanje vraća `false`, a neispravan datum prazan tekst. `GET /pocetna` šalje `Cache-Control: no-store`, pa se ne prikazuju stari podaci. Kod: `src/Api/wwwroot/js/home-status.js`, `home-page.js` i `date-format.js`. Testovi: `tests/Web/home-status.test.mjs`, `home-page.test.mjs` (test za svako od tri stanja), `date-format.test.mjs` i `tests/Tests/Api/HomeStatesPageTests.cs`. Pokretanje JS testova:
+
+    node --test "tests/Web/*.test.mjs"
+
+Ručna provera: u alatima pregledača (F12 → Network) uključiti **Offline** posle učitavanja i ponovo uneti token; pojavljuje se greška sa dugmetom, a posle vraćanja na **No throttling** dugme ponovo učitava kartice.
+
+### Testovi prihvatanja početnog pregleda (ST-007, US-7.12 tim 2)
 
 Automatski testovi prihvatanja (`tests/Tests/Acceptance`) proveravaju ceo početni pregled nad pravim komponentama US-7.1–7.10 i kroz zaštićeni `GET /pocetna`: student iz dva predmeta sa jednim otvorenim zadatkom vidi oba predmeta i vezu ka zadatku, promena roka se vidi već pri sledećem zahtevu, odgovor se ne kešira i meri se vreme odgovora za korisnika sa 10 izvođenja. Podaci u testovima su sintetički. Pokretanje samo testova prihvatanja:
 

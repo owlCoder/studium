@@ -43,8 +43,14 @@ return 0;
 // Pokretanje: dotnet run --project src/ConsoleUi -- st-007
 static void PrintSupportedFeatures()
 {
-    var registry = SupportedFeatures.CreateRegistry();
+    var created = SupportedFeatures.CreateRegistry();
+    if (!created.IsSuccess)
+    {
+        Console.WriteLine($"Registar podržanih funkcija nije ispravan: {created.Error}");
+        return;
+    }
 
+    var registry = created.Value!;
     Console.WriteLine("STUDIUM | ST-007: registar podržanih funkcija");
     Console.WriteLine("Podržane vrste aktivnosti:");
     foreach (var type in registry.SupportedActivityTypes)

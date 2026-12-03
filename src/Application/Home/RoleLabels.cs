@@ -9,11 +9,12 @@ namespace Application.Home;
 
 public static class RoleLabels
 {
-    public static string? For(string? roleName) => roleName switch
+    public static string For(string? roleName) => roleName switch
     {
         nameof(Responsibility.ResponsibleTeacher) => "Odgovorni nastavnik",
         nameof(Responsibility.Teacher) => "Nastavnik",
         nameof(Responsibility.Assistant) => "Asistent",
-        _ => null
+        _ => string.Empty
     };
+
 }

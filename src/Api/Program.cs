@@ -84,8 +84,15 @@ builder.Services.AddScoped<IAssignmentCreationAccess>(services =>
 });
 builder.Services.AddScoped<CreateAssignmentHandler>();
 
-// US-7.6: registar podržanih funkcija (ST-007)
-builder.Services.AddSingleton<FeatureRegistry>(_ => SupportedFeatures.CreateRegistry());
+// US-7.6: registar podržanih funkcija (ST-007); neispravna konfiguracija zaustavlja pokretanje.
+var featureRegistry = SupportedFeatures.CreateRegistry();
+if (!featureRegistry.IsSuccess)
+{
+    Console.Error.WriteLine($"Registar podržanih funkcija nije ispravan: {featureRegistry.Error}");
+    Environment.ExitCode = 1;
+    return;
+}
+builder.Services.AddSingleton(featureRegistry.Value!);
 builder.Services.AddScoped<FilterSupportedActivitiesHandler>();
 // US-7.1: izvođenja na koja je student upisan
 builder.Services.AddSingleton<IStudentOfferingsReader>(_ => DemoData.CreateStudentOfferingsReader());
@@ -93,7 +100,7 @@ builder.Services.AddScoped<ListStudentOfferingsHandler>();
 
 // US-7.2: izvođenja na kojima je korisnik angažovan, uz listu upisa iz US-7.1
 builder.Services.AddSingleton<IStaffOfferingsReader>(_ => DemoData.CreateStaffOfferingsReader());
-builder.Services.AddScoped<ListMyOfferingsHandler>();
+builder.Services.AddScoped<IMyOfferingsQuery, ListMyOfferingsHandler>();
 
 // US-7.3: pravo pravilo otvorene aktivnosti
 builder.Services.AddSingleton(TimeProvider.System);

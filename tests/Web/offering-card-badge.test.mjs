@@ -46,7 +46,7 @@ test("bedž se ne prikazuje kada broja nema (izvođenje koje predajem)", () => {
 
 test("neispravan broj ne pravi bedž", () => {
     for (const value of [-1, 1.5, "2", NaN]) {
-        assert.equal(toOfferingCardModel({ ...ers, openActivities: value }).openActivities, null);
+        assert.equal(toOfferingCardModel({ ...ers, openActivities: value }).openActivities, 0);
     }
 });
 
