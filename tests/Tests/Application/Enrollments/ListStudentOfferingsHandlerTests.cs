@@ -29,7 +29,7 @@ public sealed class ListStudentOfferingsHandlerTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.True);
+            Assert.That(result.IsSuccess, Is.True);
             Assert.That(result.Value.Select(x => x.CourseName), Is.EqualTo(new[]
             {
                 "Elementi razvoja softvera",
@@ -73,7 +73,7 @@ public sealed class ListStudentOfferingsHandlerTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.False);
+            Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(StudentOfferingErrorCodes.StudentRequired));
             Assert.That(result.Value, Is.Empty);
         });
@@ -95,7 +95,7 @@ public sealed class ListStudentOfferingsHandlerTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.False);
+            Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(StudentOfferingErrorCodes.RequestCancelled));
         });
         reader.Verify(x => x.ListActiveForStudentAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);

@@ -16,7 +16,7 @@ public sealed class FilterSupportedActivitiesHandler
     {
         if (activities is null)
         {
-            return Result<DashboardActivitySummaryDto>.Fail(
+            return Result<DashboardActivitySummaryDto>.Failure(
                 DashboardActivityErrorCodes.ActivitiesRequired,
                 new DashboardActivitySummaryDto(0, new Dictionary<string, int>(), Array.Empty<DashboardActivityItemDto>()));
         }
@@ -30,7 +30,7 @@ public sealed class FilterSupportedActivitiesHandler
             }
 
             var link = _registry.BuildLink(activity.ActivityType, activity.OfferingId, activity.ItemId);
-            if (!link.Success)
+            if (!link.IsSuccess)
             {
                 continue;
             }
@@ -45,6 +45,6 @@ public sealed class FilterSupportedActivitiesHandler
             .GroupBy(item => item.ActivityType, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
 
-        return Result<DashboardActivitySummaryDto>.Ok(new DashboardActivitySummaryDto(items.Count, counts, items));
+        return Result<DashboardActivitySummaryDto>.Success(new DashboardActivitySummaryDto(items.Count, counts, items));
     }
 }

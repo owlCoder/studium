@@ -57,7 +57,7 @@ public sealed class StaffRoleLabelTests
 
         var counter = new Mock<IOpenActivityCounter>();
         counter.Setup(x => x.CountOpenAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-                        .ReturnsAsync(Result<int>.Ok(0));
+                        .ReturnsAsync(Result<int>.Success(0));
 
         var handler = new GetHomeOverviewHandler(
             new ListMyOfferingsHandler(staff.Object, student.Object),

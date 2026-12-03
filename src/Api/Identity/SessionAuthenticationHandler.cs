@@ -39,7 +39,7 @@ public sealed class SessionAuthenticationHandler : AuthenticationHandler<Authent
         }
 
                 var session = await _resolveSessionUser.HandleAsync(token, Context.RequestAborted);
-        if (!session.Success)
+        if (!session.IsSuccess)
         {
             // Ista poruka za nevažeću sesiju i neaktivan nalog, da se ne otkriva razlog.
             return AuthenticateResult.Fail("Sesija ne važi.");

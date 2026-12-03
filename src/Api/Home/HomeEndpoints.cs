@@ -34,7 +34,7 @@ public static class HomeEndpoints
             }
 
             var result = await handler.HandleAsync(studentId, cancellationToken);
-            if (result.Success)
+            if (result.IsSuccess)
             {
                 return Results.Ok(result.Value);
             }
@@ -63,7 +63,7 @@ public static class HomeEndpoints
 
             var result = await handler.HandleAsync(userId, cancellationToken);
 
-            if (result.Success)
+            if (result.IsSuccess)
             {
                 return Results.Ok(result.Value);
             }
@@ -95,7 +95,7 @@ public static class HomeEndpoints
             }
 
             var overview = await handler.HandleAsync(userId, cancellationToken);
-            return overview.Success ? Results.Ok(overview.Value) : HomeError(overview.Error);
+            return overview.IsSuccess ? Results.Ok(overview.Value) : HomeError(overview.Error);
         }).RequireAuthorization(SessionOnlyPolicy);
 
         // US-7.10: otvaranje veze ka izvođenju. Ovlašćenje se proverava pri svakom otvaranju,
@@ -112,7 +112,7 @@ public static class HomeEndpoints
             }
 
             var offering = await handler.ForOfferingAsync(userId, offeringId, cancellationToken);
-            return offering.Success ? Results.Ok(offering.Value) : HomeError(offering.Error);
+            return offering.IsSuccess ? Results.Ok(offering.Value) : HomeError(offering.Error);
         }).RequireAuthorization(SessionOnlyPolicy);
 
         // US-7.10: otvaranje veze ka delu predmeta (zadaci, materijali, obaveštenja).
@@ -130,7 +130,7 @@ public static class HomeEndpoints
             }
 
             var content = await handler.ForAreaAsync(userId, offeringId, area, cancellationToken);
-            return content.Success ? Results.Ok(content.Value) : HomeError(content.Error);
+            return content.IsSuccess ? Results.Ok(content.Value) : HomeError(content.Error);
         }).RequireAuthorization(SessionOnlyPolicy);
 
         // US-7.10: otvaranje veze ka zadatku. Nacrt i zadatak tuđeg izvođenja daju 404 za studenta.
@@ -147,7 +147,7 @@ public static class HomeEndpoints
             }
 
             var assignment = await handler.ForAssignmentAsync(userId, offeringId, activityId, cancellationToken);
-            return assignment.Success ? Results.Ok(assignment.Value) : HomeError(assignment.Error);
+            return assignment.IsSuccess ? Results.Ok(assignment.Value) : HomeError(assignment.Error);
         }).RequireAuthorization(SessionOnlyPolicy);
 
         // US-7.5: vraća ID prijavljenog korisnika, uzet isključivo iz sesije.

@@ -67,7 +67,7 @@ public sealed class CheckContentAccessHandlerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(access.Success, Is.True);
+            Assert.That(access.IsSuccess, Is.True);
             Assert.That(access.Value.CourseName, Is.EqualTo("Elementi razvoja softvera"));
             Assert.That(access.Value.Role, Is.Empty);
         });
@@ -105,7 +105,7 @@ public sealed class CheckContentAccessHandlerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(access.Success, Is.True);
+            Assert.That(access.IsSuccess, Is.True);
             Assert.That(access.Value.ActivityId, Is.EqualTo(taskId));
             Assert.That(access.Value.Deadline, Is.EqualTo(Deadline));
         });
@@ -130,7 +130,7 @@ public sealed class CheckContentAccessHandlerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(access.Success, Is.True);
+            Assert.That(access.IsSuccess, Is.True);
             Assert.That(access.Value.IsPublished, Is.False);
         });
     }
@@ -162,7 +162,7 @@ public sealed class CheckContentAccessHandlerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(access.Success, Is.True);
+            Assert.That(access.IsSuccess, Is.True);
             Assert.That(access.Value.Area, Is.EqualTo("assignments"));
             Assert.That(access.Value.CourseName, Is.EqualTo("Elementi razvoja softvera"));
         });

@@ -32,7 +32,7 @@ public sealed class TeachingAssignmentServiceTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.True);
+            Assert.That(result.IsSuccess, Is.True);
             Assert.That(result.Error, Is.Empty);
             Assert.That(result.Value.Id, Is.EqualTo(assignment.Id));
             Assert.That(result.Value.IsActive, Is.False);
@@ -54,7 +54,7 @@ public sealed class TeachingAssignmentServiceTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.False);
+            Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(TeachingAssignmentErrorCodes.AlreadyRemoved));
             Assert.That(result.Value.Id, Is.EqualTo(Guid.Empty));
         });
@@ -71,7 +71,7 @@ public sealed class TeachingAssignmentServiceTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.False);
+            Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(TeachingAssignmentErrorCodes.RemovedByRequired));
         });
     }
@@ -85,7 +85,7 @@ public sealed class TeachingAssignmentServiceTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.False);
+            Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(TeachingAssignmentErrorCodes.InvalidAssignment));
             Assert.That(result.Value.Id, Is.EqualTo(Guid.Empty));
         });
@@ -105,7 +105,7 @@ public sealed class TeachingAssignmentServiceTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.True);
+            Assert.That(result.IsSuccess, Is.True);
             Assert.That(result.Value.Responsibility, Is.EqualTo(Responsibility.ResponsibleTeacher));
             Assert.That(assignment.Responsibility, Is.EqualTo(Responsibility.Assistant));
         });
@@ -123,7 +123,7 @@ public sealed class TeachingAssignmentServiceTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.False);
+            Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(TeachingAssignmentErrorCodes.AlreadyRemoved));
         });
 

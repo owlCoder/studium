@@ -29,44 +29,44 @@ public sealed class InMemoryActivityStore : IActivityReader, IActivitySubmission
     {
         if (activity.Id == Guid.Empty)
         {
-            return Result.Fail(OpenActivityErrorCodes.ActivityRequired);
+            return Result.Failure(OpenActivityErrorCodes.ActivityRequired);
         }
         if (activity.OfferingId == Guid.Empty)
         {
-            return Result.Fail(OpenActivityErrorCodes.OfferingRequired);
+            return Result.Failure(OpenActivityErrorCodes.OfferingRequired);
         }
         if (string.IsNullOrWhiteSpace(activity.ActivityType))
         {
-            return Result.Fail(OpenActivityErrorCodes.ActivityTypeRequired);
+            return Result.Failure(OpenActivityErrorCodes.ActivityTypeRequired);
         }
 
         lock (_lock)
         {
             _activities.Add(activity);
         }
-        return Result.Ok();
+        return Result.Success();
     }
 
     public Result AddSubmission(ActivitySubmission submission)
     {
         if (submission.Id == Guid.Empty)
         {
-            return Result.Fail(OpenActivityErrorCodes.SubmissionRequired);
+            return Result.Failure(OpenActivityErrorCodes.SubmissionRequired);
         }
         if (submission.StudentId == Guid.Empty)
         {
-            return Result.Fail(OpenActivityErrorCodes.StudentRequired);
+            return Result.Failure(OpenActivityErrorCodes.StudentRequired);
         }
 
         lock (_lock)
         {
             if (_activities.All(a => a.Id != submission.ActivityId))
             {
-                return Result.Fail(OpenActivityErrorCodes.ActivityNotFound);
+                return Result.Failure(OpenActivityErrorCodes.ActivityNotFound);
             }
             _submissions.Add(submission);
         }
-        return Result.Ok();
+        return Result.Success();
     }
 
     /// <summary>
@@ -77,20 +77,20 @@ public sealed class InMemoryActivityStore : IActivityReader, IActivitySubmission
     {
         if (deadline.StudentId == Guid.Empty)
         {
-            return Result.Fail(OpenActivityErrorCodes.StudentRequired);
+            return Result.Failure(OpenActivityErrorCodes.StudentRequired);
         }
 
         lock (_lock)
         {
             if (_activities.All(a => a.Id != deadline.ActivityId))
             {
-                return Result.Fail(OpenActivityErrorCodes.ActivityNotFound);
+                return Result.Failure(OpenActivityErrorCodes.ActivityNotFound);
             }
             _individualDeadlines.RemoveAll(d =>
                 d.ActivityId == deadline.ActivityId && d.StudentId == deadline.StudentId);
             _individualDeadlines.Add(deadline);
         }
-        return Result.Ok();
+        return Result.Success();
     }
 
     public Task<IReadOnlyList<Activity>> ListForOfferingAsync(Guid offeringId, CancellationToken cancellationToken = default)

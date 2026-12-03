@@ -33,7 +33,7 @@ public sealed class InMemorySessionReaderTests
         reader.Register("token-a", Guid.NewGuid());
 
         Assert.That(reader.Revoke("token-a"), Is.True);
-        Assert.That((await reader.FindUserIdAsync("token-a")).Success, Is.False);
+        Assert.That((await reader.FindUserIdAsync("token-a")).IsSuccess, Is.False);
     }
 
     [Test]

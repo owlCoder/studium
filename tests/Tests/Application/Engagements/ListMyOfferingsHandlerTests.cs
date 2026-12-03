@@ -68,7 +68,7 @@ public sealed class ListMyOfferingsHandlerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.True);
+            Assert.That(result.IsSuccess, Is.True);
             Assert.That(result.Error, Is.Empty);
         });
     }
@@ -136,7 +136,7 @@ public sealed class ListMyOfferingsHandlerTests
      
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.False);
+            Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(MyOfferingsErrorCodes.UserRequired));
             Assert.That(result.Value.Teaching, Is.Empty);
             Assert.That(result.Value.Enrolled, Is.Empty);
@@ -156,7 +156,7 @@ public sealed class ListMyOfferingsHandlerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.False);
+            Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(MyOfferingsErrorCodes.RequestCancelled));
             Assert.That(result.Value.Teaching, Is.Empty);
         });

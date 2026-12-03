@@ -19,11 +19,11 @@ public sealed class ResolveSessionUserHandler
     {
         if (string.IsNullOrWhiteSpace(sessionToken))
         {
-            return Result<Guid>.Fail(SessionErrorCodes.TokenRequired, Guid.Empty);
+            return Result<Guid>.Failure(SessionErrorCodes.TokenRequired, Guid.Empty);
         }
 
                 var session = await _sessions.FindUserIdAsync(sessionToken, cancellationToken);
-        if (!session.Success)
+        if (!session.IsSuccess)
         {
             return session;
         }
@@ -31,6 +31,6 @@ public sealed class ResolveSessionUserHandler
         var isActive = await _accounts.IsActiveAsync(session.Value, cancellationToken);
         return isActive
             ? session
-            : Result<Guid>.Fail(SessionErrorCodes.AccountInactive, Guid.Empty);
+            : Result<Guid>.Failure(SessionErrorCodes.AccountInactive, Guid.Empty);
     }
     }

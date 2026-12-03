@@ -90,7 +90,7 @@ public sealed class FilterSupportedActivitiesHandlerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.False);
+            Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(DashboardActivityErrorCodes.ActivitiesRequired));
             Assert.That(result.Value.TotalCount, Is.Zero);
             Assert.That(result.Value.Items, Is.Empty);

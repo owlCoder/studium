@@ -20,12 +20,12 @@ public sealed class ListStudentOfferingsHandler
     {
         if (studentId == Guid.Empty)
         {
-            return Result<IReadOnlyList<EnrolledOfferingDto>>.Fail(StudentOfferingErrorCodes.StudentRequired, None);
+            return Result<IReadOnlyList<EnrolledOfferingDto>>.Failure(StudentOfferingErrorCodes.StudentRequired, None);
         }
 
         if (cancellationToken.IsCancellationRequested)
         {
-            return Result<IReadOnlyList<EnrolledOfferingDto>>.Fail(StudentOfferingErrorCodes.RequestCancelled, None);
+            return Result<IReadOnlyList<EnrolledOfferingDto>>.Failure(StudentOfferingErrorCodes.RequestCancelled, None);
         }
 
         var offerings = await _reader.ListActiveForStudentAsync(studentId, cancellationToken);
@@ -36,6 +36,6 @@ public sealed class ListStudentOfferingsHandler
                .ThenBy(offering => offering.CourseName, StringComparer.OrdinalIgnoreCase)
                .ToArray();
 
-        return Result<IReadOnlyList<EnrolledOfferingDto>>.Ok(sorted);
+        return Result<IReadOnlyList<EnrolledOfferingDto>>.Success(sorted);
     }
 }

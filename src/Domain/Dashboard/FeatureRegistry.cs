@@ -23,7 +23,7 @@ public sealed class FeatureRegistry
         var empty = new FeatureRegistry(Array.Empty<SupportedActivityType>());
         if (supportedTypes is null)
         {
-            return Result<FeatureRegistry>.Fail(FeatureRegistryErrorCodes.ActivityTypesRequired, empty);
+            return Result<FeatureRegistry>.Failure(FeatureRegistryErrorCodes.ActivityTypesRequired, empty);
         }
 
         var codes = new HashSet<string>(StringComparer.Ordinal);
@@ -31,27 +31,27 @@ public sealed class FeatureRegistry
         {
             if (type is null)
             {
-                return Result<FeatureRegistry>.Fail(FeatureRegistryErrorCodes.ActivityTypeRequired, empty);
+                return Result<FeatureRegistry>.Failure(FeatureRegistryErrorCodes.ActivityTypeRequired, empty);
             }
             if (type.Code.Length == 0)
             {
-                return Result<FeatureRegistry>.Fail(FeatureRegistryErrorCodes.ActivityCodeRequired, empty);
+                return Result<FeatureRegistry>.Failure(FeatureRegistryErrorCodes.ActivityCodeRequired, empty);
             }
             if (!Enum.IsDefined(type.Area))
             {
-                return Result<FeatureRegistry>.Fail(FeatureRegistryErrorCodes.UnknownFunctionalArea, empty);
+                return Result<FeatureRegistry>.Failure(FeatureRegistryErrorCodes.UnknownFunctionalArea, empty);
             }
             if (!type.LinkTemplate.StartsWith('/'))
             {
-                return Result<FeatureRegistry>.Fail(FeatureRegistryErrorCodes.InvalidLinkTemplate, empty);
+                return Result<FeatureRegistry>.Failure(FeatureRegistryErrorCodes.InvalidLinkTemplate, empty);
             }
             if (!codes.Add(type.Code))
             {
-                return Result<FeatureRegistry>.Fail(FeatureRegistryErrorCodes.DuplicateActivityType, empty);
+                return Result<FeatureRegistry>.Failure(FeatureRegistryErrorCodes.DuplicateActivityType, empty);
             }
         }
 
-        return Result<FeatureRegistry>.Ok(new FeatureRegistry(supportedTypes));
+        return Result<FeatureRegistry>.Success(new FeatureRegistry(supportedTypes));
     }
 
     public IReadOnlyCollection<SupportedActivityType> SupportedActivityTypes => _byCode.Values;
@@ -74,15 +74,15 @@ public sealed class FeatureRegistry
     {
         if (offeringId == Guid.Empty || itemId == Guid.Empty)
         {
-            return Result<string>.Fail(FeatureRegistryErrorCodes.IdentifierRequired, "");
+            return Result<string>.Failure(FeatureRegistryErrorCodes.IdentifierRequired, "");
         }
 
         var code = SupportedActivityType.Normalize(activityType);
         if (!_byCode.ContainsKey(code))
         {
-            return Result<string>.Fail(FeatureRegistryErrorCodes.UnsupportedActivityType, "");
+            return Result<string>.Failure(FeatureRegistryErrorCodes.UnsupportedActivityType, "");
         }
 
-        return Result<string>.Ok(_byCode[code].BuildLink(offeringId, itemId));
+        return Result<string>.Success(_byCode[code].BuildLink(offeringId, itemId));
     }
 }

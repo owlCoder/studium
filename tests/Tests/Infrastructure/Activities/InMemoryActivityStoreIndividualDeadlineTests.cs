@@ -31,7 +31,7 @@ public sealed class InMemoryActivityStoreIndividualDeadlineTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.False);
+            Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(OpenActivityErrorCodes.ActivityNotFound));
             Assert.That(stored, Is.Empty);
         });
@@ -51,7 +51,7 @@ public sealed class InMemoryActivityStoreIndividualDeadlineTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.False);
+            Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(OpenActivityErrorCodes.StudentRequired));
         });
     }
@@ -74,8 +74,8 @@ public sealed class InMemoryActivityStoreIndividualDeadlineTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(first.Success, Is.True);
-            Assert.That(second.Success, Is.True);
+            Assert.That(first.IsSuccess, Is.True);
+            Assert.That(second.IsSuccess, Is.True);
             Assert.That(result.Select(d => d.Deadline), Is.EqualTo(new[] { Now.AddDays(4) }));
         });
     }

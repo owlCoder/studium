@@ -41,7 +41,7 @@ public sealed class CheckContentAccessHandler
         }
 
         var offerings = await _myOfferings.HandleAsync(userId, cancellationToken);
-        if (!offerings.Success)
+        if (!offerings.IsSuccess)
         {
             return NoOffering(offerings.Error);
         }
@@ -49,7 +49,7 @@ public sealed class CheckContentAccessHandler
         var teaching = offerings.Value.Teaching.FirstOrDefault(row => row.OfferingId == offeringId);
         if (teaching is not null)
         {
-            return Result<OfferingAccessDto>.Ok(
+            return Result<OfferingAccessDto>.Success(
                 new OfferingAccessDto(teaching.OfferingId, teaching.CourseName, teaching.AcademicYear, teaching.RoleName));
         }
 
@@ -59,7 +59,7 @@ public sealed class CheckContentAccessHandler
             return NoOffering(HomeErrorCodes.ContentNotFound);
         }
 
-        return Result<OfferingAccessDto>.Ok(
+        return Result<OfferingAccessDto>.Success(
             new OfferingAccessDto(enrolled.OfferingId, enrolled.CourseName, enrolled.AcademicYear, string.Empty));
     }
 
@@ -75,7 +75,7 @@ public sealed class CheckContentAccessHandler
         }
 
         var offering = await ForOfferingAsync(userId, offeringId, cancellationToken);
-        if (!offering.Success)
+        if (!offering.IsSuccess)
         {
             return NoAssignment(offering.Error);
         }
@@ -90,7 +90,7 @@ public sealed class CheckContentAccessHandler
         var isStaff = offering.Value.Role.Length > 0;
         if (isStaff)
         {
-            return Result<AssignmentAccessDto>.Ok(
+            return Result<AssignmentAccessDto>.Success(
                 new AssignmentAccessDto(activity.Id, offeringId, activity.ActivityType, activity.IsPublished, activity.Deadline));
         }
 
@@ -100,7 +100,7 @@ public sealed class CheckContentAccessHandler
         }
 
         var deadlines = await _individualDeadlines.ListIndividualDeadlinesAsync(userId, offeringId, cancellationToken);
-        return Result<AssignmentAccessDto>.Ok(new AssignmentAccessDto(
+        return Result<AssignmentAccessDto>.Success(new AssignmentAccessDto(
             activity.Id,
             offeringId,
             activity.ActivityType,
@@ -123,12 +123,12 @@ public sealed class CheckContentAccessHandler
         }
 
         var offering = await ForOfferingAsync(userId, offeringId, cancellationToken);
-        if (!offering.Success)
+        if (!offering.IsSuccess)
         {
             return NoArea(offering.Error);
         }
 
-        return Result<AreaAccessDto>.Ok(new AreaAccessDto(
+        return Result<AreaAccessDto>.Success(new AreaAccessDto(
             offering.Value.OfferingId,
             offering.Value.CourseName,
             offering.Value.AcademicYear,
@@ -137,11 +137,11 @@ public sealed class CheckContentAccessHandler
 
     // Neuspjeh nosi prazan objekat umjesto null, a kod kaže zašto sadržaj nije otvoren.
     private static Result<OfferingAccessDto> NoOffering(string error) =>
-        Result<OfferingAccessDto>.Fail(error, new OfferingAccessDto());
+        Result<OfferingAccessDto>.Failure(error, new OfferingAccessDto());
 
     private static Result<AssignmentAccessDto> NoAssignment(string error) =>
-        Result<AssignmentAccessDto>.Fail(error, new AssignmentAccessDto());
+        Result<AssignmentAccessDto>.Failure(error, new AssignmentAccessDto());
 
     private static Result<AreaAccessDto> NoArea(string error) =>
-        Result<AreaAccessDto>.Fail(error, new AreaAccessDto());
+        Result<AreaAccessDto>.Failure(error, new AreaAccessDto());
 }

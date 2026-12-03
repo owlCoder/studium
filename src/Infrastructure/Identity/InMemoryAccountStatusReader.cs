@@ -30,10 +30,10 @@ public sealed class InMemoryAccountStatusReader : IAccountStatusReader
     {
         if (userId == Guid.Empty)
         {
-            return Result.Fail(SessionErrorCodes.UserRequired);
+            return Result.Failure(SessionErrorCodes.UserRequired);
         }
 
         _isActiveByUser[userId] = isActive;
-        return Result.Ok();
+        return Result.Success();
     }
 }

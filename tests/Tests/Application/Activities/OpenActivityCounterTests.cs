@@ -55,7 +55,7 @@ public sealed class OpenActivityCounterTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(before.Success, Is.True);
+            Assert.That(before.IsSuccess, Is.True);
             Assert.That(before.Value, Is.EqualTo(1));
             Assert.That(after.Value, Is.EqualTo(0));
         });
@@ -113,7 +113,7 @@ public sealed class OpenActivityCounterTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.True);
+            Assert.That(result.IsSuccess, Is.True);
             Assert.That(result.Error, Is.Empty);
             Assert.That(result.Value, Is.EqualTo(0));
         });
@@ -128,7 +128,7 @@ public sealed class OpenActivityCounterTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.False);
+            Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(OpenActivityErrorCodes.StudentRequired));
             Assert.That(result.Value, Is.EqualTo(0));
         });
@@ -143,7 +143,7 @@ public sealed class OpenActivityCounterTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.False);
+            Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(OpenActivityErrorCodes.OfferingRequired));
             Assert.That(result.Value, Is.EqualTo(0));
         });
@@ -165,7 +165,7 @@ public sealed class OpenActivityCounterTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.False);
+            Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(OpenActivityErrorCodes.RequestCancelled));
             Assert.That(result.Value, Is.EqualTo(0));
         });

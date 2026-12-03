@@ -39,13 +39,13 @@ public sealed class GetHomeOverviewHandler
     {
         if (userId == Guid.Empty)
         {
-            return Result<HomeOverviewDto>.Fail(HomeErrorCodes.UserRequired, new HomeOverviewDto());
+            return Result<HomeOverviewDto>.Failure(HomeErrorCodes.UserRequired, new HomeOverviewDto());
         }
 
         var offerings = await _myOfferings.HandleAsync(userId, cancellationToken);
-        if (!offerings.Success)
+        if (!offerings.IsSuccess)
         {
-            return Result<HomeOverviewDto>.Fail(offerings.Error, new HomeOverviewDto());
+            return Result<HomeOverviewDto>.Failure(offerings.Error, new HomeOverviewDto());
         }
 
         // Izvođenje koje korisnik predaje nema bedž otvorenih obaveza, pa je broj 0.
@@ -77,7 +77,7 @@ public sealed class GetHomeOverviewHandler
             });
         }
 
-        return Result<HomeOverviewDto>.Ok(new HomeOverviewDto(teaching, enrolled));
+        return Result<HomeOverviewDto>.Success(new HomeOverviewDto(teaching, enrolled));
     }
 
     private IReadOnlyList<HomeLinkDto> LinksFor(Guid offeringId)

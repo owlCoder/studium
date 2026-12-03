@@ -24,10 +24,10 @@ public sealed class ListMyOfferingsHandler : IMyOfferingsQuery
     public async Task<Result<MyOfferingsDto>> HandleAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested)
-            return Result<MyOfferingsDto>.Fail(MyOfferingsErrorCodes.RequestCancelled, new MyOfferingsDto());
+            return Result<MyOfferingsDto>.Failure(MyOfferingsErrorCodes.RequestCancelled, new MyOfferingsDto());
 
         if (userId == Guid.Empty)
-            return Result<MyOfferingsDto>.Fail(MyOfferingsErrorCodes.UserRequired, new MyOfferingsDto());
+            return Result<MyOfferingsDto>.Failure(MyOfferingsErrorCodes.UserRequired, new MyOfferingsDto());
 
         var staffRows = await _staffReader.ListActiveForUserAsync(userId, cancellationToken);
         var studentRows = await _studentReader.ListActiveForStudentAsync(userId, cancellationToken);
@@ -35,7 +35,7 @@ public sealed class ListMyOfferingsHandler : IMyOfferingsQuery
         var teaching = HighestRolePerOffering(staffRows);
         var enrolled = EnrolledWithoutTeaching(studentRows, teaching);
 
-        return Result<MyOfferingsDto>.Ok(new MyOfferingsDto(teaching, enrolled));
+        return Result<MyOfferingsDto>.Success(new MyOfferingsDto(teaching, enrolled));
     }
 
     // Više aktivnih angažovanja na istom izvođenju daje jedan red sa najvišom ulogom.

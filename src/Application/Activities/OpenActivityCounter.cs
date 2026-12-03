@@ -45,15 +45,15 @@ public sealed class OpenActivityCounter : IOpenActivityCounter
     {
         if (studentId == Guid.Empty)
         {
-            return Result<int>.Fail(OpenActivityErrorCodes.StudentRequired, 0);
+            return Result<int>.Failure(OpenActivityErrorCodes.StudentRequired, 0);
         }
         if (offeringId == Guid.Empty)
         {
-            return Result<int>.Fail(OpenActivityErrorCodes.OfferingRequired, 0);
+            return Result<int>.Failure(OpenActivityErrorCodes.OfferingRequired, 0);
         }
         if (cancellationToken.IsCancellationRequested)
         {
-            return Result<int>.Fail(OpenActivityErrorCodes.RequestCancelled, 0);
+            return Result<int>.Failure(OpenActivityErrorCodes.RequestCancelled, 0);
         }
 
         var activities = await _activities.ListForOfferingAsync(offeringId, cancellationToken);
@@ -63,7 +63,7 @@ public sealed class OpenActivityCounter : IOpenActivityCounter
         var ofOffering = activities.Where(a => a.OfferingId == offeringId);
         var count = _rule.CountOpen(ofOffering, studentId, submissions, deadlines, _time.GetUtcNow());
 
-        return Result<int>.Ok(count);
+        return Result<int>.Success(count);
     }
 
     /// <summary>Izvor bez pojedinačnih rokova: važi samo zajednički rok.</summary>

@@ -56,7 +56,7 @@ public sealed class FeatureRegistryTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(link.Success, Is.True);
+            Assert.That(link.IsSuccess, Is.True);
             Assert.That(link.Value, Is.EqualTo($"/offerings/{offeringId}/assignments/{itemId}"));
         });
     }
@@ -68,7 +68,7 @@ public sealed class FeatureRegistryTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(link.Success, Is.False);
+            Assert.That(link.IsSuccess, Is.False);
             Assert.That(link.Error, Is.EqualTo(FeatureRegistryErrorCodes.UnsupportedActivityType));
             Assert.That(link.Value, Is.Empty);
         });
@@ -81,7 +81,7 @@ public sealed class FeatureRegistryTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(link.Success, Is.False);
+            Assert.That(link.IsSuccess, Is.False);
             Assert.That(link.Error, Is.EqualTo(FeatureRegistryErrorCodes.IdentifierRequired));
             Assert.That(link.Value, Is.Empty);
         });
@@ -97,7 +97,7 @@ public sealed class FeatureRegistryTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.True);
+            Assert.That(result.IsSuccess, Is.True);
             Assert.That(result.Error, Is.Empty);
             Assert.That(result.Value.IsActivitySupported("assignment"), Is.True);
         });
@@ -163,7 +163,7 @@ public sealed class FeatureRegistryTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.False);
+            Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(expectedError));
             Assert.That(result.Value.SupportedActivityTypes, Is.Empty);
         });

@@ -15,16 +15,16 @@ public sealed class InMemorySessionReader : ISessionReader
     {
         if (string.IsNullOrWhiteSpace(sessionToken))
         {
-            return Result.Fail(SessionErrorCodes.TokenRequired);
+            return Result.Failure(SessionErrorCodes.TokenRequired);
         }
 
         if (userId == Guid.Empty)
         {
-            return Result.Fail(SessionErrorCodes.UserRequired);
+            return Result.Failure(SessionErrorCodes.UserRequired);
         }
 
         _userByTokenHash[Hash(sessionToken)] = userId;
-        return Result.Ok();
+        return Result.Success();
     }
 
     public bool Revoke(string sessionToken)
@@ -40,10 +40,10 @@ public sealed class InMemorySessionReader : ISessionReader
         if (string.IsNullOrWhiteSpace(sessionToken)
             || !_userByTokenHash.TryGetValue(Hash(sessionToken), out var userId))
         {
-            return Task.FromResult(Result<Guid>.Fail(SessionErrorCodes.SessionNotFound, Guid.Empty));
+            return Task.FromResult(Result<Guid>.Failure(SessionErrorCodes.SessionNotFound, Guid.Empty));
         }
 
-        return Task.FromResult(Result<Guid>.Ok(userId));
+        return Task.FromResult(Result<Guid>.Success(userId));
     }
 
     private static string Hash(string sessionToken)

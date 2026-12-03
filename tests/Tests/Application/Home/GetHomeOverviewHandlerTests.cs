@@ -36,7 +36,7 @@ public sealed class GetHomeOverviewHandlerTests
         _student = new Mock<IStudentOfferingsReader>();
         _counter = new Mock<IOpenActivityCounter>();
         _counter.Setup(x => x.CountOpenAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-    .ReturnsAsync(Result<int>.Ok(0));
+    .ReturnsAsync(Result<int>.Success(0));
         SetupStaff();
         SetupStudent();
     }
@@ -51,7 +51,7 @@ public sealed class GetHomeOverviewHandlerTests
 
     private void SetupOpen(Guid offeringId, int count) =>
         _counter.Setup(x => x.CountOpenAsync(_userId, offeringId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<int>.Ok(count));
+            .ReturnsAsync(Result<int>.Success(count));
 
     private GetHomeOverviewHandler Handler(FeatureRegistry? registry = null) =>
         new(new ListMyOfferingsHandler(_staff.Object, _student.Object), _counter.Object,
@@ -189,7 +189,7 @@ public sealed class GetHomeOverviewHandlerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.False);
+            Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(HomeErrorCodes.RequestCancelled));
         });
     }
@@ -215,7 +215,7 @@ public sealed class GetHomeOverviewHandlerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.False);
+            Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(HomeErrorCodes.UserRequired));
             Assert.That(result.Value.Teaching, Is.Empty);
             Assert.That(result.Value.Enrolled, Is.Empty);

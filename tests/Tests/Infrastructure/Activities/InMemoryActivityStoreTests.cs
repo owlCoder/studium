@@ -28,7 +28,7 @@ public sealed class InMemoryActivityStoreTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.True);
+            Assert.That(result.IsSuccess, Is.True);
             Assert.That(result.Error, Is.Empty);
         });
     }
@@ -68,7 +68,7 @@ public sealed class InMemoryActivityStoreTests
         var result = store.AddSubmission(new ActivitySubmission(Guid.NewGuid(), task.Id, Guid.NewGuid()));
 
         // Assert
-        Assert.That(result.Success, Is.True);
+        Assert.That(result.IsSuccess, Is.True);
     }
 
     [Test] // Negativan scenario: predaja za nepostojeću aktivnost se ne upisuje.
@@ -85,7 +85,7 @@ public sealed class InMemoryActivityStoreTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.False);
+            Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(OpenActivityErrorCodes.ActivityNotFound));
             Assert.That(stored, Is.Empty);
         });

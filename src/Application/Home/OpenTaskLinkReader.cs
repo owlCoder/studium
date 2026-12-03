@@ -54,7 +54,7 @@ public sealed class OpenTaskLinkReader : IOpenTaskLinkReader
             }
 
             var href = _registry.BuildLink(activity.ActivityType, offeringId, activity.Id);
-            if (!href.Success)
+            if (!href.IsSuccess)
             {
                 continue;
             }

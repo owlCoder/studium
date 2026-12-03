@@ -32,6 +32,6 @@ public sealed class SupportedFeaturesTests
     {
         var result = FeatureRegistry.Create(SupportedFeatures.ActivityTypes);
 
-        Assert.That(result.Success, Is.True, result.Error);
+        Assert.That(result.IsSuccess, Is.True, result.Error);
     }
 }

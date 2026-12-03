@@ -1,23 +1,40 @@
 namespace Domain.Common;
 
 /// <summary>
-/// Ishod operacije bez vrijednosti: uspjeh ili očekivani neuspjeh sa stabilnim kodom.
-/// Očekivani neuspjeh se ne prijavljuje izuzetkom.
+/// Ishod operacije bez bacanja izuzetaka: uspeh ili greška sa porukom.
 /// </summary>
-public sealed class Result
+public class Result
 {
-    private Result(bool success, string error)
+    protected Result(bool isSuccess, string error)
     {
-        Success = success;
+        IsSuccess = isSuccess;
         Error = error;
     }
 
-    public bool Success { get; }
-
-    /// <summary>Kod neuspjeha; prazan string kada je operacija uspjela.</summary>
+    public bool IsSuccess { get; }
+    public bool IsFailure => !IsSuccess;
     public string Error { get; }
 
-    public static Result Ok() => new(true, string.Empty);
+    public static Result Success() => new(true, string.Empty);
+    public static Result Failure(string error) => new(false, error);
+}
 
-    public static Result Fail(string error) => new(false, string.IsNullOrWhiteSpace(error) ? "UnknownError" : error);
+/// <summary>
+/// Ishod operacije koja u slučaju uspeha vraća i vrednost (npr. Id novog zapisa).
+/// Value čitati samo kad je IsSuccess true.
+/// </summary>
+public sealed class Result<T> : Result
+{
+    private Result(bool isSuccess, T? value, string error) : base(isSuccess, error)
+    {
+        Value = value;
+    }
+
+    public T? Value { get; }
+
+    public static Result<T> Success(T value) => new(true, value, string.Empty);
+    public static new Result<T> Failure(string error) => new(false, default, error);
+
+    /// <summary>Neuspeh koji nosi praznu vrednost umesto null (npr. praznu listu).</summary>
+    public static Result<T> Failure(string error, T fallback) => new(false, fallback, error);
 }

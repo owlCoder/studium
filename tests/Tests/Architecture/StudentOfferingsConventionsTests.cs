@@ -12,7 +12,6 @@ public sealed class StudentOfferingsConventionsTests
     private static readonly string[] Files =
     {
         "src/Domain/Common/Result.cs",
-        "src/Domain/Common/ResultOfT.cs",
         "src/Domain/Offerings/Offering.cs",
         "src/Domain/Enrollments/Membership.cs",
         "src/Application/Enrollments/EnrolledOfferingDto.cs",

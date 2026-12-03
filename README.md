@@ -98,6 +98,30 @@ Komanda pokreće scenario kontrolne tačke: odbijen termin koji se završava pre
 1. `dotnet run --project src/ConsoleUi` → prva linija je `STUDIUM | Demonstracija čitanja kataloga (nije ST-003)` i ispisuje listu predmeta.
 2. `dotnet run --project src/ConsoleUi -- st-031-032` → prva linija je `STUDIUM | KT1 scenario (ST-031 + ST-032)`, a u koraku 6 Marko ima stanje `Neevidentirano`.
 
+## KT2 scenario (ST-011 / US-01)
+
+U prvom PowerShell terminalu, iz korena repozitorijuma, pokreni API i ostavi ga da radi:
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = 'Development'
+dotnet run --project src/Api --configuration Release -- --urls http://127.0.0.1:5098
+```
+
+U drugom terminalu pokreni konzolnu formu:
+
+```powershell
+dotnet run --project src/ConsoleUi --configuration Release -- st-011
+```
+
+1. Unesi prikazani ID izvođenja ERS. Opcijama `1`–`4` unesi naziv `Domaći zadatak`, opis, uputstvo i rok `15.01.2027 18:30 +01:00`.
+2. Ponovo izaberi `1` i promeni naziv u `Domaći zadatak 1`. Proveri da se izmenjeni naziv i ostale vrednosti vide u formi.
+3. Izaberi `5` za čuvanje. Konzola ispisuje `Nacrt je sačuvan. ID zadatka:` i identifikator koji je vratio API.
+4. Ponovo pokreni konzolnu formu, izaberi prikazani ID izvođenja OIB, unesi naziv i potvrdi opcijom `5`. Demo nastavnik je angažovan na ERS-u, pa za OIB API vraća `403 Forbidden`, a konzola prikazuje poruku o nedozvoljenom pristupu.
+
+Za proveru grešaka probaj da potvrdiš prazan naziv ili da posle važećeg roka uneseš `31.02.2027 18:30 +01:00`. Forma ostaje otvorena i možeš da nastaviš unos. Opcija `0` prekida unos bez slanja zahteva.
+
+Scenario koristi demo prijavu i memorijsko čuvanje. Nacrti se gube kad se API zaustavi. [Dijagrami arhitekture i toka podataka za US-01](docs/tim14/st-011-us-01-kt2.md)
+
 ## Kako nastaviti
 
 1. Pročitati [specifikaciju i mapiranje zahteva](docs/requirements/README.md) i odabrati dodeljeni zahtev ST-xxx.
@@ -161,3 +185,78 @@ Svaka funkcionalna cjelina ima svoj folder u Domain, Application i Infrastructur
 Akademske godine i izvođenja predmeta (ST-004), te nastavnici i saradnici na
 predmetu (ST-005).Plan, pravila i zavisnosti: [plan](docs/tim5/plan.md).
 Dijagrami: [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podataka](docs/tim5/dijagram-toka-podataka.drawio.png).
+
+## ST-004: akademske godine i izvođenja predmeta (tim 5)
+
+Delimična in-memory implementacija. Nije kompletan ST-004 (videti *Ograničenja*).
+
+### Pokretanje ST-004 demoa
+
+```bash
+dotnet run --project src/ConsoleUi -- --demo-st004  # godina, izvođenje i odbijeni pokušaji
+dotnet run --project src/ConsoleUi -- --demo-godine # akademske godine
+dotnet run --project src/ConsoleUi -- --sve         # oba scenarija
+```
+
+U Visual Studio-u: desni klik na `ConsoleUi` → *Properties* → *Debug* → *Command line arguments* (npr. `--demo-st004`).
+
+### Urađeno
+
+**KT1**
+- Domain: `AcademicYear`, `CourseOffering`, `OfferingState`
+- Application: kreiranje, pregled, pretraga i izmena akademskih godina; kreiranje izvođenja
+- Infrastructure: `InMemoryAcademicYearRepository`, `InMemoryCourseOfferingRepository` (atomarno dodavanje uz `lock`)
+- Dijagrami arhitekture i toka podataka
+
+**KT2**
+- Povezivanje sa ST-002: izvođenje može otvoriti samo administrator (`UserContext`, `UserRole`)
+- Povezivanje sa ST-003: `InMemoryCourseOfferingRepository` implementira `ICourseOfferingLookup`
+- Povezivanje sa ST-006: novi interfejs `IOfferingStateReader` (postojanje i stanje izvođenja)
+- ConsoleUi: ST-004 demo se bira argumentom; neočekivana greška vraća izlazni kod 1
+- Testovi: `IntegrationContractsTests`, `OfferingAuthorizationTests`
+- Ažurirani dijagram arhitekture i DFD
+
+### Poslovna pravila
+
+- Oznaka akademske godine je obavezna, bez razmaka na krajevima i jedinstvena bez obzira na velika i mala slova.
+- Početak godine prethodi završetku; izmena zadržava isti Id.
+- Izvođenje je jedinstveno za par (predmet, akademska godina); deaktiviran predmet ne može dobiti novo izvođenje.
+- Izvođenje može otvoriti samo prijavljen administrator.
+- Stanja izvođenja idu samo unapred: U pripremi → Aktivno → Završeno.
+- Odbijena operacija ne menja prethodno važeće stanje.
+
+### Integracija sa drugim delovima
+
+| Deo | Smer | Interfejs | Status |
+| --- | --- | --- | --- |
+| ST-002 prijava i uloge | ST-004 koristi | `UserContext`, `UserRole` | povezano |
+| ST-003 katalog predmeta | ST-004 koristi | `ICourseReader` (postojanje i `IsActive` predmeta) | povezano |
+| ST-003 katalog predmeta | ST-003 koristi ST-004 | `ICourseOfferingLookup` (ima li aktivnih izvođenja) | povezano |
+| ST-006 upis studenata | ST-006 koristi ST-004 | `IOfferingStateReader` (stanje izvođenja) | povezano |
+| ST-005 nastavnici | ST-005 koristi ST-004 | `CourseOffering.Id` | u toku |
+
+### Ograničenja
+
+- Promena stanja (P3) i pregled izvođenja (P4) su planirani, još nisu implementirani.
+- Podaci se čuvaju samo u memoriji; `lock` važi unutar jednog procesa. Trajna baza mora imati unique ograničenje nad oznakom godine i nad parom (CourseId, AcademicYearId).
+- Svojstvo `IsArchived` postoji, ali arhiviranje (ST-091) nije implementirano.
+
+### Dijagrami
+
+- Izvođenja: [arhitektura](docs/st-004-arhitektura.drawio.png) ([izvor](docs/st-004-arhitektura.drawio)), [tok podataka (DFD)](docs/st-004-dfd.drawio.png) ([izvor](docs/st-004-dfd.drawio))
+- Akademske godine: [arhitektura](docs/5/st-004-akademske-godine-arhitektura.png) ([izvor](docs/5/st-004-akademske-godine-arhitektura.drawio)), [tok podataka (DFD)](docs/5/st-004-akademske-godine-dfd.png) ([izvor](docs/5/st-004-akademske-godine-dfd.drawio))
+
+
+### Javni ugovori (šta ST-004 nudi drugima)
+
+| Ugovor | Ko ga koristi | Šta vraća |
+| --- | --- | --- |
+| `ICourseOfferingLookup.HasActiveOfferings(courseId)` | ST-003 | da li predmet ima izvođenje u stanju Aktivno |
+| `IOfferingStateReader.GetStateAsync(offeringId)` | ST-006 | stanje izvođenja ili `null` ako ne postoji |
+| `CourseOffering.Id` | ST-005, ST-006 | identifikator izvođenja |
+
+### Dokumenti
+
+- [ADR-0006: Result umesto izuzetaka](docs/adr/0006-result-umesto-izuzetaka.md)
+- [Upotreba AI alata (ST-004 izvođenja)](docs/tim5/upotreba-ai-st004.md)
+- [Plan tima 5](docs/tim5/plan.md)

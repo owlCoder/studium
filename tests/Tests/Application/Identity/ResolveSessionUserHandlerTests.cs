@@ -20,7 +20,7 @@ public sealed class ResolveSessionUserHandlerTests
         var result = await new ResolveSessionUserHandler(sessions.Object, accounts.Object)
             .HandleAsync(token);
 
-       Assert.That(result.Success, Is.False);
+       Assert.That(result.IsSuccess, Is.False);
     }
 
     [Test]
@@ -28,13 +28,13 @@ public sealed class ResolveSessionUserHandlerTests
     {
         var sessions = new Mock<ISessionReader>();
         sessions.Setup(x => x.FindUserIdAsync(Token, It.IsAny<CancellationToken>()))
-                        .ReturnsAsync(Result<Guid>.Fail(SessionErrorCodes.SessionNotFound, Guid.Empty));
+                        .ReturnsAsync(Result<Guid>.Failure(SessionErrorCodes.SessionNotFound, Guid.Empty));
         var accounts = new Mock<IAccountStatusReader>(MockBehavior.Strict);
 
         var result = await new ResolveSessionUserHandler(sessions.Object, accounts.Object)
             .HandleAsync(Token);
 
-       Assert.That(result.Success, Is.False);
+       Assert.That(result.IsSuccess, Is.False);
     }
 
     
@@ -44,7 +44,7 @@ public sealed class ResolveSessionUserHandlerTests
         var userId = Guid.NewGuid();
         var sessions = new Mock<ISessionReader>();
         sessions.Setup(x => x.FindUserIdAsync(Token, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<Guid>.Ok(userId));
+            .ReturnsAsync(Result<Guid>.Success(userId));
         var accounts = new Mock<IAccountStatusReader>();
         accounts.Setup(x => x.IsActiveAsync(userId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
@@ -61,7 +61,7 @@ public sealed class ResolveSessionUserHandlerTests
         var userId = Guid.NewGuid();
         var sessions = new Mock<ISessionReader>();
         sessions.Setup(x => x.FindUserIdAsync(Token, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<Guid>.Ok(userId));
+            .ReturnsAsync(Result<Guid>.Success(userId));
         var accounts = new Mock<IAccountStatusReader>();
         accounts.Setup(x => x.IsActiveAsync(userId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
@@ -69,7 +69,7 @@ public sealed class ResolveSessionUserHandlerTests
         var result = await new ResolveSessionUserHandler(sessions.Object, accounts.Object)
             .HandleAsync(Token);
 
-        Assert.That(result.Success, Is.False);
+        Assert.That(result.IsSuccess, Is.False);
     }
 
     [Test]
@@ -78,7 +78,7 @@ public sealed class ResolveSessionUserHandlerTests
         var userId = Guid.NewGuid();
         var sessions = new Mock<ISessionReader>();
         sessions.Setup(x => x.FindUserIdAsync(Token, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<Guid>.Ok(userId));
+            .ReturnsAsync(Result<Guid>.Success(userId));
         var accounts = new Mock<IAccountStatusReader>();
         accounts.SetupSequence(x => x.IsActiveAsync(userId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true)
@@ -89,7 +89,7 @@ public sealed class ResolveSessionUserHandlerTests
         var second = await handler.HandleAsync(Token);
 
         Assert.That(first.Value, Is.EqualTo(userId));
-        Assert.That(second.Success, Is.False);
+        Assert.That(second.IsSuccess, Is.False);
         accounts.Verify(x => x.IsActiveAsync(userId, It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 }
