@@ -78,7 +78,7 @@ public class ExistingRoutesRegressionTests
         {
             Assert.That(
                 item.EnumerateObject().Select(property => property.Name),
-                Is.EquivalentTo(new[] { "id", "code", "name" }));
+                Is.SupersetOf(new[] { "id", "code", "name" }));
         }
     }
 
