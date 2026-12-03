@@ -33,6 +33,10 @@ Prijavljeni student dobija listu izvođenja na koja je aktivno upisan (naziv pre
 
 `GET /` otvara početnu stranu (`src/Api/wwwroot`). Student posle unosa tokena sesije vidi kartice svojih predmeta (naziv i akademska godina) iz zaštićenog `GET /pocetna`. U Development okruženju API pri pokretanju ispisuje demo token studenta. Detalji, dijagram toka i testovi: [docs/2/us-7.7-kartice-izvodjenja.md](docs/2/us-7.7-kartice-izvodjenja.md), odluka: [ADR-0004](docs/adr/0004-web-prikaz-pocetne-strane.md).
 
+### Otvorene aktivnosti i bedž (ST-007, US-7.3 i US-7.9 tim 2)
+
+Za svako izvođenje na koje je student upisan sistem broji otvorene aktivnosti (objavljene, podržane u registru US-7.6, sa rokom u budućnosti i bez važeće predaje) i prikazuje ih kao bedž na kartici; kada je broj 0, bedža nema. Pojedinačni produžen rok studenta (ST-015) važi umesto zajedničkog. Pravilo postoji na jednom mestu (`OpenActivityRule`), broj se ne kešira, a očekivani neuspeh se vraća kao `Result` sa kodom, bez izuzetaka i `null` vrednosti. Kod: `src/Domain/Activities`, `src/Application/Activities`, `src/Infrastructure/Activities`, bedž u `src/Api/wwwroot/js/offering-card.js`. Detalji, dijagram toka i testovi: [docs/2/us-7.3-7.9-otvorene-aktivnosti.md](docs/2/us-7.3-7.9-otvorene-aktivnosti.md).
+
 ### Registar podržanih funkcija (ST-007, US-7.6 tim 2)
 
 Sistem vodi listu podržanih vrsta aktivnosti (obaveštenje, materijal, zadatak) i funkcionalnih oblasti, kako početni pregled ne bi prikazivao veze ka funkcijama koje ne rade. Lista je u `src/Infrastructure/Dashboard/SupportedFeatures.cs`, a pravila u `src/Domain/Dashboard/FeatureRegistry.cs`. Nepodržana vrsta aktivnosti se ne broji u otvorenim aktivnostima (US-7.3) i nema vezu na početnoj strani (US-7.4, US-7.10). `GET /features` vraća podržane vrste i oblasti, a `GET /features/activity-types/{vrsta}` proverava da li je vrsta podržana; isti spisak ispisuje i konzolna aplikacija (`dotnet run --project src/ConsoleUi -- st-007`). Testovi: `tests/Tests/Domain/Dashboard`, `tests/Tests/Application/Dashboard`, `tests/Tests/Infrastructure/Dashboard`.
