@@ -146,4 +146,17 @@ public static class DemoData
     {
         return new InMemoryTeamActivityRepository();
     }
+
+    // Metoda, a ne statičko polje: DemoTeacherId i DemoAssistantId se inicijalizuju
+    // kasnije u klasi, pa bi polje pročitalo Guid.Empty zbog reda inicijalizacije.
+    private static (Guid UserId, Guid OfferingId)[] DemoStaffAssignments() =>
+    [
+        (DemoTeacherId, DemoActivityOfferings.ErsOfferingId),
+        (DemoTeacherId, DemoActivityOfferings.OibOfferingId),
+        (DemoAssistantId, DemoActivityOfferings.OibOfferingId)
+    ];
+
+    /// <summary>Demo angažovanja za proveru osoblja iz ugla timskih aktivnosti (ST-021).</summary>
+    public static ITeamActivityStaffChecker CreateTeamActivityStaffChecker() =>
+        new InMemoryTeamActivityStaffChecker(DemoStaffAssignments());
 }

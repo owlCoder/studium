@@ -6,7 +6,8 @@ public enum CreateTeamActivityStatus
     ContextNotFound,
     InvalidRequest,
     Conflict,
-    Canceled
+    Canceled,
+    Forbidden
 }
 
 public sealed record CreateTeamActivityResult(
@@ -14,8 +15,8 @@ public sealed record CreateTeamActivityResult(
     TeamActivityListItem? TeamActivity = null,
     string? Error = null)
 {
-    public static CreateTeamActivityResult Created(TeamActivityListItem teamActivity) =>
-        new(CreateTeamActivityStatus.Created, teamActivity);
+    public static CreateTeamActivityResult Created(TeamActivityListItem groupActivity) =>
+        new(CreateTeamActivityStatus.Created, groupActivity);
 
     public static CreateTeamActivityResult ContextNotFound(string contextSlug) =>
         new(CreateTeamActivityStatus.ContextNotFound,
@@ -26,6 +27,10 @@ public sealed record CreateTeamActivityResult(
 
     public static CreateTeamActivityResult Conflict(string message) =>
         new(CreateTeamActivityStatus.Conflict, Error: message);
+
+    public static CreateTeamActivityResult Forbidden() =>
+        new(CreateTeamActivityStatus.Forbidden,
+            Error: "Samo nastavno osoblje izvođenja može da kreira aktivnosti.");
 
     public static CreateTeamActivityResult Canceled() =>
         new(CreateTeamActivityStatus.Canceled,

@@ -28,10 +28,10 @@ public sealed class OfferingTeamActivityContextTests
     private static readonly DateTime End = new(2026, 3, 15, 23, 59, 0, DateTimeKind.Utc);
 
     [Test]
-    public async Task CreateActivity_WithOfferingSlug_StoresOfferingAsContext()
+    public async Task CreateTeamActivity_WithOfferingSlug_StoresOfferingAsContext()
     {
         using var factory = CreateFactory();
-        using var client = factory.CreateClient();
+        using var client = SessionClients.CreateForTeacher(factory);
 
         var response = await client.PostAsJsonAsync("/Course/ERS-2026-27-00001/CreateTeamActivity", new
         {
@@ -52,10 +52,10 @@ public sealed class OfferingTeamActivityContextTests
     }
 
     [Test]
-    public async Task CreateActivity_WithCatalogCourseSlug_IsRejectedWhenOfferingsResolveTheContext()
+    public async Task CreateTeamActivity_WithCatalogCourseSlug_IsRejectedWhenOfferingsResolveTheContext()
     {
         using var factory = CreateFactory();
-        using var client = factory.CreateClient();
+        using var client = SessionClients.CreateForTeacher(factory);
 
         var response = await client.PostAsJsonAsync("/Course/ERS-11111/CreateTeamActivity", new
         {
@@ -69,10 +69,10 @@ public sealed class OfferingTeamActivityContextTests
     }
 
     [Test]
-    public async Task ListActivities_ReturnsActivityStoredForOffering()
+    public async Task ListTeamActivities_ReturnsActivityStoredForOffering()
     {
         using var factory = CreateFactory();
-        using var client = factory.CreateClient();
+        using var client = SessionClients.CreateForTeacher(factory);
 
         await client.PostAsJsonAsync("/Course/OIB-2026-27-00002/CreateTeamActivity", new
         {
