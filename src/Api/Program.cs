@@ -275,8 +275,10 @@ app.MapGet("/courses", async (
     SearchCoursesHandler handler,
     CancellationToken cancellationToken) =>
 {
-    var courses = await handler.HandleAsync(query, cancellationToken);
-    return Results.Ok(courses);
+    var result = await handler.HandleAsync(query, cancellationToken);
+    return result.IsSuccess
+        ? Results.Ok(result.Value)
+        : CourseErrorResults.From(result.Error);
 });
 
 app.MapGet("/courses/{id:guid}", async (
