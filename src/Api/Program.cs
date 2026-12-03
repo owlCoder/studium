@@ -4,6 +4,7 @@ using Api.Home;
 using Api.Identity;
 using Api.Materials;
 using Application.Courses;
+using Application.Users;
 using Infrastructure.Courses;
 using Application.Dashboard;
 using Domain.Dashboard;
@@ -210,6 +211,8 @@ builder.Services.AddScoped<AddMaterialExternalLinkHandler>();
 builder.Services.AddSingleton<ISubmissionRepository, InMemorySubmissionRepository>();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentStudent>();
 builder.Services.AddScoped<GetOwnSubmissionHandler>();
+
+builder.Services.AddScoped<CreateUserHandler>();
 
 var app = builder.Build();
 
