@@ -270,29 +270,9 @@ app.MapGet("/demo/courses", async (
     return Results.Ok(courses);
 });
 
-app.MapGet("/courses", async (
-    string? query,
-    SearchCoursesHandler handler,
-    CancellationToken cancellationToken) =>
-{
-    var result = await handler.HandleAsync(query, cancellationToken);
-    return result.IsSuccess
-        ? Results.Ok(result.Value)
-        : CourseErrorResults.From(result.Error);
-});
 
-app.MapGet("/courses/{id:guid}", async (
-    Guid id,
-    GetCourseHandler handler,
-    CancellationToken cancellationToken) =>
-{
-    var result = await handler.HandleAsync(id, cancellationToken);
-
-    return result.IsSuccess
-        ? Results.Ok(result.Value)
-        : CourseErrorResults.From(result.Error);
-});
-
+// ST-003: endpointi pretrage i prikaza predmeta su u src/Api/Courses/CourseEndpoints.cs.
+app.MapCourseEndpoints();
 
 // ST-007: endpointi početnog pregleda (US-7.1, 7.2, 7.4, 7.5, 7.6, 7.10) su u src/Api/Home/HomeEndpoints.cs.
 app.MapHomeEndpoints();
