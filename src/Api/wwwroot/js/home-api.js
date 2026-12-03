@@ -8,23 +8,6 @@ export const HOME_ENDPOINT = "/pocetna";
 // Zamjena za odgovor kada server nije dostupan (fetch odbije obećanje).
 const UNREACHABLE = Object.freeze({ status: 0, ok: false });
 
-// Klasu koristi offering-links.js (US-7.10).
-export class HomeApiError extends Error {
-    /**
-     * @param {string} message
-     * @param {number} status HTTP status odgovora (0 ako odgovora nije bilo)
-     */
-    constructor(message, status) {
-        super(message);
-        this.name = "HomeApiError";
-        this.status = status;
-    }
-
-    get isUnauthorized() {
-        return this.status === 401;
-    }
-}
-
 /**
  * Učitava početni pregled prijavljenog korisnika. Ne baca izuzetke: svaki ishod
  * vraca kao objekat, pa pozivalac provjerava polje ok.

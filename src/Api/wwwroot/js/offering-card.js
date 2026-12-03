@@ -7,6 +7,7 @@
 //  Ostali treba da dodaju svoje elemente u tijelo kartice (.offering-card__body):
 //  US-7.8 oznaka uloge, US-7.9 bedž otvorenih aktivnosti i US-7.10 veze ka sadržaju su urađeni.
 import { createOfferingLinks, hasOfferingLinks } from "./offering-links.js";
+
 const CARD_CLASS = "offering-card";
 const INVALID_OFFERING = Object.freeze({ ok: false, error: "OfferingInvalid" });
 
@@ -95,7 +96,7 @@ export function createOfferingCard(offering, doc = globalThis.document) {
     year.textContent = model.yearLabel;
 
     body.append(title, year);
-    if (model.roleLabel !== null)
+    if (model.roleLabel !== "")
     {
         const role = doc.createElement("p");
         role.className = `${CARD_CLASS}__role`;
@@ -104,8 +105,8 @@ export function createOfferingCard(offering, doc = globalThis.document) {
         card.setAttribute("data-role", model.roleLabel);
     }
 
-        // US-7.10: veze ka stranici izvođenja i ka svakom otvorenom zadatku.
-       if (hasOfferingLinks(offering)) {
+    // US-7.10: veze ka stranici izvođenja i ka svakom otvorenom zadatku.
+    if (hasOfferingLinks(offering)) {
         body.append(createOfferingLinks(offering, doc));
     }
 
@@ -149,7 +150,7 @@ function badgeCount(value) {
 }
 function optionalText(value)
 {
-    return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
+    return typeof value === "string" && value.trim().length > 0 ? value.trim() : "";
 }
 
 function requireText(value) {
