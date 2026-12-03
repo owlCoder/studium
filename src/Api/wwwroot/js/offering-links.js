@@ -154,7 +154,7 @@ export function attachContentLinks({ container, output, getToken, onUnauthorized
     container.addEventListener("click", event => {
         const link = event.target?.closest?.("a[data-content-link]");
         if (!link) {
-            return undefined;
+            return;
         }
         event.preventDefault();
         return open(link.getAttribute("href"));

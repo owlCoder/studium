@@ -89,6 +89,7 @@ var featureRegistry = SupportedFeatures.CreateRegistry();
 if (!featureRegistry.IsSuccess)
 {
     Console.Error.WriteLine($"Registar podržanih funkcija nije ispravan: {featureRegistry.Error}");
+    Environment.ExitCode = 1;
     return;
 }
 builder.Services.AddSingleton(featureRegistry.Value!);

@@ -147,4 +147,19 @@ public sealed class InMemoryStaffOfferingsReaderTests
 
         Assert.That(result, Has.Count.EqualTo(1));
     }
+
+    [Test] // Angažovanje bez poznate uloge ne prolazi Validate, pa se ne prikazuje.
+    public async Task ListActive_WhenAssignmentIsInvalid_SkipsIt()
+    {
+        // Arrange
+        var reader = Reader(
+            Assign(Ana, _oibOffering, Responsibility.Assistant),
+            Assign(Ana, _bpOffering, Responsibility.Unknown));
+
+        // Act
+        var result = await reader.ListActiveForUserAsync(Ana);
+
+        // Assert
+        Assert.That(result.Select(x => x.OfferingId), Is.EqualTo(new[] { _oibOffering.Id }));
+    }
 }

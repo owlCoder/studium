@@ -10,6 +10,10 @@ using Domain.Staff;
 
 namespace Infrastructure.Engagements;
 
+/// <summary>
+/// US-7.2: memorijski adapter za angažovanja. Neispravna angažovanja (domenska provera Validate)
+/// se preskaču, isto kao neispravni zapisi u čitaču upisa.
+/// </summary>
 public sealed class InMemoryStaffOfferingsReader : IStaffOfferingsReader
 {
     private readonly Dictionary<Guid, List<TeachingAssignment>> _activeAssignmentsByUser = new();
@@ -24,7 +28,7 @@ public sealed class InMemoryStaffOfferingsReader : IStaffOfferingsReader
         foreach (var offering in offerings)
             _offeringsById.TryAdd(offering.Id, offering);
 
-        foreach (var assignment in assignments.Where(assignment => assignment.IsActive))
+        foreach (var assignment in assignments.Where(assignment => assignment.IsActive && assignment.Validate().IsSuccess))
         {
             if (!_activeAssignmentsByUser.TryGetValue(assignment.UserId, out var userAssignments))
             {
