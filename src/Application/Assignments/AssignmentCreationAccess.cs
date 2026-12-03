@@ -11,15 +11,13 @@ public sealed class AssignmentCreationAccess(
         Guid courseOfferingId,
         CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        if (currentUser == null || currentUser.Role != UserRole.Teacher)
+        if (cancellationToken.IsCancellationRequested ||
+            currentUser == null || currentUser.Role != UserRole.Teacher)
             return false;
 
         var isTeacherOfOffering = await offeringAccess.IsTeacherOfOfferingAsync(
             currentUser.UserId, courseOfferingId);
 
-        cancellationToken.ThrowIfCancellationRequested();
-        return isTeacherOfOffering;
+        return !cancellationToken.IsCancellationRequested && isTeacherOfOffering;
     }
 }

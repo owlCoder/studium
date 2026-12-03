@@ -124,6 +124,23 @@ public sealed class AssignmentsApiTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }
 
+    [TestCase("nije-guid")]
+    [TestCase("00000000-0000-0000-0000-000000000000")]
+    public async Task Create_ReturnsBadRequestForInvalidOfferingId(string offeringId)
+    {
+        LoginAs(DemoData.ErsTeacherId);
+        using var response = await _client.PostAsJsonAsync(
+            $"/api/offerings/{offeringId}/assignments", new { title = "Zadatak" });
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        if (offeringId == Guid.Empty.ToString())
+        {
+            var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            Assert.That(body.GetProperty("message").GetString(),
+                Is.EqualTo("Izvodjenje predmeta je obavezno. (Parameter 'CourseOfferingId')"));
+        }
+    }
+
     [Test]
     public async Task Create_ReturnsUnauthorizedWithDemoIdentityInProduction()
     {

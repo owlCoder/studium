@@ -1,31 +1,24 @@
+using Domain.Results;
 using Domain.Submissions;
 
 namespace Application.Submissions;
 
-public sealed class GetOwnSubmissionHandler
+public sealed class GetOwnSubmissionHandler(ICurrentUser currentUser, ISubmissionRepository repository)
 {
-    private readonly ICurrentUser _currentUser;
-    private readonly ISubmissionRepository _repository;
-
-    public GetOwnSubmissionHandler(ICurrentUser currentUser, ISubmissionRepository repository)
+    public async Task<Result<Submission>> HandleAsync(Guid assignmentId)
     {
-        _currentUser = currentUser;
-        _repository = repository;
-    }
-
-    public async Task<Submission?> HandleAsync(Guid assignmentId)
-    {
-        var studentId = _currentUser.StudentId;
-        if (studentId == Guid.Empty)
-            throw new UnauthorizedAccessException("Za pregled predaje moraš biti prijavljen kao student.");
-
         if (assignmentId == Guid.Empty)
-            throw new ArgumentException("Zadatak mora biti zadat.", nameof(assignmentId));
+            return Result<Submission>.Failure(new("InvalidAssignmentId", "Identifikator zadatka nije ispravan."));
 
-        var submission = await _repository.FindCurrentAsync(assignmentId, studentId);
-        if (submission == null || submission.StudentId != studentId || submission.AssignmentId != assignmentId)
-            return null;
+        var studentId = await currentUser.GetStudentIdAsync();
+        if (studentId == Guid.Empty)
+            return Result<Submission>.Failure(new("StudentIdentityRequired",
+                "Za pregled predaje moraš biti prijavljen kao student."));
 
-        return submission;
+        var submission = await repository.FindCurrentAsync(assignmentId, studentId);
+        if (submission is null || submission.StudentId != studentId || submission.AssignmentId != assignmentId)
+            return Result<Submission>.Failure(new("SubmissionNotFound", "Nemaš predaju za ovaj zadatak."));
+
+        return Result<Submission>.Success(submission);
     }
 }

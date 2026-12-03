@@ -278,8 +278,13 @@ app.MapMaterialEndpoints();
 if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
     app.Configuration.GetValue<bool>("DemoSubmissions"))
 {
-    await app.Services.GetRequiredService<ISubmissionRepository>()
-        .AddAsync(SubmissionDemoData.CreateSubmission());
+    var demoSubmission = SubmissionDemoData.CreateSubmission();
+    var seeded = demoSubmission.IsSuccess
+        ? await app.Services.GetRequiredService<ISubmissionRepository>().AddAsync(demoSubmission.Value)
+        : Domain.Results.Result.Failure(demoSubmission.Error);
+
+    if (!seeded.IsSuccess)
+        app.Logger.LogError("Demo predaja nije sačuvana ({Code}). {Message}", seeded.Error.Code, seeded.Error.Message);
 }
 
 app.Run();
