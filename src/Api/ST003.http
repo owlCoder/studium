@@ -1,12 +1,16 @@
 
 @baseUrl = http://localhost:49701
+@adminId = 00000000-0000-0000-0000-0000000000a1
+@studentId = 00000000-0000-0000-0000-0000000000b1
+@ersId = 11111111-1111-1111-1111-111111111111
+@missingId = 33333333-3333-3333-3333-333333333333
 
-### Prikaz predmeta
+### 1. Prikaz predmeta
 GET {{baseUrl}}/courses
 
-### Izmena predmeta ERS
-PUT {{baseUrl}}/courses/11111111-1111-1111-1111-111111111111
-X-Demo-UserId: 00000000-0000-0000-0000-0000000000a1
+### 2. Uspešna izmena naziva i opisa predmeta
+PUT {{baseUrl}}/courses/{{ersId}}
+X-Demo-UserId: {{adminId}}
 Content-Type: application/json
 
 {
@@ -15,12 +19,9 @@ Content-Type: application/json
   "description": "Testiranje izmene predmeta"
 }
 
-### Ponovni prikaz predmeta
-GET {{baseUrl}}/courses
-
-### Pokusaj izmene ERS u postojecu oznaku OIB
-PUT {{baseUrl}}/courses/11111111-1111-1111-1111-111111111111
-X-Demo-UserId: 00000000-0000-0000-0000-0000000000a1
+### 3. Provera duplirane oznake (očekuje se 409)
+PUT {{baseUrl}}/courses/{{ersId}}
+X-Demo-UserId: {{adminId}}
 Content-Type: application/json
 
 {
@@ -29,9 +30,9 @@ Content-Type: application/json
   "description": "Test"
 }
 
-### Izmena nepostojeceg predmeta
-PUT {{baseUrl}}/courses/33333333-3333-3333-3333-333333333333
-X-Demo-UserId: 00000000-0000-0000-0000-0000000000a1
+### 4. Izmena nepostojećeg predmeta (očekuje se 404)
+PUT {{baseUrl}}/courses/{{missingId}}
+X-Demo-UserId: {{adminId}}
 Content-Type: application/json
 
 {
@@ -40,25 +41,48 @@ Content-Type: application/json
   "description": "Test"
 }
 
-### Student pokusava da izmeni predmet
-PUT {{baseUrl}}/courses/11111111-1111-1111-1111-111111111111
-X-Demo-UserId: 00000000-0000-0000-0000-0000000000b1
+### 5. Student pokušava da izmeni predmet (očekuje se 403)
+PUT {{baseUrl}}/courses/{{ersId}}
+X-Demo-UserId: {{studentId}}
 Content-Type: application/json
 
 {
   "code": "ERS",
   "name": "Nedozvoljena izmena",
-  "description": "Test pristupa"
+  "description": "Test"
 }
 
-### Pokusaj promene oznake ERS u novu oznaku
-PUT {{baseUrl}}/courses/11111111-1111-1111-1111-111111111111
-X-Demo-UserId: 00000000-0000-0000-0000-0000000000a1
+### 6. Prazna oznaka (očekuje se 400)
+PUT {{baseUrl}}/courses/{{ersId}}
+X-Demo-UserId: {{adminId}}
 Content-Type: application/json
 
 {
-  "code": "NOVI-ERS",
-  "name": "Elementi razvoja softvera",
-  "description": "Test zabrane promene oznake"
+  "code": "",
+  "name": "Test prazne oznake",
+  "description": "Test"
 }
 
+### 7. Prazan naziv (očekuje se 400)
+PUT {{baseUrl}}/courses/{{ersId}}
+X-Demo-UserId: {{adminId}}
+Content-Type: application/json
+
+{
+  "code": "ERS",
+  "name": "",
+  "description": "Test"
+}
+
+### 8. Zahtev bez autentifikacije (očekuje se 401)
+PUT {{baseUrl}}/courses/{{ersId}}
+Content-Type: application/json
+
+{
+  "code": "ERS",
+  "name": "Test bez autentifikacije",
+  "description": "Test"
+}
+
+### 9. Ponovni prikaz predmeta
+GET {{baseUrl}}/courses
