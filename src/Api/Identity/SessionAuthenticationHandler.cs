@@ -38,7 +38,7 @@ public sealed class SessionAuthenticationHandler : AuthenticationHandler<Authent
             return AuthenticateResult.NoResult();
         }
 
-                var session = await _resolveSessionUser.HandleAsync(token, Context.RequestAborted);
+        var session = await _resolveSessionUser.HandleAsync(token, Context.RequestAborted);
         if (!session.IsSuccess)
         {
             // Ista poruka za nevažeću sesiju i neaktivan nalog, da se ne otkriva razlog.
@@ -46,14 +46,14 @@ public sealed class SessionAuthenticationHandler : AuthenticationHandler<Authent
         }
 
         var identity = new ClaimsIdentity(
-        new[] { new Claim(ClaimTypes.NameIdentifier, session.Value.ToString()) },
+            new[] { new Claim(ClaimTypes.NameIdentifier, session.Value.ToString()) },
             SchemeName);
 
         return AuthenticateResult.Success(
             new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
     }
 
-       private static string ReadBearerToken(HttpRequest request)
+    private static string ReadBearerToken(HttpRequest request)
     {
         var header = request.Headers.Authorization.ToString();
         if (!header.StartsWith(BearerPrefix, StringComparison.OrdinalIgnoreCase))

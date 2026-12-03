@@ -10,6 +10,6 @@ namespace Domain.Activities;
 /// <summary>Stanje predaje iz ugla pravila otvorene aktivnosti.</summary>
 public enum ActivitySubmissionState
 {
-    Submitted, 
-    Withdrawn  
+    Submitted, // važeća predaja
+    Withdrawn  // student je povukao predaju — više ne važi
 }

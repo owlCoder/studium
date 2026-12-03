@@ -6,12 +6,16 @@ using Domain.Common;
 
 namespace Infrastructure.Identity;
 
-
+/// <summary>
+/// US-7.5: PRIVREMENI memorijski adapter za sesije, dok se ne integriše ST-002.
+/// Čuva samo SHA-256 heš tokena, nikad sam token.
+/// Kad ST-002 uđe u main, u Program.cs se ISessionReader poveže na njihovu evidenciju sesija.
+/// </summary>
 public sealed class InMemorySessionReader : ISessionReader
 {
     private readonly ConcurrentDictionary<string, Guid> _userByTokenHash = new(StringComparer.Ordinal);
 
-        public Result Register(string sessionToken, Guid userId)
+    public Result Register(string sessionToken, Guid userId)
     {
         if (string.IsNullOrWhiteSpace(sessionToken))
         {
@@ -33,7 +37,7 @@ public sealed class InMemorySessionReader : ISessionReader
             && _userByTokenHash.TryRemove(Hash(sessionToken), out _);
     }
 
-       public Task<Result<Guid>> FindUserIdAsync(
+    public Task<Result<Guid>> FindUserIdAsync(
         string sessionToken,
         CancellationToken cancellationToken = default)
     {

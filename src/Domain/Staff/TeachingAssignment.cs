@@ -1,3 +1,5 @@
+using Domain.Common;
+
 namespace Domain.Staff;
 
 public sealed class TeachingAssignment
@@ -24,4 +26,16 @@ public sealed class TeachingAssignment
     public DateTimeOffset RemovedAt { get; } = DateTimeOffset.MinValue;
 
     public bool IsActive => RemovedBy == Guid.Empty;
+
+    /// <summary>Angažovanje je ispravno kad su zadati zapis, izvođenje i korisnik, a uloga je poznata.</summary>
+    public Result Validate()
+    {
+        var valid = Id != Guid.Empty
+            && OfferingId != Guid.Empty
+            && UserId != Guid.Empty
+            && Responsibility != Responsibility.Unknown
+            && Enum.IsDefined(Responsibility);
+
+        return valid ? Result.Success() : Result.Failure(TeachingAssignmentErrorCodes.InvalidAssignment);
+    }
 }

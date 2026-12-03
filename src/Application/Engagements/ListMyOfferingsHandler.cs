@@ -8,7 +8,10 @@ using Domain.Common;
 
 namespace Application.Engagements;
 
-
+/// <summary>
+/// US-7.2: izvođenja na kojima je prijavljeni korisnik angažovan, i izvođenja na koja je
+/// upisan kao student (upit iz US-7.1). ID korisnika dolazi iz sesije (US-7.5), nikada iz zahteva.
+/// </summary>
 public sealed class ListMyOfferingsHandler : IMyOfferingsQuery
 {
     private readonly IStaffOfferingsReader _staffReader;

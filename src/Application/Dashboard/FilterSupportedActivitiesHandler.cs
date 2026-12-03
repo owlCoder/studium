@@ -36,9 +36,9 @@ public sealed class FilterSupportedActivitiesHandler
             }
 
             items.Add(new DashboardActivityItemDto(
-                activity.ActivityType!.Trim().ToLowerInvariant(),
+                activity.ActivityType.Trim().ToLowerInvariant(),
                 activity.Title,
-                link.Value));
+                link.Value!));
         }
 
         var counts = items

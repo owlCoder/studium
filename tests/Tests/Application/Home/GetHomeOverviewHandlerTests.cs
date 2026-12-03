@@ -67,7 +67,7 @@ public sealed class GetHomeOverviewHandlerTests
         SetupOpen(_ers, 2);
         SetupOpen(_oib, 0);
 
-        var result = (await Handler().HandleAsync(_userId)).Value;
+        var result = (await Handler().HandleAsync(_userId)).Value!;
 
         var teaching = result.Teaching.Single();
         var ers = result.Enrolled.Single(x => x.OfferingId == _ers);
@@ -94,7 +94,7 @@ public sealed class GetHomeOverviewHandlerTests
         SetupStaff(new TeachingOfferingDto(_bp, "Baze podataka", "2026/27", Responsibility.Teacher));
         SetupStudent(new EnrolledOfferingDto(_ers, "Elementi razvoja softvera", "2026/27"));
 
-        var result = (await Handler().HandleAsync(_userId)).Value;
+        var result = (await Handler().HandleAsync(_userId)).Value!;
 
         Assert.Multiple(() =>
         {
@@ -118,7 +118,7 @@ public sealed class GetHomeOverviewHandlerTests
     {
         SetupStudent(new EnrolledOfferingDto(_ers, "Elementi razvoja softvera", "2026/27"));
 
-        var result = (await Handler(AssignmentsOnly).HandleAsync(_userId)).Value;
+        var result = (await Handler(AssignmentsOnly).HandleAsync(_userId)).Value!;
 
         var rels = result.Enrolled.Single().Links.Select(link => link.Rel).ToArray();
         Assert.Multiple(() =>
@@ -136,7 +136,7 @@ public sealed class GetHomeOverviewHandlerTests
             new EnrolledOfferingDto(_oib, "Osnove informacione bezbednosti", "2026/27"),
             new EnrolledOfferingDto(_ers, "Elementi razvoja softvera", "2026/27"));
 
-        var result = (await Handler().HandleAsync(_userId)).Value;
+        var result = (await Handler().HandleAsync(_userId)).Value!;
 
         var all = result.Teaching.Select(x => x.OfferingId)
             .Concat(result.Enrolled.Select(x => x.OfferingId))
@@ -159,13 +159,13 @@ public sealed class GetHomeOverviewHandlerTests
         SetupOpen(_ers, 1);
         var handler = Handler();
 
-        var first = (await handler.HandleAsync(_userId)).Value;
+        var first = (await handler.HandleAsync(_userId)).Value!;
 
 
         SetupStudent(new EnrolledOfferingDto(_oib, "Osnove informacione bezbednosti", "2026/27"));
         SetupOpen(_oib, 3);
 
-        var second = (await handler.HandleAsync(_userId)).Value;
+        var second = (await handler.HandleAsync(_userId)).Value!;
 
         Assert.Multiple(() =>
         {
@@ -197,7 +197,7 @@ public sealed class GetHomeOverviewHandlerTests
     [Test]
     public async Task KorisnikBezIzvodjenja_DobijaPrazanPregled()
     {
-        var result = (await Handler().HandleAsync(_userId)).Value;
+        var result = (await Handler().HandleAsync(_userId)).Value!;
 
         Assert.Multiple(() =>
         {
@@ -217,12 +217,31 @@ public sealed class GetHomeOverviewHandlerTests
         {
             Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(HomeErrorCodes.UserRequired));
-            Assert.That(result.Value.Teaching, Is.Empty);
-            Assert.That(result.Value.Enrolled, Is.Empty);
+            Assert.That(result.Value!.Teaching, Is.Empty);
+            Assert.That(result.Value!.Enrolled, Is.Empty);
         });
 
         _staff.Verify(x => x.ListActiveForUserAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         _student.Verify(x => x.ListActiveForStudentAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         _counter.Verify(x => x.CountOpenAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test] // Neuspeh brojača se ne prikazuje kao 0 otvorenih obaveza, nego kao neuspeh pregleda.
+    public async Task HandleAsync_WhenCounterFails_ReturnsCounterError()
+    {
+        // Arrange
+        SetupStudent(new EnrolledOfferingDto(_ers, "Elementi razvoja softvera", "2026/27"));
+        _counter.Setup(x => x.CountOpenAsync(_userId, _ers, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<int>.Failure("RequestCancelled", 0));
+
+        // Act
+        var result = await Handler().HandleAsync(_userId);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.False);
+            Assert.That(result.Error, Is.EqualTo("RequestCancelled"));
+        });
     }
 }

@@ -1,7 +1,10 @@
 using Domain.Common;
+
 namespace Application.Identity;
 
-
+/// <summary>
+/// US-7.5: ID korisnika iz tokena sesije, samo ako sesija postoji i nalog je aktivan.
+/// </summary>
 public sealed class ResolveSessionUserHandler
 {
     private readonly ISessionReader _sessions;
@@ -22,10 +25,14 @@ public sealed class ResolveSessionUserHandler
             return Result<Guid>.Failure(SessionErrorCodes.TokenRequired, Guid.Empty);
         }
 
-                var session = await _sessions.FindUserIdAsync(sessionToken, cancellationToken);
+        var session = await _sessions.FindUserIdAsync(sessionToken, cancellationToken);
         if (!session.IsSuccess)
         {
             return session;
+        }
+        if (session.Value == Guid.Empty)
+        {
+            return Result<Guid>.Failure(SessionErrorCodes.SessionNotFound, Guid.Empty);
         }
 
         var isActive = await _accounts.IsActiveAsync(session.Value, cancellationToken);
@@ -33,4 +40,4 @@ public sealed class ResolveSessionUserHandler
             ? session
             : Result<Guid>.Failure(SessionErrorCodes.AccountInactive, Guid.Empty);
     }
-    }
+}

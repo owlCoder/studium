@@ -49,7 +49,7 @@ public sealed class ListMyOfferingsHandlerTests
             new EnrolledOfferingDto(_ers, "Elementi razvoja softvera", "2026/27"),
             new EnrolledOfferingDto(_oib, "Osnove informacione bezbednosti", "2026/27"));
 
-        var result = (await _handler.HandleAsync(_userId)).Value;
+        var result = (await _handler.HandleAsync(_userId)).Value!;
 
         var all = result.Teaching.Select(x => x.OfferingId).Concat(result.Enrolled.Select(x => x.OfferingId)).ToArray();
         Assert.Multiple(() =>
@@ -82,7 +82,7 @@ public sealed class ListMyOfferingsHandlerTests
             new TeachingOfferingDto(_ers, "Elementi razvoja softvera", "2026/27", Responsibility.ResponsibleTeacher),
             new TeachingOfferingDto(_ers, "Elementi razvoja softvera", "2026/27", Responsibility.Teacher));
 
-        var result = (await _handler.HandleAsync(_userId)).Value;
+        var result = (await _handler.HandleAsync(_userId)).Value!;
         Assert.Multiple(() =>
         {
             Assert.That(result.Teaching, Has.Count.EqualTo(1));
@@ -101,7 +101,7 @@ public sealed class ListMyOfferingsHandlerTests
             new TeachingOfferingDto(_ers, "Elementi razvoja softvera", "2026/27", Responsibility.Teacher));
 
    
-        var result = (await _handler.HandleAsync(_userId)).Value;
+        var result = (await _handler.HandleAsync(_userId)).Value!;
 
         Assert.That(result.Teaching.Select(x => x.CourseName), Is.EqualTo(new[]
         {
@@ -117,7 +117,7 @@ public sealed class ListMyOfferingsHandlerTests
     public async Task HandleAsync_WhenUserHasNoOfferings_ReturnsEmptyLists()
     {
        
-        var result = (await _handler.HandleAsync(_userId)).Value;
+        var result = (await _handler.HandleAsync(_userId)).Value!;
 
       
         Assert.Multiple(() =>
@@ -138,8 +138,8 @@ public sealed class ListMyOfferingsHandlerTests
         {
             Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(MyOfferingsErrorCodes.UserRequired));
-            Assert.That(result.Value.Teaching, Is.Empty);
-            Assert.That(result.Value.Enrolled, Is.Empty);
+            Assert.That(result.Value!.Teaching, Is.Empty);
+            Assert.That(result.Value!.Enrolled, Is.Empty);
         });
         _staff.Verify(x => x.ListActiveForUserAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         _student.Verify(x => x.ListActiveForStudentAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -158,7 +158,7 @@ public sealed class ListMyOfferingsHandlerTests
         {
             Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(MyOfferingsErrorCodes.RequestCancelled));
-            Assert.That(result.Value.Teaching, Is.Empty);
+            Assert.That(result.Value!.Teaching, Is.Empty);
         });
         _staff.Verify(x => x.ListActiveForUserAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }

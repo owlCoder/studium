@@ -20,24 +20,40 @@ public sealed class ResolveSessionUserHandlerTests
         var result = await new ResolveSessionUserHandler(sessions.Object, accounts.Object)
             .HandleAsync(token);
 
-       Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.IsSuccess, Is.False);
     }
 
     [Test]
-    public async Task NevazecaSesija_VracaNull_INeProveravaNalog()
+    public async Task NevazecaSesija_VracaNeuspeh_INeProveravaNalog()
     {
         var sessions = new Mock<ISessionReader>();
         sessions.Setup(x => x.FindUserIdAsync(Token, It.IsAny<CancellationToken>()))
-                        .ReturnsAsync(Result<Guid>.Failure(SessionErrorCodes.SessionNotFound, Guid.Empty));
+            .ReturnsAsync(Result<Guid>.Failure(SessionErrorCodes.SessionNotFound, Guid.Empty));
         var accounts = new Mock<IAccountStatusReader>(MockBehavior.Strict);
 
         var result = await new ResolveSessionUserHandler(sessions.Object, accounts.Object)
             .HandleAsync(Token);
 
-       Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.IsSuccess, Is.False);
     }
 
-    
+    [Test] // Čitač koji vrati uspeh bez korisnika ne sme da propusti zahtev kao Guid.Empty.
+    public async Task SesijaBezKorisnika_VracaSessionNotFound_INeProveravaNalog()
+    {
+        // Arrange
+        var sessions = new Mock<ISessionReader>();
+        sessions.Setup(x => x.FindUserIdAsync(Token, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<Guid>.Success(Guid.Empty));
+        var accounts = new Mock<IAccountStatusReader>(MockBehavior.Strict);
+
+        // Act
+        var result = await new ResolveSessionUserHandler(sessions.Object, accounts.Object)
+            .HandleAsync(Token);
+
+        // Assert
+        Assert.That(result.Error, Is.EqualTo(SessionErrorCodes.SessionNotFound));
+    }
+
     [Test]
     public async Task VazecaSesija_AktivanNalog_VracaIdIzSesije()
     {
@@ -52,7 +68,7 @@ public sealed class ResolveSessionUserHandlerTests
         var result = await new ResolveSessionUserHandler(sessions.Object, accounts.Object)
             .HandleAsync(Token);
 
-       Assert.That(result.Value, Is.EqualTo(userId));
+        Assert.That(result.Value, Is.EqualTo(userId));
     }
 
     [Test]

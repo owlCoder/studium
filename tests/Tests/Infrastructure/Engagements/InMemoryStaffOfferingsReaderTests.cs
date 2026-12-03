@@ -89,7 +89,7 @@ public sealed class InMemoryStaffOfferingsReaderTests
     [Test]
     public async Task ListActive_WhenAssignmentWasRemoved_OmitsThatOffering()
     {
-        var removed = new TeachingAssignmentService().Remove(Assign(Ana, _bpOffering, Responsibility.Assistant), Admin, RemovedAt).Value;
+        var removed = new TeachingAssignmentService().Remove(Assign(Ana, _bpOffering, Responsibility.Assistant), Admin, RemovedAt).Value!;
         var reader = Reader(Assign(Ana, _oibOffering, Responsibility.Assistant), removed);
 
         var result = await reader.ListActiveForUserAsync(Ana);

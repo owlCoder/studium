@@ -4,18 +4,16 @@ using Domain.Enrollments;
 using Domain.Offerings;
 
 namespace Infrastructure.Enrollments;
+
 /// <summary>
 /// US-7.1: memorijski adapter za upit izvođenja studenta.
-/// Ako se isti ID pojavi dvaput, zadržava se prvi zapis; ništa ne baca izuzetak.
+/// Neispravni zapisi (domenska provera Validate) se preskaču; ako se isti ID pojavi dvaput,
+/// zadržava se prvi zapis. Ništa ne baca izuzetak.
 /// </summary>
 public sealed class InMemoryStudentOfferingsReader : IStudentOfferingsReader
 {
-    
     private readonly Dictionary<Guid, HashSet<Guid>> _activeOfferingsByStudent = new();
-
-    
     private readonly Dictionary<Guid, Offering> _offeringsById = new();
-
     private readonly Dictionary<Guid, Course> _coursesById = new();
 
     public InMemoryStudentOfferingsReader(IEnumerable<Course> courses, IEnumerable<Offering> offerings, IEnumerable<Membership> memberships)
@@ -25,12 +23,12 @@ public sealed class InMemoryStudentOfferingsReader : IStudentOfferingsReader
             _coursesById.TryAdd(course.Id, course);
         }
 
-        foreach (var offering in offerings)
+        foreach (var offering in offerings.Where(offering => offering.Validate().IsSuccess))
         {
             _offeringsById.TryAdd(offering.Id, offering);
         }
 
-        foreach (var membership in memberships.Where(membership => membership.IsActive))
+        foreach (var membership in memberships.Where(membership => membership.IsActive && membership.Validate().IsSuccess))
         {
             if (!_activeOfferingsByStudent.TryGetValue(membership.StudentId, out var offeringIds))
             {

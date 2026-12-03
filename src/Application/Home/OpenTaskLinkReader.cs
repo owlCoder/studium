@@ -63,7 +63,7 @@ public sealed class OpenTaskLinkReader : IOpenTaskLinkReader
                 activity.Id,
                 activity.ActivityType,
                 OpenActivityRule.EffectiveDeadline(activity, studentId, deadlines),
-                href.Value));
+                href.Value!));
         }
 
        

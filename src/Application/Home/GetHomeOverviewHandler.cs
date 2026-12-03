@@ -48,8 +48,10 @@ public sealed class GetHomeOverviewHandler
             return Result<HomeOverviewDto>.Failure(offerings.Error, new HomeOverviewDto());
         }
 
+        var mine = offerings.Value!;
+
         // Izvođenje koje korisnik predaje nema bedž otvorenih obaveza, pa je broj 0.
-        var teaching = offerings.Value.Teaching
+        var teaching = mine.Teaching
             .Select(row => new HomeOfferingDto(
                 row.OfferingId,
                 row.CourseName,
@@ -59,10 +61,15 @@ public sealed class GetHomeOverviewHandler
                 LinksFor(row.OfferingId)))
             .ToArray();
 
-        var enrolled = new List<HomeOfferingDto>(offerings.Value.Enrolled.Count);
-        foreach (var row in offerings.Value.Enrolled)
+        var enrolled = new List<HomeOfferingDto>(mine.Enrolled.Count);
+        foreach (var row in mine.Enrolled)
         {
-            var open = (await _openActivities.CountOpenAsync(userId, row.OfferingId, cancellationToken)).Value;
+            var open = await _openActivities.CountOpenAsync(userId, row.OfferingId, cancellationToken);
+            if (!open.IsSuccess)
+            {
+                return Result<HomeOverviewDto>.Failure(open.Error, new HomeOverviewDto());
+            }
+
             var openTasks = await _openTasks.ListForStudentAsync(userId, row.OfferingId, cancellationToken);
 
             enrolled.Add(new HomeOfferingDto(
@@ -70,7 +77,7 @@ public sealed class GetHomeOverviewHandler
                 row.CourseName,
                 row.AcademicYear,
                 string.Empty,
-                open,
+                open.Value,
                 LinksFor(row.OfferingId))
             {
                 OpenTasks = openTasks

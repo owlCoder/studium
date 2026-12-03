@@ -5,11 +5,13 @@ using System.Text;
 using System.Threading.Tasks;
 
 
+using Domain.Common;
+
 namespace Domain.Activities;
 
 /// <summary>
 /// Predaja studenta za jednu aktivnost. Važeća je samo dok je u stanju <see cref="ActivitySubmissionState.Submitted"/>.
-/// Model samo čuva stanje; ulaz proverava mesto koje predaju dodaje (<c>InMemoryActivityStore.AddSubmission</c>).
+/// Ispravnost ulaza proverava <see cref="Validate"/>; skladište ga poziva pre upisa.
 /// </summary>
 public sealed class ActivitySubmission
 {
@@ -26,5 +28,19 @@ public sealed class ActivitySubmission
         ActivityId = activityId;
         StudentId = studentId;
         State = state;
+    }
+
+    public Result Validate()
+    {
+        if (Id == Guid.Empty)
+        {
+            return Result.Failure(ActivityErrorCodes.SubmissionRequired);
+        }
+        if (StudentId == Guid.Empty)
+        {
+            return Result.Failure(ActivityErrorCodes.StudentRequired);
+        }
+
+        return Result.Success();
     }
 }

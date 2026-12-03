@@ -4,7 +4,7 @@ using Infrastructure.Dashboard;
 
 namespace Infrastructure.Demo;
 
-
+/// <summary>US-7.3, US-7.10: demo aktivnosti na ERS izvođenju (objavljen zadatak i nacrt).</summary>
 public static class DemoActivities
 {
     public static readonly Guid ErsOfferingId = Guid.Parse("33333333-0000-0000-0000-000000000001");
@@ -13,7 +13,6 @@ public static class DemoActivities
 
     public static void Seed(InMemoryActivityStore store, TimeProvider time)
     {
-   
         var now = time.GetUtcNow();
 
         store.AddActivity(new Activity(PublishedAssignmentId, ErsOfferingId, SupportedFeatures.Assignment,

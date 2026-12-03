@@ -62,7 +62,7 @@ public sealed class HomeOverviewOpenTaskLinksTests
         _store.AddActivity(new Activity(first, _ers, "assignment", true, Now.AddDays(1)));
         _store.AddActivity(new Activity(second, _ers, "assignment", true, Now.AddDays(5)));
 
-        var ers = (await Handler().HandleAsync(_userId)).Value.Enrolled.Single();
+        var ers = (await Handler().HandleAsync(_userId)).Value!.Enrolled.Single();
 
         Assert.Multiple(() =>
         {
@@ -82,7 +82,7 @@ public sealed class HomeOverviewOpenTaskLinksTests
         var draft = Guid.NewGuid();
         _store.AddActivity(new Activity(draft, _ers, "assignment", isPublished: false, Now.AddDays(3)));
 
-        var ers = (await Handler().HandleAsync(_userId)).Value.Enrolled.Single();
+        var ers = (await Handler().HandleAsync(_userId)).Value!.Enrolled.Single();
 
         Assert.Multiple(() =>
         {
@@ -96,7 +96,7 @@ public sealed class HomeOverviewOpenTaskLinksTests
     {
         _store.AddActivity(new Activity(Guid.NewGuid(), _bp, "assignment", true, Now.AddDays(3)));
 
-        var bp = (await Handler().HandleAsync(_userId)).Value.Teaching.Single();
+        var bp = (await Handler().HandleAsync(_userId)).Value!.Teaching.Single();
 
         Assert.Multiple(() =>
         {
@@ -108,7 +108,7 @@ public sealed class HomeOverviewOpenTaskLinksTests
     [Test]
     public async Task VezeKaOblastima_SamoZaDostupneOblasti()
     {
-        var ers = (await Handler().HandleAsync(_userId)).Value.Enrolled.Single();
+        var ers = (await Handler().HandleAsync(_userId)).Value!.Enrolled.Single();
 
         Assert.That(ers.Links.Select(l => l.Rel), Is.EqualTo(new[] { "izvodjenje", "assignments" }));
     }

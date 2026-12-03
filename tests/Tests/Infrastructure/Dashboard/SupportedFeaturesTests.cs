@@ -10,7 +10,7 @@ public sealed class SupportedFeaturesTests
     [Test]
     public void CreateRegistry_SadrziSvePodrzaneVrsteIOblasti()
     {
-        var registry = SupportedFeatures.CreateRegistry();
+        var registry = SupportedFeatures.CreateRegistry().Value!;
 
         Assert.Multiple(() =>
         {
@@ -24,7 +24,7 @@ public sealed class SupportedFeaturesTests
     [Test]
     public void CreateRegistry_NePodrzavaVrstuKojaNijeNaListi()
     {
-        Assert.That(SupportedFeatures.CreateRegistry().IsActivitySupported("quiz"), Is.False);
+        Assert.That(SupportedFeatures.CreateRegistry().Value!.IsActivitySupported("quiz"), Is.False);
     }
 
     [Test]

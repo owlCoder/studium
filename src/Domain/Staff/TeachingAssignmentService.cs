@@ -13,7 +13,7 @@ public sealed class TeachingAssignmentService
     /// <summary>Saradnik se uklanja sa izvođenja: zapis ostaje, ali više nije aktivan.</summary>
     public Result<TeachingAssignment> Remove(TeachingAssignment assignment, Guid removedBy, DateTimeOffset removedAt)
     {
-        if (assignment is null || assignment.Id == Guid.Empty)
+        if (assignment is null || !assignment.Validate().IsSuccess)
             return Result<TeachingAssignment>.Failure(TeachingAssignmentErrorCodes.InvalidAssignment, new TeachingAssignment());
 
         if (!assignment.IsActive)
@@ -28,7 +28,7 @@ public sealed class TeachingAssignmentService
     /// <summary>Aktivno angažovanje dobija ulogu odgovornog nastavnika.</summary>
     public Result<TeachingAssignment> PromoteToResponsible(TeachingAssignment assignment)
     {
-        if (assignment is null || assignment.Id == Guid.Empty)
+        if (assignment is null || !assignment.Validate().IsSuccess)
             return Result<TeachingAssignment>.Failure(TeachingAssignmentErrorCodes.InvalidAssignment, new TeachingAssignment());
 
         if (!assignment.IsActive)

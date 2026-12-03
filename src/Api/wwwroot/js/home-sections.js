@@ -19,7 +19,7 @@ export const SECTIONS = [
  * @param {{ key: string, id: string, title: string }} section
  * @param {object[]} offerings izvođenja te sekcije iz GET /pocetna
  * @param {Document} doc
- * @returns {HTMLElement} element <section>
+ * @returns {{ element: HTMLElement, count: number }} element <section> i broj prikazanih kartica
  */
 export function createHomeSection(section, offerings, doc = globalThis.document) {
     const headingId = `sekcija-${section.id}`;
@@ -36,10 +36,10 @@ export function createHomeSection(section, offerings, doc = globalThis.document)
 
     const list = doc.createElement("ul");
     list.className = "home-section__list";
-    renderOfferingCards(list, offerings, doc);
+    const count = renderOfferingCards(list, offerings, doc);
 
     element.append(heading, list);
-    return element;
+    return { element, count };
 }
 
 
@@ -51,7 +51,7 @@ export function createHomeSection(section, offerings, doc = globalThis.document)
  * @param {HTMLElement} container element u koji idu sekcije
  * @param {{ teaching?: object[], enrolled?: object[] }} overview odgovor GET /pocetna
  * @param {Document} doc
- * @returns {{ teaching: number, enrolled: number }} broj kartica po sekciji
+ * @returns {{ teaching: number, enrolled: number }} broj prikazanih kartica po sekciji
  */
 
 export function renderHomeSections(container, overview, doc = globalThis.document) {
@@ -63,9 +63,11 @@ export function renderHomeSections(container, overview, doc = globalThis.documen
     for (const section of SECTIONS) {
         const offerings = Array.isArray(source[section.key]) ? source[section.key] : [];
 
-        counts[section.key] = offerings.length;
-        if (offerings.length > 0) {
-            sections.push(createHomeSection(section, offerings, doc));
+        const { element, count } = createHomeSection(section, offerings, doc);
+
+        counts[section.key] = count;
+        if (count > 0) {
+            sections.push(element);
         }
 
     }

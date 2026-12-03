@@ -14,8 +14,8 @@ namespace Infrastructure.Activities;
 /// Memorijski adapter za US-7.3 dok moduli zadataka (ST-011) i predaja (ST-012) ne ponude svoje portove.
 /// Implementira sva tri porta iz jednog skladišta, pa se predaja dodata preko <see cref="AddSubmission"/>
 /// odmah vidi u sledećem brojanju.
-/// Ovo je jedini ulaz za aktivnosti, predaje i pojedinačne rokove, pa ovde važe i provere ulaza;
-/// neispravan ulaz se ne upisuje i vraća se kao Result sa kodom iz <see cref="OpenActivityErrorCodes"/>.
+/// Ispravnost ulaza proveravaju domenski modeli (Validate); neispravan ulaz se ne upisuje
+/// i vraća se kao Result sa kodom iz <see cref="OpenActivityErrorCodes"/>.
 /// Čitanje iz memorije je trenutno, pa se otkazivanje ne proverava.
 /// </summary>
 public sealed class InMemoryActivityStore : IActivityReader, IActivitySubmissionReader, IIndividualDeadlineReader
@@ -27,17 +27,10 @@ public sealed class InMemoryActivityStore : IActivityReader, IActivitySubmission
 
     public Result AddActivity(Activity activity)
     {
-        if (activity.Id == Guid.Empty)
+        var valid = activity.Validate();
+        if (!valid.IsSuccess)
         {
-            return Result.Failure(OpenActivityErrorCodes.ActivityRequired);
-        }
-        if (activity.OfferingId == Guid.Empty)
-        {
-            return Result.Failure(OpenActivityErrorCodes.OfferingRequired);
-        }
-        if (string.IsNullOrWhiteSpace(activity.ActivityType))
-        {
-            return Result.Failure(OpenActivityErrorCodes.ActivityTypeRequired);
+            return valid;
         }
 
         lock (_lock)
@@ -49,13 +42,10 @@ public sealed class InMemoryActivityStore : IActivityReader, IActivitySubmission
 
     public Result AddSubmission(ActivitySubmission submission)
     {
-        if (submission.Id == Guid.Empty)
+        var valid = submission.Validate();
+        if (!valid.IsSuccess)
         {
-            return Result.Failure(OpenActivityErrorCodes.SubmissionRequired);
-        }
-        if (submission.StudentId == Guid.Empty)
-        {
-            return Result.Failure(OpenActivityErrorCodes.StudentRequired);
+            return valid;
         }
 
         lock (_lock)
@@ -75,9 +65,10 @@ public sealed class InMemoryActivityStore : IActivityReader, IActivitySubmission
     /// </summary>
     public Result SetIndividualDeadline(IndividualDeadline deadline)
     {
-        if (deadline.StudentId == Guid.Empty)
+        var valid = deadline.Validate();
+        if (!valid.IsSuccess)
         {
-            return Result.Failure(OpenActivityErrorCodes.StudentRequired);
+            return valid;
         }
 
         lock (_lock)

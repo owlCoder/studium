@@ -1,3 +1,4 @@
+using Domain.Common;
 using Domain.Dashboard;
 
 namespace Infrastructure.Dashboard;
@@ -18,8 +19,6 @@ public static class SupportedFeatures
             "/offerings/{offeringId}/assignments/{itemId}")
     };
 
-    public static FeatureRegistry CreateRegistry()
-    {
-        return FeatureRegistry.Create(ActivityTypes).Value;
-    }
+    /// <summary>Neispravna lista vrsta vraća neuspeh sa kodom, pa se ne dobija tiho prazan registar.</summary>
+    public static Result<FeatureRegistry> CreateRegistry() => FeatureRegistry.Create(ActivityTypes);
 }

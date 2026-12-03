@@ -6,6 +6,11 @@ using System.Threading.Tasks;
 using Domain.Staff;
 
 namespace Application.Engagements;
+
+/// <summary>
+/// Izvođenje na kom je korisnik angažovan, sa njegovom ulogom (US-7.2).
+/// RoleName je ista uloga kao tekst ("ResponsibleTeacher", "Teacher", "Assistant").
+/// </summary>
 public sealed class TeachingOfferingDto
 {
     public TeachingOfferingDto() { }

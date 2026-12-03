@@ -119,8 +119,7 @@ public static class DemoData
         var oibOffering = new Offering(Guid.Parse("33333333-0000-0000-0000-000000000002"), oib.Id, "2026/27");
 
         // Asistentkinja je bila na ERS, pa je uklonjena: ERS se njoj više ne vraća.
-        var assistantOnErs = new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000004"), ersOffering.Id, DemoAssistantId, Responsibility.Assistant);
-        var removedFromErs = new TeachingAssignmentService().Remove(assistantOnErs, DemoTeacherId, new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero)).Value;
+        var removedFromErs = new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000004"), ersOffering.Id, DemoAssistantId, Responsibility.Assistant, DemoTeacherId, new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero));
 
         return new InMemoryStaffOfferingsReader(
             new[] { ers, oib },

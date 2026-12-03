@@ -84,8 +84,14 @@ builder.Services.AddScoped<IAssignmentCreationAccess>(services =>
 });
 builder.Services.AddScoped<CreateAssignmentHandler>();
 
-// US-7.6: registar podržanih funkcija (ST-007)
-builder.Services.AddSingleton<FeatureRegistry>(_ => SupportedFeatures.CreateRegistry());
+// US-7.6: registar podržanih funkcija (ST-007); neispravna konfiguracija zaustavlja pokretanje.
+var featureRegistry = SupportedFeatures.CreateRegistry();
+if (!featureRegistry.IsSuccess)
+{
+    Console.Error.WriteLine($"Registar podržanih funkcija nije ispravan: {featureRegistry.Error}");
+    return;
+}
+builder.Services.AddSingleton(featureRegistry.Value!);
 builder.Services.AddScoped<FilterSupportedActivitiesHandler>();
 // US-7.1: izvođenja na koja je student upisan
 builder.Services.AddSingleton<IStudentOfferingsReader>(_ => DemoData.CreateStudentOfferingsReader());

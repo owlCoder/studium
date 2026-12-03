@@ -99,7 +99,7 @@ public sealed class FeatureRegistryTests
         {
             Assert.That(result.IsSuccess, Is.True);
             Assert.That(result.Error, Is.Empty);
-            Assert.That(result.Value.IsActivitySupported("assignment"), Is.True);
+            Assert.That(result.Value!.IsActivitySupported("assignment"), Is.True);
         });
     }
 
@@ -165,7 +165,7 @@ public sealed class FeatureRegistryTests
         {
             Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(expectedError));
-            Assert.That(result.Value.SupportedActivityTypes, Is.Empty);
+            Assert.That(result.Value!.SupportedActivityTypes, Is.Empty);
         });
     }
 }

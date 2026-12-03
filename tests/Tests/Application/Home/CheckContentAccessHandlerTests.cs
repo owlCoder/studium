@@ -68,8 +68,8 @@ public sealed class CheckContentAccessHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(access.IsSuccess, Is.True);
-            Assert.That(access.Value.CourseName, Is.EqualTo("Elementi razvoja softvera"));
-            Assert.That(access.Value.Role, Is.Empty);
+            Assert.That(access.Value!.CourseName, Is.EqualTo("Elementi razvoja softvera"));
+            Assert.That(access.Value!.Role, Is.Empty);
         });
     }
 
@@ -78,7 +78,7 @@ public sealed class CheckContentAccessHandlerTests
     {
         var access = await Handler().ForOfferingAsync(_assistant, _ers);
 
-        Assert.That(access.Value.Role, Is.EqualTo("Assistant"));
+        Assert.That(access.Value!.Role, Is.EqualTo("Assistant"));
     }
 
     [Test]
@@ -106,8 +106,8 @@ public sealed class CheckContentAccessHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(access.IsSuccess, Is.True);
-            Assert.That(access.Value.ActivityId, Is.EqualTo(taskId));
-            Assert.That(access.Value.Deadline, Is.EqualTo(Deadline));
+            Assert.That(access.Value!.ActivityId, Is.EqualTo(taskId));
+            Assert.That(access.Value!.Deadline, Is.EqualTo(Deadline));
         });
     }
 
@@ -131,7 +131,7 @@ public sealed class CheckContentAccessHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(access.IsSuccess, Is.True);
-            Assert.That(access.Value.IsPublished, Is.False);
+            Assert.That(access.Value!.IsPublished, Is.False);
         });
     }
 
@@ -163,8 +163,8 @@ public sealed class CheckContentAccessHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(access.IsSuccess, Is.True);
-            Assert.That(access.Value.Area, Is.EqualTo("assignments"));
-            Assert.That(access.Value.CourseName, Is.EqualTo("Elementi razvoja softvera"));
+            Assert.That(access.Value!.Area, Is.EqualTo("assignments"));
+            Assert.That(access.Value!.CourseName, Is.EqualTo("Elementi razvoja softvera"));
         });
     }
 
@@ -199,8 +199,8 @@ public sealed class CheckContentAccessHandlerTests
             Assert.That(noUser.Error, Is.EqualTo(HomeErrorCodes.UserRequired));
             Assert.That(noOffering.Error, Is.EqualTo(HomeErrorCodes.OfferingRequired));
             Assert.That(noActivity.Error, Is.EqualTo(HomeErrorCodes.ActivityRequired));
-            Assert.That(noUser.Value.CourseName, Is.Empty);
-            Assert.That(noActivity.Value.ActivityType, Is.Empty);
+            Assert.That(noUser.Value!.CourseName, Is.Empty);
+            Assert.That(noActivity.Value!.ActivityType, Is.Empty);
         });
     }
 }

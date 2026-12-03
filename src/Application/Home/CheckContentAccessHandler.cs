@@ -46,14 +46,15 @@ public sealed class CheckContentAccessHandler
             return NoOffering(offerings.Error);
         }
 
-        var teaching = offerings.Value.Teaching.FirstOrDefault(row => row.OfferingId == offeringId);
+        var mine = offerings.Value!;
+        var teaching = mine.Teaching.FirstOrDefault(row => row.OfferingId == offeringId);
         if (teaching is not null)
         {
             return Result<OfferingAccessDto>.Success(
                 new OfferingAccessDto(teaching.OfferingId, teaching.CourseName, teaching.AcademicYear, teaching.RoleName));
         }
 
-        var enrolled = offerings.Value.Enrolled.FirstOrDefault(row => row.OfferingId == offeringId);
+        var enrolled = mine.Enrolled.FirstOrDefault(row => row.OfferingId == offeringId);
         if (enrolled is null)
         {
             return NoOffering(HomeErrorCodes.ContentNotFound);
@@ -87,7 +88,7 @@ public sealed class CheckContentAccessHandler
             return NoAssignment(HomeErrorCodes.ContentNotFound);
         }
 
-        var isStaff = offering.Value.Role.Length > 0;
+        var isStaff = offering.Value!.Role.Length > 0;
         if (isStaff)
         {
             return Result<AssignmentAccessDto>.Success(
@@ -128,10 +129,11 @@ public sealed class CheckContentAccessHandler
             return NoArea(offering.Error);
         }
 
+        var found = offering.Value!;
         return Result<AreaAccessDto>.Success(new AreaAccessDto(
-            offering.Value.OfferingId,
-            offering.Value.CourseName,
-            offering.Value.AcademicYear,
+            found.OfferingId,
+            found.CourseName,
+            found.AcademicYear,
             functionalArea.ToString().ToLowerInvariant()));
     }
 

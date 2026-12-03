@@ -4,6 +4,8 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
+using Domain.Activities;
+
 namespace Application.Activities;
 
 /// <summary>
@@ -12,11 +14,11 @@ namespace Application.Activities;
 /// </summary>
 public static class OpenActivityErrorCodes
 {
-    public const string StudentRequired = "StudentRequired";
-    public const string OfferingRequired = "OfferingRequired";
-    public const string ActivityRequired = "ActivityRequired";
-    public const string ActivityTypeRequired = "ActivityTypeRequired";
-    public const string SubmissionRequired = "SubmissionRequired";
+    public const string StudentRequired = ActivityErrorCodes.StudentRequired;
+    public const string OfferingRequired = ActivityErrorCodes.OfferingRequired;
+    public const string ActivityRequired = ActivityErrorCodes.ActivityRequired;
+    public const string ActivityTypeRequired = ActivityErrorCodes.ActivityTypeRequired;
+    public const string SubmissionRequired = ActivityErrorCodes.SubmissionRequired;
     public const string ActivityNotFound = "ActivityNotFound";
     public const string RequestCancelled = "RequestCancelled";
 }

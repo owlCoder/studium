@@ -1,8 +1,10 @@
+using Domain.Common;
+
 namespace Domain.Enrollments;
 
 /// <summary>
 /// Članstvo studenta na izvođenju (US-7.1). Prekid ne briše zapis, već menja status,
-/// da bi istorija ostala sačuvana. Model samo čuva stanje; ulaz proverava slučaj upotrebe.
+/// da bi istorija ostala sačuvana. Ispravnost proverava <see cref="Validate"/>; čitač preskače neispravne zapise.
 /// </summary>
 public sealed class Membership
 {
@@ -19,6 +21,24 @@ public sealed class Membership
         StudentId = studentId;
         OfferingId = offeringId;
         Status = status;
+    }
+
+    public Result Validate()
+    {
+        if (Id == Guid.Empty)
+        {
+            return Result.Failure(MembershipErrorCodes.MembershipRequired);
+        }
+        if (StudentId == Guid.Empty)
+        {
+            return Result.Failure(MembershipErrorCodes.StudentRequired);
+        }
+        if (OfferingId == Guid.Empty)
+        {
+            return Result.Failure(MembershipErrorCodes.OfferingRequired);
+        }
+
+        return Result.Success();
     }
 
     public void Terminate()

@@ -30,7 +30,7 @@ public sealed class ListStudentOfferingsHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
-            Assert.That(result.Value.Select(x => x.CourseName), Is.EqualTo(new[]
+            Assert.That(result.Value!.Select(x => x.CourseName), Is.EqualTo(new[]
             {
                 "Elementi razvoja softvera",
                 "Osnove informacione bezbednosti",

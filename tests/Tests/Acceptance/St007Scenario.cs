@@ -34,7 +34,7 @@ internal sealed class St007Scenario
 
     public GetHomeOverviewHandler CreateHandler(TimeProvider time)
     {
-        var registry = SupportedFeatures.CreateRegistry();
+        var registry = SupportedFeatures.CreateRegistry().Value!;
         var students = new InMemoryStudentOfferingsReader(_courses, _offerings, _memberships);
         var staff = new InMemoryStaffOfferingsReader(_courses, _offerings, Array.Empty<TeachingAssignment>());
         var counter = new OpenActivityCounter(Activities, Activities, Activities, registry, time);

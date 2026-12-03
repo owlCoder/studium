@@ -1,8 +1,10 @@
+using Domain.Common;
+
 namespace Domain.Offerings;
 
 /// <summary>
 /// Izvođenje predmeta: kataloški predmet u konkretnoj akademskoj godini (US-7.1).
-/// Model samo čuva stanje; ulaz proverava slučaj upotrebe koji izvođenje pravi.
+/// Ispravnost proverava <see cref="Validate"/>; čitač izvođenja preskače neispravne zapise.
 /// </summary>
 public sealed class Offering
 {
@@ -15,5 +17,23 @@ public sealed class Offering
         Id = id;
         CourseId = courseId;
         AcademicYear = academicYear;
+    }
+
+    public Result Validate()
+    {
+        if (Id == Guid.Empty)
+        {
+            return Result.Failure(OfferingErrorCodes.OfferingRequired);
+        }
+        if (CourseId == Guid.Empty)
+        {
+            return Result.Failure(OfferingErrorCodes.CourseRequired);
+        }
+        if (string.IsNullOrWhiteSpace(AcademicYear))
+        {
+            return Result.Failure(OfferingErrorCodes.AcademicYearRequired);
+        }
+
+        return Result.Success();
     }
 }

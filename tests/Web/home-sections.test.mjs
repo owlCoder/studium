@@ -133,3 +133,16 @@ test("neispravan odgovor daje prazne sekcije, bez izuzetka", () => {
     assert.equal(section(container, "predajem"), null);
     assert.deepEqual(titles(section(container, "upisan-sam")), ["Elementi razvoja softvera"]);
 });
+
+test("neispravno izvođenje se ne broji i ne pravi praznu sekciju", () => {
+    // Arrange
+    const container = new FakeElement("div");
+
+    // Act
+    const counts = renderHomeSections(container, { teaching: [{}], enrolled: [ers, {}] }, fakeDocument);
+
+    // Assert
+    assert.deepEqual(counts, { teaching: 0, enrolled: 1 });
+    assert.equal(container.children.length, 1);
+    assert.deepEqual(titles(section(container, "upisan-sam")), ["Elementi razvoja softvera"]);
+});
