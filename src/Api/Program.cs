@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Api.Home;
 using Api.Identity;
 using Api.Materials;
+using Api.Courses;
 using Application.Courses;
 using Application.Users;
 using Infrastructure.Courses;
@@ -283,11 +284,11 @@ app.MapGet("/courses/{id:guid}", async (
     GetCourseHandler handler,
     CancellationToken cancellationToken) =>
 {
-    var course = await handler.HandleAsync(id, cancellationToken);
+    var result = await handler.HandleAsync(id, cancellationToken);
 
-    return course is null
-        ? Results.NotFound(new { error = "Predmet ne postoji." })
-        : Results.Ok(course);
+    return result.IsSuccess
+        ? Results.Ok(result.Value)
+        : CourseErrorResults.From(result.Error);
 });
 
 
