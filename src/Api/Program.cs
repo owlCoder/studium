@@ -30,8 +30,15 @@ using Application.Materials;
 using Application.Services;
 using Infrastructure.Materials;
 using Infrastructure.Repositories;
+
+// ST-006: upis studenta na izvođenje
+using Application.CourseEnrollments;
+using Infrastructure.CourseEnrollments;
+using Api.CourseEnrollments;
+
 using Application.Submissions;
 using Infrastructure.Submissions;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -49,10 +56,13 @@ builder.Services.AddScoped<GetCourseHandler>();
 
 // Iz main (ST-006): upisi i pristup izvođenju preko kontrolera.
 builder.Services.AddControllers();
-builder.Services.AddSingleton<IEnrollmentRepository>(
-    _ => new EnrollmentRepository(DemoData.CreateEnrollments()));
+// ST-006: jedna evidencija članstva za upis, pretragu i prekid (bez nezavisnih kopija).
+builder.Services.AddSingleton(_ => new InMemoryCourseEnrollmentRepository(DemoData.CreateEnrollments()));
+builder.Services.AddSingleton<IEnrollmentRepository>(sp => sp.GetRequiredService<InMemoryCourseEnrollmentRepository>());
+builder.Services.AddSingleton<ICourseEnrollmentRepository>(sp => sp.GetRequiredService<InMemoryCourseEnrollmentRepository>());
 builder.Services.AddSingleton<IOfferingAccessReader>(_ => DemoData.CreateOfferingAccessReader());
 builder.Services.AddScoped<EnrollmentService>();
+builder.Services.AddScoped<EnrollStudentHandler>();
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<InMemoryAssignmentDraftWriter>();
@@ -243,6 +253,9 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 // Iz main (ST-006): kontroleri, npr. EnrollmentsController ([Authorize], prijava preko Demo šeme).
 app.MapControllers();
 
+// ST-006: endpoint za upis studenta je u src/Api/CourseEnrollments/EnrollmentEndpoints.cs.
+app.MapEnrollmentEndpoints();
+
 // Javno dostupan demonstracioni endpoint, bez autentifikacije:
 // ne predstavlja funkcionalnost ST-003 i ne koristiti ga za stvarne podatke.
 app.MapGet("/demo/courses", async (
@@ -295,6 +308,7 @@ if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
 }
 
 app.Run();
+
 
 // US-7.5: omogućava HTTP testove preko WebApplicationFactory<Program>.
 public partial class Program { }
