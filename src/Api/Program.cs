@@ -25,7 +25,6 @@ using Microsoft.AspNetCore.Authentication;
 using Application.Activities;
 using Application.Home;
 using Infrastructure.Activities;
-// Iz main (ST-006 i drugi timovi)
 using Api.Authentication;
 using Application.Interfaces;
 using Application.Materials;
@@ -34,25 +33,43 @@ using Infrastructure.Materials;
 using Infrastructure.Repositories;
 using Application.Submissions;
 using Infrastructure.Submissions;
+using Application.Academic;
+using Infrastructure.Academic;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddSingleton<InMemoryCourseStore>();
-builder.Services.AddSingleton<
-    ICourseCreationRepository,
-    InMemoryCourseCreationRepository>();
+// ST-003: zajedničko memorijsko skladište predmeta.
+builder.Services.AddSingleton<InMemoryCourseStore>(_ =>
+{
+    var store = new InMemoryCourseStore();
+    var seedRepository = new InMemoryCourseCreationRepository(store);
+
+    seedRepository.AddAsync(new Course(DemoData.ErsId, "ERS", "Elementi razvoja softvera")).GetAwaiter().GetResult();
+    seedRepository.AddAsync(new Course(DemoData.OibId, "OIB", "Osnove informacione bezbednosti")).GetAwaiter().GetResult();
+
+    return store;
+});
+
+builder.Services.AddSingleton<ICourseCreationRepository, InMemoryCourseCreationRepository>();
 builder.Services.AddScoped<CreateCourseHandler>();
-builder.Services.AddSingleton<ICourseReader>(_ => DemoData.CreateCourseReader());
+
+// Isti repository koristi se za čitanje, kreiranje i izmenu predmeta.
+builder.Services.AddSingleton<InMemoryCourseRepository>();
+builder.Services.AddSingleton<ICourseRepository>(sp => sp.GetRequiredService<InMemoryCourseRepository>());
+builder.Services.AddSingleton<ICourseReader>(sp => sp.GetRequiredService<InMemoryCourseRepository>());
 builder.Services.AddScoped<ListCoursesHandler>();
 
-// ST-003: izmena predmeta.
-builder.Services.AddSingleton<ICourseRepository>(_ =>
-    new InMemoryCourseRepository(new[]
-    {
-        new Course(DemoData.ErsId, "ERS", "Elementi razvoja softvera"),
-        new Course(DemoData.OibId, "OIB", "Osnove informacione bezbednosti")
-    }));
-builder.Services.AddSingleton<ICourseOfferingLookup>(_ => DemoData.CreateCourseOfferingLookup());
+// ST-004: zajedničko skladište izvođenja predmeta.
+builder.Services.AddSingleton<InMemoryCourseOfferingRepository>();
+builder.Services.AddSingleton<ICourseOfferingRepository>(sp => sp.GetRequiredService<InMemoryCourseOfferingRepository>());
+builder.Services.AddSingleton<ICourseOfferingLookup>(sp => sp.GetRequiredService<InMemoryCourseOfferingRepository>());
+builder.Services.AddSingleton<IOfferingStateReader>(sp => sp.GetRequiredService<InMemoryCourseOfferingRepository>());
+
+// ST-004: skladište akademskih godina.
+builder.Services.AddSingleton<InMemoryAcademicYearRepository>();
+builder.Services.AddSingleton<IAcademicYearRepository>(sp => sp.GetRequiredService<InMemoryAcademicYearRepository>());
+builder.Services.AddScoped<CreateCourseOfferingHandler>();
+
 builder.Services.AddScoped<UpdateCourseHandler>();
 
 builder.Services.AddSingleton<IUserRepository>(_ => new InMemoryUserRepository(DemoUsers.Seed()));
@@ -62,17 +79,13 @@ builder.Services.AddScoped<GetCourseHandler>();
 
 // Iz main (ST-006): upisi i pristup izvođenju preko kontrolera.
 builder.Services.AddControllers();
-builder.Services.AddSingleton<IEnrollmentRepository>(
-    _ => new EnrollmentRepository(DemoData.CreateEnrollments()));
+builder.Services.AddSingleton<IEnrollmentRepository>(_ => new EnrollmentRepository(DemoData.CreateEnrollments()));
 builder.Services.AddSingleton<IOfferingAccessReader>(_ => DemoData.CreateOfferingAccessReader());
 builder.Services.AddScoped<EnrollmentService>();
-
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<InMemoryAssignmentDraftWriter>();
-builder.Services.AddSingleton<IAssignmentDraftWriter>(
-    services => services.GetRequiredService<InMemoryAssignmentDraftWriter>());
-builder.Services.AddSingleton<IAssignmentRepository>(
-    services => services.GetRequiredService<InMemoryAssignmentDraftWriter>());
+builder.Services.AddSingleton<IAssignmentDraftWriter>(services => services.GetRequiredService<InMemoryAssignmentDraftWriter>());
+builder.Services.AddSingleton<IAssignmentRepository>(services => services.GetRequiredService<InMemoryAssignmentDraftWriter>());
 builder.Services.AddScoped<IAssignmentCreationAccess>(services =>
 {
     var user = services.GetRequiredService<IHttpContextAccessor>().HttpContext?.User;
@@ -80,7 +93,6 @@ builder.Services.AddScoped<IAssignmentCreationAccess>(services =>
     var usesSession = user?.Identity?.AuthenticationType == SessionAuthenticationHandler.SchemeName;
     if (usesSession)
     {
-        // Sesija daje identitet, a uloga nastavnika se proverava za traženo izvođenje.
         offeringAccess = new SessionAssignmentOfferingAccess(services.GetRequiredService<IStaffOfferingsReader>());
     }
 
@@ -100,6 +112,7 @@ builder.Services.AddScoped<CreateAssignmentHandler>();
 // US-7.6: registar podržanih funkcija (ST-007)
 builder.Services.AddSingleton<FeatureRegistry>(_ => SupportedFeatures.CreateRegistry());
 builder.Services.AddScoped<FilterSupportedActivitiesHandler>();
+
 // US-7.1: izvođenja na koja je student upisan
 builder.Services.AddSingleton<IStudentOfferingsReader>(_ => DemoData.CreateStudentOfferingsReader());
 builder.Services.AddScoped<ListStudentOfferingsHandler>();
@@ -133,7 +146,6 @@ builder.Services.AddScoped<ResolveSessionUserHandler>();
 // Integracija ST-007 i main.
 const string DefaultScheme = "StudiumOrDemo";
 const string SessionOnlyPolicy = HomeEndpoints.SessionOnlyPolicy;
-
 builder.Services
     .AddAuthentication(DefaultScheme)
     .AddPolicyScheme(DefaultScheme, DefaultScheme, options =>
@@ -144,10 +156,8 @@ builder.Services
                 ? SessionAuthenticationHandler.SchemeName
                 : DemoAuthHandler.SchemeName;
     })
-    .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(
-        SessionAuthenticationHandler.SchemeName, _ => { })
-    .AddScheme<AuthenticationSchemeOptions, DemoAuthHandler>(
-        DemoAuthHandler.SchemeName, _ => { });
+    .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(SessionAuthenticationHandler.SchemeName, _ => { })
+    .AddScheme<AuthenticationSchemeOptions, DemoAuthHandler>(DemoAuthHandler.SchemeName, _ => { });
 
 builder.Services.AddAuthorization(options =>
 {
@@ -165,27 +175,26 @@ var attachmentSection = builder.Configuration.GetSection("MaterialAttachments");
 var attachmentPolicy = AttachmentUploadPolicy.Create(
     attachmentSection.GetSection("AllowedExtensions").Get<string[]>(),
     attachmentSection.GetValue<long>("MaxSizeInBytes"));
+
 if (attachmentPolicy.IsFailure)
 {
-    // TODO(ST-009 Result): otvoreno pitanje iz ADR-0005 – kako zaustaviti pokretanje bez izuzetka.
-    // Do odluke se postupa isto kao za 'MaterialAttachments:StorageRootPath' ispod.
     throw new InvalidOperationException(attachmentPolicy.Error.Message);
 }
+
 builder.Services.AddSingleton(attachmentPolicy.Value);
 
 var storageRootPath = attachmentSection.GetValue<string>("StorageRootPath");
 if (string.IsNullOrWhiteSpace(storageRootPath))
 {
-    throw new InvalidOperationException(
-        "Nije zadat 'MaterialAttachments:StorageRootPath' (direktorijum za priloge).");
+    throw new InvalidOperationException("Nije zadat 'MaterialAttachments:StorageRootPath' (direktorijum za priloge).");
 }
+
 builder.Services.AddSingleton<IAttachmentFileStorage>(new LocalDiskAttachmentFileStorage(
     Path.Combine(builder.Environment.ContentRootPath, storageRootPath)));
 builder.Services.AddSingleton<IMaterialAttachmentRepository, InMemoryMaterialAttachmentRepository>();
 builder.Services.AddScoped<AttachFileToMaterialHandler>();
 builder.Services.AddScoped<UploadMaterialAttachmentsHandler>();
 builder.Services.AddScoped<RemoveMaterialAttachmentHandler>();
-
 builder.Services.AddSingleton<IMaterialExternalLinkRepository, InMemoryMaterialExternalLinkRepository>();
 builder.Services.AddScoped<AddMaterialExternalLinkHandler>();
 
@@ -207,6 +216,7 @@ if (app.Environment.IsDevelopment())
 
     var sessions = app.Services.GetRequiredService<InMemorySessionReader>();
     var accounts = app.Services.GetRequiredService<InMemoryAccountStatusReader>();
+
     app.Logger.LogInformation("Demo token sesije nastavnika (samo Development): {DemoToken}",
         DemoSession.StartForDemoTeacher(sessions, accounts));
     app.Logger.LogInformation("Demo token sesije asistentkinje (samo Development): {DemoToken}",
@@ -221,31 +231,21 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
-
-// Iz main (ST-006): kontroleri.
 app.MapControllers();
 
-app.MapGet("/demo/courses", async (
-    ListCoursesHandler handler,
-    CancellationToken cancellationToken) =>
+app.MapGet("/demo/courses", async (ListCoursesHandler handler, CancellationToken cancellationToken) =>
 {
     var courses = await handler.HandleAsync(cancellationToken);
     return Results.Ok(courses);
 });
 
-app.MapGet("/courses", async (
-    string? query,
-    SearchCoursesHandler handler,
-    CancellationToken cancellationToken) =>
+app.MapGet("/courses", async (string? query, SearchCoursesHandler handler, CancellationToken cancellationToken) =>
 {
     var courses = await handler.HandleAsync(query, cancellationToken);
     return Results.Ok(courses);
 });
 
-app.MapGet("/courses/{id:guid}", async (
-    Guid id,
-    GetCourseHandler handler,
-    CancellationToken cancellationToken) =>
+app.MapGet("/courses/{id:guid}", async (Guid id, GetCourseHandler handler, CancellationToken cancellationToken) =>
 {
     var course = await handler.HandleAsync(id, cancellationToken);
 
@@ -257,19 +257,16 @@ app.MapGet("/courses/{id:guid}", async (
 // ST-003: endpoint za izmenu predmeta.
 app.MapCourseEndpoints();
 
-
-// ST-007: endpointi početnog pregleda (US-7.1, 7.2, 7.4, 7.5, 7.6, 7.10) su u src/Api/Home/HomeEndpoints.cs.
+// ST-007: endpointi početnog pregleda.
 app.MapHomeEndpoints();
 
-
-// ST-009: endpointi za nastavne materijale i priloge (src/Api/Materials/MaterialEndpoints.cs).
+// ST-009: endpointi za nastavne materijale i priloge.
 app.MapMaterialEndpoints();
 
 if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
     app.Configuration.GetValue<bool>("DemoSubmissions"))
 {
-    await app.Services.GetRequiredService<ISubmissionRepository>()
-        .AddAsync(SubmissionDemoData.CreateSubmission());
+    await app.Services.GetRequiredService<ISubmissionRepository>().AddAsync(SubmissionDemoData.CreateSubmission());
 }
 
 app.Run();
