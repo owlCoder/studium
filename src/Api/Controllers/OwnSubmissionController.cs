@@ -7,42 +7,35 @@ namespace Api.Controllers;
 [Authorize]
 [ApiController]
 [Route("api/assignments/{assignmentId}/submissions/me")]
-public sealed class OwnSubmissionController : ControllerBase
+public sealed class OwnSubmissionController(GetOwnSubmissionHandler handler) : ControllerBase
 {
-    private readonly GetOwnSubmissionHandler _handler;
-
-    public OwnSubmissionController(GetOwnSubmissionHandler handler)
-    {
-        _handler = handler;
-    }
-
     [HttpGet]
     public async Task<IActionResult> Get([FromRoute] Guid assignmentId)
     {
-        if (assignmentId == Guid.Empty)
-            return BadRequest(new { message = "Identifikator zadatka nije ispravan." });
-
-        try
+        var result = await handler.HandleAsync(assignmentId);
+        if (!result.IsSuccess)
         {
-            var submission = await _handler.HandleAsync(assignmentId);
-            if (submission == null)
-                return NotFound(new { message = "Nemaš predaju za ovaj zadatak." });
-
-            return Ok(new
+            var body = new { message = result.Error.Message };
+            return result.Error.Code switch
             {
-                submission.Text,
-                submission.SubmittedAt,
-                Attachments = submission.Attachments.Select(attachment => new
-                {
-                    attachment.FileName,
-                    attachment.FileType,
-                    attachment.Size
-                })
-            });
+                "InvalidAssignmentId" => BadRequest(body),
+                "StudentIdentityRequired" => Unauthorized(),
+                "SubmissionNotFound" => NotFound(body),
+                _ => StatusCode(StatusCodes.Status500InternalServerError)
+            };
         }
-        catch (UnauthorizedAccessException)
+
+        var submission = result.Value;
+        return Ok(new
         {
-            return Unauthorized();
-        }
+            submission.Text,
+            submission.SubmittedAt,
+            Attachments = submission.Attachments.Select(attachment => new
+            {
+                attachment.FileName,
+                attachment.FileType,
+                attachment.Size
+            })
+        });
     }
 }

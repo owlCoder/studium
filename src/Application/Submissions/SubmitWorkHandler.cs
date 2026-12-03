@@ -30,7 +30,7 @@ public class SubmitWorkHandler
 
     public async Task<SubmitWorkResult> HandleAsync(SubmitWorkCommand command)
     {
-        Guid studentId = _currentUser.StudentId;
+        Guid studentId = await _currentUser.GetStudentIdAsync();
         DateTimeOffset submittedAt = _clock.UtcNow;
 
         // 1. Pročitamo zadatak na koji student predaje rad.
@@ -57,8 +57,7 @@ public class SubmitWorkHandler
         }
 
         // 5. Sve provere su prošle, pravimo predaju.
-        //    Ako je predaja prazna, Submission baca izuzetak i ništa se ne čuva.
-        var submission = new Submission(
+        var created = Submission.Create(
             Guid.NewGuid(),
             command.AssignmentId,
             studentId,
@@ -67,7 +66,13 @@ public class SubmitWorkHandler
             submittedAt);
 
         // 6. Čuvamo predaju i vraćamo potvrdu studentu.
-        await _repository.AddAsync(submission);
+        if (!created.IsSuccess)
+            return SubmitWorkResult.Fail(created.Error.Code);
+
+        var submission = created.Value;
+        var saved = await _repository.AddAsync(submission);
+        if (!saved.IsSuccess)
+            return SubmitWorkResult.Fail(saved.Error.Code);
 
         var confirmation = new SubmissionConfirmation(submission.Id, submission.SubmittedAt);
         return SubmitWorkResult.Ok(confirmation);

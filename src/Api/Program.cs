@@ -31,8 +31,15 @@ using Application.Materials;
 using Application.Services;
 using Infrastructure.Materials;
 using Infrastructure.Repositories;
+
+// ST-006: upis studenta na izvođenje
+using Application.CourseEnrollments;
+using Infrastructure.CourseEnrollments;
+using Api.CourseEnrollments;
+
 using Application.Submissions;
 using Infrastructure.Submissions;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -50,10 +57,13 @@ builder.Services.AddScoped<GetCourseHandler>();
 
 // Iz main (ST-006): upisi i pristup izvođenju preko kontrolera.
 builder.Services.AddControllers();
-builder.Services.AddSingleton<IEnrollmentRepository>(
-    _ => new EnrollmentRepository(DemoData.CreateEnrollments()));
+// ST-006: jedna evidencija članstva za upis, pretragu i prekid (bez nezavisnih kopija).
+builder.Services.AddSingleton(_ => new InMemoryCourseEnrollmentRepository(DemoData.CreateEnrollments()));
+builder.Services.AddSingleton<IEnrollmentRepository>(sp => sp.GetRequiredService<InMemoryCourseEnrollmentRepository>());
+builder.Services.AddSingleton<ICourseEnrollmentRepository>(sp => sp.GetRequiredService<InMemoryCourseEnrollmentRepository>());
 builder.Services.AddSingleton<IOfferingAccessReader>(_ => DemoData.CreateOfferingAccessReader());
 builder.Services.AddScoped<EnrollmentService>();
+builder.Services.AddScoped<EnrollStudentHandler>();
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<InMemoryAssignmentDraftWriter>();
@@ -85,8 +95,15 @@ builder.Services.AddScoped<IAssignmentCreationAccess>(services =>
 });
 builder.Services.AddScoped<CreateAssignmentHandler>();
 
-// US-7.6: registar podržanih funkcija (ST-007)
-builder.Services.AddSingleton<FeatureRegistry>(_ => SupportedFeatures.CreateRegistry());
+// US-7.6: registar podržanih funkcija (ST-007); neispravna konfiguracija zaustavlja pokretanje.
+var featureRegistry = SupportedFeatures.CreateRegistry();
+if (!featureRegistry.IsSuccess)
+{
+    Console.Error.WriteLine($"Registar podržanih funkcija nije ispravan: {featureRegistry.Error}");
+    Environment.ExitCode = 1;
+    return;
+}
+builder.Services.AddSingleton(featureRegistry.Value!);
 builder.Services.AddScoped<FilterSupportedActivitiesHandler>();
 // US-7.1: izvođenja na koja je student upisan
 builder.Services.AddSingleton<IStudentOfferingsReader>(_ => DemoData.CreateStudentOfferingsReader());
@@ -94,7 +111,7 @@ builder.Services.AddScoped<ListStudentOfferingsHandler>();
 
 // US-7.2: izvođenja na kojima je korisnik angažovan, uz listu upisa iz US-7.1
 builder.Services.AddSingleton<IStaffOfferingsReader>(_ => DemoData.CreateStaffOfferingsReader());
-builder.Services.AddScoped<ListMyOfferingsHandler>();
+builder.Services.AddScoped<IMyOfferingsQuery, ListMyOfferingsHandler>();
 
 // US-7.3: pravo pravilo otvorene aktivnosti
 builder.Services.AddSingleton(TimeProvider.System);
@@ -239,6 +256,9 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 // Iz main (ST-006): kontroleri, npr. EnrollmentsController ([Authorize], prijava preko Demo šeme).
 app.MapControllers();
 
+// ST-006: endpoint za upis studenta je u src/Api/CourseEnrollments/EnrollmentEndpoints.cs.
+app.MapEnrollmentEndpoints();
+
 // Javno dostupan demonstracioni endpoint, bez autentifikacije:
 // ne predstavlja funkcionalnost ST-003 i ne koristiti ga za stvarne podatke.
 app.MapGet("/demo/courses", async (
@@ -281,11 +301,17 @@ app.MapMaterialEndpoints();
 if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
     app.Configuration.GetValue<bool>("DemoSubmissions"))
 {
-    await app.Services.GetRequiredService<ISubmissionRepository>()
-        .AddAsync(SubmissionDemoData.CreateSubmission());
+    var demoSubmission = SubmissionDemoData.CreateSubmission();
+    var seeded = demoSubmission.IsSuccess
+        ? await app.Services.GetRequiredService<ISubmissionRepository>().AddAsync(demoSubmission.Value)
+        : Domain.Results.Result.Failure(demoSubmission.Error);
+
+    if (!seeded.IsSuccess)
+        app.Logger.LogError("Demo predaja nije sačuvana ({Code}). {Message}", seeded.Error.Code, seeded.Error.Message);
 }
 
 app.Run();
+
 
 // US-7.5: omogućava HTTP testove preko WebApplicationFactory<Program>.
 public partial class Program { }

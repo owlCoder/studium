@@ -93,42 +93,47 @@ public static class CreateAssignmentScenario
 
     private static async Task SaveDraftAsync(HttpClient client, HttpRequestMessage request, TextWriter output)
     {
-        try
+        var sending = client.SendAsync(request);
+        await ((Task)sending).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (!sending.IsCompletedSuccessfully)
         {
-            using var response = await client.SendAsync(request);
-            switch (response.StatusCode)
-            {
-                case HttpStatusCode.Created:
-                    var result = await response.Content.ReadFromJsonAsync<CreateAssignmentResponse>();
-                    output.WriteLine(result == null || result.AssignmentId == Guid.Empty
-                        ? "API je prijavio da je nacrt sačuvan, ali odgovor nema ID zadatka."
-                        : $"Nacrt je sačuvan. ID zadatka: {result.AssignmentId}");
-                    break;
-                case HttpStatusCode.BadRequest:
-                    output.WriteLine("API je odbio podatke zadatka.");
-                    break;
-                case HttpStatusCode.Unauthorized:
-                    output.WriteLine("Demo prijava nije prihvaćena. Proveri okruženje API-ja.");
-                    break;
-                case HttpStatusCode.Forbidden:
-                    output.WriteLine("Nemaš pravo da kreiraš zadatak za ovo izvođenje.");
-                    break;
-                default:
-                    output.WriteLine($"Čuvanje nije potvrđeno. API je vratio HTTP {(int)response.StatusCode}.");
-                    break;
-            }
+            output.WriteLine(sending.IsCanceled
+                ? "Čuvanje nije potvrđeno. Isteklo je vreme čekanja na API."
+                : "Čuvanje nije potvrđeno. Veza sa API-jem nije uspela.");
+            return;
         }
-        catch (HttpRequestException)
+
+        using var response = sending.Result;
+        switch (response.StatusCode)
         {
-            output.WriteLine("Čuvanje nije potvrđeno. Veza sa API-jem nije uspela.");
-        }
-        catch (OperationCanceledException)
-        {
-            output.WriteLine("Čuvanje nije potvrđeno. Isteklo je vreme čekanja na API.");
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            output.WriteLine("API je prijavio da je nacrt sačuvan, ali odgovor nije čitljiv.");
+            case HttpStatusCode.Created:
+                var reading = response.Content.ReadFromJsonAsync<CreateAssignmentResponse>();
+                await ((Task)reading).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                if (!reading.IsCompletedSuccessfully)
+                {
+                    output.WriteLine(reading.IsCanceled
+                        ? "Čuvanje nije potvrđeno. Isteklo je vreme čekanja na API."
+                        : "API je prijavio da je nacrt sačuvan, ali odgovor nije čitljiv.");
+                    break;
+                }
+
+                var result = reading.Result;
+                output.WriteLine(result == null || result.AssignmentId == Guid.Empty
+                    ? "API je prijavio da je nacrt sačuvan, ali odgovor nema ID zadatka."
+                    : $"Nacrt je sačuvan. ID zadatka: {result.AssignmentId}");
+                break;
+            case HttpStatusCode.BadRequest:
+                output.WriteLine("API je odbio podatke zadatka.");
+                break;
+            case HttpStatusCode.Unauthorized:
+                output.WriteLine("Demo prijava nije prihvaćena. Proveri okruženje API-ja.");
+                break;
+            case HttpStatusCode.Forbidden:
+                output.WriteLine("Nemaš pravo da kreiraš zadatak za ovo izvođenje.");
+                break;
+            default:
+                output.WriteLine($"Čuvanje nije potvrđeno. API je vratio HTTP {(int)response.StatusCode}.");
+                break;
         }
     }
 
