@@ -7,16 +7,16 @@ namespace Tests.Domain;
 public class SubmissionTests
 {
     [Test]
-    public void Constructor_SetsValues()
+    public void Create_SetsValues()
     {
         var id = Guid.NewGuid();
         var assignmentId = Guid.NewGuid();
         var studentId = Guid.NewGuid();
         var submittedAt = new DateTimeOffset(2026, 11, 7, 20, 0, 0, TimeSpan.Zero);
         var attachments = new List<Attachment>();
-        attachments.Add(new Attachment("rad.pdf", "application/pdf", 2048));
+        attachments.Add(Attachment.Create("rad.pdf", "application/pdf", 2048).Value!);
 
-        var submission = new Submission(id, assignmentId, studentId, " Moj rad ", attachments, submittedAt);
+        var submission = Submission.Create(id, assignmentId, studentId, " Moj rad ", attachments, submittedAt).Value!;
 
         Assert.That(submission.Id, Is.EqualTo(id));
         Assert.That(submission.AssignmentId, Is.EqualTo(assignmentId));
@@ -27,75 +27,105 @@ public class SubmissionTests
     }
 
     [Test]
-    public void Constructor_RejectsEmptyId()
+    public void Create_RejectsEmptyId()
     {
-        Assert.That(
-            () => new Submission(Guid.Empty, Guid.NewGuid(), Guid.NewGuid(), "Moj rad", null, DateTimeOffset.UtcNow),
-            Throws.TypeOf<ArgumentException>());
+        var result = Submission.Create(Guid.Empty, Guid.NewGuid(), Guid.NewGuid(), "Moj rad", null, DateTimeOffset.UtcNow);
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error?.Code, Is.EqualTo("InvalidSubmissionId"));
+        Assert.That(result.Value, Is.Null);
     }
 
     [Test]
-    public void Constructor_RejectsEmptyAssignmentId()
+    public void Create_RejectsEmptyAssignmentId()
     {
-        Assert.That(
-            () => new Submission(Guid.NewGuid(), Guid.Empty, Guid.NewGuid(), "Moj rad", null, DateTimeOffset.UtcNow),
-            Throws.TypeOf<ArgumentException>());
+        var result = Submission.Create(Guid.NewGuid(), Guid.Empty, Guid.NewGuid(), "Moj rad", null, DateTimeOffset.UtcNow);
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error?.Code, Is.EqualTo("InvalidAssignmentId"));
+        Assert.That(result.Value, Is.Null);
     }
 
     [Test]
-    public void Constructor_RejectsEmptyStudentId()
+    public void Create_RejectsEmptyStudentId()
     {
-        Assert.That(
-            () => new Submission(Guid.NewGuid(), Guid.NewGuid(), Guid.Empty, "Moj rad", null, DateTimeOffset.UtcNow),
-            Throws.TypeOf<ArgumentException>());
+        var result = Submission.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.Empty, "Moj rad", null, DateTimeOffset.UtcNow);
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error?.Code, Is.EqualTo("InvalidStudentId"));
+        Assert.That(result.Value, Is.Null);
     }
 
     [Test]
-    public void Constructor_OnlyText_IsAccepted()
+    public void Create_OnlyText_IsAccepted()
     {
-        var submission = new Submission(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Moj rad", null, DateTimeOffset.UtcNow);
+        var submission = Submission.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Moj rad", null, DateTimeOffset.UtcNow).Value!;
 
         Assert.That(submission.Text, Is.EqualTo("Moj rad"));
         Assert.That(submission.Attachments.Count, Is.EqualTo(0));
     }
 
     [Test]
-    public void Constructor_OnlyAttachment_IsAccepted()
+    public void Create_OnlyAttachment_IsAccepted()
     {
         var attachments = new List<Attachment>();
-        attachments.Add(new Attachment("rad.pdf", "application/pdf", 2048));
+        attachments.Add(Attachment.Create("rad.pdf", "application/pdf", 2048).Value!);
 
-        var submission = new Submission(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, attachments, DateTimeOffset.UtcNow);
+        var submission = Submission.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, attachments, DateTimeOffset.UtcNow).Value!;
 
         Assert.That(submission.Text, Is.EqualTo(""));
         Assert.That(submission.Attachments.Count, Is.EqualTo(1));
     }
 
     [Test]
-    public void Constructor_WhitespaceTextWithAttachment_IsAccepted()
+    public void Create_WhitespaceTextWithAttachment_IsAccepted()
     {
         var attachments = new List<Attachment>();
-        attachments.Add(new Attachment("rad.pdf", "application/pdf", 2048));
+        attachments.Add(Attachment.Create("rad.pdf", "application/pdf", 2048).Value!);
 
-        var submission = new Submission(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "   ", attachments, DateTimeOffset.UtcNow);
+        var submission = Submission.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "   ", attachments, DateTimeOffset.UtcNow).Value!;
 
         Assert.That(submission.Text, Is.EqualTo(""));
         Assert.That(submission.Attachments.Count, Is.EqualTo(1));
     }
 
     [Test]
-    public void Constructor_RejectsNoTextAndNoAttachments()
+    public void Create_KeepsAttachmentsWhenSourceListChanges()
     {
-        Assert.That(
-            () => new Submission(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, null, DateTimeOffset.UtcNow),
-            Throws.TypeOf<ArgumentException>());
+        var attachment = Attachment.Create("rad.pdf", "application/pdf", 2048).Value!;
+        var attachments = new List<Attachment> { attachment };
+        var result = Submission.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            null, attachments, DateTimeOffset.UtcNow);
+
+        attachments.Clear();
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.Value!.Attachments, Is.EqualTo(new[] { attachment }));
     }
 
     [Test]
-    public void Constructor_RejectsOnlyWhitespaceText()
+    public void Create_RejectsNullAttachment()
     {
-        Assert.That(
-            () => new Submission(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "   ", null, DateTimeOffset.UtcNow),
-            Throws.TypeOf<ArgumentException>());
+        var result = Submission.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            null, new Attachment[] { null! }, DateTimeOffset.UtcNow);
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error?.Code, Is.EqualTo("InvalidAttachment"));
+        Assert.That(result.Value, Is.Null);
+    }
+
+    [Test]
+    public void Create_RejectsNoTextAndNoAttachments()
+    {
+        var result = Submission.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, null, DateTimeOffset.UtcNow);
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error?.Code, Is.EqualTo("EmptySubmission"));
+        Assert.That(result.Value, Is.Null);
+    }
+
+    [Test]
+    public void Create_RejectsOnlyWhitespaceText()
+    {
+        var result = Submission.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "   ", null, DateTimeOffset.UtcNow);
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error?.Code, Is.EqualTo("EmptySubmission"));
+        Assert.That(result.Value, Is.Null);
     }
 }
