@@ -39,5 +39,9 @@ public sealed class Result<T> : Result
 
     public static Result<T> Success(T value) => new(true, value, string.Empty, string.Empty);
     public static new Result<T> Failure(string error) => new(false, default, error, string.Empty);
-    public static Result<T> Failure(string error, string errorCode) => new(false, default, error, errorCode);
+
+    /// <summary>Neuspeh koji nosi rezervnu vrednost umesto null.</summary>
+    public static Result<T> Failure(string error, T fallback) => new(false, fallback, error, string.Empty);
+    public static Result<T> FailureWithFallback(string error, T fallback, string errorCode = "") => new(false, fallback, error, errorCode);
+    public static new Result<T> Failure(string error, string errorCode) => new(false, default, error, errorCode);
 }

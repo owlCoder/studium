@@ -30,7 +30,7 @@ public sealed class UpdateCourseHandler
         if (!string.Equals(course.Code, normalizedCode, StringComparison.OrdinalIgnoreCase) && await _repository.ExistsByCodeAsync(normalizedCode, cancellationToken))
             return Result.Failure($"Predmet sa oznakom '{normalizedCode}' već postoji.", CourseErrorCodes.DuplicateCourseCode);
 
-        var updateResult = course.Update(command.Code, command.Name, command.Description, _offeringLookup);
+        var updateResult = course.Update(normalizedCode, command.Name, command.Description, _offeringLookup);
 
         if (updateResult.IsFailure)
             return updateResult;

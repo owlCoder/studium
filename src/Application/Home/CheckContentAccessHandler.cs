@@ -1,6 +1,7 @@
 using Application.Activities;
 using Application.Engagements;
 using Domain.Activities;
+using Domain.Common;
 using Domain.Dashboard;
 
 namespace Application.Home;
@@ -8,125 +9,141 @@ namespace Application.Home;
 
 public sealed class CheckContentAccessHandler
 {
-    private readonly ListMyOfferingsHandler _myOfferings;
+    private readonly IMyOfferingsQuery _myOfferings;
     private readonly IActivityReader _activities;
     private readonly IIndividualDeadlineReader _individualDeadlines;
     private readonly FeatureRegistry _registry;
 
     public CheckContentAccessHandler(
-        ListMyOfferingsHandler myOfferings,
+         IMyOfferingsQuery myOfferings,
         IActivityReader activities,
         IIndividualDeadlineReader individualDeadlines,
         FeatureRegistry registry)
     {
-        _myOfferings = myOfferings ?? throw new ArgumentNullException(nameof(myOfferings));
-        _activities = activities ?? throw new ArgumentNullException(nameof(activities));
-        _individualDeadlines = individualDeadlines ?? throw new ArgumentNullException(nameof(individualDeadlines));
-        _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+        _myOfferings = myOfferings;
+        _activities = activities;
+        _individualDeadlines = individualDeadlines;
+        _registry = registry;
     }
 
-    public async Task<OfferingAccessDto?> ForOfferingAsync(
-        Guid userId,
-        Guid offeringId,
-        CancellationToken cancellationToken = default)
+    public async Task<Result<OfferingAccessDto>> ForOfferingAsync(
+     Guid userId,
+     Guid offeringId,
+     CancellationToken cancellationToken = default)
     {
-        RequireIds(userId, offeringId);
-
-        var offerings = await _myOfferings.HandleAsync(userId, cancellationToken);
-
-        var teaching = offerings.Teaching.FirstOrDefault(row => row.OfferingId == offeringId);
-        if (teaching is not null)
+        if (userId == Guid.Empty)
         {
-            return new OfferingAccessDto(teaching.OfferingId, teaching.CourseName, teaching.AcademicYear, teaching.RoleName);
+            return NoOffering(HomeErrorCodes.UserRequired);
+        }
+        if (offeringId == Guid.Empty)
+        {
+            return NoOffering(HomeErrorCodes.OfferingRequired);
         }
 
-        var enrolled = offerings.Enrolled.FirstOrDefault(row => row.OfferingId == offeringId);
-        return enrolled is null
-            ? null
-            : new OfferingAccessDto(enrolled.OfferingId, enrolled.CourseName, enrolled.AcademicYear, Role: null);
+        var offerings = await _myOfferings.HandleAsync(userId, cancellationToken);
+        if (!offerings.IsSuccess)
+        {
+            return NoOffering(offerings.Error);
+        }
+
+        var mine = offerings.Value!;
+        var teaching = mine.Teaching.FirstOrDefault(row => row.OfferingId == offeringId);
+        if (teaching is not null)
+        {
+            return Result<OfferingAccessDto>.Success(
+                new OfferingAccessDto(teaching.OfferingId, teaching.CourseName, teaching.AcademicYear, teaching.RoleName));
+        }
+
+        var enrolled = mine.Enrolled.FirstOrDefault(row => row.OfferingId == offeringId);
+        if (enrolled is null)
+        {
+            return NoOffering(HomeErrorCodes.ContentNotFound);
+        }
+
+        return Result<OfferingAccessDto>.Success(
+            new OfferingAccessDto(enrolled.OfferingId, enrolled.CourseName, enrolled.AcademicYear, string.Empty));
     }
 
-    public async Task<AssignmentAccessDto?> ForAssignmentAsync(
+    public async Task<Result<AssignmentAccessDto>> ForAssignmentAsync(
         Guid userId,
         Guid offeringId,
         Guid activityId,
         CancellationToken cancellationToken = default)
     {
-        RequireIds(userId, offeringId);
         if (activityId == Guid.Empty)
         {
-            throw new ArgumentException("Zadatak mora biti zadat.", nameof(activityId));
+            return NoAssignment(HomeErrorCodes.ActivityRequired);
         }
 
         var offering = await ForOfferingAsync(userId, offeringId, cancellationToken);
-        if (offering is null)
+        if (!offering.IsSuccess)
         {
-            return null;
+            return NoAssignment(offering.Error);
         }
 
         var activities = await _activities.ListForOfferingAsync(offeringId, cancellationToken);
         var activity = activities.FirstOrDefault(a => a.Id == activityId && a.OfferingId == offeringId);
         if (activity is null || !_registry.IsActivitySupported(activity.ActivityType))
         {
-            return null;
+            return NoAssignment(HomeErrorCodes.ContentNotFound);
         }
 
-        var isStaff = offering.Role is not null;
+        var isStaff = offering.Value!.Role.Length > 0;
         if (isStaff)
         {
-            return new AssignmentAccessDto(activity.Id, offeringId, activity.ActivityType, activity.IsPublished, activity.Deadline);
+            return Result<AssignmentAccessDto>.Success(
+                new AssignmentAccessDto(activity.Id, offeringId, activity.ActivityType, activity.IsPublished, activity.Deadline));
         }
 
         if (!activity.IsPublished)
         {
-            return null;
+            return NoAssignment(HomeErrorCodes.ContentNotFound);
         }
 
         var deadlines = await _individualDeadlines.ListIndividualDeadlinesAsync(userId, offeringId, cancellationToken);
-        return new AssignmentAccessDto(
+        return Result<AssignmentAccessDto>.Success(new AssignmentAccessDto(
             activity.Id,
             offeringId,
             activity.ActivityType,
-            IsPublished: true,
-            OpenActivityRule.EffectiveDeadline(activity, userId, deadlines));
+            isPublished: true,
+            OpenActivityRule.EffectiveDeadline(activity, userId, deadlines)));
     }
 
-  
-    public async Task<AreaAccessDto?> ForAreaAsync(
+    public async Task<Result<AreaAccessDto>> ForAreaAsync(
         Guid userId,
         Guid offeringId,
         string area,
         CancellationToken cancellationToken = default)
     {
-        RequireIds(userId, offeringId);
-
         if (string.IsNullOrWhiteSpace(area)
             || !area.All(char.IsLetter)
             || !Enum.TryParse<FunctionalArea>(area, ignoreCase: true, out var functionalArea)
             || !_registry.IsAreaAvailable(functionalArea))
         {
-            return null;
+            return NoArea(HomeErrorCodes.ContentNotFound);
         }
 
         var offering = await ForOfferingAsync(userId, offeringId, cancellationToken);
-        return offering is null
-            ? null
-            : new AreaAccessDto(
-                offering.OfferingId,
-                offering.CourseName,
-                offering.AcademicYear,
-                functionalArea.ToString().ToLowerInvariant());
+        if (!offering.IsSuccess)
+        {
+            return NoArea(offering.Error);
+        }
+
+        var found = offering.Value!;
+        return Result<AreaAccessDto>.Success(new AreaAccessDto(
+            found.OfferingId,
+            found.CourseName,
+            found.AcademicYear,
+            functionalArea.ToString().ToLowerInvariant()));
     }
 
-    private static void RequireIds(Guid userId, Guid offeringId)
-    {
-        if (userId == Guid.Empty)
-        {
-            throw new ArgumentException("Korisnik mora biti zadat.", nameof(userId));
-        }
-        if (offeringId == Guid.Empty)
-        {
-            throw new ArgumentException("Izvođenje mora biti zadato.", nameof(offeringId));
-        }
-    }
+    // Neuspjeh nosi prazan objekat umjesto null, a kod kaže zašto sadržaj nije otvoren.
+    private static Result<OfferingAccessDto> NoOffering(string error) =>
+        Result<OfferingAccessDto>.Failure(error, new OfferingAccessDto());
+
+    private static Result<AssignmentAccessDto> NoAssignment(string error) =>
+        Result<AssignmentAccessDto>.Failure(error, new AssignmentAccessDto());
+
+    private static Result<AreaAccessDto> NoArea(string error) =>
+        Result<AreaAccessDto>.Failure(error, new AreaAccessDto());
 }

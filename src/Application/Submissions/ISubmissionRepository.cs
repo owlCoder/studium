@@ -1,3 +1,4 @@
+using Domain.Results;
 using Domain.Submissions;
 
 namespace Application.Submissions;
@@ -7,7 +8,7 @@ namespace Application.Submissions;
 /// </summary>
 public interface ISubmissionRepository
 {
-    Task AddAsync(Submission submission);
+    Task<Result> AddAsync(Submission? submission);
 
     /// <summary>
     /// Vraća predaju koja je trenutno važeća za ovaj zadatak i studenta, ili null
