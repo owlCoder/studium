@@ -1,8 +1,8 @@
 
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Domain.Common;
 using Domain.Courses;
 
 namespace Application.Courses;
@@ -18,23 +18,28 @@ public sealed class UpdateCourseHandler
         _offeringLookup = offeringLookup;
     }
 
-    public async Task HandleAsync(UpdateCourseCommand command, CancellationToken cancellationToken = default)
+    public async Task<Result> HandleAsync(UpdateCourseCommand command, CancellationToken cancellationToken = default)
     {
         var course = await _repository.GetByIdAsync(command.CourseId, cancellationToken);
 
-        if (course == null)
-            throw new KeyNotFoundException($"Predmet sa ID {command.CourseId} nije pronađen.");
+        if (course is null)
+            return Result.Failure("Predmet nije pronađen.", CourseErrorCodes.CourseNotFound);
 
-        string normalizedCode = command.Code.Trim().ToUpperInvariant();
+        string normalizedCode = command.Code?.Trim().ToUpperInvariant() ?? string.Empty;
 
-        if (!string.Equals(course.Code, normalizedCode, StringComparison.OrdinalIgnoreCase) &&
-            await _repository.ExistsByCodeAsync(normalizedCode, cancellationToken))
-        {
-            throw new InvalidOperationException($"Predmet sa oznakom {normalizedCode} već postoji.");
-        }
+        if (!string.Equals(course.Code, normalizedCode, StringComparison.OrdinalIgnoreCase) && await _repository.ExistsByCodeAsync(normalizedCode, cancellationToken))
+            return Result.Failure($"Predmet sa oznakom '{normalizedCode}' već postoji.", CourseErrorCodes.DuplicateCourseCode);
 
-        course.Update(command.Code, command.Name, command.Description, _offeringLookup);
+        var updateResult = course.Update(command.Code, command.Name, command.Description, _offeringLookup);
 
-        await _repository.UpdateAsync(course, cancellationToken);
+        if (updateResult.IsFailure)
+            return updateResult;
+
+        var repositoryResult = await _repository.UpdateAsync(course, cancellationToken);
+
+        if (repositoryResult.IsFailure)
+            return repositoryResult;
+
+        return Result.Success();
     }
 }

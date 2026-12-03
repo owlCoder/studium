@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Domain.Common;
 using Domain.Courses;
 
 namespace Application.Courses;
@@ -11,7 +12,7 @@ public interface ICourseManagementRepository
         Guid courseId,
         CancellationToken cancellationToken = default);
 
-    Task UpdateAsync(
+    Task<Result> UpdateAsync(
         Course course,
         CancellationToken cancellationToken = default);
 }
