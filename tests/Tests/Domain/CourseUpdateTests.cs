@@ -1,3 +1,4 @@
+
 using System;
 using Domain.Courses;
 using NUnit.Framework;
@@ -13,32 +14,38 @@ internal class CourseUpdateTests
         var course = new Course(Guid.NewGuid(), "ERS-1", "Stari naziv", "Stari opis");
         var offeringLookup = new FakeCourseOfferingLookup();
 
-        course.Update(" ers-2 ", "Novi naziv", "Novi opis", offeringLookup);
+        var result = course.Update(" ers-2 ", "Novi naziv", "Novi opis", offeringLookup);
 
+        Assert.That(result.IsSuccess, Is.True);
         Assert.That(course.Code, Is.EqualTo("ERS-2"));
         Assert.That(course.Name, Is.EqualTo("Novi naziv"));
         Assert.That(course.Description, Is.EqualTo("Novi opis"));
     }
 
     [Test]
-    public void Update_BlankCodeOrName_ThrowsArgumentException()
+    public void Update_BlankCodeOrName_ReturnsFailure()
     {
         var course = new Course(Guid.NewGuid(), "ERS-1", "Stari naziv");
         var offeringLookup = new FakeCourseOfferingLookup();
 
-        Assert.Throws<ArgumentException>(() => course.Update("", "Novi naziv", "Opis", offeringLookup));
-        Assert.Throws<ArgumentException>(() => course.Update("ERS-2", "", "Opis", offeringLookup));
+        var blankCodeResult = course.Update("", "Novi naziv", "Opis", offeringLookup);
+        var blankNameResult = course.Update("ERS-2", "", "Opis", offeringLookup);
+
+        Assert.That(blankCodeResult.IsFailure, Is.True);
+        Assert.That(blankNameResult.IsFailure, Is.True);
     }
 
     [Test]
-    public void Update_CodeChangedWithActiveOfferings_ThrowsInvalidOperationException()
+    public void Update_CodeChangedWithActiveOfferings_ReturnsFailure()
     {
         var course = new Course(Guid.NewGuid(), "ERS-1", "Stari naziv");
         var offeringLookup = new FakeCourseOfferingLookup();
         offeringLookup.AddActiveOffering(course.Id);
 
-        Assert.Throws<InvalidOperationException>(() => course.Update("ERS-2", "Novi naziv", "Novi opis", offeringLookup));
+        var result = course.Update("ERS-2", "Novi naziv", "Novi opis", offeringLookup);
 
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Does.Contain("aktivna izvođenja"));
         Assert.That(course.Code, Is.EqualTo("ERS-1"));
     }
 
@@ -49,18 +56,23 @@ internal class CourseUpdateTests
         var offeringLookup = new FakeCourseOfferingLookup();
         offeringLookup.AddActiveOffering(course.Id);
 
-        course.Update("ERS-1", "Novi naziv", "Novi opis", offeringLookup);
+        var result = course.Update("ERS-1", "Novi naziv", "Novi opis", offeringLookup);
 
+        Assert.That(result.IsSuccess, Is.True);
         Assert.That(course.Code, Is.EqualTo("ERS-1"));
         Assert.That(course.Name, Is.EqualTo("Novi naziv"));
     }
 
     [Test]
-    public void Update_WhenOfferingLookupIsNull_ThrowsArgumentNullException()
+    public void Update_WhenOfferingLookupIsNull_ReturnsFailure()
     {
         var course = new Course(Guid.NewGuid(), "ERS-1", "Stari naziv");
 
-        Assert.Throws<ArgumentNullException>(() => course.Update("ERS-2", "Novi naziv", "Opis", null!));
+        var result = course.Update("ERS-2", "Novi naziv", "Opis", null!);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Does.Contain("Provera aktivnih izvođenja"));
+        Assert.That(course.Code, Is.EqualTo("ERS-1"));
     }
 
     [Test]
@@ -69,8 +81,9 @@ internal class CourseUpdateTests
         var course = new Course(Guid.NewGuid(), "ERS-1", "Stari naziv");
         var offeringLookup = new FakeCourseOfferingLookup();
 
-        course.Update("ERS-2", "Novi naziv", "Novi opis", offeringLookup);
+        var result = course.Update("ERS-2", "Novi naziv", "Novi opis", offeringLookup);
 
+        Assert.That(result.IsSuccess, Is.True);
         Assert.That(course.Code, Is.EqualTo("ERS-2"));
         Assert.That(course.Name, Is.EqualTo("Novi naziv"));
         Assert.That(course.Description, Is.EqualTo("Novi opis"));
@@ -83,8 +96,9 @@ internal class CourseUpdateTests
         var offeringLookup = new FakeCourseOfferingLookup();
         offeringLookup.AddActiveOffering(course.Id);
 
-        course.Update(" ers-1 ", "Novi naziv", "Novi opis", offeringLookup);
+        var result = course.Update(" ers-1 ", "Novi naziv", "Novi opis", offeringLookup);
 
+        Assert.That(result.IsSuccess, Is.True);
         Assert.That(course.Code, Is.EqualTo("ERS-1"));
         Assert.That(course.Name, Is.EqualTo("Novi naziv"));
     }
