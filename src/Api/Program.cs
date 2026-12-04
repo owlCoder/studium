@@ -7,7 +7,9 @@ using Api.Courses;
 using Api.TeachingSessions;
 using Application.Courses;
 using Application.Users;
+using Application.Academic;
 using Infrastructure.Courses;
+using Infrastructure.Academic;
 using Application.Dashboard;
 using Domain.Dashboard;
 using Domain.Courses;
@@ -20,7 +22,6 @@ using Application.Assignments;
 using Domain.Staff;
 using Infrastructure.Assignments;
 using Infrastructure.Demo;
-using Application.Users;
 using Infrastructure.Users;
 using Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication;
@@ -38,31 +39,21 @@ using Infrastructure.CourseEnrollments;
 using Api.CourseEnrollments;
 using Application.Submissions;
 using Infrastructure.Submissions;
-using Application.Academic;
-using Infrastructure.Academic;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ST-003: zajedničko memorijsko skladište predmeta.
-builder.Services.AddSingleton<InMemoryCourseStore>(_ =>
-{
-    var store = new InMemoryCourseStore();
-    var seedRepository = new InMemoryCourseCreationRepository(store);
-
-    seedRepository.AddAsync(new Course(DemoData.ErsId, "ERS", "Elementi razvoja softvera")).GetAwaiter().GetResult();
-    seedRepository.AddAsync(new Course(DemoData.OibId, "OIB", "Osnove informacione bezbednosti")).GetAwaiter().GetResult();
-
-    return store;
-});
-
+// Postojeće kreiranje predmeta ostaje nepromenjeno (PR #15 i PR #160).
+builder.Services.AddSingleton<InMemoryCourseStore>();
 builder.Services.AddSingleton<ICourseCreationRepository, InMemoryCourseCreationRepository>();
 builder.Services.AddScoped<CreateCourseHandler>();
 
-// Isti repository koristi se za čitanje, kreiranje i izmenu predmeta.
-builder.Services.AddSingleton<InMemoryCourseRepository>();
-builder.Services.AddSingleton<ICourseRepository>(sp => sp.GetRequiredService<InMemoryCourseRepository>());
-builder.Services.AddSingleton<ICourseReader>(sp => sp.GetRequiredService<InMemoryCourseRepository>());
+// Postojeće čitanje predmeta ostaje nepromenjeno.
+builder.Services.AddSingleton<ICourseReader>(_ => DemoData.CreateCourseReader());
 builder.Services.AddScoped<ListCoursesHandler>();
+
+// ST-003: repozitorijum za pronalaženje i izmenu predmeta.
+builder.Services.AddSingleton<InMemoryCourseRepository>();
+builder.Services.AddSingleton<ICourseManagementRepository>(sp => sp.GetRequiredService<InMemoryCourseRepository>());
 builder.Services.AddScoped<UpdateCourseHandler>();
 
 // ST-004: zajedničko skladište izvođenja predmeta.
@@ -119,7 +110,7 @@ builder.Services.AddScoped<IAssignmentCreationAccess>(services =>
 });
 builder.Services.AddScoped<CreateAssignmentHandler>();
 
-// ST-007: registar podržanih funkcija.
+// US-7.6: registar podržanih funkcija.
 var featureRegistry = SupportedFeatures.CreateRegistry();
 
 if (!featureRegistry.IsSuccess)
@@ -176,8 +167,10 @@ builder.Services
                 ? SessionAuthenticationHandler.SchemeName
                 : DemoAuthHandler.SchemeName;
     })
-    .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(SessionAuthenticationHandler.SchemeName, _ => { })
-    .AddScheme<AuthenticationSchemeOptions, DemoAuthHandler>(DemoAuthHandler.SchemeName, _ => { });
+    .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(
+        SessionAuthenticationHandler.SchemeName, _ => { })
+    .AddScheme<AuthenticationSchemeOptions, DemoAuthHandler>(
+        DemoAuthHandler.SchemeName, _ => { });
 
 builder.Services.AddAuthorization(options =>
 {
@@ -226,8 +219,7 @@ builder.Services.AddScoped<GetOwnSubmissionHandler>();
 
 builder.Services.AddScoped<CreateUserHandler>();
 
-// ST-031 i ST-032: termini nastave i evidencija prisustva (src/Api/TeachingSessions).
-// Skladište (memorija ili JSON) i demo podaci se biraju u sekciji "TeachingSessions" (ADR-0006).
+// ST-031 i ST-032: termini nastave i evidencija prisustva.
 builder.Services.AddTeachingSessionsAndAttendance(builder.Configuration);
 
 var app = builder.Build();
@@ -295,7 +287,7 @@ app.MapHomeEndpoints();
 // ST-009: endpointi za nastavne materijale i priloge.
 app.MapMaterialEndpoints();
 
-// ST-031 i ST-032: endpointi za termine i prisustvo (src/Api/TeachingSessions/TeachingEndpoints.cs).
+// ST-031 i ST-032: endpointi za termine i prisustvo.
 app.MapTeachingEndpoints();
 
 if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
