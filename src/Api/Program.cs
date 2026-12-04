@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Api.Home;
 using Api.Identity;
 using Api.Materials;
+using Api.TeachingSessions;
 using Application.Courses;
 using Application.Users;
 using Infrastructure.Courses;
@@ -214,6 +215,10 @@ builder.Services.AddScoped<GetOwnSubmissionHandler>();
 
 builder.Services.AddScoped<CreateUserHandler>();
 
+// ST-031 i ST-032: termini nastave i evidencija prisustva (src/Api/TeachingSessions).
+// Skladište (memorija ili JSON) i demo podaci se biraju u sekciji "TeachingSessions" (ADR-0006).
+builder.Services.AddTeachingSessionsAndAttendance(builder.Configuration);
+
 var app = builder.Build();
 
 // US-7.7: početna strana (wwwroot/index.html) i njeni statički fajlovi.
@@ -297,6 +302,9 @@ app.MapHomeEndpoints();
 
 // ST-009: endpointi za nastavne materijale i priloge (src/Api/Materials/MaterialEndpoints.cs).
 app.MapMaterialEndpoints();
+
+// ST-031 i ST-032: endpointi za termine i prisustvo (src/Api/TeachingSessions/TeachingEndpoints.cs).
+app.MapTeachingEndpoints();
 
 if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
     app.Configuration.GetValue<bool>("DemoSubmissions"))
