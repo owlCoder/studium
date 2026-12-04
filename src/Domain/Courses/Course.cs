@@ -1,4 +1,3 @@
-
 using System;
 using Domain.Common;
 
@@ -16,10 +15,8 @@ public sealed class Course
     {
         if (id == Guid.Empty)
             throw new ArgumentException("ID predmeta nije validan.", nameof(id));
-
         if (string.IsNullOrWhiteSpace(code))
             throw new ArgumentException("Oznaka predmeta je obavezna.", nameof(code));
-
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Naziv predmeta je obavezan.", nameof(name));
 
@@ -38,7 +35,7 @@ public sealed class Course
     public Result Update(string code, string name, string description, ICourseOfferingLookup offeringLookup)
     {
         if (offeringLookup is null)
-            return Result.Failure("Provera aktivnih izvođenja nije dostupna.", CourseErrorCodes.InvalidCourseData);
+            return Result.Failure("Provera povezanih izvođenja nije dostupna.", CourseErrorCodes.InvalidCourseData);
 
         if (string.IsNullOrWhiteSpace(code))
             return Result.Failure("Oznaka predmeta je obavezna.", CourseErrorCodes.InvalidCourseData);
@@ -48,8 +45,8 @@ public sealed class Course
 
         string normalizedCode = code.Trim().ToUpperInvariant();
 
-        if (Code != normalizedCode && offeringLookup.HasActiveOfferings(Id))
-            return Result.Failure("Oznaka predmeta se ne može menjati jer predmet ima aktivna izvođenja.", CourseErrorCodes.CourseCodeLocked);
+        if (Code != normalizedCode && offeringLookup.HasOfferings(Id))
+            return Result.Failure("Oznaka predmeta se ne može menjati jer je predmet povezan sa izvođenjem.", CourseErrorCodes.CourseCodeLocked);
 
         Code = normalizedCode;
         Name = name.Trim();

@@ -1,4 +1,3 @@
-
 using System;
 using System.Threading.Tasks;
 using Domain.Courses;
@@ -14,10 +13,11 @@ public sealed class InMemoryCourseRepositoryTests
     public async Task AddAsync_ThenGetByIdAsync_ReturnsCreatedCourse()
     {
         var store = new InMemoryCourseStore();
+        var creationRepository = new InMemoryCourseCreationRepository(store);
         var repository = new InMemoryCourseRepository(store);
         var course = new Course(Guid.NewGuid(), "ERS", "Elementi razvoja softvera");
 
-        await repository.AddAsync(course);
+        await creationRepository.AddAsync(course);
 
         var result = await repository.GetByIdAsync(course.Id);
 
@@ -30,22 +30,20 @@ public sealed class InMemoryCourseRepositoryTests
     public async Task UpdateAsync_ValidCourse_UpdatesStoredCourse()
     {
         var store = new InMemoryCourseStore();
+        var creationRepository = new InMemoryCourseCreationRepository(store);
         var repository = new InMemoryCourseRepository(store);
         var course = new Course(Guid.NewGuid(), "ERS", "Elementi razvoja softvera");
 
-        await repository.AddAsync(course);
+        await creationRepository.AddAsync(course);
 
         var updatedCourse = await repository.GetByIdAsync(course.Id);
         Assert.That(updatedCourse, Is.Not.Null);
 
-        var updateResult = updatedCourse!.Update(
-            "ERS2", "Novi naziv", "Novi opis", new FakeCourseOfferingLookup());
+        var updateResult = updatedCourse!.Update("ERS2", "Novi naziv", "Novi opis", new FakeCourseOfferingLookup());
 
         Assert.That(updateResult.IsSuccess, Is.True);
 
-        var result = await repository.UpdateAsync(updatedCourse);
-
-        Assert.That(result.IsSuccess, Is.True);
+        await repository.UpdateAsync(updatedCourse);
 
         var savedCourse = await repository.GetByIdAsync(course.Id);
 
@@ -56,45 +54,44 @@ public sealed class InMemoryCourseRepositoryTests
     }
 
     [Test]
-    public async Task UpdateAsync_DuplicateCode_ReturnsFailure()
+    public async Task UpdateAsync_DuplicateCode_ThrowsInvalidOperationException()
     {
         var store = new InMemoryCourseStore();
+        var creationRepository = new InMemoryCourseCreationRepository(store);
         var repository = new InMemoryCourseRepository(store);
 
         var firstCourse = new Course(Guid.NewGuid(), "ERS", "Predmet 1");
         var secondCourse = new Course(Guid.NewGuid(), "OIB", "Predmet 2");
 
-        await repository.AddAsync(firstCourse);
-        await repository.AddAsync(secondCourse);
+        await creationRepository.AddAsync(firstCourse);
+        await creationRepository.AddAsync(secondCourse);
 
         var courseToUpdate = await repository.GetByIdAsync(secondCourse.Id);
         Assert.That(courseToUpdate, Is.Not.Null);
 
-        var updateResult = courseToUpdate!.Update(
-            "ERS", "Predmet 2", "", new FakeCourseOfferingLookup());
+        var updateResult = courseToUpdate!.Update("ERS", "Predmet 2", "", new FakeCourseOfferingLookup());
 
         Assert.That(updateResult.IsSuccess, Is.True);
 
-        var result = await repository.UpdateAsync(courseToUpdate);
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(async () => await repository.UpdateAsync(courseToUpdate));
 
-        Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Does.Contain("već postoji"));
+        Assert.That(exception!.Message, Does.Contain("već postoji"));
     }
 
     [Test]
     public async Task GetByIdAsync_ReturnsCopy_NotStoredInstance()
     {
         var store = new InMemoryCourseStore();
+        var creationRepository = new InMemoryCourseCreationRepository(store);
         var repository = new InMemoryCourseRepository(store);
         var course = new Course(Guid.NewGuid(), "ERS", "Originalni naziv");
 
-        await repository.AddAsync(course);
+        await creationRepository.AddAsync(course);
 
         var retrievedCourse = await repository.GetByIdAsync(course.Id);
         Assert.That(retrievedCourse, Is.Not.Null);
 
-        var updateResult = retrievedCourse!.Update(
-            "ERS", "Promenjeni naziv", "", new FakeCourseOfferingLookup());
+        var updateResult = retrievedCourse!.Update("ERS", "Promenjeni naziv", "", new FakeCourseOfferingLookup());
 
         Assert.That(updateResult.IsSuccess, Is.True);
 
@@ -106,6 +103,6 @@ public sealed class InMemoryCourseRepositoryTests
 
     private sealed class FakeCourseOfferingLookup : ICourseOfferingLookup
     {
-        public bool HasActiveOfferings(Guid courseId) => false;
+        public bool HasOfferings(Guid courseId) => false;
     }
 }

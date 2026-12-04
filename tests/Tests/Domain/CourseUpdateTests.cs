@@ -36,25 +36,25 @@ internal class CourseUpdateTests
     }
 
     [Test]
-    public void Update_CodeChangedWithActiveOfferings_ReturnsFailure()
+    public void Update_CodeChangedWithAnyOffering_ReturnsFailure()
     {
         var course = new Course(Guid.NewGuid(), "ERS-1", "Stari naziv");
         var offeringLookup = new FakeCourseOfferingLookup();
-        offeringLookup.AddActiveOffering(course.Id);
+        offeringLookup.AddOffering(course.Id);
 
         var result = course.Update("ERS-2", "Novi naziv", "Novi opis", offeringLookup);
 
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Does.Contain("aktivna izvođenja"));
+        Assert.That(result.Error, Does.Contain("povezan sa izvođenjem"));
         Assert.That(course.Code, Is.EqualTo("ERS-1"));
     }
 
     [Test]
-    public void Update_SameCodeWithActiveOfferings_Succeeds()
+    public void Update_SameCodeWithAnyOffering_Succeeds()
     {
         var course = new Course(Guid.NewGuid(), "ERS-1", "Stari naziv");
         var offeringLookup = new FakeCourseOfferingLookup();
-        offeringLookup.AddActiveOffering(course.Id);
+        offeringLookup.AddOffering(course.Id);
 
         var result = course.Update("ERS-1", "Novi naziv", "Novi opis", offeringLookup);
 
@@ -71,12 +71,12 @@ internal class CourseUpdateTests
         var result = course.Update("ERS-2", "Novi naziv", "Opis", null!);
 
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Does.Contain("Provera aktivnih izvođenja"));
+        Assert.That(result.Error, Does.Contain("Provera povezanih izvođenja"));
         Assert.That(course.Code, Is.EqualTo("ERS-1"));
     }
 
     [Test]
-    public void Update_WhenNoActiveOfferingsExist_AllowsCodeChange()
+    public void Update_WhenNoOfferingsExist_AllowsCodeChange()
     {
         var course = new Course(Guid.NewGuid(), "ERS-1", "Stari naziv");
         var offeringLookup = new FakeCourseOfferingLookup();
@@ -94,7 +94,7 @@ internal class CourseUpdateTests
     {
         var course = new Course(Guid.NewGuid(), "ERS-1", "Stari naziv");
         var offeringLookup = new FakeCourseOfferingLookup();
-        offeringLookup.AddActiveOffering(course.Id);
+        offeringLookup.AddOffering(course.Id);
 
         var result = course.Update(" ers-1 ", "Novi naziv", "Novi opis", offeringLookup);
 

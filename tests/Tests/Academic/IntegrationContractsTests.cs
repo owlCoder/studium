@@ -1,3 +1,6 @@
+
+using System;
+using System.Threading.Tasks;
 using Domain.Academic;
 using Infrastructure.Academic;
 using NUnit.Framework;
@@ -30,45 +33,44 @@ public sealed class IntegrationContractsTests
     // ---------- ST-003: ICourseOfferingLookup ----------
 
     [Test]
-    public void HasActiveOfferings_CourseWithoutOfferings_ReturnsFalse()
+    public void HasOfferings_CourseWithoutOfferings_ReturnsFalse()
     {
-        Assert.That(_repository.HasActiveOfferings(CourseId), Is.False);
+        Assert.That(_repository.HasOfferings(CourseId), Is.False);
     }
 
     [Test]
-    public async Task HasActiveOfferings_OfferingInPreparation_ReturnsFalse()
+    public async Task HasOfferings_OfferingInPreparation_ReturnsTrue()
     {
         await AddOffering();
 
-        Assert.That(_repository.HasActiveOfferings(CourseId), Is.False);
+        Assert.That(_repository.HasOfferings(CourseId), Is.True);
     }
 
     [Test]
-    public async Task HasActiveOfferings_ActiveOffering_ReturnsTrue()
+    public async Task HasOfferings_ActiveOffering_ReturnsTrue()
     {
         var offering = await AddOffering();
         offering.ChangeState(OfferingState.Active);
 
-        Assert.That(_repository.HasActiveOfferings(CourseId), Is.True);
+        Assert.That(_repository.HasOfferings(CourseId), Is.True);
     }
 
     [Test]
-    public async Task HasActiveOfferings_CompletedOffering_ReturnsFalse()
+    public async Task HasOfferings_CompletedOffering_ReturnsTrue()
     {
         var offering = await AddOffering();
         offering.ChangeState(OfferingState.Active);
         offering.ChangeState(OfferingState.Completed);
 
-        Assert.That(_repository.HasActiveOfferings(CourseId), Is.False);
+        Assert.That(_repository.HasOfferings(CourseId), Is.True);
     }
 
     [Test]
-    public async Task HasActiveOfferings_ActiveOfferingOfOtherCourse_ReturnsFalse()
+    public async Task HasOfferings_OfferingOfOtherCourse_ReturnsFalse()
     {
-        var other = await AddOffering(Guid.NewGuid());
-        other.ChangeState(OfferingState.Active);
+        await AddOffering(Guid.NewGuid());
 
-        Assert.That(_repository.HasActiveOfferings(CourseId), Is.False);
+        Assert.That(_repository.HasOfferings(CourseId), Is.False);
     }
 
     // ---------- ST-006: IOfferingStateReader ----------
