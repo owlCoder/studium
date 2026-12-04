@@ -2,7 +2,7 @@ namespace Api.TeachingSessions;
 
 /// <summary>
 /// Kvar skladišta termina i prisustva (ST-031, ST-032): fajl ne može da se upiše
-/// ili pročita (pun disk, folder samo za čitanje, fajl zaključan duže vreme).
+/// ili pročita (pun disk, folder samo za čitanje, fajl zaključan duže vreme, neispravan JSON).
 /// Umesto neobrađenog izuzetka i odgovora 500, korisnik dobija 503 sa porukom
 /// da zahtev nije sačuvan, a pravi uzrok se upisuje u log.
 /// </summary>
@@ -18,7 +18,8 @@ public static class StorageFailureFilter
         {
             return await next(context);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (
+            ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             context.HttpContext.RequestServices
                 .GetRequiredService<ILoggerFactory>()

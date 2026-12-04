@@ -19,6 +19,7 @@ Identitet se uzima samo iz sesije. Zahtev bez prijave se odbija.
 | 401 | Nema prijave ili sesija ne važi. |
 | 404 | Termin ne postoji. |
 | 409 | Termin nije održan (Planiran ili Otkazan). Poruka: „Spisak podobnih se nudi samo za održan termin.” |
+| 503 | Skladište ne može da se pročita (npr. oštećen JSON fajl). Fajl se ne prepisuje. |
 
 Primer odgovora 200, za primer iz specifikacije sa 20 podobnih i 18 unetih:
 

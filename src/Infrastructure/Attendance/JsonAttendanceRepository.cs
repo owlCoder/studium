@@ -10,11 +10,16 @@ namespace Infrastructure.Attendance;
 /// drži jednu evidenciju po terminu, pa istovremeni unosi za isti termin menjaju isti
 /// objekat. <see cref="SaveAsync"/> upisuje stanje svih evidencija u fajl.
 /// </summary>
+/// <remarks>
+/// Fajl se učitava pri prvoj upotrebi, ne u konstruktoru: neispravan fajl se prijavljuje
+/// izuzetkom zahtevu koji ga je čitao (kao 503), nikad se ne prepisuje, a kada se popravi,
+/// sledeći zahtev ga učita bez ponovnog pokretanja.
+/// </remarks>
 public sealed class JsonAttendanceRepository : IAttendanceRepository
 {
     private readonly object _fileGate = new();
     private readonly string _path;
-    private readonly ConcurrentDictionary<Guid, SessionAttendance> _bySession;
+    private ConcurrentDictionary<Guid, SessionAttendance>? _loaded;
 
     public JsonAttendanceRepository(string path)
     {
@@ -22,9 +27,27 @@ public sealed class JsonAttendanceRepository : IAttendanceRepository
             throw new ArgumentException("Putanja fajla je obavezna.", nameof(path));
 
         _path = path;
-        var stored = JsonFile.Read(path, new List<StoredAttendance>());
-        _bySession = new ConcurrentDictionary<Guid, SessionAttendance>(
-            stored.Select(a => KeyValuePair.Create(a.SessionId, ToDomain(a))));
+    }
+
+    private ConcurrentDictionary<Guid, SessionAttendance> BySession
+    {
+        get
+        {
+            var loaded = Volatile.Read(ref _loaded);
+            if (loaded is not null)
+                return loaded;
+
+            lock (_fileGate)
+            {
+                if (_loaded is null)
+                {
+                    var stored = JsonFile.Read(_path, new List<StoredAttendance>());
+                    Volatile.Write(ref _loaded, new ConcurrentDictionary<Guid, SessionAttendance>(
+                        stored.Select(a => KeyValuePair.Create(a.SessionId, ToDomain(a)))));
+                }
+                return _loaded!;
+            }
+        }
     }
 
     public Task<SessionAttendance?> GetAsync(
@@ -33,7 +56,7 @@ public sealed class JsonAttendanceRepository : IAttendanceRepository
     {
         cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult(
-            _bySession.TryGetValue(sessionId, out var attendance) ? attendance : null);
+            BySession.TryGetValue(sessionId, out var attendance) ? attendance : null);
     }
 
     public Task<SessionAttendance> GetOrCreateAsync(
@@ -42,7 +65,7 @@ public sealed class JsonAttendanceRepository : IAttendanceRepository
     {
         cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult(
-            _bySession.GetOrAdd(sessionId, id => new SessionAttendance(id)));
+            BySession.GetOrAdd(sessionId, id => new SessionAttendance(id)));
     }
 
     public Task SaveAsync(
@@ -52,8 +75,9 @@ public sealed class JsonAttendanceRepository : IAttendanceRepository
         cancellationToken.ThrowIfCancellationRequested();
         lock (_fileGate)
         {
-            _bySession[attendance.SessionId] = attendance;
-            JsonFile.Write(_path, _bySession.Values
+            var bySession = BySession;
+            bySession[attendance.SessionId] = attendance;
+            JsonFile.Write(_path, bySession.Values
                 .Where(a => a.Records.Count > 0)
                 .Select(FromDomain)
                 .ToList());

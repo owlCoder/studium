@@ -11,7 +11,7 @@ namespace Api.TeachingSessions;
 /// Izvršilac je prijavljeni korisnik iz sesije, nikad podatak iz zahteva.
 /// </summary>
 /// <remarks>
-/// 200: sačuvan zapis; 400: stanje nije Prisutan ili Odsutan; 401: bez prijave;
+/// 200: sačuvan zapis; 400: stanje nije Prisutan ili Odsutan ili je napomena preduga; 401: bez prijave;
 /// 404: termin ne postoji; 409: termin nije održan ili student nije podoban.
 /// Odbijen unos ne menja ranije zapise.
 /// </remarks>
@@ -42,6 +42,9 @@ public static class RecordAttendanceEndpoints
 
         if (!TryParseState(request.State, out var state))
             return TeachingProblems.Invalid("Evidencija mora biti Prisutan ili Odsutan.");
+
+        if (TeachingInputLimits.CheckNote(request.Note) is { } invalidNote)
+            return TeachingProblems.Invalid(invalidNote);
 
         try
         {

@@ -107,7 +107,11 @@ public sealed class JsonAttendanceRepositoryTests
     {
         Directory.CreateDirectory(_directory);
         File.WriteAllText(_path, "[ { \"sessionId\": ");
+        var repository = new JsonAttendanceRepository(_path);
 
-        Assert.Throws<InvalidDataException>(() => new JsonAttendanceRepository(_path));
+        // Greška stiže pri upotrebi; fajl ostaje kakav je bio.
+        Assert.ThrowsAsync<InvalidDataException>(() => repository.GetAsync(Guid.NewGuid()));
+        Assert.ThrowsAsync<InvalidDataException>(() => repository.GetOrCreateAsync(Guid.NewGuid()));
+        Assert.That(File.ReadAllText(_path), Is.EqualTo("[ { \"sessionId\": "));
     }
 }

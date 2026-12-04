@@ -122,9 +122,44 @@ public sealed class JsonSessionRepositoryTests
     {
         Directory.CreateDirectory(_directory);
         File.WriteAllText(_path, "{ ovo nije json");
+        var repository = new JsonSessionRepository(_path);
 
-        Assert.Throws<InvalidDataException>(() => new JsonSessionRepository(_path));
+        // Greška stiže pri upotrebi, a ni pokušaj upisa ne prepisuje fajl.
+        Assert.ThrowsAsync<InvalidDataException>(() => repository.GetByIdAsync(Guid.NewGuid()));
+        Assert.ThrowsAsync<InvalidDataException>(() => repository.AddAsync(NewSession(Guid.NewGuid())));
         Assert.That(File.ReadAllText(_path), Is.EqualTo("{ ovo nije json"));
+    }
+
+    [Test]
+    public async Task FailedWrite_DoesNotLeaveSessionInMemory()
+    {
+        var repository = new JsonSessionRepository(_path);
+        var session = NewSession(Guid.NewGuid());
+        await repository.GetByIdAsync(session.Id); // fajl je učitan pre zaključavanja
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(_path, "[]");
+
+        using (new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.CatchAsync(() => repository.AddAsync(session));
+        }
+
+        Assert.That(await repository.GetByIdAsync(session.Id), Is.Null);
+    }
+
+    [Test]
+    public async Task CorruptFile_OnceFixed_IsReadWithoutRestart()
+    {
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(_path, "{ ovo nije json");
+        var repository = new JsonSessionRepository(_path);
+        Assert.ThrowsAsync<InvalidDataException>(() => repository.GetByIdAsync(Guid.NewGuid()));
+
+        File.WriteAllText(_path, "[]");
+        var session = NewSession(Guid.NewGuid());
+        await repository.AddAsync(session);
+
+        Assert.That(await new JsonSessionRepository(_path).GetByIdAsync(session.Id), Is.Not.Null);
     }
 
     [Test]

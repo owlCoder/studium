@@ -7,7 +7,8 @@ namespace Api.TeachingSessions;
 /// </summary>
 /// <remarks>
 /// 201: termin je sačuvan; 400: neispravni podaci (završetak nije posle početka,
-/// izvođenje ne postoji, grupa ne pripada izvođenju, nema vrste nastave);
+/// izvođenje ne postoji, grupa ne pripada izvođenju, nema vrste nastave,
+/// nema početka ili završetka, ograničenja iz <see cref="TeachingInputLimits"/>);
 /// 401: bez prijave. Odbijen termin se ne čuva.
 /// </remarks>
 public static class CreateSessionEndpoints
@@ -23,6 +24,9 @@ public static class CreateSessionEndpoints
         CreateSessionHandler handler,
         CancellationToken cancellationToken)
     {
+        if (TeachingInputLimits.CheckSession(request) is { } invalid)
+            return TeachingProblems.Invalid(invalid);
+
         try
         {
             var session = await handler.HandleAsync(
@@ -30,8 +34,8 @@ public static class CreateSessionEndpoints
                     request.Kind ?? string.Empty,
                     request.OfferingId,
                     request.GroupId,
-                    request.StartsAt,
-                    request.EndsAt,
+                    request.StartsAt!.Value,
+                    request.EndsAt!.Value,
                     request.Location ?? string.Empty),
                 cancellationToken);
 

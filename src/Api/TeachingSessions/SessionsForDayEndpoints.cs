@@ -20,11 +20,15 @@ public static class SessionsForDayEndpoints
 
     private static async Task<IResult> GetAsync(
         Guid offeringId,
-        DateOnly date,
+        string? date,
         SearchSessionsHandler handler,
         CancellationToken cancellationToken)
     {
-        var result = await handler.HandleAsync(offeringId, date, cancellationToken);
+        // Samo gggg-mm-dd: oblik 07.11.2026 bi se inače protumačio kao 11. jul.
+        if (!TeachingInputLimits.TryParseDay(date, out var day))
+            return TeachingProblems.Invalid("Datum mora biti zadat u obliku gggg-mm-dd, npr. 2026-11-07.");
+
+        var result = await handler.HandleAsync(offeringId, day, cancellationToken);
         return Results.Ok(SessionsForDayResponse.From(result));
     }
 }

@@ -19,12 +19,25 @@ Svi traže prijavu sesijom (`Authorization: Bearer <token>`). Bez prijave odgovo
 
 | Zahtev | Namena | Odbijanja |
 |---|---|---|
-| `POST /sessions` | Unos termina, stanje Planiran | 400: završetak nije posle početka, izvođenje ne postoji, grupa ne pripada izvođenju |
-| `GET /offerings/{id}/sessions?date=gggg-mm-dd` | Aktivni i otkazani termini dana | 400: datum nije zadat ili nije ispravan |
+| `POST /sessions` | Unos termina, stanje Planiran | 400: završetak nije posle početka, izvođenje ne postoji, grupa ne pripada izvođenju, nema početka ili završetka, ograničenja ulaza (ispod) |
+| `GET /offerings/{id}/sessions?date=gggg-mm-dd` | Aktivni i otkazani termini dana | 400: datum nije zadat ili nije tačno u obliku gggg-mm-dd (npr. 07.11.2026 se odbija) |
 | `POST /sessions/{id}/held` | Termin je održan | 404: termin ne postoji; 409: termin je otkazan |
 | `POST /sessions/{id}/cancel` | Termin je otkazan | 404: termin ne postoji; 409: termin je održan |
 | `GET /sessions/{id}/attendance` | Spisak za prisustvo | 404: termin ne postoji; 409: termin nije održan |
-| `PUT /sessions/{id}/attendance/{studentId}` | Unos ili izmena prisustva | 400: stanje nije Prisutan ili Odsutan; 404; 409: termin nije održan ili student nije podoban |
+| `PUT /sessions/{id}/attendance/{studentId}` | Unos ili izmena prisustva | 400: stanje nije Prisutan ili Odsutan, napomena duža od 1000 znakova; 404; 409: termin nije održan ili student nije podoban |
+
+Svi endpointi vraćaju 503 („Podaci trenutno ne mogu da se sačuvaju ili učitaju. Pokušajte ponovo.”) kada JSON skladište ne može da se upiše ili pročita: pun disk, folder samo za čitanje ili oštećen fajl. Uzrok se upisuje u log, a oštećen fajl se ne prepisuje. Kada se fajl popravi, sledeći zahtev ga učita bez ponovnog pokretanja. Ako drugi program (npr. antivirus) na trenutak drži fajl, upis se ponavlja do 6 puta.
+
+### Ograničenja ulaza
+
+Specifikacija ih ne propisuje. Uvedena su da neispravan ili preveliki zahtev ne bi bio sačuvan; proveravaju se samo na ulazu API-ja (`TeachingInputLimits`), pa ne menjaju domen ni već sačuvane podatke. **Vrednosti su predlog tima i treba ih potvrditi sa asistentom.**
+
+| Podatak | Ograničenje |
+|---|---|
+| Početak i završetak termina | obavezni; godina od 2000. do 2100. |
+| Vrsta nastave | najviše 100 znakova |
+| Mesto održavanja | najviše 200 znakova |
+| Napomena uz prisustvo | najviše 1000 znakova |
 
 ## Testovi prihvatanja celog toka (`tests/Tests/Acceptance/ApiFlow`)
 
