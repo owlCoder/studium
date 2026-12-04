@@ -1,4 +1,5 @@
 
+using Api.Users;
 using System.Security.Claims;
 using Api.Home;
 using Api.Identity;
@@ -260,6 +261,11 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
 // Iz main (ST-006): kontroleri, npr. EnrollmentsController ([Authorize], prijava preko Demo šeme).
 app.MapControllers();
+
+
+// ST001 endpoint za korisnika je u src/Api/Users/UserEndpoints.cs
+app.MapUserEndpoints();
+
 
 // ST-006: endpoint za upis studenta je u src/Api/CourseEnrollments/EnrollmentEndpoints.cs.
 app.MapEnrollmentEndpoints();
