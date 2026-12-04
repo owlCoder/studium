@@ -26,7 +26,8 @@ public class ContentTargetAudience
             {
                 throw new InvalidOperationException("Morate izabrati bar jednu nastavnu grupu ako sadržaj nije namenjen celom izvođenju.");
             }
-            TargetGroupIds = targetGroupIds;
+            // Ista grupa izabrana više puta čuva se jednom.
+            TargetGroupIds = targetGroupIds.Distinct().ToList();
         }
     }
 }
