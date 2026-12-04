@@ -79,7 +79,18 @@ public sealed class JsonSessionRepository : ISessionRepository
             if (index < 0)
                 throw new InvalidOperationException("Termin ne postoji.");
             Sessions[index] = session;
-            Persist();
+            try
+            {
+                Persist();
+            }
+            catch
+            {
+                // Stanje je već promenjeno na objektu u memoriji. Ako upis ne uspe, memorija se
+                // odbacuje i sledeći zahtev ponovo čita fajl, pa aplikacija ne prikazuje promenu
+                // koja nije sačuvana.
+                _loaded = null;
+                throw;
+            }
         }
         return Task.CompletedTask;
     }

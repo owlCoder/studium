@@ -77,10 +77,20 @@ public sealed class JsonAttendanceRepository : IAttendanceRepository
         {
             var bySession = BySession;
             bySession[attendance.SessionId] = attendance;
-            JsonFile.Write(_path, bySession.Values
-                .Where(a => a.Records.Count > 0)
-                .Select(FromDomain)
-                .ToList());
+            try
+            {
+                JsonFile.Write(_path, bySession.Values
+                    .Where(a => a.Records.Count > 0)
+                    .Select(FromDomain)
+                    .ToList());
+            }
+            catch
+            {
+                // Unos je već upisan u evidenciju u memoriji. Ako upis u fajl ne uspe, memorija
+                // se odbacuje i sledeći zahtev ponovo čita fajl, pa se ne prikazuje nesačuvan unos.
+                Volatile.Write(ref _loaded, null);
+                throw;
+            }
         }
         return Task.CompletedTask;
     }

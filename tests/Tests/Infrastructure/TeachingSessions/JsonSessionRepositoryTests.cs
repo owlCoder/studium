@@ -145,6 +145,28 @@ public sealed class JsonSessionRepositoryTests
     }
 
     [Test]
+    public async Task FailedUpdate_DoesNotLeaveChangedStateInMemory()
+    {
+        var repository = new JsonSessionRepository(_path);
+        var session = NewSession(Guid.NewGuid());
+        await repository.AddAsync(session);
+        var saved = File.ReadAllText(_path);
+
+        // Na mestu fajla je folder, pa upis ne uspeva ni na Windows-u ni na Linuxu.
+        File.Delete(_path);
+        Directory.CreateDirectory(_path);
+        var held = (await repository.GetByIdAsync(session.Id))!;
+        held.MarkHeld();
+        Assert.CatchAsync(() => repository.UpdateAsync(held));
+
+        // Fajl je ponovo dostupan, a u njemu termin i dalje Planiran.
+        Directory.Delete(_path);
+        File.WriteAllText(_path, saved);
+        var stored = await repository.GetByIdAsync(session.Id);
+        Assert.That(stored!.State, Is.EqualTo(SessionState.Planiran));
+    }
+
+    [Test]
     public async Task CorruptFile_OnceFixed_IsReadWithoutRestart()
     {
         Directory.CreateDirectory(_directory);

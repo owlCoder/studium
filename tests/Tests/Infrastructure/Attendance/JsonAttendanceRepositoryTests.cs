@@ -56,6 +56,33 @@ public sealed class JsonAttendanceRepositoryTests
     }
 
     [Test]
+    public async Task FailedSave_DoesNotLeaveUnsavedEntryInMemory()
+    {
+        var session = Guid.NewGuid();
+        var ana = Guid.NewGuid();
+        var marko = Guid.NewGuid();
+        var repository = new JsonAttendanceRepository(_path);
+        var attendance = await repository.GetOrCreateAsync(session);
+        attendance.Record(ana, AttendanceState.Prisutan, Teacher);
+        await repository.SaveAsync(attendance);
+        var saved = File.ReadAllText(_path);
+
+        // Na mestu fajla je folder, pa upis ne uspeva ni na Windows-u ni na Linuxu.
+        File.Delete(_path);
+        Directory.CreateDirectory(_path);
+        var current = await repository.GetOrCreateAsync(session);
+        current.Record(marko, AttendanceState.Odsutan, Teacher);
+        Assert.CatchAsync(() => repository.SaveAsync(current));
+
+        // Fajl je ponovo dostupan: Ana je uneta, a Markov nesačuvan unos se ne vidi.
+        Directory.Delete(_path);
+        File.WriteAllText(_path, saved);
+        var loaded = await repository.GetAsync(session);
+        Assert.That(loaded!.StateOf(ana), Is.EqualTo(AttendanceState.Prisutan));
+        Assert.That(loaded.Records.Any(r => r.StudentId == marko), Is.False);
+    }
+
+    [Test]
     public async Task RepeatedEntryAfterRestart_ChangesSameRecord()
     {
         var session = Guid.NewGuid();

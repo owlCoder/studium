@@ -28,7 +28,9 @@ Termine i prisustvo izvođenja unose i menjaju, i spisak za prisustvo vide, samo
 | `GET /sessions/{id}/attendance` | Spisak za prisustvo | 403; 404: termin ne postoji; 409: termin nije održan |
 | `PUT /sessions/{id}/attendance/{studentId}` | Unos ili izmena prisustva | 400: stanje nije Prisutan ili Odsutan, napomena duža od 1000 znakova; 403; 404; 409: termin nije održan ili student nije podoban |
 
-Svi endpointi vraćaju 503 („Podaci trenutno ne mogu da se sačuvaju ili učitaju. Pokušajte ponovo.”) kada JSON skladište ne može da se upiše ili pročita: pun disk, folder samo za čitanje ili oštećen fajl. Uzrok se upisuje u log, a oštećen fajl se ne prepisuje. Kada se fajl popravi, sledeći zahtev ga učita bez ponovnog pokretanja. Ako drugi program (npr. antivirus) na trenutak drži fajl, upis se ponavlja do 6 puta.
+Unos termina i unos prisustva sami čitaju telo zahteva (`TeachingRequestBody`): neispravan JSON ili polje pogrešnog oblika (npr. datum „sutra”) daju 400, telo koje nije JSON daje 415, uvek sa porukom na srpskom, a ne tehničkim ispisom izuzetka.
+
+Svi endpointi vraćaju 503 („Podaci trenutno ne mogu da se sačuvaju ili učitaju. Pokušajte ponovo.”) kada JSON skladište ne može da se upiše ili pročita: pun disk, folder samo za čitanje ili oštećen fajl. Uzrok se upisuje u log, a oštećen fajl se ne prepisuje. Ako upis ne uspe, ni izmena ne ostaje u memoriji: sledeći zahtev ponovo čita fajl, pa aplikacija ne prikazuje ništa što nije sačuvano. Kada se fajl popravi, sledeći zahtev ga učita bez ponovnog pokretanja. Ako drugi program (npr. antivirus) na trenutak drži fajl, upis se ponavlja do 6 puta.
 
 ### Ograničenja ulaza
 
@@ -53,7 +55,7 @@ Rezultate upisati tek posle stvarnog pokretanja `dotnet test Solution.sln`.
 | `FlowCancelAcceptanceTests` | Otkazan termin je u istoriji i ne prima prisustvo | Passed |
 | `FlowPlannedSheetAcceptanceTests` | Spisak postoji tek kada je termin održan | Passed |
 
-**Ukupan rezultat `dotnet test Solution.sln`** (lokalno, Windows, Release, 4.12.2026): ukupno 1490, prošlo 1487, palo 0, preskočeno 3
+**Ukupan rezultat `dotnet test Solution.sln`** (lokalno, Windows, Release, 4.12.2026): ukupno 1504, prošlo 1501, palo 0, preskočeno 3
 
 ## Šta nije obuhvaćeno
 

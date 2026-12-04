@@ -26,7 +26,7 @@ Termini i prisustvo su do sada postojali samo u memoriji, pa bi se posle svakog 
 6. **Fajl prolazi pravila domena pri učitavanju:**
    - termin nastaje kao Planiran, pa se stanje vraća istim prelazima (`MarkHeld`, `Cancel`);
    - evidencija se vraća kroz `SessionAttendance.Restore`, koja zadržava iste identifikatore zapisa i odbija zapis drugog termina ili dva zapisa za istog studenta.
-7. **Neispravan fajl se prijavljuje izuzetkom**, a ne prazni se, da se podaci ne bi tiho izgubili. Fajl se čita pri prvoj upotrebi, a ne pri pokretanju: aplikacija radi dalje, zahtevi za termine i prisustvo dobijaju 503, a kada se fajl popravi, sledeći zahtev ga učita bez ponovnog pokretanja.
+7. **Neispravan fajl se prijavljuje izuzetkom**, a ne prazni se, da se podaci ne bi tiho izgubili. Fajl se čita pri prvoj upotrebi, a ne pri pokretanju: aplikacija radi dalje, zahtevi za termine i prisustvo dobijaju 503, a kada se fajl popravi, sledeći zahtev ga učita bez ponovnog pokretanja. Ako upis ne uspe, memorija se odbacuje i fajl se ponovo čita, pa nesačuvana izmena ne ostaje vidljiva.
 8. **Demo podaci** (`TeachingDemoData`) imaju stalne identifikatore, vezane za demo izvođenje ERS 2026/27 iz `DemoData`, da bi sačuvani termini i posle restarta upućivali na isto izvođenje i iste studente.
 
 ## Odbijene alternative

@@ -12,6 +12,7 @@ namespace Api.TeachingSessions;
 /// </summary>
 /// <remarks>
 /// 200: sačuvan zapis; 400: stanje nije Prisutan ili Odsutan ili je napomena preduga; 401: bez prijave;
+/// 400 i kada telo nije ispravan JSON, a 415 kada nije JSON (<see cref="TeachingRequestBody"/>);
 /// 403: korisnik ne predaje na izvođenju termina;
 /// 404: termin ne postoji; 409: termin nije održan ili student nije podoban.
 /// Odbijen unos ne menja ranije zapise.
@@ -27,7 +28,7 @@ public static class RecordAttendanceEndpoints
     private static async Task<IResult> RecordAsync(
         Guid sessionId,
         Guid studentId,
-        RecordAttendanceRequest request,
+        HttpRequest httpRequest,
         ClaimsPrincipal user,
         ISessionRepository sessions,
         IAttendanceRepository attendance,
@@ -37,6 +38,10 @@ public static class RecordAttendanceEndpoints
     {
         if (!user.TryGetSessionUserId(out var actorId))
             return Results.Unauthorized();
+
+        var (request, unreadable) = await TeachingRequestBody.ReadAsync<RecordAttendanceRequest>(httpRequest, cancellationToken);
+        if (request is null)
+            return unreadable!;
 
         var session = await sessions.GetByIdAsync(sessionId, cancellationToken);
         if (session is null)

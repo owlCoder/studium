@@ -9,7 +9,8 @@ namespace Api.TeachingSessions;
 /// <remarks>
 /// 201: termin je sačuvan; 400: neispravni podaci (završetak nije posle početka,
 /// izvođenje ne postoji, grupa ne pripada izvođenju, nema vrste nastave,
-/// nema početka ili završetka, ograničenja iz <see cref="TeachingInputLimits"/>);
+/// nema početka ili završetka, ograničenja iz <see cref="TeachingInputLimits"/>,
+/// telo nije ispravan JSON); 415: telo nije JSON (<see cref="TeachingRequestBody"/>);
 /// 401: bez prijave; 403: korisnik ne predaje na tom izvođenju. Odbijen termin se ne čuva.
 /// </remarks>
 public static class CreateSessionEndpoints
@@ -21,12 +22,16 @@ public static class CreateSessionEndpoints
     }
 
     private static async Task<IResult> CreateAsync(
-        CreateSessionRequest request,
+        HttpRequest httpRequest,
         ClaimsPrincipal user,
         ITeachingStaffAccess staff,
         CreateSessionHandler handler,
         CancellationToken cancellationToken)
     {
+        var (request, unreadable) = await TeachingRequestBody.ReadAsync<CreateSessionRequest>(httpRequest, cancellationToken);
+        if (request is null)
+            return unreadable!;
+
         if (TeachingInputLimits.CheckSession(request) is { } invalid)
             return TeachingProblems.Invalid(invalid);
 
