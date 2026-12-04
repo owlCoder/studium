@@ -6,7 +6,7 @@ using Domain.Results;
 namespace Infrastructure.Assignments;
 
 public sealed class InMemoryAssignmentDraftWriter : IAssignmentDraftWriter, IAssignmentRepository,
-    IAssignmentDraftEditor, IAssignmentPublicationWriter
+    IAssignmentDraftEditor, IAssignmentPublicationWriter, IStudentAssignmentReader
 {
     private static readonly Error CreationCanceled =
         new("AssignmentCreationCanceled", "Kreiranje zadatka je otkazano.");
@@ -45,6 +45,16 @@ public sealed class InMemoryAssignmentDraftWriter : IAssignmentDraftWriter, IAss
     }
 
     public Assignment? FindById(Guid assignmentId) => _drafts.GetValueOrDefault(assignmentId);
+
+    public Task<IReadOnlyList<Assignment>> ListForOfferingAsync(
+        Guid offeringId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IReadOnlyList<Assignment> result = _drafts.Values
+            .Where(assignment => assignment.CourseOfferingId == offeringId)
+            .ToArray();
+        return Task.FromResult(result);
+    }
 
     public Task<Result> ReplaceAsync(Assignment expected, Assignment replacement,
         CancellationToken cancellationToken = default)
