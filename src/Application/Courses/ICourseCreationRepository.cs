@@ -1,6 +1,5 @@
 using System.Threading;
 using System.Threading.Tasks;
-using Domain.Common;
 using Domain.Courses;
 
 namespace Application.Courses;
@@ -11,7 +10,7 @@ public interface ICourseCreationRepository
         string code,
         CancellationToken cancellationToken = default);
 
-    Task<Result> AddAsync(
+    Task AddAsync(
         Course course,
         CancellationToken cancellationToken = default);
 }
