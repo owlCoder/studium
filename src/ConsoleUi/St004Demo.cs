@@ -33,7 +33,7 @@ public static class St004Demo
 
         Console.WriteLine("1. Otvori akademsku godinu 2026/2027");
         var yearResult = await createYear.HandleAsync(new CreateAcademicYearCommand(
-    "2026/2027", new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)));
+            admin, "2026/2027", new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)));
         var yearId = yearResult.Value;
         Print(yearResult, $"Godina otvorena (id {yearId}).");
 

@@ -1,4 +1,5 @@
 using Application.Academic;
+using Application.Access;
 using Domain.Academic;
 using Domain.Common;
 using Infrastructure.Academic;
@@ -12,6 +13,9 @@ namespace Tests.Academic;
 [TestFixture]
 public sealed class AcademicYearRulesTests
 {
+    private static readonly UserContext Admin =
+        new(Guid.NewGuid(), UserRole.Administrator);
+
     private InMemoryAcademicYearRepository _years = null!;
     private CreateAcademicYearHandler _create = null!;
 
@@ -24,6 +28,7 @@ public sealed class AcademicYearRulesTests
 
     private Task<Result<Guid>> CreateYear(string label, int startYear) =>
         _create.HandleAsync(new CreateAcademicYearCommand(
+            Admin,
             label,
             new DateTime(startYear, 10, 1),
             new DateTime(startYear + 1, 9, 30)));
@@ -110,6 +115,7 @@ public sealed class AcademicYearRulesTests
     public async Task CreateYear_StartAfterEnd_Fails_AndNothingIsSaved()
     {
         var result = await _create.HandleAsync(new CreateAcademicYearCommand(
+            Admin,
             "2026/2027", new DateTime(2027, 9, 30), new DateTime(2026, 10, 1)));
 
         Assert.That(result.IsFailure, Is.True);
@@ -121,6 +127,7 @@ public sealed class AcademicYearRulesTests
     public async Task CreateYear_EmptyLabel_Fails_AndNothingIsSaved(string label)
     {
         var result = await _create.HandleAsync(new CreateAcademicYearCommand(
+            Admin,
             label, new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)));
 
         Assert.That(result.IsFailure, Is.True);
@@ -134,6 +141,7 @@ public sealed class AcademicYearRulesTests
         await CreateYear("2026/2027", 2026);
 
         var result = await _create.HandleAsync(new CreateAcademicYearCommand(
+            Admin,
             label, new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)));
 
         Assert.That(result.IsFailure, Is.True);
@@ -144,9 +152,11 @@ public sealed class AcademicYearRulesTests
     public async Task CreateYear_LabelDiffersOnlyByCase_IsRejectedAsDuplicate()
     {
         await _create.HandleAsync(new CreateAcademicYearCommand(
+            Admin,
             "AY-2026", new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)));
 
         var result = await _create.HandleAsync(new CreateAcademicYearCommand(
+            Admin,
             "ay-2026", new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)));
 
         Assert.That(result.IsFailure, Is.True);
@@ -165,3 +175,4 @@ public sealed class AcademicYearRulesTests
         Assert.That(await _years.ListAsync(), Has.Count.EqualTo(2));
     }
 }
+
