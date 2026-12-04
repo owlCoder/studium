@@ -10,6 +10,7 @@ using Infrastructure.Identity;
 using Infrastructure.TeachingSessions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 
@@ -38,6 +39,9 @@ public sealed class JsonStorageApiTests
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Testing");
+            // Ovi testovi proveravaju skladište, ne pristup (TeachingAccessApiTests).
+            builder.ConfigureTestServices(services =>
+                services.AddSingleton<ITeachingStaffAccess>(FakeTeachingStaffAccess.AllowEveryone()));
             if (json)
                 builder.UseSetting("TeachingSessions:JsonDataDirectory", _directory);
             if (seed)

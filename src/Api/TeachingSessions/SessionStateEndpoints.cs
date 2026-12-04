@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Application.TeachingSessions;
 
 namespace Api.TeachingSessions;
@@ -6,7 +7,8 @@ namespace Api.TeachingSessions;
 /// Održan ili otkazan termin (ST-031).
 /// </summary>
 /// <remarks>
-/// 200: novo stanje termina; 401: bez prijave; 404: termin ne postoji;
+/// 200: novo stanje termina; 401: bez prijave; 403: korisnik ne predaje na izvođenju termina;
+/// 404: termin ne postoji;
 /// 409: prelaz nije dozvoljen, termin ostaje nepromenjen.
 /// </remarks>
 public static class SessionStateEndpoints
@@ -20,12 +22,17 @@ public static class SessionStateEndpoints
 
     private static async Task<IResult> MarkHeldAsync(
         Guid sessionId,
+        ClaimsPrincipal user,
         ISessionRepository sessions,
+        ITeachingStaffAccess staff,
         MarkSessionHeldHandler handler,
         CancellationToken cancellationToken)
     {
-        if (await sessions.GetByIdAsync(sessionId, cancellationToken) is null)
+        if (await sessions.GetByIdAsync(sessionId, cancellationToken) is not { } existing)
             return TeachingProblems.SessionNotFound();
+
+        if (await TeachingAccess.CheckAsync(user, existing.OfferingId, staff, cancellationToken) is { } denied)
+            return denied;
 
         try
         {
@@ -43,12 +50,17 @@ public static class SessionStateEndpoints
     /// </summary>
     private static async Task<IResult> CancelAsync(
         Guid sessionId,
+        ClaimsPrincipal user,
         ISessionRepository sessions,
+        ITeachingStaffAccess staff,
         CancelSessionHandler handler,
         CancellationToken cancellationToken)
     {
-        if (await sessions.GetByIdAsync(sessionId, cancellationToken) is null)
+        if (await sessions.GetByIdAsync(sessionId, cancellationToken) is not { } existing)
             return TeachingProblems.SessionNotFound();
+
+        if (await TeachingAccess.CheckAsync(user, existing.OfferingId, staff, cancellationToken) is { } denied)
+            return denied;
 
         try
         {

@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using Application.Attendance;
+using Application.TeachingSessions;
 
 namespace Api.TeachingSessions;
 
@@ -7,7 +9,8 @@ namespace Api.TeachingSessions;
 /// stanjem, uz broj unetih i neevidentiranih.
 /// </summary>
 /// <remarks>
-/// 200: spisak; 401: bez prijave; 404: termin ne postoji;
+/// 200: spisak; 401: bez prijave; 403: korisnik ne predaje na izvođenju termina;
+/// 404: termin ne postoji;
 /// 409: termin nije održan (Planiran ili Otkazan).
 /// </remarks>
 public static class AttendanceSheetEndpoints
@@ -20,9 +23,19 @@ public static class AttendanceSheetEndpoints
 
     private static async Task<IResult> GetAsync(
         Guid sessionId,
+        ClaimsPrincipal user,
+        ISessionRepository sessions,
+        ITeachingStaffAccess staff,
         GetAttendanceSheetHandler handler,
         CancellationToken cancellationToken)
     {
+        // Spisak sadrži podatke o studentima, pa ga vidi samo osoblje izvođenja.
+        if (await sessions.GetByIdAsync(sessionId, cancellationToken) is not { } session)
+            return TeachingProblems.SessionNotFound();
+
+        if (await TeachingAccess.CheckAsync(user, session.OfferingId, staff, cancellationToken) is { } denied)
+            return denied;
+
         try
         {
             var sheet = await handler.HandleAsync(sessionId, cancellationToken);

@@ -17,14 +17,16 @@ Cilj sprinta: nastavnik kroz aplikaciju, uz prijavu, unosi termine i vodi prisus
 
 Svi traže prijavu sesijom (`Authorization: Bearer <token>`). Bez prijave odgovor je 401.
 
+Termine i prisustvo izvođenja unose i menjaju, i spisak za prisustvo vide, samo nastavnici i asistenti angažovani baš na tom izvođenju. Ostali prijavljeni korisnici, i studenti, dobijaju 403 („Pristup odbijen”) i ništa se ne menja. Angažovanja se čitaju iz US-7.2 tima ST-007 (`IStaffOfferingsReader`), bez izmene njihovog ugovora; korisnik uklonjen sa izvođenja gubi pristup. Pregled termina za dan traži samo prijavu.
+
 | Zahtev | Namena | Odbijanja |
 |---|---|---|
-| `POST /sessions` | Unos termina, stanje Planiran | 400: završetak nije posle početka, izvođenje ne postoji, grupa ne pripada izvođenju, nema početka ili završetka, ograničenja ulaza (ispod) |
+| `POST /sessions` | Unos termina, stanje Planiran | 400: završetak nije posle početka, izvođenje ne postoji, grupa ne pripada izvođenju, nema početka ili završetka, ograničenja ulaza (ispod); 403: korisnik ne predaje na izvođenju |
 | `GET /offerings/{id}/sessions?date=gggg-mm-dd` | Aktivni i otkazani termini dana | 400: datum nije zadat ili nije tačno u obliku gggg-mm-dd (npr. 07.11.2026 se odbija) |
-| `POST /sessions/{id}/held` | Termin je održan | 404: termin ne postoji; 409: termin je otkazan |
-| `POST /sessions/{id}/cancel` | Termin je otkazan | 404: termin ne postoji; 409: termin je održan |
-| `GET /sessions/{id}/attendance` | Spisak za prisustvo | 404: termin ne postoji; 409: termin nije održan |
-| `PUT /sessions/{id}/attendance/{studentId}` | Unos ili izmena prisustva | 400: stanje nije Prisutan ili Odsutan, napomena duža od 1000 znakova; 404; 409: termin nije održan ili student nije podoban |
+| `POST /sessions/{id}/held` | Termin je održan | 403; 404: termin ne postoji; 409: termin je otkazan |
+| `POST /sessions/{id}/cancel` | Termin je otkazan | 403; 404: termin ne postoji; 409: termin je održan |
+| `GET /sessions/{id}/attendance` | Spisak za prisustvo | 403; 404: termin ne postoji; 409: termin nije održan |
+| `PUT /sessions/{id}/attendance/{studentId}` | Unos ili izmena prisustva | 400: stanje nije Prisutan ili Odsutan, napomena duža od 1000 znakova; 403; 404; 409: termin nije održan ili student nije podoban |
 
 Svi endpointi vraćaju 503 („Podaci trenutno ne mogu da se sačuvaju ili učitaju. Pokušajte ponovo.”) kada JSON skladište ne može da se upiše ili pročita: pun disk, folder samo za čitanje ili oštećen fajl. Uzrok se upisuje u log, a oštećen fajl se ne prepisuje. Kada se fajl popravi, sledeći zahtev ga učita bez ponovnog pokretanja. Ako drugi program (npr. antivirus) na trenutak drži fajl, upis se ponavlja do 6 puta.
 
@@ -51,11 +53,11 @@ Rezultate upisati tek posle stvarnog pokretanja `dotnet test Solution.sln`.
 | `FlowCancelAcceptanceTests` | Otkazan termin je u istoriji i ne prima prisustvo | Passed |
 | `FlowPlannedSheetAcceptanceTests` | Spisak postoji tek kada je termin održan | Passed |
 
-**Ukupan rezultat `dotnet test Solution.sln`:** 1161 Tests Passed, 0 Tests Failed
+**Ukupan rezultat `dotnet test Solution.sln`** (lokalno, Windows, Release, 4.12.2026): ukupno 1490, prošlo 1487, palo 0, preskočeno 3
 
 ## Šta nije obuhvaćeno
 
 - Nema baze. U okruženju Development termini i prisustvo se čuvaju u JSON fajlovima (`App_Data/st-031-032`) i ostaju posle ponovnog pokretanja (ADR-0006); bez tog podešavanja, i u testovima, čuvaju se u memoriji. Članstvo u grupama je i dalje samo u memoriji.
-- Proverava se samo prijava. Ko sme da menja termine i prisustvo (svako nastavno osoblje ili samo angažovano na izvođenju) čeka odgovor asistenta.
+- Angažovanja na izvođenjima (ko predaje šta) su demo podaci iz US-7.2 dok tim ST-005 ne obezbedi pravu evidenciju. Pravilo „samo osoblje angažovano na izvođenju” je odluka tima; potvrditi sa asistentom.
 - Izvođenja, grupe i članstvo dolaze iz memorijskih zamena dok timovi ST-006 i ST-019 ne obezbede pravu implementaciju (issue-i #107 i #108).
 - Nema korisničkog interfejsa; rad je moguć samo preko HTTP zahteva.

@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Application.TeachingSessions;
 
 namespace Api.TeachingSessions;
@@ -9,7 +10,7 @@ namespace Api.TeachingSessions;
 /// 201: termin je sačuvan; 400: neispravni podaci (završetak nije posle početka,
 /// izvođenje ne postoji, grupa ne pripada izvođenju, nema vrste nastave,
 /// nema početka ili završetka, ograničenja iz <see cref="TeachingInputLimits"/>);
-/// 401: bez prijave. Odbijen termin se ne čuva.
+/// 401: bez prijave; 403: korisnik ne predaje na tom izvođenju. Odbijen termin se ne čuva.
 /// </remarks>
 public static class CreateSessionEndpoints
 {
@@ -21,11 +22,16 @@ public static class CreateSessionEndpoints
 
     private static async Task<IResult> CreateAsync(
         CreateSessionRequest request,
+        ClaimsPrincipal user,
+        ITeachingStaffAccess staff,
         CreateSessionHandler handler,
         CancellationToken cancellationToken)
     {
         if (TeachingInputLimits.CheckSession(request) is { } invalid)
             return TeachingProblems.Invalid(invalid);
+
+        if (await TeachingAccess.CheckAsync(user, request.OfferingId, staff, cancellationToken) is { } denied)
+            return denied;
 
         try
         {

@@ -12,6 +12,7 @@ namespace Api.TeachingSessions;
 /// </summary>
 /// <remarks>
 /// 200: sačuvan zapis; 400: stanje nije Prisutan ili Odsutan ili je napomena preduga; 401: bez prijave;
+/// 403: korisnik ne predaje na izvođenju termina;
 /// 404: termin ne postoji; 409: termin nije održan ili student nije podoban.
 /// Odbijen unos ne menja ranije zapise.
 /// </remarks>
@@ -30,6 +31,7 @@ public static class RecordAttendanceEndpoints
         ClaimsPrincipal user,
         ISessionRepository sessions,
         IAttendanceRepository attendance,
+        ITeachingStaffAccess staff,
         RecordAttendanceHandler handler,
         CancellationToken cancellationToken)
     {
@@ -39,6 +41,9 @@ public static class RecordAttendanceEndpoints
         var session = await sessions.GetByIdAsync(sessionId, cancellationToken);
         if (session is null)
             return TeachingProblems.SessionNotFound();
+
+        if (await TeachingAccess.CheckAsync(user, session.OfferingId, staff, cancellationToken) is { } denied)
+            return denied;
 
         if (!TryParseState(request.State, out var state))
             return TeachingProblems.Invalid("Evidencija mora biti Prisutan ili Odsutan.");

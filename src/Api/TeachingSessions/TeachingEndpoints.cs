@@ -9,8 +9,9 @@ namespace Api.TeachingSessions;
 /// Svaki deo je u svom fajlu, da članovi tima ne menjaju isti fajl.
 /// </summary>
 /// <remarks>
-/// Ko sme da menja termine i prisustvo (svako nastavno osoblje ili samo osoblje
-/// angažovano na izvođenju) još nije potvrđeno, pa se za sada proverava samo prijava.
+/// Termine i prisustvo izvođenja unose i menjaju, i spisak za prisustvo vide, samo nastavnici
+/// i asistenti angažovani na tom izvođenju (<see cref="TeachingAccess"/>); ostali dobijaju 403.
+/// Pregled termina za dan traži samo prijavu.
 /// </remarks>
 public static class TeachingEndpoints
 {

@@ -1,9 +1,11 @@
+using Application.TeachingSessions;
 using System.Net;
 using System.Net.Http.Headers;
 using Api.TeachingSessions;
 using Infrastructure.Identity;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 
@@ -34,7 +36,9 @@ public sealed class CorruptJsonFileApiTests
 
         _app = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
             .UseEnvironment("Testing")
-            .UseSetting("TeachingSessions:JsonDataDirectory", _directory));
+            .UseSetting("TeachingSessions:JsonDataDirectory", _directory)
+            .ConfigureTestServices(services =>
+                services.AddSingleton<ITeachingStaffAccess>(FakeTeachingStaffAccess.AllowEveryone())));
 
         var token = "test-" + Guid.NewGuid().ToString("N");
         var teacher = Guid.NewGuid();

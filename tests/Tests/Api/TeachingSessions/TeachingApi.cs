@@ -8,6 +8,7 @@ using Infrastructure.Identity;
 using Infrastructure.TeachingSessions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Tests.Api.TeachingSessions;
@@ -27,7 +28,12 @@ internal sealed class TeachingApi : IDisposable
     {
         // "Testing" kao i ostali HTTP testovi: bez demo podataka iz Development okruženja.
         _factory = new WebApplicationFactory<Program>()
-            .WithWebHostBuilder(builder => builder.UseEnvironment("Testing"));
+            .WithWebHostBuilder(builder => builder
+                .UseEnvironment("Testing")
+                .ConfigureTestServices(services => services.AddSingleton<ITeachingStaffAccess>(Staff)));
+
+        // Nastavnik predaje na svim izvođenjima iz testa; odbijen pristup proverava TeachingAccessApiTests.
+        Staff.EngageOnEveryOffering(TeacherId);
 
         Services.GetRequiredService<InMemorySessionReader>().Register(_token, TeacherId);
         Services.GetRequiredService<InMemoryAccountStatusReader>().Activate(TeacherId);
@@ -35,6 +41,9 @@ internal sealed class TeachingApi : IDisposable
 
     /// <summary>Prijavljeni nastavnik.</summary>
     public Guid TeacherId { get; } = Guid.NewGuid();
+
+    /// <summary>Ko predaje na kom izvođenju.</summary>
+    public FakeTeachingStaffAccess Staff { get; } = new();
 
     public IServiceProvider Services => _factory.Services;
 
@@ -53,6 +62,18 @@ internal sealed class TeachingApi : IDisposable
     {
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _token);
+        return client;
+    }
+
+    /// <summary>Klijent drugog prijavljenog korisnika (npr. student ili nastavnik drugog izvođenja).</summary>
+    public HttpClient SignedInAs(Guid userId)
+    {
+        var token = "test-" + Guid.NewGuid().ToString("N");
+        Services.GetRequiredService<InMemorySessionReader>().Register(token, userId);
+        Services.GetRequiredService<InMemoryAccountStatusReader>().Activate(userId);
+
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return client;
     }
 

@@ -48,6 +48,7 @@ public sealed class StorageFailureApiTests
             {
                 services.AddSingleton(_sessions.Object);
                 services.AddSingleton(_attendance.Object);
+                services.AddSingleton<ITeachingStaffAccess>(FakeTeachingStaffAccess.AllowEveryone());
             }));
 
         var services = _factory.Services;

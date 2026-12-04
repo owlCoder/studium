@@ -9,7 +9,7 @@ GET /sessions/{sessionId}/attendance
 Authorization: Bearer <token sesije>
 ```
 
-Identitet se uzima samo iz sesije. Zahtev bez prijave se odbija.
+Identitet se uzima samo iz sesije. Zahtev bez prijave se odbija. Spisak vide samo nastavnici i asistenti angažovani na izvođenju termina.
 
 ## Odgovori
 
@@ -17,6 +17,7 @@ Identitet se uzima samo iz sesije. Zahtev bez prijave se odbija.
 |---|---|
 | 200 | Termin je održan. Vraća se spisak. |
 | 401 | Nema prijave ili sesija ne važi. |
+| 403 | Korisnik ne predaje na izvođenju termina (npr. student ili nastavnik drugog predmeta). |
 | 404 | Termin ne postoji. |
 | 409 | Termin nije održan (Planiran ili Otkazan). Poruka: „Spisak podobnih se nudi samo za održan termin.” |
 | 503 | Skladište ne može da se pročita (npr. oštećen JSON fajl). Fajl se ne prepisuje. |
@@ -45,7 +46,7 @@ Primer odgovora 200, za primer iz specifikacije sa 20 podobnih i 18 unetih:
 ## Ograničenja
 
 - Kada je podešen `TeachingSessions:JsonDataDirectory` (u okruženju Development: `App_Data/st-031-032`), termini i prisustvo se čuvaju u JSON fajlovima `termini.json` i `prisustvo.json` i ostaju posle ponovnog pokretanja ([ADR-0006](../adr/0006-st-031-032-json-skladiste.md)). Bez tog podešavanja, kao i u testovima, čuvaju se u memoriji. Članstvo u grupama je i dalje samo u memoriji.
-- Proverava se samo prijava. Ko sme da vidi spisak (svako nastavno osoblje ili samo osoblje angažovano na izvođenju) još nije potvrđeno.
+- Angažovanja na izvođenjima se čitaju iz US-7.2 (tim ST-007) i za sada su demo podaci, dok tim ST-005 ne obezbedi pravu evidenciju.
 - Članstvo u grupama vode timovi ST-006 i ST-019. Do njihove implementacije koristi se memorijska zamena.
 
 ## Testovi

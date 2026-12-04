@@ -1,4 +1,5 @@
 using Application.Attendance;
+using Application.Engagements;
 using Application.TeachingSessions;
 using Infrastructure.Attendance;
 using Infrastructure.TeachingSessions;
@@ -55,6 +56,10 @@ public static class TeachingServiceCollectionExtensions
             services.AddSingleton<IAttendanceRepository>(
                 _ => new JsonAttendanceRepository(Path.Combine(jsonDirectory, AttendanceFileName)));
         }
+
+        // Ko predaje na izvođenju: angažovanja iz US-7.2 (ST-007), registrovana u Program.cs.
+        services.AddSingleton<ITeachingStaffAccess>(
+            sp => new StaffOfferingsTeachingAccess(sp.GetRequiredService<IStaffOfferingsReader>()));
 
         // Slučajevi upotrebe iz sprinta 3.
         services.AddScoped<CreateSessionHandler>();
