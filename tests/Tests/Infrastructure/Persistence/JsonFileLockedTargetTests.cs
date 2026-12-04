@@ -44,7 +44,9 @@ public sealed class JsonFileLockedTargetTests
         Assert.That(JsonFile.Read(_path, new List<string>()), Is.EqualTo(new[] { "novi" }));
     }
 
+    // Samo Windows: na Linuxu otvoren fajl ne sprečava zamenu, pa ovaj kvar tamo ne postoji.
     [Test]
+    [Platform(Include = "Win")]
     public void TargetLockedAllTheTime_ErrorReachesCaller_AndOldContentStays()
     {
         // Arrange
@@ -60,12 +62,13 @@ public sealed class JsonFileLockedTargetTests
     }
 
     [Test]
-    public void TargetLockedAllTheTime_NoTemporaryFileIsLeftBehind()
+    public void TargetCannotBeReplaced_ErrorReachesCaller_AndNoTemporaryFileIsLeft()
     {
-        using (new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.None))
-        {
-            Assert.Catch(() => JsonFile.Write(_path, new List<string> { "novi" }));
-        }
+        // Na mestu fajla je folder, pa zamena ne uspeva ni na Windows-u ni na Linuxu.
+        File.Delete(_path);
+        Directory.CreateDirectory(_path);
+
+        Assert.Catch(() => JsonFile.Write(_path, new List<string> { "novi" }));
 
         Assert.That(Directory.GetFiles(_directory, "*.tmp"), Is.Empty);
     }

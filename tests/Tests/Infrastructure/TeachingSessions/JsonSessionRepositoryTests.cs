@@ -135,14 +135,11 @@ public sealed class JsonSessionRepositoryTests
     {
         var repository = new JsonSessionRepository(_path);
         var session = NewSession(Guid.NewGuid());
-        await repository.GetByIdAsync(session.Id); // fajl je učitan pre zaključavanja
-        Directory.CreateDirectory(_directory);
-        File.WriteAllText(_path, "[]");
+        await repository.GetByIdAsync(session.Id); // fajl (još ne postoji) je učitan
 
-        using (new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.None))
-        {
-            Assert.CatchAsync(() => repository.AddAsync(session));
-        }
+        // Na mestu fajla je folder, pa upis ne uspeva ni na Windows-u ni na Linuxu.
+        Directory.CreateDirectory(_path);
+        Assert.CatchAsync(() => repository.AddAsync(session));
 
         Assert.That(await repository.GetByIdAsync(session.Id), Is.Null);
     }
