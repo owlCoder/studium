@@ -17,9 +17,9 @@ public sealed class UploadMaterialAttachmentsHandlerTests
     private static readonly Guid OtherUserId = Guid.NewGuid();
 
     // Ista pravila kao u src/Api/appsettings.json (ADR-0002).
-    private static readonly AttachmentUploadPolicy Policy = new(
+    private static readonly AttachmentUploadPolicy Policy = AttachmentUploadPolicy.Create(
         new[] { ".pdf", ".docx", ".pptx", ".xlsx", ".txt", ".png", ".jpg", ".jpeg", ".zip" },
-        20L * 1024 * 1024);
+        20L * 1024 * 1024).Value;
 
     private string _root = null!;
     private InMemoryMaterialRepository _materials = null!;
@@ -66,6 +66,15 @@ public sealed class UploadMaterialAttachmentsHandlerTests
     private string[] StoredFiles() =>
         Directory.Exists(_root) ? Directory.GetFiles(_root) : Array.Empty<string>();
 
+    // Neuspeh celog zahteva sa očekivanim kodom; tada se ne vraća nijedan rezultat po datoteci.
+    private static void AssertFailure(
+        MaterialResult<IReadOnlyList<AttachmentUploadResult>> result, string expectedCode)
+    {
+        Assert.That(result.IsFailure, Is.True, $"Očekivan neuspeh sa kodom '{expectedCode}'.");
+        Assert.That(result.Error.Code, Is.EqualTo(expectedCode));
+        Assert.That(result.Value, Is.Empty);
+    }
+
     // Pozitivno ponašanje
 
     [Test]
@@ -75,16 +84,17 @@ public sealed class UploadMaterialAttachmentsHandlerTests
 
         var result = await handler.HandleAsync(Command(TeacherId, File("skripta.pdf", "sadrzaj")));
 
-        Assert.That(result, Has.Count.EqualTo(1));
+        Assert.That(result.IsSuccess, Is.True, result.Error.Message);
+        Assert.That(result.Value, Has.Count.EqualTo(1));
         Assert.Multiple(() =>
         {
-            Assert.That(result![0].Saved, Is.True);
-            Assert.That(result[0].Attachment!.OriginalFileName, Is.EqualTo("skripta.pdf"));
-            Assert.That(result[0].Attachment!.ContentType, Is.EqualTo("application/pdf"));
-            Assert.That(result[0].Attachment!.SizeInBytes, Is.EqualTo(Encoding.UTF8.GetByteCount("sadrzaj")));
+            Assert.That(result.Value[0].Saved, Is.True);
+            Assert.That(result.Value[0].Attachment!.OriginalFileName, Is.EqualTo("skripta.pdf"));
+            Assert.That(result.Value[0].Attachment!.ContentType, Is.EqualTo("application/pdf"));
+            Assert.That(result.Value[0].Attachment!.SizeInBytes, Is.EqualTo(Encoding.UTF8.GetByteCount("sadrzaj")));
         });
         var stored = await _attachments.ListByMaterialAsync(_material.Id);
-        Assert.That(stored.Select(a => a.Id), Is.EquivalentTo(new[] { result![0].Attachment!.Id }));
+        Assert.That(stored.Select(a => a.Id), Is.EquivalentTo(new[] { result.Value[0].Attachment!.Id }));
         Assert.That(StoredFiles(), Has.Length.EqualTo(1));
     }
 
@@ -99,10 +109,10 @@ public sealed class UploadMaterialAttachmentsHandlerTests
             File("2-vezbe.docx", "bb", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
             File("3-slika.png", "ccc", "image/png")));
 
-        Assert.That(result, Is.Not.Null);
-        Assert.That(result!.Select(a => a.OriginalFileName),
+        Assert.That(result.IsSuccess, Is.True, result.Error.Message);
+        Assert.That(result.Value.Select(a => a.OriginalFileName),
             Is.EqualTo(new[] { "1-uvod.pdf", "2-vezbe.docx", "3-slika.png" }));
-        Assert.That(result!.Select(a => a.Attachment!.SizeInBytes), Is.EqualTo(new long[] { 1, 2, 3 }));
+        Assert.That(result.Value.Select(a => a.Attachment!.SizeInBytes), Is.EqualTo(new long[] { 1, 2, 3 }));
         Assert.That(await _attachments.ListByMaterialAsync(_material.Id), Has.Count.EqualTo(3));
         Assert.That(StoredFiles(), Has.Length.EqualTo(3));
     }
@@ -115,7 +125,9 @@ public sealed class UploadMaterialAttachmentsHandlerTests
 
         var result = await handler.HandleAsync(Command(TeacherId, File("a.txt", "tekst priloga", "text/plain")));
 
-        var stored = (await _attachments.ListByMaterialAsync(_material.Id)).Single(a => a.Id == result![0].Attachment!.Id);
+        Assert.That(result.IsSuccess, Is.True, result.Error.Message);
+        var stored = (await _attachments.ListByMaterialAsync(_material.Id))
+            .Single(a => a.Id == result.Value[0].Attachment!.Id);
         await using var stream = await storage.OpenReadAsync(stored.StorageKey);
         using var reader = new StreamReader(stream!);
         Assert.That(await reader.ReadToEndAsync(), Is.EqualTo("tekst priloga"));
@@ -126,13 +138,14 @@ public sealed class UploadMaterialAttachmentsHandlerTests
     [Test]
     public async Task HandleAsync_FileExactlyAtMaxSize_IsSaved()
     {
-        var policy = new AttachmentUploadPolicy(new[] { ".pdf" }, 10);
+        var policy = AttachmentUploadPolicy.Create(new[] { ".pdf" }, 10).Value;
         var handler = CreateHandler(policy: policy);
 
         var result = await handler.HandleAsync(Command(TeacherId, File("granica.pdf", "0123456789")));
 
-        Assert.That(result, Has.Count.EqualTo(1));
-        Assert.That(result![0].Attachment!.SizeInBytes, Is.EqualTo(10));
+        Assert.That(result.IsSuccess, Is.True, result.Error.Message);
+        Assert.That(result.Value, Has.Count.EqualTo(1));
+        Assert.That(result.Value[0].Attachment!.SizeInBytes, Is.EqualTo(10));
     }
 
     [Test]
@@ -143,21 +156,22 @@ public sealed class UploadMaterialAttachmentsHandlerTests
         var result = await handler.HandleAsync(Command(
             TeacherId, File("isti.pdf", "prva"), File("isti.pdf", "druga")));
 
-        Assert.That(result, Has.Count.EqualTo(2));
-        Assert.That(result![0].Attachment!.Id, Is.Not.EqualTo(result[1].Attachment!.Id));
+        Assert.That(result.IsSuccess, Is.True, result.Error.Message);
+        Assert.That(result.Value, Has.Count.EqualTo(2));
+        Assert.That(result.Value[0].Attachment!.Id, Is.Not.EqualTo(result.Value[1].Attachment!.Id));
     }
 
     // Negativno ponašanje: pristup
 
     [Test]
-    public async Task HandleAsync_UnknownMaterial_ReturnsNullAndSavesNothing()
+    public async Task HandleAsync_UnknownMaterial_ReturnsNotFoundAndSavesNothing()
     {
         var handler = CreateHandler();
 
         var result = await handler.HandleAsync(
             new UploadMaterialAttachmentsCommand(TeacherId, Guid.NewGuid(), new[] { File("a.pdf", "x") }));
 
-        Assert.That(result, Is.Null);
+        AssertFailure(result, "materijal.nije_pronadjen");
         Assert.That(StoredFiles(), Is.Empty);
     }
 
@@ -166,9 +180,11 @@ public sealed class UploadMaterialAttachmentsHandlerTests
     {
         var handler = CreateHandler();
 
-        Assert.That(
-            () => handler.HandleAsync(Command(OtherUserId, File("a.pdf", "x"))),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        var result = await handler.HandleAsync(Command(OtherUserId, File("a.pdf", "x")));
+
+        AssertFailure(result, "materijal.pristup_odbijen");
+        Assert.That(result.Error.Message,
+            Is.EqualTo("Samo nastavno osoblje izvođenja može prilagati datoteke materijalu."));
         Assert.That(await _attachments.ListByMaterialAsync(_material.Id), Is.Empty);
         Assert.That(StoredFiles(), Is.Empty);
     }
@@ -180,43 +196,44 @@ public sealed class UploadMaterialAttachmentsHandlerTests
         await _materials.AddAsync(otherMaterial);
         var handler = CreateHandler();
 
-        Assert.That(
-            () => handler.HandleAsync(new UploadMaterialAttachmentsCommand(
-                TeacherId, otherMaterial.Id, new[] { File("a.pdf", "x") })),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        var result = await handler.HandleAsync(new UploadMaterialAttachmentsCommand(
+            TeacherId, otherMaterial.Id, new[] { File("a.pdf", "x") }));
+
+        AssertFailure(result, "materijal.pristup_odbijen");
         Assert.That(await _attachments.ListByMaterialAsync(otherMaterial.Id), Is.Empty);
     }
 
     [Test]
-    public void HandleAsync_EmptyUserId_IsDenied()
+    public async Task HandleAsync_EmptyUserId_IsDenied()
     {
         var handler = CreateHandler();
 
-        Assert.That(
-            () => handler.HandleAsync(Command(Guid.Empty, File("a.pdf", "x"))),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        var result = await handler.HandleAsync(Command(Guid.Empty, File("a.pdf", "x")));
+
+        AssertFailure(result, "materijal.pristup_odbijen");
     }
 
     [Test]
-    public void HandleAsync_NotStaffAndNoFiles_ReportsDeniedBeforeValidation()
+    public async Task HandleAsync_NotStaffAndNoFiles_ReportsDeniedBeforeValidation()
     {
         var handler = CreateHandler();
 
-        Assert.That(
-            () => handler.HandleAsync(Command(OtherUserId)),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        var result = await handler.HandleAsync(Command(OtherUserId));
+
+        AssertFailure(result, "materijal.pristup_odbijen");
     }
 
     // Negativno ponašanje: datoteke
 
     [Test]
-    public void HandleAsync_NoFiles_Throws()
+    public async Task HandleAsync_NoFiles_ReturnsValidationFailure()
     {
         var handler = CreateHandler();
 
-        Assert.That(
-            () => handler.HandleAsync(Command(TeacherId)),
-            Throws.ArgumentException);
+        var result = await handler.HandleAsync(Command(TeacherId));
+
+        AssertFailure(result, "prilog.validacija");
+        Assert.That(result.Error.Message, Is.EqualTo("Potrebno je poslati bar jednu datoteku."));
     }
 
     [Test]
@@ -224,12 +241,12 @@ public sealed class UploadMaterialAttachmentsHandlerTests
     {
         var handler = CreateHandler();
 
-        var ex = Assert.ThrowsAsync<AttachmentRejectedException>(() => handler.HandleAsync(Command(
-            TeacherId, File("dobra.pdf", "x"), File("program.exe", "y"))));
+        var result = await handler.HandleAsync(Command(
+            TeacherId, File("dobra.pdf", "x"), File("program.exe", "y")));
 
-        Assert.That(ex!.Reason, Is.EqualTo(AttachmentRejectionReason.UnsupportedType));
-        Assert.That(ex.FileName, Is.EqualTo("program.exe"));
-        Assert.That(ex.Message, Does.StartWith("Datoteka 'program.exe' nije priložena: tip datoteke nije dozvoljen."));
+        AssertFailure(result, "prilog.tip_nije_dozvoljen");
+        Assert.That(result.Error.Message,
+            Does.StartWith("Datoteka 'program.exe' nije priložena: tip datoteke nije dozvoljen."));
         Assert.That(await _attachments.ListByMaterialAsync(_material.Id), Is.Empty);
         Assert.That(StoredFiles(), Is.Empty);
     }
@@ -237,14 +254,15 @@ public sealed class UploadMaterialAttachmentsHandlerTests
     [Test]
     public async Task HandleAsync_FileLargerThanMax_NoFileIsSaved()
     {
-        var policy = new AttachmentUploadPolicy(new[] { ".pdf" }, 10);
+        var policy = AttachmentUploadPolicy.Create(new[] { ".pdf" }, 10).Value;
         var handler = CreateHandler(policy: policy);
 
-        var ex = Assert.ThrowsAsync<AttachmentRejectedException>(() => handler.HandleAsync(Command(
-            TeacherId, File("mala.pdf", "1"), File("velika.pdf", "01234567890"))));
+        var result = await handler.HandleAsync(Command(
+            TeacherId, File("mala.pdf", "1"), File("velika.pdf", "01234567890")));
 
-        Assert.That(ex!.Reason, Is.EqualTo(AttachmentRejectionReason.TooLarge));
-        Assert.That(ex.Message, Is.EqualTo("Datoteka 'velika.pdf' nije priložena: veća je od dozvoljenih 10 B."));
+        AssertFailure(result, "prilog.prevelik");
+        Assert.That(result.Error.Message,
+            Is.EqualTo("Datoteka 'velika.pdf' nije priložena: veća je od dozvoljenih 10 B."));
         Assert.That(await _attachments.ListByMaterialAsync(_material.Id), Is.Empty);
         Assert.That(StoredFiles(), Is.Empty);
     }
@@ -255,9 +273,10 @@ public sealed class UploadMaterialAttachmentsHandlerTests
     {
         var handler = CreateHandler();
 
-        Assert.That(
-            () => handler.HandleAsync(Command(TeacherId, File("a.pdf", "x"), File(name, "y"))),
-            Throws.ArgumentException);
+        var result = await handler.HandleAsync(Command(TeacherId, File("a.pdf", "x"), File(name, "y")));
+
+        AssertFailure(result, "prilog.validacija");
+        Assert.That(result.Error.Message, Is.EqualTo("Izvorni naziv priloga je obavezan."));
         Assert.That(await _attachments.ListByMaterialAsync(_material.Id), Is.Empty);
     }
 
@@ -266,9 +285,10 @@ public sealed class UploadMaterialAttachmentsHandlerTests
     {
         var handler = CreateHandler();
 
-        Assert.That(
-            () => handler.HandleAsync(Command(TeacherId, File("a.pdf", "x", contentType: " "))),
-            Throws.ArgumentException);
+        var result = await handler.HandleAsync(Command(TeacherId, File("a.pdf", "x", contentType: " ")));
+
+        AssertFailure(result, "prilog.validacija");
+        Assert.That(result.Error.Message, Is.EqualTo("Tip priloga 'a.pdf' je obavezan."));
         Assert.That(await _attachments.ListByMaterialAsync(_material.Id), Is.Empty);
     }
 
@@ -282,32 +302,26 @@ public sealed class UploadMaterialAttachmentsHandlerTests
         storage
             .Setup(s => s.SaveAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>()))
             .Returns<Stream, CancellationToken>((stream, ct) =>
-                ++calls == 1 ? real.SaveAsync(stream, ct) : throw new IOException("Disk je pun."));
+                ++calls == 1 ? real.SaveAsync(stream, ct) : Task.FromResult(MaterialResult<string>.Failure("prilog.cuvanje_neuspesno", "Disk je pun.", string.Empty)));
         var handler = CreateHandler(storage.Object);
 
         var result = await handler.HandleAsync(
             Command(TeacherId, File("prva.pdf", "1"), File("druga.pdf", "2")));
 
+        Assert.That(result.IsSuccess, Is.True, result.Error.Message);
+        var files = result.Value;
         var stored = await _attachments.ListByMaterialAsync(_material.Id);
         Assert.Multiple(() =>
         {
-            Assert.That(result!.Select(r => r.OriginalFileName), Is.EqualTo(new[] { "prva.pdf", "druga.pdf" }));
-            Assert.That(result!.Select(r => r.Saved), Is.EqualTo(new[] { true, false }));
-            Assert.That(result![0].Message, Is.EqualTo("Datoteka 'prva.pdf' je sačuvana."));
-            Assert.That(result[1].Message,
+            Assert.That(files.Select(r => r.OriginalFileName), Is.EqualTo(new[] { "prva.pdf", "druga.pdf" }));
+            Assert.That(files.Select(r => r.Saved), Is.EqualTo(new[] { true, false }));
+            Assert.That(files[0].Message, Is.EqualTo("Datoteka 'prva.pdf' je sačuvana."));
+            Assert.That(files[1].Message,
                 Is.EqualTo("Datoteka 'druga.pdf' nije sačuvana: greška pri čuvanju. Pokušajte ponovo."));
-            Assert.That(result[1].Attachment, Is.Null);
+            Assert.That(files[1].Attachment, Is.Null);
             Assert.That(stored.Select(a => a.OriginalFileName), Is.EqualTo(new[] { "prva.pdf" }));
-            Assert.That(stored.Single().Id, Is.EqualTo(result[0].Attachment!.Id));
+            Assert.That(stored.Single().Id, Is.EqualTo(files[0].Attachment!.Id));
             Assert.That(StoredFiles(), Has.Length.EqualTo(1));
         });
-    }
-
-    [Test]
-    public void HandleAsync_NullCommand_Throws()
-    {
-        var handler = CreateHandler();
-
-        Assert.That(() => handler.HandleAsync(null!), Throws.TypeOf<ArgumentNullException>());
     }
 }

@@ -1,5 +1,6 @@
 
 using Application.Assignments;
+using Domain.Results;
 using Moq;
 using NUnit.Framework;
 
@@ -34,24 +35,25 @@ public class CreateAssignmentHandlerTests
                 It.IsAny<Guid>(),
                 It.IsAny<CreateAssignmentCommand>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
+            .ReturnsAsync(Result.Success());
 
         var handler = new CreateAssignmentHandler(
             access.Object, writer.Object);
 
-        Guid result = await handler.HandleAsync(command);
+        var result = await handler.HandleAsync(command);
 
-        Assert.That(result, Is.Not.EqualTo(Guid.Empty));
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.Value, Is.Not.EqualTo(Guid.Empty));
 
         writer.Verify(x => x.SaveAsync(
-            result,
+            result.Value,
             command,
             It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
     [Test]
-    public void EmptyTitle_ShouldNotBeSaved()
+    public async Task EmptyTitle_ShouldNotBeSaved()
     {
         var command = ValidCommand() with { Title = " " };
 
@@ -61,8 +63,9 @@ public class CreateAssignmentHandlerTests
         var handler = new CreateAssignmentHandler(
             access.Object, writer.Object);
 
-        Assert.ThrowsAsync<ArgumentException>(
-            async () => await handler.HandleAsync(command));
+        var result = await handler.HandleAsync(command);
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error?.Code, Is.EqualTo("MissingAssignmentTitle"));
 
         writer.Verify(x => x.SaveAsync(
             It.IsAny<Guid>(),
@@ -72,7 +75,7 @@ public class CreateAssignmentHandlerTests
     }
 
     [Test]
-    public void EmptyOfferingId_ShouldBeRejected()
+    public async Task EmptyOfferingId_ShouldBeRejected()
     {
         var command = ValidCommand() with
         {
@@ -85,8 +88,9 @@ public class CreateAssignmentHandlerTests
         var handler = new CreateAssignmentHandler(
             access.Object, writer.Object);
 
-        Assert.ThrowsAsync<ArgumentException>(
-            async () => await handler.HandleAsync(command));
+        var result = await handler.HandleAsync(command);
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error?.Code, Is.EqualTo("InvalidCourseOfferingId"));
 
         access.Verify(x => x.CanCreateAsync(
             It.IsAny<Guid>(),
@@ -95,7 +99,7 @@ public class CreateAssignmentHandlerTests
     }
 
     [Test]
-    public void UnauthorizedUser_ShouldNotSaveDraft()
+    public async Task UnauthorizedUser_ShouldNotSaveDraft()
     {
         var command = ValidCommand();
 
@@ -110,8 +114,9 @@ public class CreateAssignmentHandlerTests
         var handler = new CreateAssignmentHandler(
             access.Object, writer.Object);
 
-        Assert.ThrowsAsync<UnauthorizedAccessException>(
-            async () => await handler.HandleAsync(command));
+        var result = await handler.HandleAsync(command);
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error?.Code, Is.EqualTo("AssignmentCreationForbidden"));
 
         writer.Verify(x => x.SaveAsync(
             It.IsAny<Guid>(),
@@ -121,7 +126,58 @@ public class CreateAssignmentHandlerTests
     }
 
     [Test]
-    public void FailedSaving_ShouldNotReturnSuccess()
+    public async Task MissingCommand_ShouldNotCheckAccessOrWrite()
+    {
+        var access = new Mock<IAssignmentCreationAccess>(MockBehavior.Strict);
+        var writer = new Mock<IAssignmentDraftWriter>(MockBehavior.Strict);
+        var handler = new CreateAssignmentHandler(access.Object, writer.Object);
+
+        var result = await handler.HandleAsync(null);
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error?.Code, Is.EqualTo("MissingCommand"));
+        access.VerifyNoOtherCalls();
+        writer.VerifyNoOtherCalls();
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Cancellation_ShouldNotReachDraftWriter(bool alreadyCanceled)
+    {
+        var command = ValidCommand();
+        using var cancellation = new CancellationTokenSource();
+        var access = new Mock<IAssignmentCreationAccess>(MockBehavior.Strict);
+        access.Setup(x => x.CanCreateAsync(command.CourseOfferingId, cancellation.Token))
+            .Callback(() => cancellation.Cancel())
+            .ReturnsAsync(true);
+        var writer = new Mock<IAssignmentDraftWriter>(MockBehavior.Strict);
+        var handler = new CreateAssignmentHandler(access.Object, writer.Object);
+        if (alreadyCanceled)
+            cancellation.Cancel();
+
+        var result = await handler.HandleAsync(command, cancellation.Token);
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error?.Code, Is.EqualTo("AssignmentCreationCanceled"));
+        access.Verify(x => x.CanCreateAsync(command.CourseOfferingId, cancellation.Token),
+            alreadyCanceled ? Times.Never() : Times.Once());
+        writer.VerifyNoOtherCalls();
+    }
+
+    [Test]
+    public async Task MissingDependency_ReturnsFailure()
+    {
+        var writer = new Mock<IAssignmentDraftWriter>(MockBehavior.Strict);
+        var handler = new CreateAssignmentHandler(null, writer.Object);
+
+        var result = await handler.HandleAsync(ValidCommand());
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error?.Code, Is.EqualTo("AssignmentCreationUnavailable"));
+        writer.VerifyNoOtherCalls();
+    }
+
+    [Test]
+    public async Task FailedSaving_ShouldNotReturnSuccess()
     {
         var command = ValidCommand();
 
@@ -136,14 +192,14 @@ public class CreateAssignmentHandlerTests
                 It.IsAny<Guid>(),
                 It.IsAny<CreateAssignmentCommand>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(Task.FromException(
-                new InvalidOperationException(
-                    "Cuvanje nije uspelo.")));
+            .ReturnsAsync(Result.Failure(new("DraftWriteFailed", "Cuvanje nije uspelo.")));
 
         var handler = new CreateAssignmentHandler(
             access.Object, writer.Object);
 
-        Assert.ThrowsAsync<InvalidOperationException>(
-            async () => await handler.HandleAsync(command));
+        var result = await handler.HandleAsync(command);
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error?.Code, Is.EqualTo("DraftWriteFailed"));
+        Assert.That(result.Error?.Message, Is.EqualTo("Cuvanje nije uspelo."));
     }
 }

@@ -1,28 +1,39 @@
-namespace Domain.Offerings;         
+using Domain.Common;
 
-public sealed class Offering        
+namespace Domain.Offerings;
+
+/// <summary>
+/// Izvođenje predmeta: kataloški predmet u konkretnoj akademskoj godini (US-7.1).
+/// Ispravnost proverava <see cref="Validate"/>; čitač izvođenja preskače neispravne zapise.
+/// </summary>
+public sealed class Offering
 {
-    public Guid Id { get; }           
-    public Guid CourseId { get; }   
-    public string AcademicYear { get; } 
+    public Guid Id { get; }
+    public Guid CourseId { get; }
+    public string AcademicYear { get; }
 
     public Offering(Guid id, Guid courseId, string academicYear)
     {
-        if (id == Guid.Empty)
-        {
-            throw new ArgumentException("Identifikator izvođenja mora biti zadat.", nameof(id));
-        }
-        if (courseId == Guid.Empty)
-        {
-            throw new ArgumentException("Predmet izvođenja mora biti zadat.", nameof(courseId));
-        }
-        if (string.IsNullOrWhiteSpace(academicYear))
-        {
-            throw new ArgumentException("Akademska godina je obavezna.", nameof(academicYear));
-        }
-
         Id = id;
         CourseId = courseId;
-        AcademicYear = academicYear.Trim();
+        AcademicYear = academicYear;
+    }
+
+    public Result Validate()
+    {
+        if (Id == Guid.Empty)
+        {
+            return Result.Failure(OfferingErrorCodes.OfferingRequired);
+        }
+        if (CourseId == Guid.Empty)
+        {
+            return Result.Failure(OfferingErrorCodes.CourseRequired);
+        }
+        if (string.IsNullOrWhiteSpace(AcademicYear))
+        {
+            return Result.Failure(OfferingErrorCodes.AcademicYearRequired);
+        }
+
+        return Result.Success();
     }
 }

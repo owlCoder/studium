@@ -1,7 +1,5 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 using Domain.Courses;
@@ -10,9 +8,10 @@ namespace Application.Courses;
 
 public sealed class CreateCourseHandler
 {
-    private readonly ICourseRepository _repository;
+    private readonly ICourseCreationRepository _repository;
 
-    public CreateCourseHandler(ICourseRepository repository)
+    public CreateCourseHandler(
+        ICourseCreationRepository repository)
     {
         _repository = repository;
     }

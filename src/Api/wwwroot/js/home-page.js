@@ -33,31 +33,28 @@ export function createHomePage({ container, status, updated, fetchOverview, toke
         const request = ++latestRequest;
         show(HomeState.LOADING);
 
-        let counts;
-        try {
-            const overview = await fetchOverview(token);
-            if (request !== latestRequest) {
-                return HomeState.LOADING;
-            }
-            counts = renderHomeSections(container, overview, doc);
-        } catch (error) {
-            if (request !== latestRequest) {
-                return HomeState.LOADING;
-            }
+        // Neuspjeh dolazi kao { ok: false, status, message }, bez izuzetka.
+        const response = await fetchOverview(token);
+        if (request !== latestRequest) {
+            return HomeState.LOADING;
+        }
 
+        if (!response.ok) {
             container.replaceChildren();
             hideUpdated();
 
-            if (error?.isUnauthorized) {
+            if (response.isUnauthorized) {
                 tokenStore.clear();
-                return show(HomeState.SIGNED_OUT, { message: error.message });
+                return show(HomeState.SIGNED_OUT, { message: response.message });
             }
 
             return show(HomeState.ERROR, {
-                message: error?.name === "HomeApiError" ? error.message : undefined,
+                message: response.message,
                 onRetry: () => load()
             });
         }
+
+        const counts = renderHomeSections(container, response.overview, doc);
 
         showUpdated();
         return counts.teaching + counts.enrolled === 0

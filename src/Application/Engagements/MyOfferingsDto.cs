@@ -7,10 +7,19 @@ using Application.Enrollments;
 
 namespace Application.Engagements;
 
-/// <summary>
-/// Obe liste prijavljenog korisnika: „Predajem” (Teaching) i „Upisan sam” (Enrolled).
-/// Isto izvođenje se pojavljuje najviše jednom u obe liste zajedno.
-/// </summary>
-public sealed record MyOfferingsDto(
-    IReadOnlyList<TeachingOfferingDto> Teaching,
-    IReadOnlyList<EnrolledOfferingDto> Enrolled);
+public sealed class MyOfferingsDto
+{
+    public MyOfferingsDto() { }
+
+    public MyOfferingsDto(IReadOnlyList<TeachingOfferingDto> teaching, IReadOnlyList<EnrolledOfferingDto> enrolled)
+    {
+        Teaching = teaching;
+        Enrolled = enrolled;
+
+    }
+
+    public IReadOnlyList<TeachingOfferingDto> Teaching { get; init; } = Array.Empty<TeachingOfferingDto>();
+    public IReadOnlyList<EnrolledOfferingDto> Enrolled { get; init; } = Array.Empty<EnrolledOfferingDto>();
+
+}
+
