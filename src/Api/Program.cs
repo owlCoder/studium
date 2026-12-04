@@ -94,6 +94,9 @@ builder.Services.AddScoped<IAssignmentCreationAccess>(services =>
     return new AssignmentCreationAccess(currentUser, offeringAccess);
 });
 builder.Services.AddScoped<CreateAssignmentHandler>();
+builder.Services.AddSingleton<IAssignmentDraftEditor>(
+    services => services.GetRequiredService<InMemoryAssignmentDraftWriter>());
+builder.Services.AddScoped<AssignmentDraftHandler>();
 
 // US-7.6: registar podržanih funkcija (ST-007); neispravna konfiguracija zaustavlja pokretanje.
 var featureRegistry = SupportedFeatures.CreateRegistry();
