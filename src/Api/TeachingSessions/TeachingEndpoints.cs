@@ -19,6 +19,9 @@ public static class TeachingEndpoints
         var group = app.MapGroup(string.Empty)
             .RequireAuthorization(HomeEndpoints.SessionOnlyPolicy);
 
+        // Kvar skladišta postaje 503 sa porukom, a ne neobrađen izuzetak (StorageFailureFilter.cs).
+        group.AddEndpointFilter(StorageFailureFilter.InvokeAsync);
+
         // Unos termina (CreateSessionEndpoints.cs).
         group.MapCreateSession();
 

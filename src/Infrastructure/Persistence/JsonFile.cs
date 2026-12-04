@@ -9,6 +9,7 @@ namespace Infrastructure.Persistence;
 /// Upis ide u privremeni fajl u istom folderu, pa se zamenjuje ciljni fajl,
 /// tako da prekid usred upisa ne ostavlja poluzapisan fajl.
 /// Klasa ne zaključava ništa: pozivalac drži lock oko čitanja i upisa.
+/// Ako ciljni fajl na trenutak drži drugi program, zamena se ponavlja (ukupno čeka najviše oko 0,4 s).
 /// </summary>
 public static class JsonFile
 {
@@ -52,7 +53,7 @@ public static class JsonFile
             {
                 JsonSerializer.Serialize(stream, value, Options);
             }
-            File.Move(tempPath, path, overwrite: true);
+            ReplaceWithRetry(tempPath, path);
         }
         finally
         {
@@ -60,4 +61,29 @@ public static class JsonFile
                 File.Delete(tempPath);
         }
     }
+
+    /// <summary>
+    /// Na Windows-u drugi program (antivirus, indeksiranje) ponekad na trenutak drži
+    /// upravo upisan fajl otvorenim, pa zamena ne uspe. Zamena se tada ponovi nekoliko
+    /// puta; ako fajl ostane zaključan, greška stiže do pozivaoca.
+    /// </summary>
+    private static void ReplaceWithRetry(string tempPath, string path)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(tempPath, path, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (
+                attempt < MoveAttempts && ex is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(MoveRetryDelayMs * attempt);
+            }
+        }
+    }
+
+    private const int MoveAttempts = 6;
+    private const int MoveRetryDelayMs = 25;
 }
