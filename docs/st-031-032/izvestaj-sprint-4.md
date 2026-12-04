@@ -42,7 +42,7 @@ Rezultate upisati tek posle stvarnog pokretanja `dotnet test Solution.sln`.
 
 ## Šta nije obuhvaćeno
 
-- Termini, prisustvo i članstvo se čuvaju u memoriji, ne u bazi. Posle ponovnog pokretanja podaci se gube.
+- Nema baze. U okruženju Development termini i prisustvo se čuvaju u JSON fajlovima (`App_Data/st-031-032`) i ostaju posle ponovnog pokretanja (ADR-0006); bez tog podešavanja, i u testovima, čuvaju se u memoriji. Članstvo u grupama je i dalje samo u memoriji.
 - Proverava se samo prijava. Ko sme da menja termine i prisustvo (svako nastavno osoblje ili samo angažovano na izvođenju) čeka odgovor asistenta.
 - Izvođenja, grupe i članstvo dolaze iz memorijskih zamena dok timovi ST-006 i ST-019 ne obezbede pravu implementaciju (issue-i #107 i #108).
 - Nema korisničkog interfejsa; rad je moguć samo preko HTTP zahteva.
