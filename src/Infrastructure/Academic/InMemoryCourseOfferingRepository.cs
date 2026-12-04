@@ -7,7 +7,7 @@ namespace Infrastructure.Academic;
 /// <summary>
 /// Memorijsko skladište izvođenja (ST-004).
 /// Implementira i ugovore za druge timove:
-/// - ICourseOfferingLookup (ST-003): da li predmet ima aktivna izvođenja
+/// - ICourseOfferingLookup (ST-003): da li predmet ima povezana izvođenja bez obzira na stanje
 /// - IOfferingStateReader (ST-006 i ostali): stanje izvođenja
 /// Operacije upisa vraćaju true/false umesto izuzetka.
 /// </summary>
@@ -66,13 +66,12 @@ public sealed class InMemoryCourseOfferingRepository
         }
     }
 
-    // ST-003: predmet ima aktivno izvođenje ako je bar jedno izvođenje u stanju Aktivno.
-    public bool HasActiveOfferings(Guid courseId)
+    // ST-003: predmet ima povezano izvođenje bez obzira na njegovo stanje.
+    public bool HasOfferings(Guid courseId)
     {
         lock (_lock)
         {
-            return _offerings.Any(o =>
-                o.CourseId == courseId && o.State == OfferingState.Active);
+            return _offerings.Any(o => o.CourseId == courseId);
         }
     }
 

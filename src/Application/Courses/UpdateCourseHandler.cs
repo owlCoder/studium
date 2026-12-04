@@ -1,39 +1,49 @@
-
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Domain.Common;
 using Domain.Courses;
 
 namespace Application.Courses;
 
 public sealed class UpdateCourseHandler
 {
-    private readonly ICourseRepository _repository;
+    private readonly ICourseManagementRepository _repository;
     private readonly ICourseOfferingLookup _offeringLookup;
 
-    public UpdateCourseHandler(ICourseRepository repository, ICourseOfferingLookup offeringLookup)
+    public UpdateCourseHandler(ICourseManagementRepository repository, ICourseOfferingLookup offeringLookup)
     {
-        _repository = repository;
-        _offeringLookup = offeringLookup;
+        _repository = repository ?? throw new ArgumentNullException(nameof(repository));
+        _offeringLookup = offeringLookup ?? throw new ArgumentNullException(nameof(offeringLookup));
     }
 
-    public async Task HandleAsync(UpdateCourseCommand command, CancellationToken cancellationToken = default)
+    public async Task<Result> HandleAsync(UpdateCourseCommand command, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(command);
+
         var course = await _repository.GetByIdAsync(command.CourseId, cancellationToken);
 
-        if (course == null)
-            throw new KeyNotFoundException($"Predmet sa ID {command.CourseId} nije pronađen.");
+        if (course is null)
+            return Result.Failure("Predmet nije pronađen.", CourseErrorCodes.CourseNotFound);
 
-        string normalizedCode = command.Code.Trim().ToUpperInvariant();
+        var updateResult = course.Update(command.Code, command.Name, command.Description, _offeringLookup);
 
-        if (!string.Equals(course.Code, normalizedCode, StringComparison.OrdinalIgnoreCase) &&
-            await _repository.ExistsByCodeAsync(normalizedCode, cancellationToken))
+        if (updateResult.IsFailure)
+            return updateResult;
+
+        try
         {
-            throw new InvalidOperationException($"Predmet sa oznakom {normalizedCode} već postoji.");
+            await _repository.UpdateAsync(course, cancellationToken);
+            return Result.Success();
         }
-
-        course.Update(command.Code, command.Name, command.Description, _offeringLookup);
-
-        await _repository.UpdateAsync(course, cancellationToken);
+        catch (KeyNotFoundException)
+        {
+            return Result.Failure("Predmet nije pronađen.", CourseErrorCodes.CourseNotFound);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Result.Failure(ex.Message, CourseErrorCodes.DuplicateCourseCode);
+        }
     }
 }

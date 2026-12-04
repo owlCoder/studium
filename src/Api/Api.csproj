@@ -1,9 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
-  <ItemGroup>
-    <ProjectReference Include="../Application/Application.csproj" />
-    <ProjectReference Include="../Infrastructure/Infrastructure.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <Folder Include="Users\" />
-  </ItemGroup>
+	<ItemGroup>
+		<ProjectReference Include="../Application/Application.csproj" />
+		<ProjectReference Include="../Infrastructure/Infrastructure.csproj" />
+	</ItemGroup>
+	<ItemGroup>
+		<Folder Include="Courses\" />
+		<Folder Include="Users\" />
+	</ItemGroup>
 </Project>

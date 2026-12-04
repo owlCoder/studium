@@ -74,13 +74,13 @@ public sealed class FeatureRegistry
     {
         if (offeringId == Guid.Empty || itemId == Guid.Empty)
         {
-            return Result<string>.Failure(FeatureRegistryErrorCodes.IdentifierRequired, "");
+            return Result<string>.FailureWithFallback(FeatureRegistryErrorCodes.IdentifierRequired, "");
         }
 
         var code = SupportedActivityType.Normalize(activityType);
         if (!_byCode.ContainsKey(code))
         {
-            return Result<string>.Failure(FeatureRegistryErrorCodes.UnsupportedActivityType, "");
+            return Result<string>.FailureWithFallback(FeatureRegistryErrorCodes.UnsupportedActivityType, "");
         }
 
         return Result<string>.Success(_byCode[code].BuildLink(offeringId, itemId));

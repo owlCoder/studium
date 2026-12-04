@@ -1,9 +1,8 @@
+using System;
 
 namespace Domain.Courses;
 
-using System;
-
 public interface ICourseOfferingLookup
 {
-    bool HasActiveOfferings(Guid courseId);
+    bool HasOfferings(Guid courseId);
 }
