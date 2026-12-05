@@ -1,50 +1,64 @@
-
-using Api.Users;
-using System.Security.Claims;
+using Api;
+using Api.Authentication;
+using Api.CourseEnrollments;
+using Api.Courses;
 using Api.Home;
 using Api.Identity;
 using Api.Materials;
-using Api.Courses;
 using Api.TeachingSessions;
+using Api.Users;
+using Application;
+using Application.Access;
+using Application.Activities;
+using Application.Assignments;
+using Application.ContentAudience;
+using Application.CourseEnrollments;
 using Application.Courses;
-using Application.Users;
-using Infrastructure.Courses;
 using Application.Dashboard;
-using Domain.Dashboard;
-using Infrastructure.Dashboard;
 using Application.Engagements;
 using Application.Enrollments;
-using Application.Identity;
-using Application.Access;
-using Application.Assignments;
-using Domain.Staff;
-using Infrastructure.Assignments;
-using Infrastructure.Demo;
-using Application.Users;
-using Infrastructure.Users;
-using Infrastructure.Identity;
-using Microsoft.AspNetCore.Authentication;
-using Application.Activities;
+using Application.Groups;
 using Application.Home;
-using Infrastructure.Activities;
-// Iz main (ST-006 i drugi timovi)
-using Api.Authentication;
+using Application.Identity;
 using Application.Interfaces;
 using Application.Materials;
 using Application.Services;
+using Application.Submissions;
+using Application.Users;
+using Domain.Dashboard;
+using Domain.Staff;
+using Infrastructure;
+using Infrastructure.Activities;
+using Infrastructure.Assignments;
+using Infrastructure.CourseEnrollments;
+using Infrastructure.Courses;
+using Infrastructure.Dashboard;
+using Infrastructure.Demo;
+using Infrastructure.Groups;
+using Infrastructure.Identity;
 using Infrastructure.Materials;
 using Infrastructure.Repositories;
-
-// ST-006: upis studenta na izvođenje
-using Application.CourseEnrollments;
-using Infrastructure.CourseEnrollments;
-using Api.CourseEnrollments;
-
-using Application.Submissions;
 using Infrastructure.Submissions;
-
+using Infrastructure.Users;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using System;
+using System.Collections.Generic;
+using System.Security.Claims;
+using System.Threading;
+using System.Threading.Tasks;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// ST-019/ST-020: Swagger (kontroleri se dodaju niže, u bloku iz main grane).
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
 
 builder.Services.AddSingleton<InMemoryCourseStore>();
 builder.Services.AddSingleton<
@@ -217,11 +231,93 @@ builder.Services.AddScoped<GetOwnSubmissionHandler>();
 
 builder.Services.AddScoped<CreateUserHandler>();
 
+builder.Services.AddSingleton<IGroupMembershipRepository, InMemoryGroupMembershipRepository>();
+
+/* ---------- ST-019: provere postojanja grupe i statusa studenta ----------
+ * Okruzenje se odlucuje pri razresavanju servisa (IHostEnvironment), a ne pri registraciji,
+ * pa ishod uvek prati stvarno okruzenje domacina.
+ *
+ *  - IGroupLookup: stvarna provera nad portom IGroupRepository (nema "uvek true").
+ *  - IGroupRepository: demo grupe se ucitavaju samo u Development/Testing; u ostalim
+ *    okruzenjima je prazan, pa nijedna grupa "ne postoji" dok se ne poveze pravi izvor.
+ *  - IStudentLookup: u ovom repozitorijumu ne postoji pravi izvor korisnika/studenata (to je
+ *    posao drugog zahteva), pa je u Development/Testing demo spisak poznatih studenata, a u
+ *    ostalim okruzenjima provera odbija sve (fail-closed) dok se ne poveze pravi port.
+ * ------------------------------------------------------------------------- */
+builder.Services.AddSingleton<IGroupRepository>(sp =>
+    new InMemoryGroupRepository(
+        DemoAdapterPolicy.IsAllowed(sp.GetRequiredService<IHostEnvironment>())
+            ? DemoData.CreateGroups()
+            : Array.Empty<Domain.Entities.Group>()));
+
+builder.Services.AddSingleton<IGroupLookup, RepositoryGroupLookup>();
+
+builder.Services.AddSingleton<IStudentLookup>(sp =>
+{
+    if (DemoAdapterPolicy.IsAllowed(sp.GetRequiredService<IHostEnvironment>()))
+    {
+        return new DemoStudentLookup();
+    }
+
+    return new UnavailableStudentLookup();
+});
+/* -------------------------------------------------------------------------- */
+
+builder.Services.AddScoped<AddStudentToGroupHandler>();
+builder.Services.AddScoped<RemoveStudentFromGroupHandler>();
+builder.Services.AddScoped<ListStudentGroupsHandler>();
+
+// Sprint 2: MĆ, SČ, KG, ID, AO, LP (jedna linija; vidi Sprint2Registration.cs)
+builder.Services.AddSprint2Features();
+
+builder.Services.AddScoped<Application.Content.IContentReader, Infrastructure.Content.DummyContentReader>();
+builder.Services.AddScoped<Application.Groups.IStudentGroupReader, Infrastructure.Groups.DummyStudentGroupReader>();
+builder.Services.AddScoped<Application.Content.GetStudentContentHandler>();
+
+// ST-019: politika za rute grupa (vlasništvo nad grupom proverava IsUserOwnerOfGroup).
+// Autentifikacija (sesija + Demo šema, "StudiumOrDemo") se konfiguriše gore, iz main grane.
+// Identitet u testovima daje TestAuthenticationHandler preko zaglavlja X-Test-*.
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("GroupOwnerPolicy", policy =>
+        policy.RequireAuthenticatedUser());
+});
+
+/* ---------- ST-020: publika nastavnog sadrzaja ---------- */
+builder.Services.AddSingleton<IContentTargetAudienceRepository, InMemoryContentTargetAudienceRepository>();
+builder.Services.AddScoped<SetContentTargetAudienceHandler>();
+
+// Priča NP: validacija ciljnih grupa je stvarna (nad IGroupRepository) u svim okruzenjima;
+// grupa mora da postoji i da pripada izvodjenju sadrzaja. Nema vise demo varijante "uvek true".
+builder.Services.AddSingleton<IGroupLookupForAudience, RepositoryGroupLookupForAudience>();
+
+// DEMO: ovaj lookup dozvoljava sve nad sadrzajem, zato ga registrujemo samo u Development okruzenju.
+// Prava provera vlasnistva nad sadrzajem dolazi iz modula ST-008/ST-019 (tudji zadaci).
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddSingleton<IContentLookupForAudience, DemoContentLookup>();
+}
+/* -------------------------------------------------------- */
+
 // ST-031 i ST-032: termini nastave i evidencija prisustva (src/Api/TeachingSessions).
 // Skladište (memorija ili JSON) i demo podaci se biraju u sekciji "TeachingSessions" (ADR-0006).
 builder.Services.AddTeachingSessionsAndAttendance(builder.Configuration);
 
 var app = builder.Build();
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+if (!DemoAdapterPolicy.IsAllowed(app.Environment))
+{
+    app.Logger.LogWarning(
+        "Demo adapteri grupa i studenata su iskljuceni u okruzenju {Environment}: provere grupa i studenata " +
+        "odbijaju sve dok se ne poveze pravi izvor podataka.",
+        app.Environment.EnvironmentName);
+}
 
 // US-7.7: početna strana (wwwroot/index.html) i njeni statički fajlovi.
 // Stranica ne sadrži podatke; kartice dobija tek preko zaštićenog GET /pocetna.
@@ -258,6 +354,7 @@ if (app.Environment.IsDevelopment())
 app.UseAuthentication();
 app.UseAuthorization();
 
+/* ---------- Postojece rute (ugovor iz main grane; ne menjati uz ST-019/ST-020) ---------- */
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
 // Iz main (ST-006): kontroleri, npr. EnrollmentsController ([Authorize], prijava preko Demo šeme).
@@ -281,6 +378,163 @@ app.MapGet("/demo/courses", async (
     return Results.Ok(courses);
 });
 
+/* ------------------------------------------------------------------------------------- */
+
+app.MapGet("/api/courses/{courseId}/content", async (
+    Guid courseId,
+    Guid studentId,
+    Application.Content.GetStudentContentHandler handler,
+    HttpContext httpContext,
+    CancellationToken ct) =>
+{
+    // 1. Provera da li je korisnik ulogovan
+    if (!httpContext.User.Identity?.IsAuthenticated ?? true)
+    {
+        return Results.Unauthorized();
+    }
+
+    // 2. Provera da li student pokušava da čita tudji sadržaj
+    var userIdClaim = httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    if (userIdClaim == null || !Guid.TryParse(userIdClaim, out var authenticatedUserId) || authenticatedUserId != studentId)
+    {
+        return Results.Forbid();
+    }
+
+    var query = new Application.Content.GetStudentContentQuery(studentId, courseId);
+    var result = await handler.Handle(query, ct);
+    return Results.Ok(result);
+}).RequireAuthorization();
+
+
+bool IsUserOwnerOfGroup(
+    System.Security.Claims.ClaimsPrincipal user,
+    Guid groupId)
+{
+    if (!user.Identity?.IsAuthenticated ?? true)
+        return false;
+
+    if (user.IsInRole("Admin"))
+        return true;
+
+    var allowedGroupClaim = user.FindFirst("AllowedGroup");
+
+    return allowedGroupClaim != null &&
+           Guid.TryParse(allowedGroupClaim.Value, out var allowedId) &&
+           allowedId == groupId;
+}
+
+app.MapPost("/groups/{groupId}/students", async (
+    Guid groupId,
+    MinimalApiAddStudentRequest request,
+    AddStudentToGroupHandler handler,
+    HttpContext httpContext,
+    CancellationToken ct) =>
+{
+    if (!IsUserOwnerOfGroup(httpContext.User, groupId))
+    {
+        return Results.Forbid();
+    }
+
+    try
+    {
+        var command = new AddStudentToGroupCommand(
+            groupId, request.StudentId, request.StartDate);
+
+        await handler.Handle(command, ct);
+
+        return Results.Ok(new { message = "Student je uspešno dodat u grupu." });
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(ex.Message);
+    }
+    catch (KeyNotFoundException ex)
+    {
+        return Results.NotFound(ex.Message);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.Conflict(ex.Message);
+    }
+}).RequireAuthorization("GroupOwnerPolicy");
+
+app.MapDelete("/groups/{groupId}/students/{studentId}", async (
+    Guid groupId,
+    Guid studentId,
+    [FromBody] MinimalApiRemoveStudentRequest request,
+    RemoveStudentFromGroupHandler handler,
+    HttpContext httpContext,
+    CancellationToken ct) =>
+{
+    if (!IsUserOwnerOfGroup(httpContext.User, groupId))
+    {
+        return Results.Forbid();
+    }
+
+    try
+    {
+        var command = new RemoveStudentFromGroupCommand(
+            groupId, studentId, request.EndDate);
+
+        await handler.Handle(command, ct);
+
+        return Results.Ok(new { message = "Članstvo studenta u grupi je uspešno završeno." });
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(ex.Message);
+    }
+    catch (KeyNotFoundException ex)
+    {
+        return Results.NotFound(ex.Message);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.Conflict(ex.Message);
+    }
+}).RequireAuthorization("GroupOwnerPolicy");
+
+/* ---------- ST-020: endpoint (samo Development / demo) ---------- */
+if (app.Environment.IsDevelopment())
+{
+    app.MapPost("/contents/{contentId:guid}/target-audience", async (
+        Guid contentId,
+        SetContentTargetAudienceRequest request,
+        SetContentTargetAudienceHandler handler,
+        HttpContext httpContext,
+        CancellationToken ct) =>
+    {
+        var userIdClaim = httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+            ?? httpContext.User.FindFirst("sub")?.Value;
+
+        if (!Guid.TryParse(userIdClaim, out var instructorId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var command = new SetContentTargetAudienceCommand(
+            ContentId: contentId,
+            InstructorId: instructorId,
+            IsForWholeCourseExecution: request.IsForWholeCourseExecution,
+            TargetGroupIds: request.TargetGroupIds ?? new List<Guid>()
+        );
+
+        try
+        {
+            await handler.Handle(command, ct);
+            return Results.Ok();
+        }
+        catch (ArgumentException ex) { return Results.BadRequest(ex.Message); }                      // 400
+        catch (KeyNotFoundException ex) { return Results.NotFound(ex.Message); }                        // 404
+        catch (UnauthorizedAccessException) { return Results.StatusCode(StatusCodes.Status403Forbidden); } // 403
+        catch (InvalidOperationException ex) { return Results.Conflict(ex.Message); }                        // 409
+    })
+    .RequireAuthorization();
+
+    // Sprint 2 (Development): dodatne rute priča koje se dodaju kroz Sprint2Registration.* fajlove (npr. AO).
+    app.MapSprint2DevelopmentEndpoints();
+}
+/* ---------------------------------------------------------------- */
 
 // ST-003: endpointi pretrage i prikaza predmeta su u src/Api/Courses/CourseEndpoints.cs.
 app.MapCourseEndpoints();
@@ -309,6 +563,41 @@ if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
 
 app.Run();
 
+public record MinimalApiAddStudentRequest(Guid StudentId, DateTime StartDate);
+public record MinimalApiRemoveStudentRequest(DateTime EndDate);
+
+public class InMemoryContentTargetAudienceRepository : IContentTargetAudienceRepository
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, Domain.Entities.ContentTargetAudience> _storage = new();
+
+    public Task AddOrUpdateAsync(Domain.Entities.ContentTargetAudience audience, CancellationToken cancellationToken)
+    {
+        _storage[audience.ContentId] = audience;
+        return Task.CompletedTask;
+    }
+
+    public Task<Domain.Entities.ContentTargetAudience?> GetByContentIdAsync(Guid contentId, CancellationToken cancellationToken)
+    {
+        _storage.TryGetValue(contentId, out var audience);
+        return Task.FromResult(audience);
+    }
+
+    public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+}
+
+public class DemoContentLookup : IContentLookupForAudience
+{
+    public Task<bool> ExistsAsync(Guid contentId, CancellationToken cancellationToken) => Task.FromResult(true);
+    public Task<Guid> GetCourseExecutionIdAsync(Guid contentId, CancellationToken cancellationToken) => Task.FromResult(DemoData.ErsCourseId);
+
+    public Task<bool> CanInstructorEditContentAsync(Guid contentId, Guid instructorId, CancellationToken cancellationToken) => Task.FromResult(true);
+}
+
+public record SetContentTargetAudienceRequest(
+    bool IsForWholeCourseExecution,
+    List<Guid>? TargetGroupIds
+);
+/* -------------------------------------------------------------- */
 
 // US-7.5: omogućava HTTP testove preko WebApplicationFactory<Program>.
 public partial class Program { }
