@@ -1,18 +1,15 @@
 namespace Application.Submissions;
 
+using Application.Access;
 using Domain;
 
-/// <summary>
-/// ST-013: pregled pristiglih radova nad izvornim evidencijama.
-/// Spisak i brojači uvek nastaju iz istih listi (TaskSubmissionReviewClassifier).
-/// </summary>
 public sealed class SubmissionOverviewService : ISubmissionOverviewService
 {
     private readonly IReviewTaskReader _tasks;
     private readonly IOfferingStudentReader _students;
     private readonly ISubmittedWorkReader _submissions;
     private readonly IReviewStatusReader _statuses;
-    private readonly IStaffAccessChecker _staffAccess;
+    private readonly SubmissionAccessPolicy _accessPolicy;
 
     public SubmissionOverviewService(
         IReviewTaskReader tasks,
@@ -25,10 +22,9 @@ public sealed class SubmissionOverviewService : ISubmissionOverviewService
         _students = students ?? throw new ArgumentNullException(nameof(students));
         _submissions = submissions ?? throw new ArgumentNullException(nameof(submissions));
         _statuses = statuses ?? throw new ArgumentNullException(nameof(statuses));
-        _staffAccess = staffAccess ?? throw new ArgumentNullException(nameof(staffAccess));
+        _accessPolicy = new SubmissionAccessPolicy(staffAccess);
     }
 
-    /// <returns>Predaju, ili null ako predaja ne postoji.</returns>
     public async Task<SubmissionOverviewDto?> GetSubmissionOverviewAsync(
         Guid submissionId, Guid requestingMemberId)
     {
@@ -36,7 +32,7 @@ public sealed class SubmissionOverviewService : ISubmissionOverviewService
         if (work is null)
             return null;
 
-        var task = await GetAuthorizedTaskAsync(work.TaskId, requestingMemberId);
+        var task = await GetAuthorizedTaskForOpenAsync(work.TaskId, work.StudentId, requestingMemberId);
         var students = await _students.ListActiveStudentsAsync(task.OfferingId);
         var submission = (await WithStatusesAsync(new[] { work })).Single();
 
@@ -85,7 +81,7 @@ public sealed class SubmissionOverviewService : ISubmissionOverviewService
     private async Task<(ReviewTask Task, TaskSubmissionReviewLists Lists)> LoadAsync(
         Guid taskId, Guid requestingMemberId)
     {
-        var task = await GetAuthorizedTaskAsync(taskId, requestingMemberId);
+        var task = await GetAuthorizedTaskForOverviewAsync(taskId, requestingMemberId);
         var students = await _students.ListActiveStudentsAsync(task.OfferingId);
         var works = await _submissions.ListForTaskAsync(task.TaskId);
         var submissions = await WithStatusesAsync(works);
@@ -93,14 +89,32 @@ public sealed class SubmissionOverviewService : ISubmissionOverviewService
         return (task, TaskSubmissionReviewClassifier.Classify(task.TaskId, students, submissions));
     }
 
-    private async Task<ReviewTask> GetAuthorizedTaskAsync(Guid taskId, Guid requestingMemberId)
+    private async Task<ReviewTask> GetAuthorizedTaskForOpenAsync(
+        Guid taskId, Guid submissionOwnerId, Guid requestingMemberId)
     {
+        if (requestingMemberId == Guid.Empty)
+            throw new UnauthorizedAccessException("Korisnik nije prijavljen.");
+
         var task = await _tasks.FindAsync(taskId)
             ?? throw new KeyNotFoundException("Zadatak nije pronađen.");
 
-        // Pravo se proverava nad konkretnim izvođenjem, pre čitanja spiska studenata i stanja pregleda.
-        if (!_staffAccess.IsStaffAssignedToCourse(requestingMemberId, task.OfferingId))
-            throw new UnauthorizedAccessException("Nemate pravo pristupa predajama ovog zadatka.");
+        var user = new UserContext(requestingMemberId, UserRole.Teacher);
+        _accessPolicy.EnsureCanOpenSubmission(user, submissionOwnerId, task.OfferingId);
+
+        return task;
+    }
+
+    private async Task<ReviewTask> GetAuthorizedTaskForOverviewAsync(
+        Guid taskId, Guid requestingMemberId)
+    {
+        if (requestingMemberId == Guid.Empty)
+            throw new UnauthorizedAccessException("Korisnik nije prijavljen.");
+
+        var task = await _tasks.FindAsync(taskId)
+            ?? throw new KeyNotFoundException("Zadatak nije pronađen.");
+
+        var user = new UserContext(requestingMemberId, UserRole.Teacher);
+        _accessPolicy.EnsureCanViewOverview(user, task.OfferingId);
 
         return task;
     }
