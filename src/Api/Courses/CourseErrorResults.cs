@@ -1,49 +1,30 @@
+
 using Application.Courses;
 
 namespace Api.Courses;
 
 /// <summary>
-/// Prevodi greške izmene predmeta u HTTP odgovore.
+/// Jedino mesto gde se šifra odbijanja iz ST-003 prevodi u HTTP odgovor.
+/// Poslovna pravila su u handlerima, a ovde je samo prevod.
 /// </summary>
-public static class CourseUpdateErrorResults
+public static class CourseErrorResults
 {
     public static IResult From(string errorCode) => errorCode switch
     {
-        UpdateCourseErrorCodes.CourseNotFound =>
-            Results.NotFound(Body(
-                "Predmet ne postoji.",
-                errorCode)),
+        CourseErrorCodes.CourseNotFound =>
+            Results.NotFound(Body("Predmet ne postoji.", errorCode)),
 
-        UpdateCourseErrorCodes.DuplicateCourseCode =>
-            Results.Conflict(Body(
-                "Predmet sa ovom oznakom već postoji.",
-                errorCode)),
+        CourseErrorCodes.QueryTooLong =>
+            Results.BadRequest(Body("Upit je predugačak.", errorCode)),
 
-        UpdateCourseErrorCodes.CourseCodeLocked =>
-            Results.Conflict(Body(
-                "Oznaka predmeta se ne može menjati dok postoje aktivna izvođenja.",
-                errorCode)),
-
-        UpdateCourseErrorCodes.InvalidCourseData =>
-            Results.BadRequest(Body(
-                "Podaci o predmetu nisu ispravni.",
-                errorCode)),
-
-        UpdateCourseErrorCodes.RequestCancelled =>
+        CourseErrorCodes.RequestCancelled =>
             Results.StatusCode(499),
 
         _ =>
             Results.Json(
-                Body(
-                    "Izmena predmeta trenutno nije dostupna.",
-                    errorCode),
+                Body("Katalog predmeta trenutno nije dostupan.", errorCode),
                 statusCode: StatusCodes.Status500InternalServerError)
     };
 
-    private static object Body(string message, string code) =>
-        new
-        {
-            error = message,
-            code
-        };
+    private static object Body(string message, string code) => new { error = message, code };
 }
