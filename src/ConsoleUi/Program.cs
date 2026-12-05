@@ -34,6 +34,9 @@ else if (first == "st-012")
 // ST-005 (tim 5): dotnet run --project src/ConsoleUi -- st-005
 else if (first == "st-005")
     St005Scenario.Run();
+// ST-026 (tim 1): dotnet run --project src/ConsoleUi -- st-026
+else if (first == "st-026")
+    await St026Scenario.RunAsync();
 // ST-004 (tim 5): dotnet run --project src/ConsoleUi -- --demo-st004 | --demo-godine | --sve
 else if (first is "--demo-st004" or "--demo-godine" or "--sve")
     return await RunSt004Async(first);
