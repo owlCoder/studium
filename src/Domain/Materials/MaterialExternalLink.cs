@@ -3,13 +3,19 @@ namespace Domain.Materials;
 /// <summary>
 /// Spoljna veza (URL) povezana sa nastavnim materijalom (ST-009, US-03).
 /// Veza pripada tačno jednom materijalu i nasleđuje njegov kontekst izvođenja predmeta.
-/// Adresa mora biti puna web adresa: šema <c>http</c> ili <c>https</c>, zatim <c>://</c> i host
-/// (npr. <c>https://example.org/predavanje</c>).
+/// Model ne proverava podatke (ADR-0005): pravila adrese i obaveznih identifikatora
+/// sprovodi <c>MaterialExternalLinkRules</c> u Application sloju, pre nego što se veza napravi.
 /// Pravila o nazivu veze, broju veza po materijalu i ovlašćenju za dodavanje
 /// nisu deo ovog modela i usaglašavaju se posebno.
 /// </summary>
 public sealed class MaterialExternalLink
 {
+    /// <summary>
+    /// Adresa prazne veze (fallback); nikad nije adresa stvarne veze, jer pravila
+    /// dozvoljavaju samo <c>http</c> i <c>https</c>.
+    /// </summary>
+    public static readonly Uri EmptyUrl = new("about:blank");
+
     public Guid Id { get; }
 
     /// <summary>
@@ -20,29 +26,21 @@ public sealed class MaterialExternalLink
     /// <summary>
     /// Apsolutna adresa spoljnog resursa.
     /// </summary>
-    public Uri Url { get; }
+    public Uri Url { get; } = EmptyUrl;
 
-    public MaterialExternalLink(Guid id, Guid materialId, string url)
+    /// <summary>
+    /// Prazna veza, koristi se kao fallback vrednost neuspelog rezultata.
+    /// </summary>
+    public MaterialExternalLink() { }
+
+    /// <summary>
+    /// Pravi vezu od već proverenih podataka. Adresa se čuva bez okolnih razmaka;
+    /// ako nije apsolutna adresa ili nije zadata (<c>null</c>), čuva se <see cref="EmptyUrl"/>.
+    /// </summary>
+    public MaterialExternalLink(Guid id, Guid materialId, string? url)
     {
-        if (id == Guid.Empty)
-            throw new ArgumentException("Identifikator veze mora biti zadat.", nameof(id));
-        if (materialId == Guid.Empty)
-            throw new ArgumentException("Materijal mora biti zadat.", nameof(materialId));
-        if (string.IsNullOrWhiteSpace(url))
-            throw new ArgumentException("Adresa veze je obavezna.", nameof(url));
-        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var parsedUrl))
-            throw new ArgumentException(
-                "Adresa veze mora biti puna adresa, npr. https://example.org/predavanje.", nameof(url));
-        if (!IsWebAddress(parsedUrl))
-            throw new ArgumentException(
-                "Adresa veze mora počinjati sa http:// ili https:// i sadržati naziv sajta.", nameof(url));
-
         Id = id;
         MaterialId = materialId;
-        Url = parsedUrl;
+        Url = Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var parsedUrl) ? parsedUrl : EmptyUrl;
     }
-
-    private static bool IsWebAddress(Uri url) =>
-        (url.Scheme == Uri.UriSchemeHttps || url.Scheme == Uri.UriSchemeHttp)
-        && !string.IsNullOrEmpty(url.Host);
 }

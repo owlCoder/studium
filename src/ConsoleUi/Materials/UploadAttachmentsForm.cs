@@ -90,10 +90,10 @@ public sealed class UploadAttachmentsForm
 
             // US-05, provera na klijentu: odbijena datoteka se ne dodaje u izbor,
             // a poruka je ista kao kada je odbije server.
-            var rejection = CheckAgainstPolicy(path);
-            if (rejection is not null)
+            var check = CheckAgainstPolicy(path);
+            if (check.IsFailure)
             {
-                _output.WriteLine(rejection);
+                _output.WriteLine(check.Error.Message);
                 continue;
             }
 
@@ -157,17 +157,23 @@ public sealed class UploadAttachmentsForm
         }
     }
 
-    private string? CheckAgainstPolicy(string path)
+    // US-05, provera na klijentu: isti kodovi i poruke kao kada datoteku odbije server
+    // (AttachFileToMaterialHandler), pa korisnik uvek dobija istu poruku.
+    private MaterialResult CheckAgainstPolicy(string path)
     {
         var fileName = Path.GetFileName(path);
 
         if (!_policy.IsAllowedFileName(fileName))
-            return _policy.DescribeRejection(AttachmentRejectionReason.UnsupportedType, fileName);
+            return MaterialResult.Failure(
+                "prilog.tip_nije_dozvoljen",
+                _policy.DescribeRejection(AttachmentRejectionReason.UnsupportedType, fileName));
 
         if (!_policy.IsWithinMaxSize(new FileInfo(path).Length))
-            return _policy.DescribeRejection(AttachmentRejectionReason.TooLarge, fileName);
+            return MaterialResult.Failure(
+                "prilog.prevelik",
+                _policy.DescribeRejection(AttachmentRejectionReason.TooLarge, fileName));
 
-        return null;
+        return MaterialResult.Success();
     }
 
     // Putanja kopirana iz Windows Explorer-a ("Copy as path") stiže pod navodnicima.

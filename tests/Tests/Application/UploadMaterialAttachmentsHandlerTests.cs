@@ -17,9 +17,9 @@ public sealed class UploadMaterialAttachmentsHandlerTests
     private static readonly Guid OtherUserId = Guid.NewGuid();
 
     // Ista pravila kao u src/Api/appsettings.json (ADR-0002).
-    private static readonly AttachmentUploadPolicy Policy = new(
+    private static readonly AttachmentUploadPolicy Policy = AttachmentUploadPolicy.Create(
         new[] { ".pdf", ".docx", ".pptx", ".xlsx", ".txt", ".png", ".jpg", ".jpeg", ".zip" },
-        20L * 1024 * 1024);
+        20L * 1024 * 1024).Value;
 
     private string _root = null!;
     private InMemoryMaterialRepository _materials = null!;
@@ -138,7 +138,7 @@ public sealed class UploadMaterialAttachmentsHandlerTests
     [Test]
     public async Task HandleAsync_FileExactlyAtMaxSize_IsSaved()
     {
-        var policy = new AttachmentUploadPolicy(new[] { ".pdf" }, 10);
+        var policy = AttachmentUploadPolicy.Create(new[] { ".pdf" }, 10).Value;
         var handler = CreateHandler(policy: policy);
 
         var result = await handler.HandleAsync(Command(TeacherId, File("granica.pdf", "0123456789")));
@@ -254,7 +254,7 @@ public sealed class UploadMaterialAttachmentsHandlerTests
     [Test]
     public async Task HandleAsync_FileLargerThanMax_NoFileIsSaved()
     {
-        var policy = new AttachmentUploadPolicy(new[] { ".pdf" }, 10);
+        var policy = AttachmentUploadPolicy.Create(new[] { ".pdf" }, 10).Value;
         var handler = CreateHandler(policy: policy);
 
         var result = await handler.HandleAsync(Command(
@@ -302,7 +302,7 @@ public sealed class UploadMaterialAttachmentsHandlerTests
         storage
             .Setup(s => s.SaveAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>()))
             .Returns<Stream, CancellationToken>((stream, ct) =>
-                ++calls == 1 ? real.SaveAsync(stream, ct) : throw new IOException("Disk je pun."));
+                ++calls == 1 ? real.SaveAsync(stream, ct) : Task.FromResult(MaterialResult<string>.Failure("prilog.cuvanje_neuspesno", "Disk je pun.", string.Empty)));
         var handler = CreateHandler(storage.Object);
 
         var result = await handler.HandleAsync(

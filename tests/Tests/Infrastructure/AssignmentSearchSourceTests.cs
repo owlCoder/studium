@@ -25,12 +25,12 @@ public sealed class AssignmentSearchSourceTests
     {
         var published = Assignment.CreateDraft(
             PublishedId, Ers, "Domaći zadatak 1", "Projektovanje po SOLID principima",
-            "Predati ZIP", DateTimeOffset.UtcNow.AddDays(7));
+            "Predati ZIP", DateTimeOffset.UtcNow.AddDays(7)).Value!;
         published.Publish();
         var draft = Assignment.CreateDraft(
-            DraftId, Ers, "Priprema za kolokvijum", null, null, null);
+            DraftId, Ers, "Priprema za kolokvijum", null, null, null).Value!;
         var other = Assignment.CreateDraft(
-            OtherId, Oib, "Kriptografski zadatak", "Šifrovanje poruka", null, null);
+            OtherId, Oib, "Kriptografski zadatak", "Šifrovanje poruka", null, null).Value!;
 
         IReadOnlyList<Assignment> assignments = new[] { published, draft, other };
         var reader = new Mock<IAssignmentListReader>();

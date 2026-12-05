@@ -26,7 +26,7 @@ public static class SearchDemoCatalog
             "Domaći zadatak 1",
             "Projektovanje po SOLID principima",
             "Predati ZIP sa rešenjem",
-            new DateTimeOffset(2026, 12, 20, 23, 59, 0, TimeSpan.Zero));
+            new DateTimeOffset(2026, 12, 20, 23, 59, 0, TimeSpan.Zero)).Value!;
         homework.Publish();
 
         var kolokvijumDraft = Assignment.CreateDraft(
@@ -35,7 +35,7 @@ public static class SearchDemoCatalog
             "Kolokvijum - zadaci za vežbu",
             "Nacrt: zadaci se još pripremaju",
             null,
-            null);
+            null).Value!;
 
         return new[] { homework, kolokvijumDraft };
     }

@@ -34,7 +34,7 @@ public sealed class AssignmentPublishedNotifierTests
             "Projektni zadatak",
             "Opis zadatka",
             "Uputstvo za izradu",
-            Now.AddDays(7));
+            Now.AddDays(7)).Value!;
         if (publish)
             assignment.Publish();
         return assignment;

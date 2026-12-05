@@ -99,47 +99,45 @@ public sealed class UploadMaterialAttachmentsHandler
         if (cancellationToken.IsCancellationRequested)
             return Cancelled(name);
 
-        // TODO(ST-009 Result): privremeni most M2. AttachFileToMaterialHandler (maartaa131, Seciii)
-        // još prijavljuje greške izuzecima; ukloniti try/catch kad pređe na MaterialResult.
+        var opened = OpenContent(file);
+        if (opened.IsFailure)
+            return FileOutcome(NotSaved(name));
+
+        MaterialResult<Guid> attached;
+        await using (var content = opened.Value)
+        {
+            attached = await _attachFile.HandleAsync(
+                new AttachFileToMaterialCommand(materialId, file.FileName, file.ContentType, content),
+                cancellationToken);
+        }
+
+        if (attached.IsFailure)
+            return AttachFailureOutcome(name, attached.Error, cancellationToken);
+
+        // Zapis je već upisan, pa se čita bez tokena otkazivanja: sačuvana datoteka
+        // mora biti prijavljena kao sačuvana.
+        var stored = await _attachments.GetByIdAsync(attached.Value, CancellationToken.None);
+        if (stored.IsFailure)
+            return FileOutcome(NotSaved(name));
+
+        var attachment = stored.Value;
+        return FileOutcome(AttachmentUploadResult.Success(new UploadedAttachment(
+            attachment.Id, attachment.OriginalFileName, attachment.ContentType, attachment.SizeInBytes)));
+    }
+
+    // Granica prema ulazu (npr. multipart deo HTTP zahteva): otvaranje sadržaja prijavljuje
+    // grešku izuzetkom, koji se ovde odmah pretvara u MaterialResult. Tekst izuzetka se ne
+    // prikazuje korisniku.
+    private static MaterialResult<Stream> OpenContent(UploadedFile file)
+    {
         try
         {
-            Guid? id;
-            await using (var content = file.OpenReadStream())
-            {
-                id = await _attachFile.HandleAsync(
-                    new AttachFileToMaterialCommand(materialId, file.FileName, file.ContentType, content),
-                    cancellationToken);
-            }
-
-            if (id is null)
-            {
-                return FileOutcome(AttachmentUploadResult.Failure(
-                    name, $"Datoteka '{name}' nije sačuvana: materijal više ne postoji."));
-            }
-
-            // Zapis je već upisan, pa se čita bez tokena otkazivanja: sačuvana datoteka
-            // mora biti prijavljena kao sačuvana.
-            var stored = await _attachments.GetByIdAsync(id.Value, CancellationToken.None);
-            if (stored.IsFailure)
-                return FileOutcome(NotSaved(name));
-
-            var attachment = stored.Value;
-            return FileOutcome(AttachmentUploadResult.Success(new UploadedAttachment(
-                attachment.Id, attachment.OriginalFileName, attachment.ContentType, attachment.SizeInBytes)));
+            return MaterialResult<Stream>.Success(file.OpenReadStream());
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (IOException)
         {
-            return Cancelled(name);
-        }
-        catch (AttachmentRejectedException ex)
-        {
-            // US-05: stvarna veličina je prešla maksimum tek pri čitanju sadržaja.
-            return FileOutcome(AttachmentUploadResult.Failure(name, ex.Message));
-        }
-        catch (Exception)
-        {
-            // Tekst izuzetka (npr. putanje na disku) se ne prikazuje korisniku.
-            return FileOutcome(NotSaved(name));
+            return MaterialResult<Stream>.Failure(
+                "prilog.cuvanje_neuspesno", "Sadržaj priloga nije dostupan.", Stream.Null);
         }
     }
 
@@ -180,6 +178,20 @@ public sealed class UploadMaterialAttachmentsHandler
 
     private static MaterialResult<Unit> Invalid(string code, string message) =>
         MaterialResult<Unit>.Failure(code, message, new Unit());
+
+    // Greška AttachFileToMaterialHandler-a za jednu datoteku → rezultat te datoteke (US-06).
+    // Isto ponašanje kao ranije sa izuzecima: otkazivanje prekida zahtev, odbijanje iz US-05
+    // nosi svoju poruku, a ostale greške opštu poruku bez internih detalja.
+    private static MaterialResult<AttachmentUploadResult> AttachFailureOutcome(
+        string name, MaterialError error, CancellationToken cancellationToken) => error.Code switch
+    {
+        "zahtev.otkazan" when cancellationToken.IsCancellationRequested => Cancelled(name),
+        "materijal.nije_pronadjen" => FileOutcome(AttachmentUploadResult.Failure(
+            name, $"Datoteka '{name}' nije sačuvana: materijal više ne postoji.")),
+        "prilog.prevelik" or "prilog.tip_nije_dozvoljen" => FileOutcome(
+            AttachmentUploadResult.Failure(name, error.Message)),
+        _ => FileOutcome(NotSaved(name))
+    };
 
     private static MaterialResult<AttachmentUploadResult> FileOutcome(AttachmentUploadResult result) =>
         MaterialResult<AttachmentUploadResult>.Success(result);

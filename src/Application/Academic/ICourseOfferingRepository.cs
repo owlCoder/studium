@@ -1,0 +1,18 @@
+using Domain.Academic;
+
+namespace Application.Academic;
+
+/// <summary>
+/// Skladište izvođenja predmeta (ST-004). Operacije upisa vraćaju true/false umesto izuzetka.
+/// </summary>
+public interface ICourseOfferingRepository
+{
+    Task<bool> ExistsAsync(Guid courseId, Guid academicYearId, CancellationToken cancellationToken = default);
+    Task<CourseOffering?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>Upisuje izvođenje ako par (predmet, godina) ne postoji. Vraća false za duplikat.</summary>
+    Task<bool> TryAddAsync(CourseOffering offering, CancellationToken cancellationToken = default);
+
+    /// <summary>Čuva izmenjeno izvođenje. Vraća false ako izvođenje ne postoji.</summary>
+    Task<bool> UpdateAsync(CourseOffering offering, CancellationToken cancellationToken = default);
+}

@@ -13,8 +13,8 @@ public sealed class InMemoryAssignmentListReaderTests
     [Test]
     public async Task ListAsync_ReturnsAllAssignments()
     {
-        var first = Assignment.CreateDraft(Guid.NewGuid(), Guid.NewGuid(), "Prvi zadatak", null, null, null);
-        var second = Assignment.CreateDraft(Guid.NewGuid(), Guid.NewGuid(), "Drugi zadatak", null, null, null);
+        var first = Assignment.CreateDraft(Guid.NewGuid(), Guid.NewGuid(), "Prvi zadatak", null, null, null).Value!;
+        var second = Assignment.CreateDraft(Guid.NewGuid(), Guid.NewGuid(), "Drugi zadatak", null, null, null).Value!;
         var reader = new InMemoryAssignmentListReader(new[] { first, second });
 
         var result = await reader.ListAsync();
@@ -35,7 +35,7 @@ public sealed class InMemoryAssignmentListReaderTests
     [Test]
     public async Task ListAsync_SkipsNullItems()
     {
-        var only = Assignment.CreateDraft(Guid.NewGuid(), Guid.NewGuid(), "Jedini zadatak", null, null, null);
+        var only = Assignment.CreateDraft(Guid.NewGuid(), Guid.NewGuid(), "Jedini zadatak", null, null, null).Value!;
         var reader = new InMemoryAssignmentListReader(new Assignment?[] { null, only });
 
         var result = await reader.ListAsync();

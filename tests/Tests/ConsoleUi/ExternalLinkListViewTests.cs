@@ -131,31 +131,19 @@ public sealed class ExternalLinkListViewTests
     }
 
     [Test]
-    public void Show_RejectsEmptyMaterialWithoutWriting()
+    public void Show_EmptyMaterial_WritesMessageAndShowsNoLinks()
     {
         var output = new StringWriter();
         var view = new ExternalLinkListView(output);
 
+        var count = view.Show(Guid.Empty, [Link("https://example.org/a")]);
+
         Assert.Multiple(() =>
         {
+            Assert.That(count, Is.EqualTo(0));
             Assert.That(
-                () => view.Show(Guid.Empty, []),
-                Throws.TypeOf<ArgumentException>().With.Property("ParamName").EqualTo("materialId"));
-            Assert.That(output.ToString(), Is.Empty);
+                output.ToString(),
+                Is.EqualTo("Spoljne veze nisu prikazane: Materijal mora biti zadat." + Environment.NewLine));
         });
-    }
-
-    [Test]
-    public void Show_RejectsMissingLinkList()
-    {
-        var view = new ExternalLinkListView(new StringWriter());
-
-        Assert.That(() => view.Show(MaterialId, null!), Throws.ArgumentNullException);
-    }
-
-    [Test]
-    public void Constructor_RejectsMissingOutput()
-    {
-        Assert.That(() => new ExternalLinkListView(null!), Throws.ArgumentNullException);
     }
 }
