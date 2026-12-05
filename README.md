@@ -25,6 +25,21 @@ Priloženi **demo katalog predmeta** prikazuje tok `API/ConsoleUi → Applicatio
 
 **Ograničenje:** i ovaj endpoint trenutno čita isključivo memorijske demo podatke (`DemoData.CreateCourseReader()`), bez trajne baze, autentifikacije, autorizacije, unosa/izmene/brisanja predmeta i provere jedinstvenosti. Ne tretirati ga kao završen ST-003 niti koristiti za stvarne podatke. Za integraciju potpunog ST-003 potrebni su zasebni zahtevi, validacija i testovi prema projektnoj specifikaciji.
 
+### Izmena predmeta (ST-003)
+
+Administrator može da izmeni podatke postojećeg predmeta preko endpointa `PUT /courses/{id}`.
+Izmena obuhvata naziv, opis i oznaku predmeta. Promena oznake je dozvoljena samo kada ne postoji aktivno izvođenje predmeta, dok izmena naziva i opisa ostaje dozvoljena. Obrada zahteva realizovana je kroz `UpdateCourseHandler` u Application sloju, dok `InMemoryCourseManagementRepository` u Infrastructure sloju koristi zajedničko memorijsko skladište `InMemoryCourseStore`. Za pristup funkcionalnosti proveravaju se administratorska ovlašćenja.
+Greške izmene predmeta obrađuju se kroz zaseban `CourseUpdateErrorResults` mapper:
+- `CourseNotFound` – 404 Not Found
+- `DuplicateCourseCode` – 409 Conflict
+- `CourseCodeLocked` – 409 Conflict
+- `InvalidCourseData` – 400 Bad Request
+- `CoursesUnavailable` – 500 Internal Server Error
+- `RequestCancelled` – 499 (postojeća projektna konvencija)
+Postojeći GET endpointi za pretragu i prikaz predmeta zadržavaju originalni `CourseErrorResults` mapper.
+Podaci se trenutno čuvaju u memoriji. Trajna baza podataka i dugoročno čuvanje podataka nisu deo ove implementacije.
+Testovi: `tests/Tests/Application/UpdateCourseHandlerTests.cs`, `tests/Tests/Infrastructure/InMemoryCourseManagementRepositoryTests.cs` i `tests/Tests/Api/CourseErrorResultsMappingTests.cs`.
+
 ### Izvođenja studenta (ST-007, US-7.1 tim 2)
 
 Prijavljeni student dobija listu izvođenja na koja je aktivno upisan (naziv predmeta i akademska godina) preko zaštićenog `GET /api/student/izvodjenja`. ID studenta se uzima isključivo iz sesije (US-7.5), nikad iz zahtjeva. Prekinuto članstvo se ne briše, već dobija status `Terminated` i ne prikazuje se, pa istorija ostaje sačuvana. Isto izvođenje se vraća samo jednom, sortirano po akademskoj godini pa po nazivu. Očekivani neuspjeh se ne prijavljuje izuzetkom ni `null` vrijednošću: slučaj upotrebe vraća `Result` sa kodom (`StudentRequired` → 401, `RequestCancelled` → 499). Kod: `src/Domain/Offerings`, `src/Domain/Enrollments`, `src/Domain/Common`, `src/Application/Enrollments`, `src/Infrastructure/Enrollments`. Testovi: `tests/Tests/Domain/Enrollments`, `tests/Tests/Domain/Common`, `tests/Tests/Application/Enrollments`, `tests/Tests/Infrastructure/Enrollments`, `tests/Tests/Architecture/StudentOfferingsConventionsTests.cs`.
