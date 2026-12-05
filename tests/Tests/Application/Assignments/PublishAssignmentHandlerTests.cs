@@ -71,7 +71,7 @@ public sealed class PublishAssignmentHandlerTests
     {
         var assignmentId = Guid.NewGuid();
         var courseOfferingId = Guid.NewGuid();
-        var assignment = Assignment.CreateDraft(assignmentId, courseOfferingId, "Zadatak", "Opis", " ", null);
+        var assignment = Assignment.CreateDraft(assignmentId, courseOfferingId, "Zadatak", "Opis", " ", null).Value!;
         var repository = new FakeAssignmentRepository(assignmentId, assignment);
         var handler = new PublishAssignmentHandler(repository, AllowPublicationOn(courseOfferingId).Object);
 
@@ -119,13 +119,15 @@ public sealed class PublishAssignmentHandlerTests
         var createHandler = new CreateAssignmentHandler(createAccess.Object, store);
         var publishHandler = new PublishAssignmentHandler(store, AllowPublicationOn(courseOfferingId).Object);
 
-        var assignmentId = await createHandler.HandleAsync(new CreateAssignmentCommand(
+        var created = await createHandler.HandleAsync(new CreateAssignmentCommand(
             courseOfferingId,
             "Domaći 1",
             "Opis zadatka",
             "Uputstvo za izradu",
             DateTimeOffset.UnixEpoch));
 
+        Assert.That(created.IsSuccess, Is.True);
+        var assignmentId = created.Value;
         var result = await publishHandler.HandleAsync(assignmentId);
         var stored = store.FindById(assignmentId);
 
@@ -152,13 +154,15 @@ public sealed class PublishAssignmentHandlerTests
         var createHandler = new CreateAssignmentHandler(createAccess.Object, store);
         var publishHandler = new PublishAssignmentHandler(store, AllowPublicationOn(courseOfferingId).Object);
 
-        var assignmentId = await createHandler.HandleAsync(new CreateAssignmentCommand(
+        var created = await createHandler.HandleAsync(new CreateAssignmentCommand(
             courseOfferingId,
             "Domaći 1",
             null,
             "Uputstvo za izradu",
             null));
 
+        Assert.That(created.IsSuccess, Is.True);
+        var assignmentId = created.Value;
         var result = await publishHandler.HandleAsync(assignmentId);
         var stored = store.FindById(assignmentId);
 
@@ -180,7 +184,7 @@ public sealed class PublishAssignmentHandlerTests
             "Zadatak",
             "Opis",
             "Uputstvo",
-            DateTimeOffset.UnixEpoch);
+            DateTimeOffset.UnixEpoch).Value!;
     }
 
     private static Mock<IAssignmentPublicationAccess> AllowPublicationOn(Guid courseOfferingId)

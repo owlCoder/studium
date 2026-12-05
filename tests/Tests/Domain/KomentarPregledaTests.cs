@@ -1,22 +1,22 @@
 using System;
-using Xunit;
+using NUnit.Framework;
 using Studium.Domain.Models;
 
 public class KomentarPregledaTests
 {
-    [Fact]
+    [Test]
     public void Kreiraj_KomentarSaValidnimPodacima_UspesnoKreira()
     {
         // Arrange & Act
         var komentar = new KomentarPregleda("Proveriti sintaksnu analizu", 1);
 
         // Assert
-        Assert.NotEqual(Guid.Empty, komentar.Id);
-        Assert.Equal("Proveriti sintaksnu analizu", komentar.Tekst);
-        Assert.Equal(1, komentar.RedniBroj);
+        Assert.That(komentar.Id, Is.Not.EqualTo(Guid.Empty));
+        Assert.That(komentar.Tekst, Is.EqualTo("Proveriti sintaksnu analizu"));
+        Assert.That(komentar.RedniBroj, Is.EqualTo(1));
     }
 
-    [Fact]
+    [Test]
     public void Kreiraj_KomentarPrazanTekst_BacaIzuzetak()
     {
         // Arrange & Act & Assert

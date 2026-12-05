@@ -1,3 +1,4 @@
+using Application.Materials;
 using ConsoleUi.Materials;
 using Domain.Materials;
 using NUnit.Framework;
@@ -6,32 +7,48 @@ namespace Tests.ConsoleUi;
 
 /// <summary>
 /// ST-009, US-03: konzolno polje za unos spoljne veze materijala.
+/// Polje vraća <see cref="MaterialResult{TValue}"/>, bez <c>null</c> i bez izuzetaka (ADR-0005).
 /// </summary>
 [TestFixture]
 public sealed class ExternalLinkFieldTests
 {
     private static readonly Guid MaterialId = Guid.NewGuid();
 
-    private static (MaterialExternalLink? Link, string Output) Run(string userInput, Guid? materialId = null)
+    private static (MaterialResult<MaterialExternalLink> Result, string Output) Run(string userInput, Guid? materialId = null)
     {
         var output = new StringWriter();
         var field = new ExternalLinkField(new StringReader(userInput), output);
 
-        var link = field.Read(materialId ?? MaterialId);
-        return (link, output.ToString());
+        var result = field.Read(materialId ?? MaterialId);
+        return (result, output.ToString());
     }
+
+    private static void AssertFailure(MaterialResult<MaterialExternalLink> result, string code, string message)
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(code));
+            Assert.That(result.Error.Message, Is.EqualTo(message));
+            Assert.That(result.Value, Is.Not.Null);
+            Assert.That(result.Value.Id, Is.EqualTo(Guid.Empty));
+        });
+    }
+
+    // Pozitivno ponašanje
 
     [Test]
     public void Read_ReturnsLinkBoundToMaterial()
     {
-        var (link, output) = Run("https://example.org/predavanje-1\n");
+        var (result, output) = Run("https://example.org/predavanje-1\n");
 
-        Assert.That(link, Is.Not.Null);
+        Assert.That(result.IsSuccess, Is.True);
         Assert.Multiple(() =>
         {
-            Assert.That(link!.MaterialId, Is.EqualTo(MaterialId));
-            Assert.That(link.Id, Is.Not.EqualTo(Guid.Empty));
-            Assert.That(link.Url.AbsoluteUri, Is.EqualTo("https://example.org/predavanje-1"));
+            Assert.That(result.Error.Code, Is.Empty);
+            Assert.That(result.Value.MaterialId, Is.EqualTo(MaterialId));
+            Assert.That(result.Value.Id, Is.Not.EqualTo(Guid.Empty));
+            Assert.That(result.Value.Url.AbsoluteUri, Is.EqualTo("https://example.org/predavanje-1"));
             Assert.That(output, Does.Contain(ExternalLinkField.Prompt));
             Assert.That(output, Does.Contain("Uneta veza: https://example.org/predavanje-1"));
         });
@@ -40,33 +57,20 @@ public sealed class ExternalLinkFieldTests
     [Test]
     public void Read_TrimsSurroundingWhitespace()
     {
-        var (link, _) = Run("   https://example.org/a   \n");
+        var (result, _) = Run("   https://example.org/a   \n");
 
-        Assert.That(link!.Url.AbsoluteUri, Is.EqualTo("https://example.org/a"));
-    }
-
-    [TestCase("\n")]
-    [TestCase("   \n")]
-    public void Read_EmptyInputMeansNoLink(string userInput)
-    {
-        var (link, output) = Run(userInput);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(link, Is.Null);
-            Assert.That(output, Does.Contain("Veza nije dodata."));
-        });
+        Assert.That(result.Value.Url.AbsoluteUri, Is.EqualTo("https://example.org/a"));
     }
 
     [Test]
-    public void Read_EndOfInputCancelsWithoutLink()
+    public void Read_AcceptsHttpAddress()
     {
-        var (link, output) = Run(string.Empty);
+        var (result, _) = Run("http://example.org\n");
 
         Assert.Multiple(() =>
         {
-            Assert.That(link, Is.Null);
-            Assert.That(output, Does.Contain("Unos je prekinut. Veza nije dodata."));
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Value.Url.Scheme, Is.EqualTo("http"));
         });
     }
 
@@ -75,14 +79,36 @@ public sealed class ExternalLinkFieldTests
     [TestCase("javascript:alert(1)")]
     public void Read_InvalidAddressExplainsReasonAndAsksAgain(string invalid)
     {
-        var (link, output) = Run($"{invalid}\nhttps://example.org/video\n");
+        var (result, output) = Run($"{invalid}\nhttps://example.org/video\n");
 
         Assert.Multiple(() =>
         {
-            Assert.That(link!.Url.AbsoluteUri, Is.EqualTo("https://example.org/video"));
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Value.Url.AbsoluteUri, Is.EqualTo("https://example.org/video"));
             Assert.That(output, Does.Contain("Veza nije prihvaćena:"));
             Assert.That(CountOccurrences(output, ExternalLinkField.Prompt), Is.EqualTo(2));
         });
+    }
+
+    // Negativno ponašanje
+
+    [TestCase("\n")]
+    [TestCase("   \n")]
+    public void Read_EmptyInput_ReturnsNotEnteredFailure(string userInput)
+    {
+        var (result, output) = Run(userInput);
+
+        AssertFailure(result, ExternalLinkField.NotEnteredCode, "Veza nije dodata.");
+        Assert.That(output, Does.Contain("Veza nije dodata."));
+    }
+
+    [Test]
+    public void Read_EndOfInput_ReturnsInputEndedFailure()
+    {
+        var (result, output) = Run(string.Empty);
+
+        AssertFailure(result, ExternalLinkField.InputEndedCode, "Unos je prekinut. Veza nije dodata.");
+        Assert.That(output, Does.Contain("Unos je prekinut. Veza nije dodata."));
     }
 
     [Test]
@@ -98,59 +124,35 @@ public sealed class ExternalLinkFieldTests
     }
 
     [Test]
-    public void Read_InvalidAddressThenEmptyInputMeansNoLink()
+    public void Read_InvalidAddressThenEmptyInput_ReturnsNotEnteredFailure()
     {
-        var (link, output) = Run("www.example.org\n\n");
+        var (result, output) = Run("www.example.org\n\n");
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(link, Is.Null);
-            Assert.That(output, Does.Contain("Veza nije dodata."));
-        });
+        AssertFailure(result, ExternalLinkField.NotEnteredCode, "Veza nije dodata.");
+        Assert.That(output, Does.Contain("Veza nije prihvaćena:"));
     }
 
     [Test]
-    public void Read_InvalidAddressThenEndOfInputCancels()
+    public void Read_InvalidAddressThenEndOfInput_ReturnsInputEndedFailure()
     {
-        var (link, output) = Run("www.example.org\n");
+        var (result, output) = Run("www.example.org\n");
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(link, Is.Null);
-            Assert.That(output, Does.Contain("Unos je prekinut."));
-        });
+        AssertFailure(result, ExternalLinkField.InputEndedCode, "Unos je prekinut. Veza nije dodata.");
+        Assert.That(output, Does.Contain("Unos je prekinut."));
     }
 
-    [Test]
-    public void Read_AcceptsHttpAddress()
-    {
-        var (link, _) = Run("http://example.org\n");
-
-        Assert.That(link!.Url.Scheme, Is.EqualTo("http"));
-    }
+    // Granično ponašanje
 
     [Test]
-    public void Read_RejectsEmptyMaterialBeforeAsking()
+    public void Read_EmptyMaterial_ReturnsValidationFailureBeforeAsking()
     {
-        var output = new StringWriter();
-        var field = new ExternalLinkField(new StringReader("https://example.org\n"), output);
+        var (result, output) = Run("https://example.org\n", Guid.Empty);
 
+        AssertFailure(result, MaterialExternalLinkRules.ValidationCode, "Materijal mora biti zadat.");
         Assert.Multiple(() =>
         {
-            Assert.That(
-                () => field.Read(Guid.Empty),
-                Throws.TypeOf<ArgumentException>().With.Property("ParamName").EqualTo("materialId"));
-            Assert.That(output.ToString(), Is.Empty);
-        });
-    }
-
-    [Test]
-    public void Constructor_RejectsMissingInputOrOutput()
-    {
-        Assert.Multiple(() =>
-        {
-            Assert.That(() => new ExternalLinkField(null!, new StringWriter()), Throws.ArgumentNullException);
-            Assert.That(() => new ExternalLinkField(new StringReader(""), null!), Throws.ArgumentNullException);
+            Assert.That(output, Is.EqualTo("Veza nije dodata: Materijal mora biti zadat." + Environment.NewLine));
+            Assert.That(output, Does.Not.Contain(ExternalLinkField.Prompt));
         });
     }
 

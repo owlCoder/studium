@@ -1,6 +1,6 @@
 using System;
 using System.Threading.Tasks;
-using Xunit;
+using NUnit.Framework;
 using Studium.Application;
 using Studium.Domain.Enums;
 using Studium.Infrastructure;
@@ -9,7 +9,7 @@ namespace Studium.Tests.Infrastructure
 {
     public class ReviewDraftIntegrationTests
     {
-        [Fact]
+        [Test]
         public async Task FullFlow_SaveDraft_UpdateDraft_PublishReview_BlocksSubsequentEdits()
         {
             var repository = new InMemoryReviewRepository();
@@ -28,7 +28,7 @@ namespace Studium.Tests.Infrastructure
                 AutorId = ownerAutorId,
                 Outcome = ReviewOutcome.PotrebnaDorada
             };
-            Assert.True(await saveDraftHandler.HandleAsync(createCmd));
+            Assert.That(await saveDraftHandler.HandleAsync(createCmd), Is.True);
 
             // 2. Drugi nastavnik ne može da izmeni tuđi nacrt
             var strangerUpdateCmd = new SaveReviewDraftCommand
@@ -38,7 +38,7 @@ namespace Studium.Tests.Infrastructure
                 AutorId = strangerAutorId,
                 Outcome = ReviewOutcome.Prihvacen
             };
-            Assert.False(await saveDraftHandler.HandleAsync(strangerUpdateCmd));
+            Assert.That(await saveDraftHandler.HandleAsync(strangerUpdateCmd), Is.False);
 
             // 3. Vlasnik menja svoj nacrt
             var ownerUpdateCmd = new SaveReviewDraftCommand
@@ -48,12 +48,12 @@ namespace Studium.Tests.Infrastructure
                 AutorId = ownerAutorId,
                 Outcome = ReviewOutcome.Prihvacen
             };
-            Assert.True(await saveDraftHandler.HandleAsync(ownerUpdateCmd));
+            Assert.That(await saveDraftHandler.HandleAsync(ownerUpdateCmd), Is.True);
 
             var draftBeforePublish = await repository.GetByRadIdAsync(radId);
-            Assert.NotNull(draftBeforePublish);
-            Assert.Equal(ReviewState.Nacrt, draftBeforePublish!.State);
-            Assert.Equal("Doradjen komentar pre objave", draftBeforePublish.Komentar);
+            Assert.That(draftBeforePublish, Is.Not.Null);
+            Assert.That(draftBeforePublish!.State, Is.EqualTo(ReviewState.Nacrt));
+            Assert.That(draftBeforePublish.Komentar, Is.EqualTo("Doradjen komentar pre objave"));
 
             // 4. Drugi nastavnik ne može da objavi tuđi nacrt
             var strangerPublishCmd = new PublishReviewCommand
@@ -62,7 +62,7 @@ namespace Studium.Tests.Infrastructure
                 AutorId = strangerAutorId,
                 Outcome = ReviewOutcome.Prihvacen
             };
-            Assert.False(await publishHandler.HandleAsync(strangerPublishCmd));
+            Assert.That(await publishHandler.HandleAsync(strangerPublishCmd), Is.False);
 
             // 5. Vlasnik objavljuje pregled i završava ocenjivanje
             var ownerPublishCmd = new PublishReviewCommand
@@ -71,16 +71,16 @@ namespace Studium.Tests.Infrastructure
                 AutorId = ownerAutorId,
                 Outcome = ReviewOutcome.Prihvacen
             };
-            Assert.True(await publishHandler.HandleAsync(ownerPublishCmd));
+            Assert.That(await publishHandler.HandleAsync(ownerPublishCmd), Is.True);
 
             var publishedReview = await repository.GetByRadIdAsync(radId);
-            Assert.NotNull(publishedReview);
-            Assert.Equal(ReviewState.Objavljen, publishedReview!.State);
-            Assert.Equal(ReviewOutcome.Prihvacen, publishedReview.Outcome);
+            Assert.That(publishedReview, Is.Not.Null);
+            Assert.That(publishedReview!.State, Is.EqualTo(ReviewState.Objavljen));
+            Assert.That(publishedReview.Outcome, Is.EqualTo(ReviewOutcome.Prihvacen));
 
             // 6. Nakon objave više nije moguća izmena niti ponovno objavljivanje
-            Assert.False(await saveDraftHandler.HandleAsync(ownerUpdateCmd));
-            Assert.False(await publishHandler.HandleAsync(ownerPublishCmd));
+            Assert.That(await saveDraftHandler.HandleAsync(ownerUpdateCmd), Is.False);
+            Assert.That(await publishHandler.HandleAsync(ownerPublishCmd), Is.False);
         }
     }
 }

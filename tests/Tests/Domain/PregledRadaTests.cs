@@ -1,24 +1,24 @@
 using System;
 using Studium.Domain.Enums;
 using Studium.Domain.Models;
-using Xunit;
+using NUnit.Framework;
 
 namespace Studium.Domain.Tests
 {
     public class PregledRadaTests
     {
-        [Fact]
+        [Test]
         public void Kreiraj_SaValidnimRadId_CuvaIdPredaje()
         {
             var radId = Guid.NewGuid();
 
             var pregled = new PregledRada(radId, "Nacrt komentara", "nastavnik1");
 
-            Assert.Equal(radId, pregled.RadId);
-            Assert.Equal(ReviewState.Nacrt, pregled.State);
+            Assert.That(pregled.RadId, Is.EqualTo(radId));
+            Assert.That(pregled.State, Is.EqualTo(ReviewState.Nacrt));
         }
 
-        [Fact]
+        [Test]
         public void Objavi_PotrebnaDoradaBezRoka_BacaIzuzetak()
         {
             var pregled = new PregledRada(Guid.NewGuid(), "Potrebne izmene", "nastavnik1");
@@ -27,7 +27,7 @@ namespace Studium.Domain.Tests
                 pregled.Objavi(ReviewOutcome.PotrebnaDorada, noviRok: null));
         }
 
-        [Fact]
+        [Test]
         public void Objavi_PotrebnaDoradaSaValidnimRokom_UspesnoObjavljuje()
         {
             var pregled = new PregledRada(Guid.NewGuid(), "Potrebne izmene", "nastavnik1");
@@ -35,21 +35,21 @@ namespace Studium.Domain.Tests
 
             pregled.Objavi(ReviewOutcome.PotrebnaDorada, noviRok);
 
-            Assert.Equal(ReviewState.Objavljen, pregled.State);
-            Assert.Equal(ReviewOutcome.PotrebnaDorada, pregled.Outcome);
-            Assert.Equal(noviRok, pregled.NoviRok);
+            Assert.That(pregled.State, Is.EqualTo(ReviewState.Objavljen));
+            Assert.That(pregled.Outcome, Is.EqualTo(ReviewOutcome.PotrebnaDorada));
+            Assert.That(pregled.NoviRok, Is.EqualTo(noviRok));
         }
 
-        [Fact]
+        [Test]
         public void Objavi_Prihvacen_UspesnoObjavljujeBezRoka()
         {
             var pregled = new PregledRada(Guid.NewGuid(), "Odličan rad", "nastavnik1");
 
             pregled.Objavi(ReviewOutcome.Prihvacen);
 
-            Assert.Equal(ReviewState.Objavljen, pregled.State);
-            Assert.Equal(ReviewOutcome.Prihvacen, pregled.Outcome);
-            Assert.Null(pregled.NoviRok);
+            Assert.That(pregled.State, Is.EqualTo(ReviewState.Objavljen));
+            Assert.That(pregled.Outcome, Is.EqualTo(ReviewOutcome.Prihvacen));
+            Assert.That(pregled.NoviRok, Is.Null);
         }
     }
 }

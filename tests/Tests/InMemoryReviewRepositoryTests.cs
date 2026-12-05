@@ -1,6 +1,6 @@
 using System;
 using System.Threading.Tasks;
-using Xunit;
+using NUnit.Framework;
 using Studium.Domain.Enums;
 using Studium.Domain.Models;
 using Studium.Infrastructure;
@@ -9,7 +9,7 @@ namespace Studium.Tests
 {
     public class InMemoryReviewRepositoryTests
     {
-        [Fact]
+        [Test]
         public async Task AddAsync_DodajeNoviPregled_UkolikoNePostoji()
         {
             var repo = new InMemoryReviewRepository();
@@ -19,12 +19,12 @@ namespace Studium.Tests
             await repo.AddAsync(pregled);
             var sacuvani = await repo.GetByRadIdAsync(radId);
 
-            Assert.NotNull(sacuvani);
-            Assert.Equal("Neki komentar", sacuvani!.Komentar);
-            Assert.Equal("Autor123", sacuvani.AutorId);
+            Assert.That(sacuvani, Is.Not.Null);
+            Assert.That(sacuvani!.Komentar, Is.EqualTo("Neki komentar"));
+            Assert.That(sacuvani.AutorId, Is.EqualTo("Autor123"));
         }
 
-        [Fact]
+        [Test]
         public async Task UpdateAsync_AzuriraPostojeciPregled()
         {
             var repo = new InMemoryReviewRepository();
@@ -36,9 +36,9 @@ namespace Studium.Tests
             await repo.UpdateAsync(pregled);
             var sacuvani = await repo.GetByRadIdAsync(radId);
 
-            Assert.NotNull(sacuvani);
-            Assert.Equal("Novi", sacuvani!.Komentar);
-            Assert.Equal(ReviewOutcome.Prihvacen, sacuvani.Outcome);
+            Assert.That(sacuvani, Is.Not.Null);
+            Assert.That(sacuvani!.Komentar, Is.EqualTo("Novi"));
+            Assert.That(sacuvani.Outcome, Is.EqualTo(ReviewOutcome.Prihvacen));
         }
     }
 }

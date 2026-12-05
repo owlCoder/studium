@@ -1,6 +1,6 @@
 using System;
 using System.Threading.Tasks;
-using Xunit;
+using NUnit.Framework;
 using Studium.Application;
 using Studium.Domain.Enums;
 using Studium.Domain.Models;
@@ -10,7 +10,7 @@ namespace Studium.Tests
 {
     public class SaveReviewDraftHandlerTests
     {
-        [Fact]
+        [Test]
         public async Task HandleAsync_KreiraNoviNacrt_I_BeleziAutora_KadaPregledNePostoji()
         {
             var repo = new InMemoryReviewRepository();
@@ -28,16 +28,15 @@ namespace Studium.Tests
             var uspesno = await handler.HandleAsync(komanda);
             var sacuvani = await repo.GetByRadIdAsync(radId);
 
-            Assert.True(uspesno);
-            Assert.NotNull(sacuvani);
-            Assert.Equal(ReviewState.Nacrt, sacuvani!.State);
-            Assert.Equal("NastavnikMika", sacuvani.AutorId);
+            Assert.That(uspesno, Is.True);
+            Assert.That(sacuvani, Is.Not.Null);
+            Assert.That(sacuvani!.State, Is.EqualTo(ReviewState.Nacrt));
+            Assert.That(sacuvani.AutorId, Is.EqualTo("NastavnikMika"));
         }
 
-        [Theory]
-        [InlineData("", "Nastavnik1")]
-        [InlineData("Dobar rad", "")]
-        [InlineData(null, "Nastavnik1")]
+        [TestCase("", "Nastavnik1")]
+        [TestCase("Dobar rad", "")]
+        [TestCase(null, "Nastavnik1")]
         public async Task HandleAsync_OdbijaUnos_KadaNedostajuPodaci_NeMenjaPostojeceStanje(string? neispravanKomentar, string? neispravanAutor)
         {
             var repo = new InMemoryReviewRepository();
@@ -57,11 +56,11 @@ namespace Studium.Tests
             var uspesno = await handler.HandleAsync(neispravnaKomanda);
             var stanjeNakonPokusaja = await repo.GetByRadIdAsync(radId);
 
-            Assert.False(uspesno);
-            Assert.NotNull(stanjeNakonPokusaja);
-            Assert.Equal("Originalni komentar", stanjeNakonPokusaja!.Komentar);
-            Assert.Equal("OriginalniAutor", stanjeNakonPokusaja.AutorId);
-            Assert.Equal(ReviewOutcome.PotrebnaDorada, stanjeNakonPokusaja.Outcome);
+            Assert.That(uspesno, Is.False);
+            Assert.That(stanjeNakonPokusaja, Is.Not.Null);
+            Assert.That(stanjeNakonPokusaja!.Komentar, Is.EqualTo("Originalni komentar"));
+            Assert.That(stanjeNakonPokusaja.AutorId, Is.EqualTo("OriginalniAutor"));
+            Assert.That(stanjeNakonPokusaja.Outcome, Is.EqualTo(ReviewOutcome.PotrebnaDorada));
         }
     }
 }
