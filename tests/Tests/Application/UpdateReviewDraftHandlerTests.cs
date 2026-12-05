@@ -89,4 +89,25 @@ public class UpdateReviewDraftHandlerTests
         // Act & Assert
         Assert.ThrowsAsync<InvalidOperationException>(async () => await _handler.HandleAsync(command));
     }
+
+    [TestCase("")]
+    [TestCase("   ")]
+    [TestCase(null)]
+    public void HandleAsync_PrazanKomentar_OdbijaIZadrzavaPostojeciNacrt(string? prazanKomentar)
+    {
+        // Arrange
+        var draftId = Guid.NewGuid();
+        var teacherId = Guid.NewGuid();
+        var existingDraft = new ReviewDraft(draftId, Guid.NewGuid(), teacherId, "Stari komentar", "Approved");
+        _repositoryMock.Setup(r => r.GetByIdAsync(draftId, It.IsAny<CancellationToken>()))
+                       .ReturnsAsync(existingDraft);
+
+        var command = new UpdateReviewDraftCommand(draftId, teacherId, prazanKomentar!, "Rejected");
+
+        // Act & Assert
+        Assert.ThrowsAsync<ArgumentException>(async () => await _handler.HandleAsync(command));
+        Assert.That(existingDraft.Comment, Is.EqualTo("Stari komentar"));
+        Assert.That(existingDraft.Outcome, Is.EqualTo("Approved"));
+        _repositoryMock.Verify(r => r.UpdateAsync(It.IsAny<ReviewDraft>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
 }

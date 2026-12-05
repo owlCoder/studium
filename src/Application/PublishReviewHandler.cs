@@ -16,7 +16,7 @@ namespace Studium.Application
 
         public async Task<bool> HandleAsync(PublishReviewCommand komanda, CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(komanda.AutorId))
+            if (komanda.RadId == Guid.Empty || string.IsNullOrWhiteSpace(komanda.AutorId))
             {
                 return false;
             }

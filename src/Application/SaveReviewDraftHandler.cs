@@ -17,7 +17,9 @@ namespace Studium.Application
 
         public async Task<bool> HandleAsync(SaveReviewDraftCommand komanda, CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(komanda.Komentar) || string.IsNullOrWhiteSpace(komanda.AutorId))
+            if (komanda.RadId == Guid.Empty
+                || string.IsNullOrWhiteSpace(komanda.Komentar)
+                || string.IsNullOrWhiteSpace(komanda.AutorId))
             {
                 return false;
             }
@@ -26,9 +28,19 @@ namespace Studium.Application
 
             if (pregled == null)
             {
-                pregled = new PregledRada(komanda.RadId, komanda.Komentar, komanda.AutorId, komanda.Outcome);
-                await _repository.AddAsync(pregled, cancellationToken);
-                return true;
+                var novi = new PregledRada(komanda.RadId, komanda.Komentar, komanda.AutorId, komanda.Outcome);
+                if (await _repository.AddAsync(novi, cancellationToken))
+                {
+                    return true;
+                }
+
+                // Istovremeno je neko drugi napravio nacrt za isti rad: dalje važi
+                // ista provera vlasništva kao za postojeći nacrt.
+                pregled = await _repository.GetByRadIdAsync(komanda.RadId, cancellationToken);
+                if (pregled == null)
+                {
+                    return false;
+                }
             }
 
             // Kontrola vlasništva
