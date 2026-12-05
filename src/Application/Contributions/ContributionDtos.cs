@@ -1,6 +1,6 @@
 namespace Application.Contributions;
 
-public record EvidenceDto(int Id, string Kind, string Value, DateTime AddedAt);
+public record EvidenceDto(Guid Id, string Kind, string Value, DateTime AddedAt);
 
 public record ContributionRevisionDto(
     int RevisionNumber,
@@ -10,19 +10,19 @@ public record ContributionRevisionDto(
     IReadOnlyList<EvidenceDto> Evidence);
 
 public record ContributionSummaryDto(
-    int Id,
-    int IdTask,
-    int AuthorId,
-    int PhaseId,
+    Guid Id,
+    Guid IdTask,
+    Guid AuthorId,
+    Guid PhaseId,
     string Status,
     DateTime CreatedAt,
     DateTime LastChangedAt);
 
 public record ContributionDetailsDto(
-    int Id,
-    int IdTask,
-    int AuthorId,
-    int PhaseId,
+    Guid Id,
+    Guid IdTask,
+    Guid AuthorId,
+    Guid PhaseId,
     string Status,
     DateTime CreatedAt,
     DateTime LastChangedAt,

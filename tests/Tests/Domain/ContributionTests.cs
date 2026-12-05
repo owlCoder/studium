@@ -13,18 +13,21 @@ namespace Tests.Domain;
 [TestFixture]
 public sealed class ContributionTests
 {
-    private const int AuthorId = 10;
-    private const int OtherMemberId = 20;
+    private static readonly Guid AuthorId = ContributionIds.Of(10);
+    private static readonly Guid OtherMemberId = ContributionIds.Of(20);
+    private static readonly Guid ReviewerId = ContributionIds.Of(99);
+    private static readonly Guid TaskId = ContributionIds.Of(7);
+    private static readonly Guid PhaseId = ContributionIds.Of(5);
 
     private static Contribution MakeSubmitted()
     {
-        return new Contribution(1, 7, AuthorId, 5, "Prvi opis", new List<Evidence>());
+        return new Contribution(TaskId, AuthorId, PhaseId, "Prvi opis", new List<Evidence>());
     }
 
     private static Contribution MakeReturned()
     {
         var contribution = MakeSubmitted();
-        contribution.ReturnForSupplement(99, "Dodaj dokaz", out _);
+        contribution.ReturnForSupplement(ReviewerId, "Dodaj dokaz", out _);
         return contribution;
     }
 
@@ -48,8 +51,8 @@ public sealed class ContributionTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(contribution.PhaseId, Is.EqualTo(5));
-            Assert.That(contribution.IdTask, Is.EqualTo(7));
+            Assert.That(contribution.PhaseId, Is.EqualTo(PhaseId));
+            Assert.That(contribution.IdTask, Is.EqualTo(TaskId));
         });
     }
 
@@ -58,7 +61,7 @@ public sealed class ContributionTests
     {
         var contribution = MakeSubmitted();
 
-        var result = contribution.ReturnForSupplement(99, "Dodaj dokaz", out var error);
+        var result = contribution.ReturnForSupplement(ReviewerId, "Dodaj dokaz", out var error);
 
         Assert.Multiple(() =>
         {
@@ -74,7 +77,7 @@ public sealed class ContributionTests
     {
         var contribution = MakeSubmitted();
 
-        var result = contribution.ReturnForSupplement(99, "", out var error);
+        var result = contribution.ReturnForSupplement(ReviewerId, "", out var error);
 
         Assert.Multiple(() =>
         {
@@ -89,7 +92,7 @@ public sealed class ContributionTests
     {
         var contribution = MakeReturned();
 
-        var result = contribution.ReturnForSupplement(99, "Opet", out var error);
+        var result = contribution.ReturnForSupplement(ReviewerId, "Opet", out var error);
 
         Assert.Multiple(() =>
         {
@@ -184,9 +187,9 @@ public sealed class ContributionTests
     {
         var contribution = MakeSubmitted();
 
-        contribution.ReturnForSupplement(99, "Prva napomena", out _);
+        contribution.ReturnForSupplement(ReviewerId, "Prva napomena", out _);
         contribution.Supplement(AuthorId, "Drugi opis", new List<Evidence>(), out _);
-        contribution.ReturnForSupplement(99, "Druga napomena", out _);
+        contribution.ReturnForSupplement(ReviewerId, "Druga napomena", out _);
         contribution.Supplement(AuthorId, "Treci opis", new List<Evidence>(), out _);
 
         Assert.Multiple(() =>
@@ -194,6 +197,37 @@ public sealed class ContributionTests
             Assert.That(contribution.Revisions, Has.Count.EqualTo(3));
             Assert.That(contribution.Status, Is.EqualTo(ContributionStatus.Podnet));
             Assert.That(contribution.CurrentRevision.Description, Is.EqualTo("Treci opis"));
+        });
+    }
+
+    [Test]
+    public void Constructor_GeneratesNonEmptyId()
+    {
+        var contribution = MakeSubmitted();
+
+        Assert.That(contribution.Id, Is.Not.EqualTo(Guid.Empty));
+    }
+
+    [Test]
+    public void Constructor_GeneratesDifferentIdForEveryContribution()
+    {
+        var first = MakeSubmitted();
+        var second = MakeSubmitted();
+
+        Assert.That(first.Id, Is.Not.EqualTo(second.Id));
+    }
+
+    [Test]
+    public void Constructor_FirstRevisionBelongsToContributionAndAuthor()
+    {
+        var contribution = MakeSubmitted();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(contribution.AuthorId, Is.EqualTo(AuthorId));
+            Assert.That(contribution.CurrentRevision.Id, Is.EqualTo(contribution.Id));
+            Assert.That(contribution.CurrentRevision.RevisionNumber, Is.EqualTo(1));
+            Assert.That(contribution.CurrentRevision.AuthorId, Is.EqualTo(AuthorId));
         });
     }
 }

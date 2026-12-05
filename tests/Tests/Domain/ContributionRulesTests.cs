@@ -6,12 +6,15 @@ namespace Tests.Domain;
 [TestFixture]
 public sealed class ContributionRulesTests
 {
+    private static List<Guid> ExistingTasks() =>
+        new() { ContributionIds.Of(1), ContributionIds.Of(2), ContributionIds.Of(3) };
+
     [Test]
     public void CanCreateContribution_ReturnsTrue_WhenTaskExists()
     {
-        var existingTasks = new List<int> { 1, 2, 3 };
+        var existingTasks = ExistingTasks();
 
-        var result = ContributionRules.CanCreateContribution(2, existingTasks, out var error);
+        var result = ContributionRules.CanCreateContribution(ContributionIds.Of(2), existingTasks, out var error);
 
         Assert.That(result, Is.True);
         Assert.That(error, Is.Empty);
@@ -20,9 +23,9 @@ public sealed class ContributionRulesTests
     [Test]
     public void CanCreateContribution_ReturnsFalse_WhenTaskDoesNotExist()
     {
-        var existingTasks = new List<int> { 1, 2, 3 };
+        var existingTasks = ExistingTasks();
 
-        var result = ContributionRules.CanCreateContribution(99, existingTasks, out var error);
+        var result = ContributionRules.CanCreateContribution(ContributionIds.Of(99), existingTasks, out var error);
 
         Assert.That(result, Is.False);
         Assert.That(error, Does.Contain("ne postoji"));
@@ -31,9 +34,9 @@ public sealed class ContributionRulesTests
     [Test]
     public void CanCreateContribution_ReturnsFalse_WhenTaskIdIsInvalid()
     {
-        var existingTasks = new List<int> { 1, 2, 3 };
+        var existingTasks = ExistingTasks();
 
-        var result = ContributionRules.CanCreateContribution(0, existingTasks, out var error);
+        var result = ContributionRules.CanCreateContribution(Guid.Empty, existingTasks, out var error);
 
         Assert.That(result, Is.False);
         Assert.That(error, Is.Not.Empty);
@@ -44,12 +47,11 @@ public sealed class ContributionRulesTests
     [TestCase(3, true)]
     [TestCase(99, false)]
     [TestCase(0, false)]
-    [TestCase(-5, false)]
-    public void CanCreateContribution_ChecksTaskId(int taskId, bool expected)
+    public void CanCreateContribution_ChecksTaskId(int taskNumber, bool expected)
     {
-        var existingTasks = new List<int> { 1, 2, 3 };
+        var existingTasks = ExistingTasks();
 
-        var result = ContributionRules.CanCreateContribution(taskId, existingTasks, out var error);
+        var result = ContributionRules.CanCreateContribution(ContributionIds.Of(taskNumber), existingTasks, out var error);
 
         TestContext.Out.WriteLine(error);
         Assert.That(result, Is.EqualTo(expected), error);

@@ -6,9 +6,9 @@ namespace Domain.Models;
 
 public static class ContributionRules
 {
-    public static bool CanCreateContribution(int taskId, IEnumerable<int> existingTaskIds, out string error)
+    public static bool CanCreateContribution(Guid taskId, IEnumerable<Guid> existingTaskIds, out string error)
     {
-        if (taskId <= 0)
+        if (taskId == Guid.Empty)
         {
             error = "Doprinos mora biti vezan za zaduzenje.";
             return false;

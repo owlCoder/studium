@@ -5,7 +5,7 @@ namespace Application.Contributions;
 
 public enum ViewerRole { Student, Teacher }
 
-public record Viewer(int UserId, ViewerRole Role);
+public record Viewer(Guid UserId, ViewerRole Role);
 
 public class ContributionQueries
 {
@@ -27,7 +27,7 @@ public class ContributionQueries
             .ToList();
     }
 
-    public bool TryGetDetails(Viewer viewer, int id, out ContributionDetailsDto? result, out string error)
+    public bool TryGetDetails(Viewer viewer, Guid id, out ContributionDetailsDto? result, out string error)
     {
         result = null;
         Contribution? c = _reader.GetById(id);

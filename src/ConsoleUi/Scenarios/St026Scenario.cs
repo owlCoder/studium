@@ -11,17 +11,27 @@ public static class St026Scenario
 {
     public static void Run()
     {
-        Console.WriteLine("STUDIUM | ST-026: Pregled doprinosa (student 10)");
+        Console.WriteLine("STUDIUM | ST-026: Pregled doprinosa (demo student)");
 
         var queries = new ContributionQueries(DemoContributions.Create());
-        var viewer = new Viewer(10, ViewerRole.Student);
+        var viewer = new Viewer(DemoContributions.DemoStudentId, ViewerRole.Student);
 
-        ContributionPrinter.PrintList(queries.List(viewer), Console.Out);
+        var own = queries.List(viewer);
+        ContributionPrinter.PrintList(own, Console.Out);
 
-        Console.WriteLine();
-        if (queries.TryGetDetails(viewer, 3, out var details, out var error))
-            ContributionPrinter.PrintDetails(details!, Console.Out);
-        else
-            Console.WriteLine(error);
+        // Detalji doprinosa sa najviše verzija (pokazuje istoriju dopuna).
+        ContributionDetailsDto? chosen = null;
+        foreach (var item in own)
+        {
+            if (queries.TryGetDetails(viewer, item.Id, out var details, out _) && details is not null &&
+                (chosen is null || details.History.Count > chosen.History.Count))
+                chosen = details;
+        }
+
+        if (chosen is not null)
+        {
+            Console.WriteLine();
+            ContributionPrinter.PrintDetails(chosen, Console.Out);
+        }
     }
 }

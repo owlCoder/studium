@@ -8,6 +8,11 @@ namespace Tests;
 [TestFixture]
 public class ContributionQueriesTests
 {
+    private static readonly Guid Student = ContributionIds.Of(10);
+    private static readonly Guid OtherStudent = ContributionIds.Of(20);
+    private static readonly Guid Teacher = ContributionIds.Of(99);
+    private static readonly Guid Reviewer = ContributionIds.Of(1010);
+
     private InMemoryContributionReader _store = null!;
     private ContributionQueries _queries = null!;
 
@@ -18,28 +23,33 @@ public class ContributionQueriesTests
         _queries = new ContributionQueries(_store);
     }
 
-    private static Contribution Make(int id, int author, string description = "Opis") =>
-        new(id, 100 + id, author, 1, description, Array.Empty<Evidence>());
+    // Dodaje doprinos u skladište i vraća ga, jer ID dobija sam doprinos (Guid.NewGuid()).
+    private Contribution Add(Guid author, string description = "Opis", int task = 101)
+    {
+        var contribution = new Contribution(ContributionIds.Of(task), author, ContributionIds.Of(1), description, Array.Empty<Evidence>());
+        _store.Add(contribution);
+        return contribution;
+    }
 
     [Test]
     public void List_Student_VidiSamoSvoje()
     {
-        _store.Add(Make(1, 10));
-        _store.Add(Make(2, 20));
+        Add(Student);
+        Add(OtherStudent);
 
-        var result = _queries.List(new Viewer(10, ViewerRole.Student));
+        var result = _queries.List(new Viewer(Student, ViewerRole.Student));
 
         Assert.That(result, Has.Count.EqualTo(1));
-        Assert.That(result[0].AuthorId, Is.EqualTo(10));
+        Assert.That(result[0].AuthorId, Is.EqualTo(Student));
     }
 
     [Test]
     public void List_Nastavnik_VidiSve()
     {
-        _store.Add(Make(1, 10));
-        _store.Add(Make(2, 20));
+        Add(Student);
+        Add(OtherStudent);
 
-        var result = _queries.List(new Viewer(99, ViewerRole.Teacher));
+        var result = _queries.List(new Viewer(Teacher, ViewerRole.Teacher));
 
         Assert.That(result, Has.Count.EqualTo(2));
     }
@@ -47,9 +57,9 @@ public class ContributionQueriesTests
     [Test]
     public void List_StudentBezDoprinosa_VracaPraznuListu()
     {
-        _store.Add(Make(1, 20));
+        Add(OtherStudent);
 
-        var result = _queries.List(new Viewer(10, ViewerRole.Student));
+        var result = _queries.List(new Viewer(Student, ViewerRole.Student));
 
         Assert.That(result, Is.Empty);
     }
@@ -57,9 +67,9 @@ public class ContributionQueriesTests
     [Test]
     public void TryGetDetails_SopstveniDoprinos_VracaDetalje()
     {
-        _store.Add(Make(1, 10, "Prvi opis"));
+        var c = Add(Student, "Prvi opis");
 
-        var ok = _queries.TryGetDetails(new Viewer(10, ViewerRole.Student), 1, out var dto, out var error);
+        var ok = _queries.TryGetDetails(new Viewer(Student, ViewerRole.Student), c.Id, out var dto, out var error);
 
         Assert.That(ok, Is.True);
         Assert.That(error, Is.Empty);
@@ -70,19 +80,19 @@ public class ContributionQueriesTests
     [Test]
     public void TryGetDetails_VracaIdZaduzenja()
     {
-        _store.Add(Make(1, 10));
+        var c = Add(Student, task: 101);
 
-        _queries.TryGetDetails(new Viewer(10, ViewerRole.Student), 1, out var dto, out _);
+        _queries.TryGetDetails(new Viewer(Student, ViewerRole.Student), c.Id, out var dto, out _);
 
-        Assert.That(dto!.IdTask, Is.EqualTo(101));
+        Assert.That(dto!.IdTask, Is.EqualTo(ContributionIds.Of(101)));
     }
 
     [Test]
     public void TryGetDetails_TudjiDoprinos_Odbijeno()
     {
-        _store.Add(Make(1, 10));
+        var c = Add(Student);
 
-        var ok = _queries.TryGetDetails(new Viewer(20, ViewerRole.Student), 1, out var dto, out var error);
+        var ok = _queries.TryGetDetails(new Viewer(OtherStudent, ViewerRole.Student), c.Id, out var dto, out var error);
 
         Assert.That(ok, Is.False);
         Assert.That(dto, Is.Null);
@@ -92,7 +102,7 @@ public class ContributionQueriesTests
     [Test]
     public void TryGetDetails_NepostojeciId_Odbijeno()
     {
-        var ok = _queries.TryGetDetails(new Viewer(10, ViewerRole.Student), 123, out var dto, out _);
+        var ok = _queries.TryGetDetails(new Viewer(Student, ViewerRole.Student), ContributionIds.Of(123), out var dto, out _);
 
         Assert.That(ok, Is.False);
         Assert.That(dto, Is.Null);
@@ -101,11 +111,11 @@ public class ContributionQueriesTests
     [Test]
     public void TryGetDetails_NepostojeciITudji_ImajuIstuPoruku()
     {
-        _store.Add(Make(1, 10));
-        var student = new Viewer(20, ViewerRole.Student);
+        var c = Add(Student);
+        var other = new Viewer(OtherStudent, ViewerRole.Student);
 
-        _queries.TryGetDetails(student, 1, out _, out var tudji);
-        _queries.TryGetDetails(student, 999, out _, out var nepostojeci);
+        _queries.TryGetDetails(other, c.Id, out _, out var tudji);
+        _queries.TryGetDetails(other, ContributionIds.Of(999), out _, out var nepostojeci);
 
         Assert.That(tudji, Is.EqualTo(nepostojeci));
     }
@@ -113,9 +123,9 @@ public class ContributionQueriesTests
     [Test]
     public void TryGetDetails_Nastavnik_MozeDaOtvoriTudjiDoprinos()
     {
-        _store.Add(Make(1, 10));
+        var c = Add(Student);
 
-        var ok = _queries.TryGetDetails(new Viewer(99, ViewerRole.Teacher), 1, out var dto, out _);
+        var ok = _queries.TryGetDetails(new Viewer(Teacher, ViewerRole.Teacher), c.Id, out var dto, out _);
 
         Assert.That(ok, Is.True);
         Assert.That(dto, Is.Not.Null);
@@ -124,12 +134,11 @@ public class ContributionQueriesTests
     [Test]
     public void TryGetDetails_PosleDopune_CuvaRanijuVerziju()
     {
-        var c = Make(1, 10, "Prvi opis");
-        c.ReturnForSupplement(1010, "Dopuni opis", out _);
-        c.Supplement(10, "Drugi opis", Array.Empty<Evidence>(), out _);
-        _store.Add(c);
+        var c = Add(Student, "Prvi opis");
+        c.ReturnForSupplement(Reviewer, "Dopuni opis", out _);
+        c.Supplement(Student, "Drugi opis", Array.Empty<Evidence>(), out _);
 
-        _queries.TryGetDetails(new Viewer(10, ViewerRole.Student), 1, out var dto, out _);
+        _queries.TryGetDetails(new Viewer(Student, ViewerRole.Student), c.Id, out var dto, out _);
 
         Assert.That(dto!.History, Has.Count.EqualTo(2));
         Assert.That(dto.History[0].Description, Is.EqualTo("Prvi opis"));
@@ -141,11 +150,10 @@ public class ContributionQueriesTests
     [Test]
     public void TryGetDetails_VracenNaDopunu_PrikazujeStanje()
     {
-        var c = Make(1, 10);
-        c.ReturnForSupplement(1010, "Dopuni", out _);
-        _store.Add(c);
+        var c = Add(Student);
+        c.ReturnForSupplement(Reviewer, "Dopuni", out _);
 
-        _queries.TryGetDetails(new Viewer(10, ViewerRole.Student), 1, out var dto, out _);
+        _queries.TryGetDetails(new Viewer(Student, ViewerRole.Student), c.Id, out var dto, out _);
 
         Assert.That(dto!.Status, Is.EqualTo("Vraćen na dopunu"));
     }
@@ -153,14 +161,14 @@ public class ContributionQueriesTests
     [Test]
     public void TryGetDetails_Dokaz_PrikazujeVezuIliDatoteku()
     {
-        var c = new Contribution(1, 101, 10, 1, "Opis", new[]
+        var c = new Contribution(ContributionIds.Of(101), Student, ContributionIds.Of(1), "Opis", new[]
         {
-            new Evidence { Id = 1, Link = "https://primer.rs" },
-            new Evidence { Id = 2, FilePath = "dokazi/a.pdf" }
+            new Evidence { Link = "https://primer.rs" },
+            new Evidence { FilePath = "dokazi/a.pdf" }
         });
         _store.Add(c);
 
-        _queries.TryGetDetails(new Viewer(10, ViewerRole.Student), 1, out var dto, out _);
+        _queries.TryGetDetails(new Viewer(Student, ViewerRole.Student), c.Id, out var dto, out _);
 
         var evidence = dto!.CurrentRevision.Evidence;
         Assert.That(evidence[0].Kind, Is.EqualTo("Veza"));

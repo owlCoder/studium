@@ -26,4 +26,17 @@ public sealed class EvidenceTests
         Assert.That(evidence.IsLink, Is.False);
 
     }
+
+    [Test]
+    public void Id_IsGeneratedAndDifferentForEveryEvidence()
+    {
+        var first = new Evidence { Link = "https://primer.rs/1" };
+        var second = new Evidence { Link = "https://primer.rs/2" };
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Id, Is.Not.EqualTo(Guid.Empty));
+            Assert.That(first.Id, Is.Not.EqualTo(second.Id));
+        });
+    }
 }

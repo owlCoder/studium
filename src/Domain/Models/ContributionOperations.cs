@@ -11,7 +11,7 @@ namespace Domain.Models;
 public class ContributionOperations
 {
     public bool UpdateContribution(Contribution contribution,
-                                   int studentId,
+                                   Guid studentId,
                                    string newDescription,
                                    IEnumerable<Evidence> evidenceItems,
                                    out string error)
@@ -45,7 +45,7 @@ public class ContributionOperations
 
     public bool DeleteContribution(IList<Contribution> contributions,
                                    Contribution contribution,
-                                   int studentId,
+                                   Guid studentId,
                                    out string error)
     {
         if(contributions == null || contribution == null)

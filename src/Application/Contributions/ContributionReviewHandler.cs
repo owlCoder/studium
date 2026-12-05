@@ -17,7 +17,7 @@ public class ContributionReviewHandler
 
     public ContributionReviewHandler(IContributionRepository repository) => _repository = repository;
 
-    public ReviewResult Confirm(Viewer viewer, int contributionId, string reviewerNote)
+    public ReviewResult Confirm(Viewer viewer, Guid contributionId, string reviewerNote)
     {
         var contribution = FindForReview(viewer, contributionId, out var failure);
         if (contribution is null)
@@ -30,7 +30,7 @@ public class ContributionReviewHandler
         return ReviewResult.Ok("Doprinos je potvrđen.");
     }
 
-    public ReviewResult ReturnForSupplement(Viewer viewer, int contributionId, string reviewerNote)
+    public ReviewResult ReturnForSupplement(Viewer viewer, Guid contributionId, string reviewerNote)
     {
         var contribution = FindForReview(viewer, contributionId, out var failure);
         if (contribution is null)
@@ -43,7 +43,7 @@ public class ContributionReviewHandler
         return ReviewResult.Ok("Doprinos je vraćen na dopunu.");
     }
 
-    private Contribution? FindForReview(Viewer viewer, int contributionId, out ReviewResult failure)
+    private Contribution? FindForReview(Viewer viewer, Guid contributionId, out ReviewResult failure)
     {
         failure = ReviewResult.Fail(NotTeacher);
         if (viewer.Role != ViewerRole.Teacher)

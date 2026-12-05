@@ -7,12 +7,12 @@ namespace Tests.Domain;
 [TestFixture]
 public sealed class ContributionReviewTests
 {
-    private const int AuthorId = 10;
-    private const int ReviewerId = 99;
+    private static readonly Guid AuthorId = ContributionIds.Of(10);
+    private static readonly Guid ReviewerId = ContributionIds.Of(99);
 
     private static Contribution MakeSubmitted()
     {
-        return new Contribution(1, 7, AuthorId, 5, "Prvi opis", new List<Evidence>());
+        return new Contribution(ContributionIds.Of(7), AuthorId, ContributionIds.Of(5), "Prvi opis", new List<Evidence>());
     }
 
     private static Contribution MakeConfirmed()

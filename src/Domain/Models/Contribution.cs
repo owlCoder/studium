@@ -1,38 +1,31 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using Domain.Enums;
 
 namespace Domain.Models;
 
 public class Contribution
 {
-    public int Id { get; private set; } = 0;
-    public int IdTask { get; set; } = 0;
-    public int AuthorId { get; private set; } = 0;
-    public int PhaseId { get; set; } = 0;
+    // Interni ID (dogovor tima): Guid se generiše pri kreiranju, pozivalac ga ne zadaje.
+    public Guid Id { get; } = Guid.NewGuid();
+    public Guid IdTask { get; set; } = Guid.Empty;
+    public Guid AuthorId { get; private set; } = Guid.Empty;
+    public Guid PhaseId { get; set; } = Guid.Empty;
     public ContributionStatus Status { get; private set; } = ContributionStatus.Podnet;
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public DateTime ChangedAt { get; set; } = DateTime.Now;
 
     private readonly List<ContributionRevision> _revisions = new();
     public IReadOnlyList<ContributionRevision> Revisions => _revisions;
-
     public ContributionRevision CurrentRevision => _revisions.Last();
 
-    public Contribution(int id, int idTask, int authorId, int phaseId, string description, IEnumerable<Evidence> evidenceItems)
+    public Contribution(Guid idTask, Guid authorId, Guid phaseId, string description, IEnumerable<Evidence> evidenceItems)
     {
-        Id = id;
         IdTask = idTask;
         AuthorId = authorId;
         PhaseId = phaseId;
         Status = ContributionStatus.Podnet;
         CreatedAt = DateTime.Now;
         ChangedAt = CreatedAt;
-
-        _revisions.Add(new ContributionRevision(id, 1, authorId, description, evidenceItems));
+        _revisions.Add(new ContributionRevision(Id, 1, authorId, description, evidenceItems));
     }
 
     private bool IsInStatus(ContributionStatus expected, string message, out string error)
@@ -48,7 +41,7 @@ public class Contribution
         ChangedAt = DateTime.Now;
     }
 
-    public bool Confirm(int reviewerId, string reviewerNote, out string error)
+    public bool Confirm(Guid reviewerId, string reviewerNote, out string error)
     {
         if (!IsInStatus(ContributionStatus.Podnet, "Samo podnet doprinos može biti potvrđen!", out error))
             return false;
@@ -60,7 +53,7 @@ public class Contribution
         return true;
     }
 
-    public bool ReturnForSupplement(int reviewerId, string reviewerNote, out string error)
+    public bool ReturnForSupplement(Guid reviewerId, string reviewerNote, out string error)
     {
         if (!IsInStatus(ContributionStatus.Podnet, "Samo podnet doprinos može biti vraćen na dopunu!", out error))
             return false;
@@ -72,7 +65,7 @@ public class Contribution
         return true;
     }
 
-    public bool Supplement(int editorId, string newDescription, IEnumerable<Evidence> evidenceItems, out string error)
+    public bool Supplement(Guid editorId, string newDescription, IEnumerable<Evidence> evidenceItems, out string error)
     {
         if(editorId != AuthorId)
         {

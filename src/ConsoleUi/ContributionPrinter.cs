@@ -15,14 +15,17 @@ public static class ContributionPrinter
             return;
         }
 
-        output.WriteLine($"{"ID",-4} {"Zaduž.",-7} {"Faza",-5} {"Stanje",-18} Poslednja izmena");
-        output.WriteLine(new string('-', 68));
+        output.WriteLine($"{"ID",-9} {"Zaduž.",-9} {"Faza",-9} {"Stanje",-18} Poslednja izmena");
+        output.WriteLine(new string('-', 72));
 
         foreach (var c in items)
         {
-            output.WriteLine($"{c.Id,-4} {c.IdTask,-7} {c.PhaseId,-5} {c.Status,-18} {c.LastChangedAt:dd.MM.yyyy HH:mm}");
+            output.WriteLine($"{Short(c.Id),-9} {Short(c.IdTask),-9} {Short(c.PhaseId),-9} {c.Status,-18} {c.LastChangedAt:dd.MM.yyyy HH:mm}");
         }
     }
+
+    // U listi se ID-evi skraćuju na prvih 8 znakova da red stane; detalji prikazuju pun ID.
+    private static string Short(Guid id) => id.ToString("N")[..8];
 
     public static void PrintDetails(ContributionDetailsDto d, TextWriter output)
     {

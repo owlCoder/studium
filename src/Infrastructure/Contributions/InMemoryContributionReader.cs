@@ -15,9 +15,9 @@ public class InMemoryContributionReader : IContributionReader, IContributionRepo
 
     public void Add(Contribution contribution) => _items.Add(contribution);
 
-    public Contribution? GetById(int id) => _items.FirstOrDefault(c => c.Id == id);
+    public Contribution? GetById(Guid id) => _items.FirstOrDefault(c => c.Id == id);
 
-    public IReadOnlyList<Contribution> GetByAuthor(int authorId) =>
+    public IReadOnlyList<Contribution> GetByAuthor(Guid authorId) =>
         _items.Where(c => c.AuthorId == authorId).ToList();
 
     public IReadOnlyList<Contribution> GetAll() => _items.ToList();

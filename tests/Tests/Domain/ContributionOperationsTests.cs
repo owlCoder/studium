@@ -11,6 +11,10 @@ namespace Tests.Domain;
 
 public class ContributionOperationsTests
 {
+    private static readonly Guid AuthorId = ContributionIds.Of(10);
+    private static readonly Guid OtherStudentId = ContributionIds.Of(99);
+    private static readonly Guid ReviewerId = ContributionIds.Of(1010);
+
     private ContributionOperations operations=null!;
 
     [SetUp]
@@ -21,10 +25,9 @@ public class ContributionOperationsTests
 
     private Contribution CreateContribution()
     {
-        return new Contribution( 1,
-                                 1,
-                                 10,
-                                 1,
+        return new Contribution( ContributionIds.Of(1),
+                                 AuthorId,
+                                 ContributionIds.Of(1),
                                  "Pocetni opis doprinosa",
                                   new List<Evidence>());
     }
@@ -35,7 +38,7 @@ public class ContributionOperationsTests
         var contribution = CreateContribution();
 
         bool result = operations.UpdateContribution( contribution,
-                                                     10,
+                                                     AuthorId,
                                                      "Novi opis",
                                                      new List<Evidence>(), out string error);
 
@@ -48,10 +51,10 @@ public class ContributionOperationsTests
     {
         var contribution = CreateContribution();
 
-        contribution.ReturnForSupplement(1010,  "Dopuniti opis", out _);
+        contribution.ReturnForSupplement(ReviewerId,  "Dopuniti opis", out _);
 
         bool result = operations.UpdateContribution( contribution,
-                                                     10,
+                                                     AuthorId,
                                                      "Dopunjen opis",
                                                      new List<Evidence>(), out string error);
 
@@ -65,10 +68,10 @@ public class ContributionOperationsTests
     {
         var contribution = CreateContribution();
 
-        contribution.ReturnForSupplement(1010, "Potrebna dopuna", out _);
+        contribution.ReturnForSupplement(ReviewerId, "Potrebna dopuna", out _);
 
         bool result = operations.UpdateContribution(  contribution,
-                                                      99,
+                                                      OtherStudentId,
                                                       "Tudji opis",
                                                       new List<Evidence>(), out string error);
 
@@ -83,7 +86,7 @@ public class ContributionOperationsTests
 
         bool result = operations.DeleteContribution(  list,
                                                       contribution,
-                                                      10,
+                                                      AuthorId,
                                                       out string error);
 
         Assert.That(result, Is.False);
@@ -96,11 +99,11 @@ public class ContributionOperationsTests
         var contribution = CreateContribution();
         var list = new List<Contribution> { contribution };
 
-        contribution.ReturnForSupplement(1010, "Potrebna dopuna", out _);
+        contribution.ReturnForSupplement(ReviewerId, "Potrebna dopuna", out _);
 
         bool result = operations.DeleteContribution( list,
                                                      contribution,
-                                                     10,
+                                                     AuthorId,
                                                      out string error);
 
         Assert.That(result, Is.True);
@@ -113,11 +116,11 @@ public class ContributionOperationsTests
         var contribution = CreateContribution();
         var list = new List<Contribution> { contribution };
 
-        contribution.ReturnForSupplement(1010, "Potrebna dopuna", out _);
+        contribution.ReturnForSupplement(ReviewerId, "Potrebna dopuna", out _);
 
         bool result = operations.DeleteContribution( list,
                                                      contribution,
-                                                     99,
+                                                     OtherStudentId,
                                                      out string error);
 
         Assert.That(result, Is.False);
@@ -130,11 +133,11 @@ public class ContributionOperationsTests
         var contribution = CreateContribution();
         var list = new List<Contribution>();
 
-        contribution.ReturnForSupplement(1010, "Potrebna dopuna", out _);
+        contribution.ReturnForSupplement(ReviewerId, "Potrebna dopuna", out _);
 
         bool result = operations.DeleteContribution( list,
                                                      contribution,
-                                                     10,
+                                                     AuthorId,
                                                      out string error);
 
         Assert.That(result, Is.False);

@@ -4,7 +4,7 @@ namespace Application.Contributions;
 
 public interface IContributionReader
 {
-    Contribution? GetById(int id);
-    IReadOnlyList<Contribution> GetByAuthor(int authorId);
+    Contribution? GetById(Guid id);
+    IReadOnlyList<Contribution> GetByAuthor(Guid authorId);
     IReadOnlyList<Contribution> GetAll();
 }
