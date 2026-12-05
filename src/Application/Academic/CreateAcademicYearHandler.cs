@@ -1,5 +1,6 @@
 using Domain.Academic;
 using Domain.Common;
+using Application.Access;
 
 namespace Application.Academic;
 
@@ -16,6 +17,16 @@ public sealed class CreateAcademicYearHandler
         CreateAcademicYearCommand command,
         CancellationToken cancellationToken = default)
     {
+        
+        if (command.RequestedBy is null)
+        {
+            return Result<Guid>.Failure("Korisnik nije prijavljen.");
+        }
+
+        if (command.RequestedBy.Role != UserRole.Administrator)
+        {
+            return Result<Guid>.Failure("Samo administrator može otvoriti akademsku godinu.");
+        }
         var created = AcademicYear.Create(
             Guid.NewGuid(),
             command.Label,
