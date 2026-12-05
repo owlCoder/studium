@@ -25,20 +25,82 @@ Priloženi **demo katalog predmeta** prikazuje tok `API/ConsoleUi → Applicatio
 
 **Ograničenje:** i ovaj endpoint trenutno čita isključivo memorijske demo podatke (`DemoData.CreateCourseReader()`), bez trajne baze, autentifikacije, autorizacije, unosa/izmene/brisanja predmeta i provere jedinstvenosti. Ne tretirati ga kao završen ST-003 niti koristiti za stvarne podatke. Za integraciju potpunog ST-003 potrebni su zasebni zahtevi, validacija i testovi prema projektnoj specifikaciji.
 
+## Kreiranje i čuvanje predmeta (ST-003, tim 9)
+
+Implementirana je funkcionalnost kreiranja novih predmeta i njihovog čuvanja u zajedničkom memorijskom skladištu, u skladu sa zahtevom ST-003. Funkcionalnost omogućava kreiranje predmeta sa oznakom, nazivom i opisom, uz proveru ispravnosti podataka i jedinstvenosti oznake.
+
+### Kreiranje predmeta
+
+Kreiranje predmeta realizovano je kroz aplikacioni slučaj upotrebe koji obuhvata:
+
+- `CreateCourseCommand` – ulazni objekat koji sadrži oznaku (`Code`), naziv (`Name`) i opis (`Description`) predmeta.
+- `CreateCourseHandler` – obrađuje zahtev za kreiranje predmeta, formira novi domenski entitet `Course`, proverava da li oznaka već postoji i prosleđuje predmet repozitorijumu radi čuvanja.
+- `ICourseCreationRepository` – interfejs koji definiše operacije provere postojanja predmeta prema oznaci i dodavanja novog predmeta.
+
+Domenski entitet `Course` proširen je atributima `Description` i `IsActive`, kao i konstruktorom koji omogućava inicijalizaciju predmeta sa opisom. Prilikom kreiranja, oznaka se normalizuje uklanjanjem suvišnih razmaka i pretvaranjem slova u velika, dok se naziv i opis oslobađaju suvišnih razmaka.
+
+Prilikom kreiranja proverava se da li su oznaka i naziv ispravni i da li već postoji predmet sa istom oznakom. Kreiranje se odbija ukoliko podaci nisu ispravni ili je oznaka već zauzeta.
+
+### Čuvanje predmeta
+
+Za čuvanje predmeta implementirano je privremeno memorijsko skladište:
+
+- `InMemoryCourseStore` – zajedničko skladište predmeta zasnovano na strukturi `Dictionary<Guid, Course>`, gde se predmeti identifikuju pomoću jedinstvenog identifikatora.
+- `InMemoryCourseCreationRepository` – implementacija interfejsa `ICourseCreationRepository`, zadužena za proveru postojanja i dodavanje predmeta u skladište.
+
+Skladište je registrovano kao **Singleton** putem Dependency Injection mehanizma, čime se obezbeđuje da različite instance repozitorijuma koriste iste podatke tokom rada aplikacije. Pristup zajedničkom skladištu zaštićen je mehanizmom zaključavanja radi očuvanja konzistentnosti podataka pri konkurentnim operacijama.
+
+### Ograničenja implementacije
+
+Trenutna implementacija koristi isključivo memorijsko skladištenje. Podaci o kreiranim predmetima dostupni su tokom rada aplikacije, ali se gube nakon njenog ponovnog pokretanja. Trajno čuvanje podataka u bazi biće implementirano nakon uspostavljanja baze podataka na nivou projekta.
+
+### Testiranje
+
+Dodati su automatski testovi koji proveravaju:
+
+- Uspešno kreiranje predmeta sa ispravnim podacima.
+- Odbijanje kreiranja predmeta sa već postojećom oznakom.
+- Odbijanje neispravne oznake ili praznog naziva.
+- Normalizaciju oznake predmeta.
+- Uspešno čuvanje predmeta u memorijskom skladištu.
+- Odbijanje dupliranih oznaka i identifikatora.
+- Deljenje podataka između različitih instanci repozitorijuma koje koriste isto skladište.
+- Ispravno ponašanje pri otkazivanju operacija.
+
 ### Izmena predmeta (ST-003)
 
 Administrator može da izmeni podatke postojećeg predmeta preko endpointa `PUT /courses/{id}`.
-Izmena obuhvata naziv, opis i oznaku predmeta. Promena oznake je dozvoljena samo kada ne postoji aktivno izvođenje predmeta, dok izmena naziva i opisa ostaje dozvoljena. Obrada zahteva realizovana je kroz `UpdateCourseHandler` u Application sloju, dok `InMemoryCourseManagementRepository` u Infrastructure sloju koristi zajedničko memorijsko skladište `InMemoryCourseStore`. Za pristup funkcionalnosti proveravaju se administratorska ovlašćenja.
-Greške izmene predmeta obrađuju se kroz zaseban `CourseUpdateErrorResults` mapper:
+
+Izmena obuhvata naziv, opis i oznaku predmeta. Promena oznake dozvoljena je samo kada ne postoji aktivno izvođenje predmeta, dok izmena naziva i opisa ostaje dozvoljena.
+
+Obrada zahteva realizovana je kroz `UpdateCourseHandler` u Application sloju, dok `InMemoryCourseManagementRepository` u Infrastructure sloju koristi postojeće zajedničko memorijsko skladište `InMemoryCourseStore`.
+
+Za pristup funkcionalnosti proveravaju se administratorska ovlašćenja.
+
+**Obrada grešaka**
+
+Za izmenu predmeta uveden je zaseban `CourseUpdateErrorResults` mapper, koji se koristi isključivo za PUT operaciju. Postojeći GET endpointi za pretragu i prikaz predmeta nastavljaju da koriste `CourseErrorResults`, čime je sačuvano postojeće mapiranje grešaka.
+
+Mapiranje grešaka prilikom izmene predmeta:
 - `CourseNotFound` – 404 Not Found
 - `DuplicateCourseCode` – 409 Conflict
 - `CourseCodeLocked` – 409 Conflict
 - `InvalidCourseData` – 400 Bad Request
 - `CoursesUnavailable` – 500 Internal Server Error
 - `RequestCancelled` – 499 (postojeća projektna konvencija)
-Postojeći GET endpointi za pretragu i prikaz predmeta zadržavaju originalni `CourseErrorResults` mapper.
-Podaci se trenutno čuvaju u memoriji. Trajna baza podataka i dugoročno čuvanje podataka nisu deo ove implementacije.
-Testovi: `tests/Tests/Application/UpdateCourseHandlerTests.cs`, `tests/Tests/Infrastructure/InMemoryCourseManagementRepositoryTests.cs` i `tests/Tests/Api/CourseErrorResultsMappingTests.cs`.
+
+**Čuvanje podataka**
+
+Podaci se trenutno čuvaju u memoriji korišćenjem zajedničkog skladišta `InMemoryCourseStore`. Ovo predstavlja privremeno rešenje, jer baza podataka na nivou projekta još uvek nije uspostavljena. Prelazak na trajno čuvanje podataka biće implementiran nakon uspostavljanja baze podataka.
+
+**Testiranje**
+
+Dodati su aplikacioni, infrastrukturni i API testovi:
+- `tests/Tests/Application/UpdateCourseHandlerTests.cs`
+- `tests/Tests/Infrastructure/InMemoryCourseManagementRepositoryTests.cs`
+- `tests/Tests/Api/CourseErrorResultsMappingTests.cs`
+
+API testovi proveravaju ispravnost mapiranja grešaka postojećih GET operacija i nove PUT operacije na odgovarajuće HTTP status kodove.
 
 ### Izvođenja studenta (ST-007, US-7.1 tim 2)
 
@@ -215,7 +277,10 @@ Delimična in-memory implementacija. Nije kompletan ST-004 (videti *Ograničenja
 dotnet run --project src/ConsoleUi -- --demo-st004  # godina, izvođenje i odbijeni pokušaji
 dotnet run --project src/ConsoleUi -- --demo-godine # akademske godine
 dotnet run --project src/ConsoleUi -- --sve         # oba scenarija
+dotnet run --project src/ConsoleUi -- --tok         # ceo tok: godina → izvođenje → odgovorni → saradnici
 ```
+
+`--demo-godine` ispisuje korake 1–7; odbijeni unosi se prikazuju kao `ODBIJENO - ...`, a neočekivan ishod kao `[GRESKA DEMOA]`.
 
 U Visual Studio-u: desni klik na `ConsoleUi` → *Properties* → *Debug* → *Command line arguments* (npr. `--demo-st004`).
 
@@ -228,20 +293,23 @@ U Visual Studio-u: desni klik na `ConsoleUi` → *Properties* → *Debug* → *C
 - Dijagrami arhitekture i toka podataka
 
 **KT2**
-- Povezivanje sa ST-002: izvođenje može otvoriti samo administrator (`UserContext`, `UserRole`)
+- Povezivanje sa ST-002: otvaranje i izmenu akademske godine, otvaranje izvođenja, promenu stanja i arhiviranje izvođenja mogu da urade samo administratori (`UserContext`, `UserRole`, polje `RequestedBy` u komandama)
+- Svi handleri vraćaju `Result` ([ADR-0006](docs/adr/0006-result-umesto-izuzetaka.md)), bez izuzetaka; odbijena operacija ne menja sačuvane podatke
 - Povezivanje sa ST-003: `InMemoryCourseOfferingRepository` implementira `ICourseOfferingLookup`
 - Povezivanje sa ST-006: novi interfejs `IOfferingStateReader` (postojanje i stanje izvođenja)
-- ConsoleUi: ST-004 demo se bira argumentom; neočekivana greška vraća izlazni kod 1
-- Testovi: `IntegrationContractsTests`, `OfferingAuthorizationTests`
+- ConsoleUi: ST-004 demo se bira argumentom; greške se prikazuju iz `Result`-a, bez try/catch
+- Promena stanja i arhiviranje izvođenja (`ChangeOfferingStateHandler`, `ArchiveCourseOfferingHandler`), samo administrator
+- Testovi: `IntegrationContractsTests`, `OfferingAuthorizationTests`, `AcademicYearsRulesTests`, `AcademicYearsAuthorizationTests`, `OfferingStateRulesTests`, `CourseOfferingArchiveTests`
 - Ažurirani dijagram arhitekture i DFD
 
 ### Poslovna pravila
 
 - Oznaka akademske godine je obavezna, bez razmaka na krajevima i jedinstvena bez obzira na velika i mala slova.
 - Početak godine prethodi završetku; izmena zadržava isti Id.
+- Akademsku godinu mogu da otvore i izmene samo prijavljeni administratori.
 - Izvođenje je jedinstveno za par (predmet, akademska godina); deaktiviran predmet ne može dobiti novo izvođenje.
 - Izvođenje može otvoriti samo prijavljen administrator.
-- Stanja izvođenja idu samo unapred: U pripremi → Aktivno → Završeno.
+- Stanja izvođenja idu samo unapred: U pripremi → Aktivno → Završeno; arhivira se samo završeno izvođenje, jednom.
 - Odbijena operacija ne menja prethodno važeće stanje.
 
 ### Integracija sa drugim delovima
@@ -256,15 +324,15 @@ U Visual Studio-u: desni klik na `ConsoleUi` → *Properties* → *Debug* → *C
 
 ### Ograničenja
 
-- Promena stanja (P3) i pregled izvođenja (P4) su planirani, još nisu implementirani.
+- Pregled izvođenja (P4) je planiran, još nije implementiran.
 - Podaci se čuvaju samo u memoriji; `lock` važi unutar jednog procesa. Trajna baza mora imati unique ograničenje nad oznakom godine i nad parom (CourseId, AcademicYearId).
-- Svojstvo `IsArchived` postoji, ali arhiviranje (ST-091) nije implementirano.
+- Arhiviranje završenog izvođenja je urađeno; poseban zahtev za arhivu (ST-091) nije deo ST-004.
 
 ### Dijagrami
 
 - Izvođenja: [arhitektura](docs/st-004-arhitektura.drawio.png) ([izvor](docs/st-004-arhitektura.drawio)), [tok podataka (DFD)](docs/st-004-dfd.drawio.png) ([izvor](docs/st-004-dfd.drawio))
 - Akademske godine: [arhitektura](docs/5/st-004-akademske-godine-arhitektura.png) ([izvor](docs/5/st-004-akademske-godine-arhitektura.drawio)), [tok podataka (DFD)](docs/5/st-004-akademske-godine-dfd.png) ([izvor](docs/5/st-004-akademske-godine-dfd.drawio))
-
+- Rezultati testova (5.12.2026): [snimak ekrana](docs/tim5/st-004-rezultati-testova.png), ukupno 1539, neuspešnih 0
 
 ### Javni ugovori (šta ST-004 nudi drugima)
 
