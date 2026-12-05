@@ -20,7 +20,6 @@ using Application.Assignments;
 using Domain.Staff;
 using Infrastructure.Assignments;
 using Infrastructure.Demo;
-using Application.Users;
 using Infrastructure.Users;
 using Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication;
@@ -216,6 +215,9 @@ builder.Services.AddScoped<ICurrentUser, HttpCurrentStudent>();
 builder.Services.AddScoped<GetOwnSubmissionHandler>();
 
 builder.Services.AddScoped<CreateUserHandler>();
+
+builder.Services.AddScoped<SetUserEmailHandler>();
+builder.Services.AddScoped<ConfirmUserEmailHandler>();
 
 // ST-031 i ST-032: termini nastave i evidencija prisustva (src/Api/TeachingSessions).
 // Skladište (memorija ili JSON) i demo podaci se biraju u sekciji "TeachingSessions" (ADR-0006).
