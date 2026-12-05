@@ -202,7 +202,7 @@ dotnet run --project src/ConsoleUi -- --demo-godine # akademske godine
 dotnet run --project src/ConsoleUi -- --sve         # oba scenarija
 ```
 
-U Visual Studio-u: desni klik na `ConsoleUi` → *Properties* → *Debug* → *Command line arguments* (npr. `--demo-st004`).
+`--demo-godine` ispisuje korake 1–7; odbijeni unosi se prikazuju kao `ODBIJENO - ...`, a neočekivan ishod kao `[GRESKA DEMOA]`. → *Properties* → *Debug* → *Command line arguments* (npr. `--demo-st004`).
 
 ### Urađeno
 
@@ -213,11 +213,11 @@ U Visual Studio-u: desni klik na `ConsoleUi` → *Properties* → *Debug* → *C
 - Dijagrami arhitekture i toka podataka
 
 **KT2**
-- Povezivanje sa ST-002: izvođenje može otvoriti samo administrator (`UserContext`, `UserRole`)
+- Povezivanje sa ST-002: otvaranje i izmenu akademske godine, otvaranje izvođenja, promenu stanja i arhiviranje izvođenja mogu da urade samo administratori (`UserContext`, `UserRole`, polje `RequestedBy` u komandama)
 - Povezivanje sa ST-003: `InMemoryCourseOfferingRepository` implementira `ICourseOfferingLookup`
 - Povezivanje sa ST-006: novi interfejs `IOfferingStateReader` (postojanje i stanje izvođenja)
 - ConsoleUi: ST-004 demo se bira argumentom; neočekivana greška vraća izlazni kod 1
-- Testovi: `IntegrationContractsTests`, `OfferingAuthorizationTests`
+- Testovi: `IntegrationContractsTests`, `OfferingAuthorizationTests`, `AcademicYearsRulesTests`, `AcademicYearsAuthorizationTests`, `OfferingStateRulesTests`, `CourseOfferingArchiveTests`
 - Ažurirani dijagram arhitekture i DFD
 
 ### Poslovna pravila
@@ -241,9 +241,9 @@ U Visual Studio-u: desni klik na `ConsoleUi` → *Properties* → *Debug* → *C
 
 ### Ograničenja
 
-- Promena stanja (P3) i pregled izvođenja (P4) su planirani, još nisu implementirani.
+- Pregled izvođenja (P4) je planiran, još nije implementiran. Promena stanja i arhiviranje postoje (`ChangeOfferingStateHandler`, `ArchiveCourseOfferingHandler`).
 - Podaci se čuvaju samo u memoriji; `lock` važi unutar jednog procesa. Trajna baza mora imati unique ograničenje nad oznakom godine i nad parom (CourseId, AcademicYearId).
-- Svojstvo `IsArchived` postoji, ali arhiviranje (ST-091) nije implementirano.
+
 
 ### Dijagrami
 
