@@ -4,6 +4,7 @@ using System.Security.Claims;
 using Api.Home;
 using Api.Identity;
 using Api.Materials;
+using Api.Courses;
 using Api.TeachingSessions;
 using Application.Courses;
 using Application.Users;
@@ -280,27 +281,9 @@ app.MapGet("/demo/courses", async (
     return Results.Ok(courses);
 });
 
-app.MapGet("/courses", async (
-    string? query,
-    SearchCoursesHandler handler,
-    CancellationToken cancellationToken) =>
-{
-    var courses = await handler.HandleAsync(query, cancellationToken);
-    return Results.Ok(courses);
-});
 
-app.MapGet("/courses/{id:guid}", async (
-    Guid id,
-    GetCourseHandler handler,
-    CancellationToken cancellationToken) =>
-{
-    var course = await handler.HandleAsync(id, cancellationToken);
-
-    return course is null
-        ? Results.NotFound(new { error = "Predmet ne postoji." })
-        : Results.Ok(course);
-});
-
+// ST-003: endpointi pretrage i prikaza predmeta su u src/Api/Courses/CourseEndpoints.cs.
+app.MapCourseEndpoints();
 
 // ST-007: endpointi početnog pregleda (US-7.1, 7.2, 7.4, 7.5, 7.6, 7.10) su u src/Api/Home/HomeEndpoints.cs.
 app.MapHomeEndpoints();
