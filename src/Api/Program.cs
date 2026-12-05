@@ -27,6 +27,7 @@ builder.Services.AddScoped<GetCourseHandler>();
 // ST-003 Aktivacija predmeta
 builder.Services.AddSingleton<ICourseStatusRepository>(_ => DemoData.CreateCourseStatusRepository());
 builder.Services.AddScoped<ActivateCourseHandler>();
+builder.Services.AddScoped<DeactivateCourseHandler>();
 builder.Services.AddScoped<AuthorizeRequestHandler>();
 builder.Services.AddScoped<IRequestIdentityResolver, SessionRequestIdentityResolver>();
 
