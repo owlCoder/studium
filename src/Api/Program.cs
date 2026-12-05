@@ -46,7 +46,7 @@ using Infrastructure.Submissions;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddSingleton<InMemoryCourseStore>();
+builder.Services.AddSingleton<InMemoryCourseStore>(_ => DemoData.CreateCourseStore());
 builder.Services.AddSingleton<
     ICourseCreationRepository,
     InMemoryCourseCreationRepository>();
