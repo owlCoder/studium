@@ -51,7 +51,7 @@ builder.Services.AddSingleton<
     ICourseCreationRepository,
     InMemoryCourseCreationRepository>();
 builder.Services.AddScoped<CreateCourseHandler>();
-builder.Services.AddSingleton<ICourseReader>(_ => DemoData.CreateCourseReader());
+builder.Services.AddSingleton<ICourseReader, InMemoryCourseStoreReader>();
 builder.Services.AddScoped<ListCoursesHandler>();
 builder.Services.AddSingleton<IUserRepository>(_ => new InMemoryUserRepository(DemoUsers.Seed()));
 builder.Services.AddScoped<AdministratorGuard>();
