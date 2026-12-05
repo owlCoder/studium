@@ -156,7 +156,7 @@ public sealed class GetCourseHandlerTests
             CourseErrorCodes.QueryTooLong,
             CourseErrorCodes.CoursesUnavailable,
             CourseErrorCodes.RequestCancelled
-    };
+        };
 
         Assert.That(codes, Is.Unique);
     }
