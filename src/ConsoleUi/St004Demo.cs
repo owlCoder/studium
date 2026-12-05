@@ -1,5 +1,6 @@
 using Application.Academic;
 using Application.Access;
+using Domain.Academic;
 using Domain.Common;
 using Infrastructure.Academic;
 using Infrastructure.Demo;
@@ -7,7 +8,9 @@ using Infrastructure.Demo;
 namespace ConsoleUi;
 
 /// <summary>
-/// Demo scenario za ST-004: otvaranje akademske godine i izvođenja predmeta.
+/// Demo scenario za ST-004: otvaranje akademske godine i izvođenja predmeta,
+/// prelazi stanja izvođenja (U pripremi → Aktivno → Završeno) i arhiviranje.
+/// Prikazani su i odbijeni pokušaji (nedozvoljen prelaz, pogrešna uloga, arhiviranje aktivnog).
 /// Greške se prikazuju iz Result-a, bez try/catch.
 /// Pokretanje: dotnet run --project src/ConsoleUi -- --demo-st004
 /// </summary>
@@ -25,6 +28,8 @@ public static class St004Demo
         var createYear = new CreateAcademicYearHandler(yearRepository);
         var createOffering = new CreateCourseOfferingHandler(
             offeringRepository, yearRepository, courseReader);
+        var changeState = new ChangeOfferingStateHandler(offeringRepository);
+        var archive = new ArchiveCourseOfferingHandler(offeringRepository);
 
         var admin = new UserContext(Guid.NewGuid(), UserRole.Administrator);
         var student = new UserContext(Guid.NewGuid(), UserRole.Student);
@@ -51,6 +56,48 @@ public static class St004Demo
         var byStudent = await createOffering.HandleAsync(
             new CreateCourseOfferingCommand(student, course.Id, yearId));
         Print(byStudent, "Izvođenje otvoreno.");
+
+        var offeringId = created.Value;
+
+        Console.WriteLine("5. Administrator aktivira izvođenje (U pripremi → Aktivno)");
+        Print(await changeState.HandleAsync(
+            new ChangeOfferingStateCommand(admin, offeringId, OfferingState.Active)),
+            "Izvođenje je sada Aktivno.");
+
+        Console.WriteLine("6. Administrator pokušava da vrati izvođenje u pripremu");
+        Print(await changeState.HandleAsync(
+            new ChangeOfferingStateCommand(admin, offeringId, OfferingState.InPreparation)),
+            "Izvođenje vraćeno u pripremu.");
+
+        Console.WriteLine("7. Student pokušava da završi izvođenje");
+        Print(await changeState.HandleAsync(
+            new ChangeOfferingStateCommand(student, offeringId, OfferingState.Completed)),
+            "Izvođenje završeno.");
+
+        Console.WriteLine("8. Administrator pokušava da arhivira aktivno izvođenje");
+        Print(await archive.HandleAsync(
+            new ArchiveCourseOfferingCommand(admin, offeringId)),
+            "Izvođenje arhivirano.");
+
+        Console.WriteLine("9. Administrator završava izvođenje (Aktivno → Završeno)");
+        Print(await changeState.HandleAsync(
+            new ChangeOfferingStateCommand(admin, offeringId, OfferingState.Completed)),
+            "Izvođenje je sada Završeno.");
+
+        Console.WriteLine("10. Administrator arhivira završeno izvođenje");
+        Print(await archive.HandleAsync(
+            new ArchiveCourseOfferingCommand(admin, offeringId)),
+            "Izvođenje arhivirano.");
+
+        Console.WriteLine("11. Administrator pokušava ponovo da arhivira isto izvođenje");
+        Print(await archive.HandleAsync(
+            new ArchiveCourseOfferingCommand(admin, offeringId)),
+            "Izvođenje arhivirano.");
+
+        Console.WriteLine("12. Administrator pokušava da promeni stanje arhiviranog izvođenja");
+        Print(await changeState.HandleAsync(
+            new ChangeOfferingStateCommand(admin, offeringId, OfferingState.Active)),
+            "Stanje promenjeno.");
     }
 
     private static void Print(Result result, string successMessage)
