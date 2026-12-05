@@ -1,32 +1,84 @@
 using System.Text;
-using Application.Contributions;
-using Application.Courses;
 using ConsoleUi;
-using Infrastructure.Contributions;
-using Infrastructure.Demo;
+using ConsoleUi.Scenarios;
+using Infrastructure.Dashboard;
 
 Console.OutputEncoding = Encoding.UTF8;
-Console.WriteLine("STUDIUM | Demonstracija čitanja kataloga (nije ST-003)");
 
-var handler = new ListCoursesHandler(DemoData.CreateCourseReader());
-var courses = await handler.HandleAsync();
+var first = args.Length > 0 ? args[0] : string.Empty;
 
-foreach (var course in courses)
-    Console.WriteLine($"{course.Code} — {course.Name}");
-
-Console.WriteLine();
-Console.WriteLine("ST-026 | Pregled doprinosa (student 10)");
-
-var queries = new ContributionQueries(DemoContributions.Create());
-var viewer = new Viewer(10, ViewerRole.Student);
-
-ContributionPrinter.PrintList(queries.List(viewer), Console.Out);
-
-Console.WriteLine();
-if (queries.TryGetDetails(viewer, 3, out var details, out var error))
-    ContributionPrinter.PrintDetails(details!, Console.Out);
+if (first == "st-031-032")
+    await St031St032Scenario.RunAsync();
+else if (first == "st-009")
+    await St009Scenario.RunAsync();
+else if (first == "st-007")
+    PrintSupportedFeatures();
+else if (first == "st-011")
+{
+    using var client = new HttpClient
+    {
+        BaseAddress = new Uri("http://127.0.0.1:5098"),
+        Timeout = TimeSpan.FromSeconds(10)
+    };
+    await CreateAssignmentScenario.RunAsync(client, Console.In, Console.Out);
+}
+else if (first == "st-012")
+{
+    using var client = new HttpClient
+    {
+        BaseAddress = new Uri("http://127.0.0.1:5098"),
+        Timeout = TimeSpan.FromSeconds(10)
+    };
+    await ViewOwnSubmissionScenario.RunAsync(client, Console.In, Console.Out);
+}
+// ST-005 (tim 5): dotnet run --project src/ConsoleUi -- st-005
+else if (first == "st-005")
+    St005Scenario.Run();
+// ST-026 (tim 1): dotnet run --project src/ConsoleUi -- st-026
+else if (first == "st-026")
+    St026Scenario.Run();
+// ST-004 (tim 5): dotnet run --project src/ConsoleUi -- --demo-st004 | --demo-godine | --sve
+else if (first is "--demo-st004" or "--demo-godine" or "--sve")
+    return await RunSt004Async(first);
 else
-    Console.WriteLine(error);
+    await CatalogDemo.RunAsync();
 
-Console.WriteLine();
-Console.WriteLine("Sledeći korak: implementirati dodeljene zahteve iz specifikacije.");
+return 0;
+
+// US-7.6 (ST-007): registar podržanih funkcija.
+// Pokretanje: dotnet run --project src/ConsoleUi -- st-007
+static void PrintSupportedFeatures()
+{
+    var created = SupportedFeatures.CreateRegistry();
+    if (!created.IsSuccess)
+    {
+        Console.WriteLine($"Registar podržanih funkcija nije ispravan: {created.Error}");
+        return;
+    }
+
+    var registry = created.Value!;
+    Console.WriteLine("STUDIUM | ST-007: registar podržanih funkcija");
+    Console.WriteLine("Podržane vrste aktivnosti:");
+    foreach (var type in registry.SupportedActivityTypes)
+        Console.WriteLine($"  {type.Code} ({type.Area})");
+
+    foreach (var check in new[] { "assignment", "quiz" })
+        Console.WriteLine($"Da li je '{check}' podržano? {(registry.IsActivitySupported(check) ? "da" : "ne")}");
+}
+
+// ST-004 (tim 5): demo scenariji (--demo-st004, --demo-godine, --sve).
+static async Task<int> RunSt004Async(string option)
+{
+    // ST-004 demo ne baca izuzetke: greške se prikazuju iz Result-a.
+    if (option is "--demo-st004" or "--sve")
+    {
+        await St004Demo.RunAsync();
+    }
+
+    if (option is "--demo-godine" or "--sve")
+    {
+        await AcademicYearsDemo.RunAsync();
+    }
+
+    return 0;
+}
