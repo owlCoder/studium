@@ -3,24 +3,47 @@ using Application.Courses;
 namespace Api.Courses;
 
 /// <summary>
-/// Jedino mesto gde se šifra odbijanja iz ST-003 prevodi u HTTP odgovor.
-/// Poslovna pravila su u handlerima, a ovde je samo prevod.
+/// Prevodi greške izmene predmeta u HTTP odgovore.
 /// </summary>
-public static class CourseErrorResults
+public static class CourseUpdateErrorResults
 {
     public static IResult From(string errorCode) => errorCode switch
     {
-        CourseErrorCodes.CourseNotFound =>
-            Results.NotFound(Body("Predmet ne postoji.", errorCode)),
-        CourseErrorCodes.QueryTooLong =>
-            Results.BadRequest(Body("Upit je predugačak.", errorCode)),
-        CourseErrorCodes.RequestCancelled =>
+        UpdateCourseErrorCodes.CourseNotFound =>
+            Results.NotFound(Body(
+                "Predmet ne postoji.",
+                errorCode)),
+
+        UpdateCourseErrorCodes.DuplicateCourseCode =>
+            Results.Conflict(Body(
+                "Predmet sa ovom oznakom već postoji.",
+                errorCode)),
+
+        UpdateCourseErrorCodes.CourseCodeLocked =>
+            Results.Conflict(Body(
+                "Oznaka predmeta se ne može menjati dok postoje aktivna izvođenja.",
+                errorCode)),
+
+        UpdateCourseErrorCodes.InvalidCourseData =>
+            Results.BadRequest(Body(
+                "Podaci o predmetu nisu ispravni.",
+                errorCode)),
+
+        UpdateCourseErrorCodes.RequestCancelled =>
             Results.StatusCode(499),
+
         _ =>
             Results.Json(
-                Body("Katalog predmeta trenutno nije dostupan.", errorCode),
+                Body(
+                    "Izmena predmeta trenutno nije dostupna.",
+                    errorCode),
                 statusCode: StatusCodes.Status500InternalServerError)
     };
 
-    private static object Body(string message, string code) => new { error = message, code };
+    private static object Body(string message, string code) =>
+        new
+        {
+            error = message,
+            code
+        };
 }
