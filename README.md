@@ -271,3 +271,50 @@ U Visual Studio-u: desni klik na `ConsoleUi` → *Properties* → *Debug* → *C
 - [ADR-0006: Result umesto izuzetaka](docs/adr/0006-result-umesto-izuzetaka.md)
 - [Upotreba AI alata (ST-004 izvođenja)](docs/tim5/upotreba-ai-st004.md)
 - [Plan tima 5](docs/tim5/plan.md)
+- [ST-005: Odgovorni nastavnik (opis, pravila i pokretanje)](docs/tim5/st-005-odgovorni-nastavnik.md)
+
+
+## ST-005: Saradnici na predmetu
+
+### Šta je urađeno
+- Domain: `TeachingAssignment`, `Responsibility` (angažovanje se ne briše, nego se označava kao uklonjeno)
+- Application: `AddCollaboratorHandler`, `RemoveCollaboratorHandler`, `ListStaffHandler`, `ITeachingStaffQueries`, interfejsi repozitorijuma i korisnika
+- Infrastructure: InMemory repozitorijum angažovanja, privremeni `InMemoryUserDirectory`
+- Testovi: 23 NUnit testa (uspešni i odbijeni slučajevi, konkurentno dodavanje, autorstvo pri uklanjanju, regresija)
+
+### Poslovni scenario
+Odgovorni nastavnik dodaje i uklanja nastavnika ili asistenta na svom izvođenju i pregleda spisak saradnika. Ovlašćenje se proverava nad konkretnim izvođenjem; nalog mora biti aktivan, a uloga naloga mora odgovarati odgovornosti; završeno ili arhivirano izvođenje ne prima izmene; ponovljen zahtev ne pravi duplikat, a korisnik dobija poruku u kojoj ulozi je već angažovan.
+
+Uklanjanje je soft delete: red se čuva sa `RemovedAt`/`RemovedBy`, pa autorstvo ranijih zapisa ostaje. Odgovornog nastavnika ne uklanja ovaj tok.
+
+Greške se vraćaju kao zajednički `Result` (`Domain.Common`), bez izuzetaka u poslovnim pravilima. Vreme uklanjanja dobija se spolja (`TimeProvider`).
+
+### KT2, Sprint 1: šta je urađeno
+- Uklanjanje saradnika (`RemoveCollaboratorHandler`): soft delete, red se čuva sa `RemovedAt`/`RemovedBy`, pa autorstvo ranijih zapisa ostaje
+- Pravila uklanjanja: samo odgovorni nastavnik tog izvođenja uklanja; odgovornog nastavnika ne uklanja ovaj tok; završeno ili arhivirano izvođenje ne prima izmene; ponovo dodavanje uklonjenog saradnika je moguće
+- Zajednički `Result` umesto izuzetaka: svi handleri vraćaju `Result` / `Result<T>` sa porukom greške
+- Atomično dodavanje: `TryAddAsync` proverava i upisuje pod istim lock-om, pa dva istovremena zahteva ne prave duplikat (pokriveno testom konkurentnosti)
+- Vreme spolja: `TimeProvider` umesto sistemskog sata, pa su testovi deterministički
+- Ponovno korišćenje postojećeg `UserRole` iz `Application.Access` umesto duplikata
+- Jasna poruka kad je korisnik već angažovan (navodi se trenutna uloga)
+- Testovi: 23 NUnit testa; autorstvo pri uklanjanju je pokriveno posebnim testom
+- Ispravke po pregledu PR-a #145 (Markov `TeachingAssignment.cs` vraćen nepromenjen)
+
+### Granica pristupa
+Ovlašćenje se proverava u Application sloju pri svakoj operaciji (`AddCollaboratorHandler`, `RemoveCollaboratorHandler` i `ListStaffHandler` preko `ITeachingStaffQueries`), a ne u korisničkom interfejsu.
+
+### Preostali rad (KT2)
+- Atomičnost kroz `StaffLock` i konkurentni test na nivou celog sistema (dodavanje je već atomično u repozitorijumu preko `TryAddAsync`)
+- Povezivanje sa pravim korisnicima (ST-001/002) umesto privremenog `IUserDirectory`
+- Povezivanje sa `Api`/`ConsoleUi`
+
+### Zavisnosti od drugih delova
+- ST-004 (izvođenja): `ICourseOfferingRepository`, stanje izvođenja, zajednički `Result`
+- ST-001/002 (korisnici, prijava): uloga i aktivnost naloga (`IUserDirectory`)
+- ST-005 odgovorni nastavnik (SD): dodela odgovornog nastavnika; u testovima je simulirana
+- Ostali delovi (ST-006, ST-008, ST-009, ST-011) koriste `ITeachingStaffQueries` za proveru prava
+
+### Trenutno stanje (važno)
+Za ST-005 (deo "saradnici") implementiran je **in-memory tok** (dodavanje, pregled i uklanjanje saradnika na izvođenju). Ovaj deo **nije povezan** sa `Api`, `ConsoleUi` ni sa autentifikovanim identitetom. `Program.cs` nije menjan.
+
+Pojedinačni dijagrami su uklonjeni jer se na vežbama tražio zajednički dijagram tima.

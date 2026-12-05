@@ -1,9 +1,12 @@
 using Api;
 using Api.Authentication;
 using Api.CourseEnrollments;
+using Api.Courses;
 using Api.Home;
 using Api.Identity;
 using Api.Materials;
+using Api.TeachingSessions;
+using Api.Users;
 using Application;
 using Application.Access;
 using Application.Activities;
@@ -296,6 +299,10 @@ if (builder.Environment.IsDevelopment())
 }
 /* -------------------------------------------------------- */
 
+// ST-031 i ST-032: termini nastave i evidencija prisustva (src/Api/TeachingSessions).
+// Skladište (memorija ili JSON) i demo podaci se biraju u sekciji "TeachingSessions" (ADR-0006).
+builder.Services.AddTeachingSessionsAndAttendance(builder.Configuration);
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -353,6 +360,11 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 // Iz main (ST-006): kontroleri, npr. EnrollmentsController ([Authorize], prijava preko Demo šeme).
 app.MapControllers();
 
+
+// ST001 endpoint za korisnika je u src/Api/Users/UserEndpoints.cs
+app.MapUserEndpoints();
+
+
 // ST-006: endpoint za upis studenta je u src/Api/CourseEnrollments/EnrollmentEndpoints.cs.
 app.MapEnrollmentEndpoints();
 
@@ -366,14 +378,6 @@ app.MapGet("/demo/courses", async (
     return Results.Ok(courses);
 });
 
-app.MapGet("/courses", async (
-    string? query,
-    SearchCoursesHandler handler,
-    CancellationToken cancellationToken) =>
-{
-    var courses = await handler.HandleAsync(query, cancellationToken);
-    return Results.Ok(courses);
-});
 /* ------------------------------------------------------------------------------------- */
 
 app.MapGet("/api/courses/{courseId}/content", async (
@@ -532,18 +536,8 @@ if (app.Environment.IsDevelopment())
 }
 /* ---------------------------------------------------------------- */
 
-app.MapGet("/courses/{id:guid}", async (
-    Guid id,
-    GetCourseHandler handler,
-    CancellationToken cancellationToken) =>
-{
-    var course = await handler.HandleAsync(id, cancellationToken);
-
-    return course is null
-        ? Results.NotFound(new { error = "Predmet ne postoji." })
-        : Results.Ok(course);
-});
-
+// ST-003: endpointi pretrage i prikaza predmeta su u src/Api/Courses/CourseEndpoints.cs.
+app.MapCourseEndpoints();
 
 // ST-007: endpointi početnog pregleda (US-7.1, 7.2, 7.4, 7.5, 7.6, 7.10) su u src/Api/Home/HomeEndpoints.cs.
 app.MapHomeEndpoints();
@@ -551,6 +545,9 @@ app.MapHomeEndpoints();
 
 // ST-009: endpointi za nastavne materijale i priloge (src/Api/Materials/MaterialEndpoints.cs).
 app.MapMaterialEndpoints();
+
+// ST-031 i ST-032: endpointi za termine i prisustvo (src/Api/TeachingSessions/TeachingEndpoints.cs).
+app.MapTeachingEndpoints();
 
 if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
     app.Configuration.GetValue<bool>("DemoSubmissions"))
