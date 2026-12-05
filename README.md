@@ -67,6 +67,41 @@ Dodati su automatski testovi koji proveravaju:
 - Deljenje podataka između različitih instanci repozitorijuma koje koriste isto skladište.
 - Ispravno ponašanje pri otkazivanju operacija.
 
+### Izmena predmeta (ST-003)
+
+Administrator može da izmeni podatke postojećeg predmeta preko endpointa `PUT /courses/{id}`.
+
+Izmena obuhvata naziv, opis i oznaku predmeta. Promena oznake dozvoljena je samo kada ne postoji aktivno izvođenje predmeta, dok izmena naziva i opisa ostaje dozvoljena.
+
+Obrada zahteva realizovana je kroz `UpdateCourseHandler` u Application sloju, dok `InMemoryCourseManagementRepository` u Infrastructure sloju koristi postojeće zajedničko memorijsko skladište `InMemoryCourseStore`.
+
+Za pristup funkcionalnosti proveravaju se administratorska ovlašćenja.
+
+**Obrada grešaka**
+
+Za izmenu predmeta uveden je zaseban `CourseUpdateErrorResults` mapper, koji se koristi isključivo za PUT operaciju. Postojeći GET endpointi za pretragu i prikaz predmeta nastavljaju da koriste `CourseErrorResults`, čime je sačuvano postojeće mapiranje grešaka.
+
+Mapiranje grešaka prilikom izmene predmeta:
+- `CourseNotFound` – 404 Not Found
+- `DuplicateCourseCode` – 409 Conflict
+- `CourseCodeLocked` – 409 Conflict
+- `InvalidCourseData` – 400 Bad Request
+- `CoursesUnavailable` – 500 Internal Server Error
+- `RequestCancelled` – 499 (postojeća projektna konvencija)
+
+**Čuvanje podataka**
+
+Podaci se trenutno čuvaju u memoriji korišćenjem zajedničkog skladišta `InMemoryCourseStore`. Ovo predstavlja privremeno rešenje, jer baza podataka na nivou projekta još uvek nije uspostavljena. Prelazak na trajno čuvanje podataka biće implementiran nakon uspostavljanja baze podataka.
+
+**Testiranje**
+
+Dodati su aplikacioni, infrastrukturni i API testovi:
+- `tests/Tests/Application/UpdateCourseHandlerTests.cs`
+- `tests/Tests/Infrastructure/InMemoryCourseManagementRepositoryTests.cs`
+- `tests/Tests/Api/CourseErrorResultsMappingTests.cs`
+
+API testovi proveravaju ispravnost mapiranja grešaka postojećih GET operacija i nove PUT operacije na odgovarajuće HTTP status kodove.
+
 ### Izvođenja studenta (ST-007, US-7.1 tim 2)
 
 Prijavljeni student dobija listu izvođenja na koja je aktivno upisan (naziv predmeta i akademska godina) preko zaštićenog `GET /api/student/izvodjenja`. ID studenta se uzima isključivo iz sesije (US-7.5), nikad iz zahtjeva. Prekinuto članstvo se ne briše, već dobija status `Terminated` i ne prikazuje se, pa istorija ostaje sačuvana. Isto izvođenje se vraća samo jednom, sortirano po akademskoj godini pa po nazivu. Očekivani neuspjeh se ne prijavljuje izuzetkom ni `null` vrijednošću: slučaj upotrebe vraća `Result` sa kodom (`StudentRequired` → 401, `RequestCancelled` → 499). Kod: `src/Domain/Offerings`, `src/Domain/Enrollments`, `src/Domain/Common`, `src/Application/Enrollments`, `src/Infrastructure/Enrollments`. Testovi: `tests/Tests/Domain/Enrollments`, `tests/Tests/Domain/Common`, `tests/Tests/Application/Enrollments`, `tests/Tests/Infrastructure/Enrollments`, `tests/Tests/Architecture/StudentOfferingsConventionsTests.cs`.
