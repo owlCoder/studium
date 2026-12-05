@@ -22,7 +22,7 @@ public sealed class St007AcceptanceTests
             isPublished: true, deadline: Now.AddDays(7)));
 
         var overview = (await scenario.CreateHandler(new FixedTimeProvider(Now))
-    .HandleAsync(St007Scenario.StudentId)).Value!;
+            .HandleAsync(St007Scenario.StudentId)).Value!;
 
         var ersCard = overview.Enrolled.Single(x => x.OfferingId == ers);
         var oibCard = overview.Enrolled.Single(x => x.OfferingId == oib);
