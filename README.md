@@ -202,7 +202,9 @@ dotnet run --project src/ConsoleUi -- --demo-godine # akademske godine
 dotnet run --project src/ConsoleUi -- --sve         # oba scenarija
 ```
 
-`--demo-godine` ispisuje korake 1–7; odbijeni unosi se prikazuju kao `ODBIJENO - ...`, a neočekivan ishod kao `[GRESKA DEMOA]`. → *Properties* → *Debug* → *Command line arguments* (npr. `--demo-st004`).
+`--demo-godine` ispisuje korake 1–7; odbijeni unosi se prikazuju kao `ODBIJENO - ...`, a neočekivan ishod kao `[GRESKA DEMOA]`.
+
+U Visual Studio-u: desni klik na `ConsoleUi` → *Properties* → *Debug* → *Command line arguments* (npr. `--demo-st004`).
 
 ### Urađeno
 
@@ -214,6 +216,7 @@ dotnet run --project src/ConsoleUi -- --sve         # oba scenarija
 
 **KT2**
 - Povezivanje sa ST-002: otvaranje i izmenu akademske godine, otvaranje izvođenja, promenu stanja i arhiviranje izvođenja mogu da urade samo administratori (`UserContext`, `UserRole`, polje `RequestedBy` u komandama)
+- Svi handleri vraćaju `Result` ([ADR-0006](docs/adr/0006-result-umesto-izuzetaka.md)), bez izuzetaka; odbijena operacija ne menja sačuvane podatke
 - Povezivanje sa ST-003: `InMemoryCourseOfferingRepository` implementira `ICourseOfferingLookup`
 - Povezivanje sa ST-006: novi interfejs `IOfferingStateReader` (postojanje i stanje izvođenja)
 - ConsoleUi: ST-004 demo se bira argumentom; neočekivana greška vraća izlazni kod 1
@@ -224,6 +227,7 @@ dotnet run --project src/ConsoleUi -- --sve         # oba scenarija
 
 - Oznaka akademske godine je obavezna, bez razmaka na krajevima i jedinstvena bez obzira na velika i mala slova.
 - Početak godine prethodi završetku; izmena zadržava isti Id.
+- Akademsku godinu mogu da otvore i izmene samo prijavljeni administratori.
 - Izvođenje je jedinstveno za par (predmet, akademska godina); deaktiviran predmet ne može dobiti novo izvođenje.
 - Izvođenje može otvoriti samo prijavljen administrator.
 - Stanja izvođenja idu samo unapred: U pripremi → Aktivno → Završeno.
