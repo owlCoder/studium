@@ -13,6 +13,7 @@ public sealed class EngagementStaffAccessCheckerTests
 {
     private static readonly Guid Ers = DemoActivities.ErsOfferingId;
     private static readonly Guid Oib = Guid.Parse("33333333-0000-0000-0000-000000000002");
+    private static readonly Guid ErsPrethodnaGodina = Guid.Parse("33333333-0000-0000-0000-000000000003");
 
     private EngagementStaffAccessChecker _checker = null!;
 
@@ -24,26 +25,31 @@ public sealed class EngagementStaffAccessCheckerTests
 
     [Test]
     public async Task OdgovorniNastavnikNaIzvodjenju_ImaPristup() =>
-        Assert.That(await _checker.IsStaffAssignedToCourseAsync(DemoData.DemoTeacherId, Ers), Is.True);
+        Assert.That(await _checker.IsStaffAssignedToOfferingAsync(DemoData.DemoTeacherId, Ers), Is.True);
 
     [Test]
     public async Task AsistentNaIzvodjenju_ImaPristup() =>
-        Assert.That(await _checker.IsStaffAssignedToCourseAsync(DemoData.DemoAssistantId, Oib), Is.True);
+        Assert.That(await _checker.IsStaffAssignedToOfferingAsync(DemoData.DemoAssistantId, Oib), Is.True);
 
     // --- Negativni ---
 
     [Test]
     public async Task UklonjenoAngazovanje_NemaPristup() =>
         // Demo asistentkinja je uklonjena sa ERS (US-7.8).
-        Assert.That(await _checker.IsStaffAssignedToCourseAsync(DemoData.DemoAssistantId, Ers), Is.False);
+        Assert.That(await _checker.IsStaffAssignedToOfferingAsync(DemoData.DemoAssistantId, Ers), Is.False);
 
     [Test]
     public async Task Student_NemaPristup() =>
-        Assert.That(await _checker.IsStaffAssignedToCourseAsync(DemoData.DemoStudentId, Ers), Is.False);
+        Assert.That(await _checker.IsStaffAssignedToOfferingAsync(DemoData.DemoStudentId, Ers), Is.False);
 
     [Test]
     public async Task NastavnikNaDrugomIzvodjenju_NemaPristup() =>
-        Assert.That(await _checker.IsStaffAssignedToCourseAsync(DemoData.DemoTeacherId, Guid.NewGuid()), Is.False);
+        Assert.That(await _checker.IsStaffAssignedToOfferingAsync(DemoData.DemoTeacherId, Guid.NewGuid()), Is.False);
+
+    [Test]
+    public async Task NastavnikNaDrugomIzvodjenjuIstogPredmeta_NemaPristup() =>
+        // ERS 2025/26 je isti predmet kao ERS 2026/27, ali drugo izvođenje.
+        Assert.That(await _checker.IsStaffAssignedToOfferingAsync(DemoData.DemoTeacherId, ErsPrethodnaGodina), Is.False);
 
     // --- Granični ---
 
@@ -53,8 +59,8 @@ public sealed class EngagementStaffAccessCheckerTests
         var reader = new Mock<IStaffOfferingsReader>(MockBehavior.Strict);
         var checker = new EngagementStaffAccessChecker(reader.Object);
 
-        var emptyUser = await checker.IsStaffAssignedToCourseAsync(Guid.Empty, Ers);
-        var emptyOffering = await checker.IsStaffAssignedToCourseAsync(DemoData.DemoTeacherId, Guid.Empty);
+        var emptyUser = await checker.IsStaffAssignedToOfferingAsync(Guid.Empty, Ers);
+        var emptyOffering = await checker.IsStaffAssignedToOfferingAsync(DemoData.DemoTeacherId, Guid.Empty);
 
         Assert.Multiple(() =>
         {
@@ -73,7 +79,7 @@ public sealed class EngagementStaffAccessCheckerTests
 
         var checker = new EngagementStaffAccessChecker(reader.Object);
 
-        Assert.That(await checker.IsStaffAssignedToCourseAsync(userId, Ers), Is.False);
+        Assert.That(await checker.IsStaffAssignedToOfferingAsync(userId, Ers), Is.False);
     }
 
     [Test]

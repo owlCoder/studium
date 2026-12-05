@@ -99,7 +99,7 @@ public sealed class SubmissionOverviewService : ISubmissionOverviewService
             ?? throw new KeyNotFoundException("Zadatak nije pronađen.");
 
         // Pravo se proverava nad konkretnim izvođenjem, pre čitanja spiska studenata i stanja pregleda.
-        if (!await _staffAccess.IsStaffAssignedToCourseAsync(requestingMemberId, task.OfferingId))
+        if (!await _staffAccess.IsStaffAssignedToOfferingAsync(requestingMemberId, task.OfferingId))
             throw new UnauthorizedAccessException("Nemate pravo pristupa predajama ovog zadatka.");
 
         return task;

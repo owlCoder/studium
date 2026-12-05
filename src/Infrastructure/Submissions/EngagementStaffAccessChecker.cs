@@ -18,12 +18,12 @@ public sealed class EngagementStaffAccessChecker : IStaffAccessChecker
         _engagements = engagements ?? throw new ArgumentNullException(nameof(engagements));
     }
 
-    public async Task<bool> IsStaffAssignedToCourseAsync(Guid staffId, Guid courseId)
+    public async Task<bool> IsStaffAssignedToOfferingAsync(Guid staffId, Guid offeringId)
     {
-        if (staffId == Guid.Empty || courseId == Guid.Empty)
+        if (staffId == Guid.Empty || offeringId == Guid.Empty)
             return false;
 
         var offerings = await _engagements.ListActiveForUserAsync(staffId);
-        return offerings.Any(o => o.OfferingId == courseId && o.Role != Responsibility.Unknown);
+        return offerings.Any(o => o.OfferingId == offeringId && o.Role != Responsibility.Unknown);
     }
 }

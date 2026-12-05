@@ -14,11 +14,11 @@ public class SubmissionAccessPolicyTests
         var staffCheckerMock = new Mock<IStaffAccessChecker>();
         var policy = new SubmissionAccessPolicy(staffCheckerMock.Object);
         var studentId = Guid.NewGuid();
-        var courseId = Guid.NewGuid();
+        var offeringId = Guid.NewGuid();
 
         // Act & Assert
-        Assert.DoesNotThrowAsync(() => 
-            policy.EnsureAccessAsync(studentId, isStudent: true, submissionOwnerId: studentId, Guid.NewGuid(), courseId));
+        Assert.DoesNotThrowAsync(() =>
+            policy.EnsureAccessAsync(studentId, isStudent: true, submissionOwnerId: studentId, offeringId));
     }
 
     [Test]
@@ -29,27 +29,27 @@ public class SubmissionAccessPolicyTests
         var policy = new SubmissionAccessPolicy(staffCheckerMock.Object);
         var studentId = Guid.NewGuid();
         var otherStudentId = Guid.NewGuid();
-        var courseId = Guid.NewGuid();
+        var offeringId = Guid.NewGuid();
 
         // Act & Assert
-        Assert.ThrowsAsync<UnauthorizedAccessException>(() => 
-            policy.EnsureAccessAsync(studentId, isStudent: true, submissionOwnerId: otherStudentId, Guid.NewGuid(), courseId));
+        Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            policy.EnsureAccessAsync(studentId, isStudent: true, submissionOwnerId: otherStudentId, offeringId));
     }
 
     [Test]
-    public void EnsureAccessAsync_KadaJeNastavnikAngazovan_DozvoljavaPristup()
+    public void EnsureAccessAsync_KadaJePrijavljeniNastavnikAngazovan_DozvoljavaPristup()
     {
         // Arrange
         var staffCheckerMock = new Mock<IStaffAccessChecker>();
-        var staffId = Guid.NewGuid();
-        var courseId = Guid.NewGuid();
+        var teacherId = Guid.NewGuid();
+        var offeringId = Guid.NewGuid();
 
-        staffCheckerMock.Setup(x => x.IsStaffAssignedToCourseAsync(staffId, courseId)).ReturnsAsync(true);
+        staffCheckerMock.Setup(x => x.IsStaffAssignedToOfferingAsync(teacherId, offeringId)).ReturnsAsync(true);
         var policy = new SubmissionAccessPolicy(staffCheckerMock.Object);
 
         // Act & Assert
-        Assert.DoesNotThrowAsync(() => 
-            policy.EnsureAccessAsync(Guid.NewGuid(), isStudent: false, Guid.NewGuid(), staffId, courseId));
+        Assert.DoesNotThrowAsync(() =>
+            policy.EnsureAccessAsync(teacherId, isStudent: false, Guid.NewGuid(), offeringId));
     }
 
     [Test]
@@ -57,14 +57,49 @@ public class SubmissionAccessPolicyTests
     {
         // Arrange
         var staffCheckerMock = new Mock<IStaffAccessChecker>();
-        var staffId = Guid.NewGuid();
-        var courseId = Guid.NewGuid();
+        var teacherId = Guid.NewGuid();
+        var offeringId = Guid.NewGuid();
 
-        staffCheckerMock.Setup(x => x.IsStaffAssignedToCourseAsync(staffId, courseId)).ReturnsAsync(false);
+        staffCheckerMock.Setup(x => x.IsStaffAssignedToOfferingAsync(teacherId, offeringId)).ReturnsAsync(false);
         var policy = new SubmissionAccessPolicy(staffCheckerMock.Object);
 
         // Act & Assert
-        Assert.ThrowsAsync<UnauthorizedAccessException>(() => 
-            policy.EnsureAccessAsync(Guid.NewGuid(), isStudent: false, Guid.NewGuid(), staffId, courseId));
+        Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            policy.EnsureAccessAsync(teacherId, isStudent: false, Guid.NewGuid(), offeringId));
+    }
+
+    [Test]
+    public void EnsureAccessAsync_NeangazovanKorisnik_OdbijenIakoJeDrugiNastavnikAngazovan()
+    {
+        // Arrange: angažovan je samo assignedTeacherId; zahtev šalje neko drugi.
+        var staffCheckerMock = new Mock<IStaffAccessChecker>();
+        var assignedTeacherId = Guid.NewGuid();
+        var currentUserId = Guid.NewGuid();
+        var offeringId = Guid.NewGuid();
+
+        staffCheckerMock.Setup(x => x.IsStaffAssignedToOfferingAsync(assignedTeacherId, offeringId)).ReturnsAsync(true);
+        var policy = new SubmissionAccessPolicy(staffCheckerMock.Object);
+
+        // Act & Assert: pravo se proverava za prijavljenog korisnika, ne za tuđi ID.
+        Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            policy.EnsureAccessAsync(currentUserId, isStudent: false, Guid.NewGuid(), offeringId));
+        staffCheckerMock.Verify(x => x.IsStaffAssignedToOfferingAsync(currentUserId, offeringId), Times.Once);
+    }
+
+    [Test]
+    public void EnsureAccessAsync_NastavnikAngazovanNaDrugomIzvodjenjuIstogPredmeta_BacaUnauthorized()
+    {
+        // Arrange: isti predmet, dve akademske godine = dva izvođenja.
+        var staffCheckerMock = new Mock<IStaffAccessChecker>();
+        var teacherId = Guid.NewGuid();
+        var lastYearOfferingId = Guid.NewGuid();
+        var thisYearOfferingId = Guid.NewGuid();
+
+        staffCheckerMock.Setup(x => x.IsStaffAssignedToOfferingAsync(teacherId, lastYearOfferingId)).ReturnsAsync(true);
+        var policy = new SubmissionAccessPolicy(staffCheckerMock.Object);
+
+        // Act & Assert
+        Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            policy.EnsureAccessAsync(teacherId, isStudent: false, Guid.NewGuid(), thisYearOfferingId));
     }
 }

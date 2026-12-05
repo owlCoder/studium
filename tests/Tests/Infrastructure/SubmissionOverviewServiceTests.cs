@@ -86,4 +86,22 @@ public class SubmissionOverviewServiceTests
         Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             _service.GetStatusCountsForTaskAsync(_validTaskId, _unauthorizedMemberId));
     }
+
+    [Test]
+    public async Task NepostojeciZadatak_PrazneListeINulaBrojaci()
+    {
+        var unknownTaskId = Guid.NewGuid();
+
+        var lists = await _service.GetTaskSubmissionReviewAsync(unknownTaskId, _authorizedMemberId);
+        var counts = await _service.GetStatusCountsForTaskAsync(unknownTaskId, _authorizedMemberId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(lists.WithoutSubmission, Is.Empty);
+            Assert.That(lists.Unreviewed, Is.Empty);
+            Assert.That(lists.Reviewed, Is.Empty);
+            Assert.That((counts.WithoutSubmissionCount, counts.UnreviewedCount, counts.ReviewedCount, counts.TotalCount),
+                Is.EqualTo((0, 0, 0, 0)));
+        });
+    }
 }
