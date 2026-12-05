@@ -23,7 +23,7 @@ public sealed class AcademicYearRulesTests
     }
 
     private Task<Result<Guid>> CreateYear(string label, int startYear) =>
-        _create.HandleAsync(new CreateAcademicYearCommand(
+        _create.HandleAsync(new CreateAcademicYearCommand(TestUsers.Admin,
             label,
             new DateTime(startYear, 10, 1),
             new DateTime(startYear + 1, 9, 30)));
@@ -109,7 +109,7 @@ public sealed class AcademicYearRulesTests
     [Test]
     public async Task CreateYear_StartAfterEnd_Fails_AndNothingIsSaved()
     {
-        var result = await _create.HandleAsync(new CreateAcademicYearCommand(
+        var result = await _create.HandleAsync(new CreateAcademicYearCommand(TestUsers.Admin,
             "2026/2027", new DateTime(2027, 9, 30), new DateTime(2026, 10, 1)));
 
         Assert.That(result.IsFailure, Is.True);
@@ -120,7 +120,7 @@ public sealed class AcademicYearRulesTests
     [TestCase("   ")]
     public async Task CreateYear_EmptyLabel_Fails_AndNothingIsSaved(string label)
     {
-        var result = await _create.HandleAsync(new CreateAcademicYearCommand(
+        var result = await _create.HandleAsync(new CreateAcademicYearCommand(TestUsers.Admin,
             label, new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)));
 
         Assert.That(result.IsFailure, Is.True);
@@ -133,7 +133,7 @@ public sealed class AcademicYearRulesTests
     {
         await CreateYear("2026/2027", 2026);
 
-        var result = await _create.HandleAsync(new CreateAcademicYearCommand(
+        var result = await _create.HandleAsync(new CreateAcademicYearCommand(TestUsers.Admin,
             label, new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)));
 
         Assert.That(result.IsFailure, Is.True);
@@ -143,10 +143,10 @@ public sealed class AcademicYearRulesTests
     [Test]
     public async Task CreateYear_LabelDiffersOnlyByCase_IsRejectedAsDuplicate()
     {
-        await _create.HandleAsync(new CreateAcademicYearCommand(
+        await _create.HandleAsync(new CreateAcademicYearCommand(TestUsers.Admin,
             "AY-2026", new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)));
 
-        var result = await _create.HandleAsync(new CreateAcademicYearCommand(
+        var result = await _create.HandleAsync(new CreateAcademicYearCommand(TestUsers.Admin,
             "ay-2026", new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)));
 
         Assert.That(result.IsFailure, Is.True);
