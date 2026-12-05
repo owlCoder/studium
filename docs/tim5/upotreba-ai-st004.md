@@ -26,7 +26,10 @@ Claude (Anthropic), korišćen kao asistent u razgovoru, sa pristupom za čitanj
 
 - Pomoć pri razrešavanju konflikata sa `main` granom i pri pisanju opisa PR-ova, ADR-a i README sekcije.
 
-
+- Pregled PR-ova drugih članova i timova (vraćanje obrisanih testova, odgovorni nastavnik ST-005) i predlozi komentara za review.
+- Dijagnoza zašto se testovi ne pokreću lokalno (podešavanje `EnableNUnitRunner` uz preview verziju .NET-a) i komanda kojom se ipak pokreću.
+- Predlog koda za demo celog toka pripreme predmeta (`FullFlowDemo`, argument `--tok`) i smoke test za njega.
+- Uputstva za usklađivanje ADR-0006, DFD-a, dijagrama arhitekture i README-a posle spajanja promene stanja i arhiviranja, i za proveru projekta iz svežeg klona.
 
 ## Šta sam radio i proveravao sam
 
@@ -52,7 +55,8 @@ Claude (Anthropic), korišćen kao asistent u razgovoru, sa pristupom za čitanj
 
 - Predlog da PR pregleda član istog tima nije bio u skladu sa pravilima (potrebno je odobrenje člana drugog tima); ispravljeno.
 
-
+- AI je zaključio da PR za odgovornog nastavnika (ST-005) nije spojen i predložio zaobilazni kod; PR je bio spojen, samo moja grana nije imala najnoviji `main`. Umesto zaobilaznog koda spojio sam `main` u granu.
+- Pri pregledu PR-ova AI je više puta čitao zastarelu verziju stranice i javljao da izmena nema; proverio sam na GitHub-u i tražio ponovni pregled.
 
 ## Pravila koja poštujem
 
