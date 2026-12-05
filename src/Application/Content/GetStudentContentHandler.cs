@@ -14,13 +14,17 @@ public class GetStudentContentHandler
 {
     private readonly IContentReader _contentReader;
     private readonly IStudentGroupReader _studentGroupReader;
+    private readonly Application.ContentAudience.IContentVisibility? _visibility;
 
+    // Priča LP: IContentVisibility je opcioni; bez njega ponasanje je isto kao ranije.
     public GetStudentContentHandler(
         IContentReader contentReader,
-        IStudentGroupReader studentGroupReader)
+        IStudentGroupReader studentGroupReader,
+        Application.ContentAudience.IContentVisibility? visibility = null)
     {
         _contentReader = contentReader;
         _studentGroupReader = studentGroupReader;
+        _visibility = visibility;
     }
 
     public async Task<IReadOnlyList<CourseContent>> Handle(GetStudentContentQuery request, CancellationToken cancellationToken)
@@ -33,6 +37,17 @@ public class GetStudentContentHandler
             content.TargetGroupId == null ||
             studentActiveGroupIds.Contains(content.TargetGroupId.Value)
         ).ToList();
+
+        if (_visibility != null && filteredContent.Count > 0)
+        {
+            // Priča LP: dodatno se primenjuje ciljna publika (ST-020) po aktivnom članstvu studenta.
+            var visibleIds = (await _visibility.FilterVisibleAsync(
+                filteredContent.Select(c => c.Id),
+                request.StudentId,
+                cancellationToken)).ToHashSet();
+
+            filteredContent = filteredContent.Where(c => visibleIds.Contains(c.Id)).ToList();
+        }
 
         return filteredContent;
     }
