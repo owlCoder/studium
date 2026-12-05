@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+
 namespace Domain.Users;
 
 public sealed class User
@@ -6,25 +9,24 @@ public sealed class User
     public string Username { get; }
     public UserRole Role { get; }
 
-    // Dozvoljavamo privatni set da bi domen metoda mogla da izmeni stanje pri aktivaciji
     public string? PasswordHash { get; private set; }
     public bool IsActive { get; private set; }
 
-    // Nova polja za aktivacioni token (opcionalna u konstruktoru zbog kompatibilnosti)
-    public string? ActivationToken { get; private set; }
-    public DateTime? TokenExpiration { get; private set; }
+    // ST-002: jednokratni aktivacioni token. Čuva se samo HEŠ tokena, nikad sam token.
+    public string? ActivationTokenHash { get; private set; }
+    public DateTimeOffset? ActivationTokenExpiresAt { get; private set; }
 
+    /// <summary>Nalog je aktiviran kada ima postavljenu lozinku.</summary>
     public bool IsActivated => PasswordHash is not null;
 
-    // Konstruktor sa opcionalnim tokenima da se ne bi pokvario nijedan postojeći poziv
     public User(
         Guid id,
         string username,
         UserRole role,
         string? passwordHash,
         bool isActive,
-        string? activationToken = null,
-        DateTime? tokenExpiration = null)
+        string? activationTokenHash = null,
+        DateTimeOffset? activationTokenExpiresAt = null)
     {
         if (id == Guid.Empty)
         {
@@ -41,8 +43,8 @@ public sealed class User
         Role = role;
         PasswordHash = passwordHash;
         IsActive = isActive;
-        ActivationToken = activationToken;
-        TokenExpiration = tokenExpiration;
+        ActivationTokenHash = activationTokenHash;
+        ActivationTokenExpiresAt = activationTokenExpiresAt;
     }
 
     public static string NormalizeUsername(string username)
@@ -56,18 +58,71 @@ public sealed class User
     }
 
     /// <summary>
-    /// Domen metoda za aktivaciju naloga: postavlja lozinku, aktivira nalog i poništava token.
+    /// Dodeljuje nalogu novi aktivacioni token (čuva se samo heš) sa rokom važenja.
+    /// Novi token zamenjuje prethodni, pa stari prestaje da važi.
     /// </summary>
-    public void Activate(string passwordHash, string token)
+    public void IssueActivationToken(string tokenHash, DateTimeOffset expiresAt, DateTimeOffset now)
     {
+        if (IsActivated)
+        {
+            throw new InvalidOperationException("Nalog je već aktiviran.");
+        }
+
+        if (string.IsNullOrWhiteSpace(tokenHash))
+        {
+            throw new ArgumentException("Heš tokena je obavezan.", nameof(tokenHash));
+        }
+
+        if (expiresAt <= now)
+        {
+            throw new ArgumentException("Rok važenja mora biti u budućnosti.", nameof(expiresAt));
+        }
+
+        ActivationTokenHash = tokenHash;
+        ActivationTokenExpiresAt = expiresAt;
+    }
+
+    /// <summary>
+    /// Da li zadati heš odgovara važećem tokenu ovog naloga u trenutku <paramref name="now"/>.
+    /// Token ne važi ako je nalog već aktiviran, ako tokena nema ili ako je istekao.
+    /// </summary>
+    public bool HasValidActivationToken(string tokenHash, DateTimeOffset now)
+    {
+        if (IsActivated || ActivationTokenHash is null || ActivationTokenExpiresAt is null)
+        {
+            return false;
+        }
+
+        // U trenutku isteka token više ne važi (isto pravilo kao kod sesije).
+        if (now >= ActivationTokenExpiresAt.Value)
+        {
+            return false;
+        }
+
+        // Poređenje u konstantnom vremenu, da se po brzini odgovora ne može pogađati token.
+        return CryptographicOperations.FixedTimeEquals(
+            Encoding.UTF8.GetBytes(ActivationTokenHash),
+            Encoding.UTF8.GetBytes(tokenHash));
+    }
+
+    /// <summary>
+    /// Postavlja prvu lozinku i poništava aktivacioni token (jednokratnost).
+    /// Ne menja IsActive: deaktiviran nalog ostaje deaktiviran.
+    /// </summary>
+    public void CompleteActivation(string passwordHash)
+    {
+        if (IsActivated)
+        {
+            throw new InvalidOperationException("Nalog je već aktiviran.");
+        }
+
         if (string.IsNullOrWhiteSpace(passwordHash))
         {
             throw new ArgumentException("Heš lozinke je obavezan.", nameof(passwordHash));
         }
 
         PasswordHash = passwordHash;
-        IsActive = true;
-        ActivationToken = null;
-        TokenExpiration = null;
+        ActivationTokenHash = null;
+        ActivationTokenExpiresAt = null;
     }
 }
