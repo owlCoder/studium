@@ -1,9 +1,11 @@
 
+using Api.Users;
 using System.Security.Claims;
 using Api.Home;
 using Api.Identity;
 using Api.Materials;
 using Api.Courses;
+using Api.TeachingSessions;
 using Application.Courses;
 using Application.Users;
 using Infrastructure.Courses;
@@ -215,6 +217,10 @@ builder.Services.AddScoped<GetOwnSubmissionHandler>();
 
 builder.Services.AddScoped<CreateUserHandler>();
 
+// ST-031 i ST-032: termini nastave i evidencija prisustva (src/Api/TeachingSessions).
+// Skladište (memorija ili JSON) i demo podaci se biraju u sekciji "TeachingSessions" (ADR-0006).
+builder.Services.AddTeachingSessionsAndAttendance(builder.Configuration);
+
 var app = builder.Build();
 
 // US-7.7: početna strana (wwwroot/index.html) i njeni statički fajlovi.
@@ -257,6 +263,11 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 // Iz main (ST-006): kontroleri, npr. EnrollmentsController ([Authorize], prijava preko Demo šeme).
 app.MapControllers();
 
+
+// ST001 endpoint za korisnika je u src/Api/Users/UserEndpoints.cs
+app.MapUserEndpoints();
+
+
 // ST-006: endpoint za upis studenta je u src/Api/CourseEnrollments/EnrollmentEndpoints.cs.
 app.MapEnrollmentEndpoints();
 
@@ -280,6 +291,9 @@ app.MapHomeEndpoints();
 
 // ST-009: endpointi za nastavne materijale i priloge (src/Api/Materials/MaterialEndpoints.cs).
 app.MapMaterialEndpoints();
+
+// ST-031 i ST-032: endpointi za termine i prisustvo (src/Api/TeachingSessions/TeachingEndpoints.cs).
+app.MapTeachingEndpoints();
 
 if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
     app.Configuration.GetValue<bool>("DemoSubmissions"))

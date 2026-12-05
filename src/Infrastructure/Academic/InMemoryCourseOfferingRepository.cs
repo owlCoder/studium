@@ -9,6 +9,7 @@ namespace Infrastructure.Academic;
 /// Implementira i ugovore za druge timove:
 /// - ICourseOfferingLookup (ST-003): da li predmet ima aktivna izvođenja
 /// - IOfferingStateReader (ST-006 i ostali): stanje izvođenja
+/// Operacije upisa vraćaju true/false umesto izuzetka.
 /// </summary>
 public sealed class InMemoryCourseOfferingRepository
     : ICourseOfferingRepository, ICourseOfferingLookup, IOfferingStateReader
@@ -45,6 +46,22 @@ public sealed class InMemoryCourseOfferingRepository
             }
 
             _offerings.Add(offering);
+            return Task.FromResult(true);
+        }
+    }
+
+    // ST-004: čuva izmenjeno izvođenje (promena stanja, arhiviranje). Vraća false ako ne postoji.
+    public Task<bool> UpdateAsync(CourseOffering offering, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            var index = _offerings.FindIndex(o => o.Id == offering.Id);
+            if (index < 0)
+            {
+                return Task.FromResult(false);
+            }
+
+            _offerings[index] = offering;
             return Task.FromResult(true);
         }
     }
