@@ -1,7 +1,10 @@
+using Domain.Common;
+
 namespace Domain.Enrollments;
 
 /// <summary>
 /// Članstvo studenta na konkretnom izvođenju predmeta (ST-006).
+/// Nastaje samo kroz <see cref="Create"/>, pa neispravno članstvo ne može da postoji (ADR-0006).
 /// </summary>
 public sealed class Enrollment
 {
@@ -13,34 +16,50 @@ public sealed class Enrollment
 
     public bool IsActive => Status == EnrollmentStatus.Active;
 
-    // Prekida članstvo — baca ako je već prekinuto.
-    public void End()
+    private Enrollment(
+        Guid id,
+        Guid studentId,
+        Guid courseOfferingId,
+        DateTimeOffset enrolledAt)
     {
-        if (Status == EnrollmentStatus.Ended)
-            throw new InvalidOperationException("Članstvo je već prekinuto.");
-
-        Status = EnrollmentStatus.Ended;
+        Id = id;
+        StudentId = studentId;
+        CourseOfferingId = courseOfferingId;
+        EnrolledAt = enrolledAt;
+        Status = EnrollmentStatus.Active;
     }
 
-    public Enrollment(
+    /// <summary>
+    /// Pravi aktivno članstvo sa datumom upisa; odbija prazne identifikatore.
+    /// </summary>
+    public static Result<Enrollment> Create(
         Guid id,
         Guid studentId,
         Guid courseOfferingId,
         DateTimeOffset enrolledAt)
     {
         if (id == Guid.Empty)
-            throw new ArgumentException("Identifikator članstva mora biti zadat.", nameof(id));
-        if (studentId == Guid.Empty)
-            throw new ArgumentException("Identifikator studenta mora biti zadat.", nameof(studentId));
-        if (courseOfferingId == Guid.Empty)
-            throw new ArgumentException(
-                "Identifikator izvođenja predmeta mora biti zadat.",
-                nameof(courseOfferingId));
+            return Result<Enrollment>.Failure(EnrollmentErrors.MissingId);
 
-        Id = id;
-        StudentId = studentId;
-        CourseOfferingId = courseOfferingId;
-        EnrolledAt = enrolledAt;
-        Status = EnrollmentStatus.Active;
+        if (studentId == Guid.Empty)
+            return Result<Enrollment>.Failure(EnrollmentErrors.MissingStudent);
+
+        if (courseOfferingId == Guid.Empty)
+            return Result<Enrollment>.Failure(EnrollmentErrors.MissingCourseOffering);
+
+        return Result<Enrollment>.Success(
+            new Enrollment(id, studentId, courseOfferingId, enrolledAt));
+    }
+
+    /// <summary>
+    /// Prekida članstvo. Ako je već prekinuto, vraća neuspeh i stanje se ne menja.
+    /// </summary>
+    public Result End()
+    {
+        if (Status == EnrollmentStatus.Ended)
+            return Result.Failure(EnrollmentErrors.AlreadyEnded);
+
+        Status = EnrollmentStatus.Ended;
+        return Result.Success();
     }
 }

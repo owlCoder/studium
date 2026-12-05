@@ -10,7 +10,7 @@ public sealed class EnrollmentGuardTests
     // ---- Pomoćne metode ----
 
     private static Enrollment Active(Guid offeringId, Guid studentId) =>
-        new(Guid.NewGuid(), studentId, offeringId, DateTimeOffset.UtcNow);
+        Enrollment.Create(Guid.NewGuid(), studentId, offeringId, DateTimeOffset.UtcNow).Value!;
 
     private static Enrollment Ended(Guid offeringId, Guid studentId)
     {
@@ -34,38 +34,66 @@ public sealed class EnrollmentGuardTests
         }
     }
 
+    /// <summary>Čitač koji vraća zapis takav kakav jeste, i kad je prekinut.</summary>
+    private sealed class RawReader : IEnrollmentReader
+    {
+        private readonly Enrollment? _enrollment;
+        public RawReader(Enrollment? enrollment) => _enrollment = enrollment;
+
+        public Task<Enrollment?> GetActiveAsync(
+            Guid courseOfferingId, Guid studentId, CancellationToken ct = default)
+            => Task.FromResult(_enrollment);
+    }
+
     // ---- testovi ----
 
     [Test]
-    public void EnsureCanSubmitWork_ActiveEnrollment_Allows()   // ← uklonjen async
+    public async Task EnsureCanSubmitWork_ActiveEnrollment_Allows()
     {
         var offeringId = Guid.NewGuid();
         var studentId = Guid.NewGuid();
         var guard = new EnrollmentGuard(new FakeReader(Active(offeringId, studentId)));
 
-        Assert.DoesNotThrowAsync(() =>
-            guard.EnsureCanSubmitWorkAsync(offeringId, studentId));
+        var result = await guard.EnsureCanSubmitWorkAsync(offeringId, studentId);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error);
     }
 
     [Test]
-    public void EnsureCanSubmitWork_EndedEnrollment_Throws()
+    public async Task EnsureCanSubmitWork_EndedEnrollment_IsRejected()
     {
         var offeringId = Guid.NewGuid();
         var studentId = Guid.NewGuid();
         var guard = new EnrollmentGuard(new FakeReader(Ended(offeringId, studentId)));
 
-        var ex = Assert.ThrowsAsync<EnrollmentEndedException>(() =>
-            guard.EnsureCanSubmitWorkAsync(offeringId, studentId));
+        var result = await guard.EnsureCanSubmitWorkAsync(offeringId, studentId);
 
-        Assert.That(ex!.Message, Does.Contain("predaja rada nije dozvoljena"));
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(EnrollmentErrors.NoActiveEnrollment));
     }
 
     [Test]
-    public void EnsureCanSubmitWork_NoEnrollment_Throws()
+    public async Task EnsureCanSubmitWork_NoEnrollment_IsRejected()
     {
         var guard = new EnrollmentGuard(new FakeReader(null));
 
-        Assert.ThrowsAsync<EnrollmentEndedException>(() =>
-            guard.EnsureCanSubmitWorkAsync(Guid.NewGuid(), Guid.NewGuid()));
+        var result = await guard.EnsureCanSubmitWorkAsync(Guid.NewGuid(), Guid.NewGuid());
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(EnrollmentErrors.NoActiveEnrollment));
+    }
+
+    [Test]
+    public async Task EnsureCanSubmitWork_ReaderReturnsEndedRecord_IsStillRejected()
+    {
+        // Granični slučaj: guard ne veruje čitaču na reč, sam proverava stanje zapisa.
+        var offeringId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var guard = new EnrollmentGuard(new RawReader(Ended(offeringId, studentId)));
+
+        var result = await guard.EnsureCanSubmitWorkAsync(offeringId, studentId);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(EnrollmentErrors.NoActiveEnrollment));
     }
 }
