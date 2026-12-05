@@ -11,5 +11,6 @@ Dijagrami za Termine nastave (ST-031) i Evidenciju prisustva (ST-032), KT1.
 
 | Dokument | Fajl |
 |---|---|
+| **Pokretanje i provera kroz aplikaciju** | [pokretanje.md](pokretanje.md) |
 | Podobnost studenata za evidenciju prisustva (ADR-0005) | [0005-st-032-podobnost-studenata.md](../adr/0005-st-032-podobnost-studenata.md) |
 | Spisak za prisustvo kroz aplikaciju | [api-spisak-za-prisustvo.md](api-spisak-za-prisustvo.md) |
