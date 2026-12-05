@@ -25,6 +25,48 @@ Priloženi **demo katalog predmeta** prikazuje tok `API/ConsoleUi → Applicatio
 
 **Ograničenje:** i ovaj endpoint trenutno čita isključivo memorijske demo podatke (`DemoData.CreateCourseReader()`), bez trajne baze, autentifikacije, autorizacije, unosa/izmene/brisanja predmeta i provere jedinstvenosti. Ne tretirati ga kao završen ST-003 niti koristiti za stvarne podatke. Za integraciju potpunog ST-003 potrebni su zasebni zahtevi, validacija i testovi prema projektnoj specifikaciji.
 
+## Kreiranje i čuvanje predmeta (ST-003, tim 9)
+
+Implementirana je funkcionalnost kreiranja novih predmeta i njihovog čuvanja u zajedničkom memorijskom skladištu, u skladu sa zahtevom ST-003. Funkcionalnost omogućava kreiranje predmeta sa oznakom, nazivom i opisom, uz proveru ispravnosti podataka i jedinstvenosti oznake.
+
+### Kreiranje predmeta
+
+Kreiranje predmeta realizovano je kroz aplikacioni slučaj upotrebe koji obuhvata:
+
+- `CreateCourseCommand` – ulazni objekat koji sadrži oznaku (`Code`), naziv (`Name`) i opis (`Description`) predmeta.
+- `CreateCourseHandler` – obrađuje zahtev za kreiranje predmeta, formira novi domenski entitet `Course`, proverava da li oznaka već postoji i prosleđuje predmet repozitorijumu radi čuvanja.
+- `ICourseCreationRepository` – interfejs koji definiše operacije provere postojanja predmeta prema oznaci i dodavanja novog predmeta.
+
+Domenski entitet `Course` proširen je atributima `Description` i `IsActive`, kao i konstruktorom koji omogućava inicijalizaciju predmeta sa opisom. Prilikom kreiranja, oznaka se normalizuje uklanjanjem suvišnih razmaka i pretvaranjem slova u velika, dok se naziv i opis oslobađaju suvišnih razmaka.
+
+Prilikom kreiranja proverava se da li su oznaka i naziv ispravni i da li već postoji predmet sa istom oznakom. Kreiranje se odbija ukoliko podaci nisu ispravni ili je oznaka već zauzeta.
+
+### Čuvanje predmeta
+
+Za čuvanje predmeta implementirano je privremeno memorijsko skladište:
+
+- `InMemoryCourseStore` – zajedničko skladište predmeta zasnovano na strukturi `Dictionary<Guid, Course>`, gde se predmeti identifikuju pomoću jedinstvenog identifikatora.
+- `InMemoryCourseCreationRepository` – implementacija interfejsa `ICourseCreationRepository`, zadužena za proveru postojanja i dodavanje predmeta u skladište.
+
+Skladište je registrovano kao **Singleton** putem Dependency Injection mehanizma, čime se obezbeđuje da različite instance repozitorijuma koriste iste podatke tokom rada aplikacije. Pristup zajedničkom skladištu zaštićen je mehanizmom zaključavanja radi očuvanja konzistentnosti podataka pri konkurentnim operacijama.
+
+### Ograničenja implementacije
+
+Trenutna implementacija koristi isključivo memorijsko skladištenje. Podaci o kreiranim predmetima dostupni su tokom rada aplikacije, ali se gube nakon njenog ponovnog pokretanja. Trajno čuvanje podataka u bazi biće implementirano nakon uspostavljanja baze podataka na nivou projekta.
+
+### Testiranje
+
+Dodati su automatski testovi koji proveravaju:
+
+- Uspešno kreiranje predmeta sa ispravnim podacima.
+- Odbijanje kreiranja predmeta sa već postojećom oznakom.
+- Odbijanje neispravne oznake ili praznog naziva.
+- Normalizaciju oznake predmeta.
+- Uspešno čuvanje predmeta u memorijskom skladištu.
+- Odbijanje dupliranih oznaka i identifikatora.
+- Deljenje podataka između različitih instanci repozitorijuma koje koriste isto skladište.
+- Ispravno ponašanje pri otkazivanju operacija.
+
 ### Izvođenja studenta (ST-007, US-7.1 tim 2)
 
 Prijavljeni student dobija listu izvođenja na koja je aktivno upisan (naziv predmeta i akademska godina) preko zaštićenog `GET /api/student/izvodjenja`. ID studenta se uzima isključivo iz sesije (US-7.5), nikad iz zahtjeva. Prekinuto članstvo se ne briše, već dobija status `Terminated` i ne prikazuje se, pa istorija ostaje sačuvana. Isto izvođenje se vraća samo jednom, sortirano po akademskoj godini pa po nazivu. Očekivani neuspjeh se ne prijavljuje izuzetkom ni `null` vrijednošću: slučaj upotrebe vraća `Result` sa kodom (`StudentRequired` → 401, `RequestCancelled` → 499). Kod: `src/Domain/Offerings`, `src/Domain/Enrollments`, `src/Domain/Common`, `src/Application/Enrollments`, `src/Infrastructure/Enrollments`. Testovi: `tests/Tests/Domain/Enrollments`, `tests/Tests/Domain/Common`, `tests/Tests/Application/Enrollments`, `tests/Tests/Infrastructure/Enrollments`, `tests/Tests/Architecture/StudentOfferingsConventionsTests.cs`.
