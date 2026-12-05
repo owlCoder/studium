@@ -50,6 +50,30 @@ public static class CourseEndpoints
         })
         .RequireRoles(UserRole.Administrator);
 
+        // ST-003 Deaktivacija predmeta. Sme samo Administrator; traži eksplicitnu potvrdu u telu.
+        courses.MapPost("/{id:guid}/deactivate", async (
+            Guid id,
+            DeactivateCourseRequest? body,
+            DeactivateCourseHandler handler,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await handler.HandleAsync(
+                new DeactivateCourseCommand(id, body?.Confirmed ?? false), cancellationToken);
+
+            return result switch
+            {
+                DeactivateCourseResult.ConfirmationRequired =>
+                    Results.BadRequest(new { error = "Deaktivacija zahteva eksplicitnu potvrdu u telu zahteva: confirmed = true." }),
+                DeactivateCourseResult.NotFound =>
+                    Results.NotFound(new { error = "Predmet ne postoji." }),
+                _ => Results.Ok(new { id, isActive = false, result = result.ToString() })
+            };
+        })
+        .RequireRoles(UserRole.Administrator);
+
         return app;
     }
 }
+
+
+public sealed record DeactivateCourseRequest(bool Confirmed);
