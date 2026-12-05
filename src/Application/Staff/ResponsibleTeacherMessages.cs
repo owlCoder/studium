@@ -1,0 +1,30 @@
+using Domain.Staff;
+
+namespace Application.Staff;
+
+/// <summary>
+/// ST-005 (odgovorni nastavnik): pretvara kod greške iz <see cref="ResponsibleTeacherRules"/> u jasno objašnjenje
+/// za korisnika: zašto radnja nije dozvoljena i šta treba da uradi. Domen vraća samo kod; tekst je ovdje,
+/// da bi ga svaki ulaz (konzola, API, web) prikazao isto.
+/// </summary>
+public static class ResponsibleTeacherMessages
+{
+    public const string Unknown = "Radnja nije dozvoljena. Obratite se administratoru.";
+
+    public static string Explain(string? errorCode) => errorCode switch
+    {
+        ResponsibleTeacherErrorCodes.CannotRemoveSelf =>
+            "Ne možete ukloniti sebe jer ste jedini odgovorni nastavnik na ovom aktivnom izvođenju. " +
+            "Zamolite administratora da prvo dodijeli drugog odgovornog nastavnika, a zatim ponovo pokušajte.",
+        ResponsibleTeacherErrorCodes.LastResponsibleTeacher =>
+            "Ovo je posljednji odgovorni nastavnik na aktivnom izvođenju, a izvođenje mora imati bar jednog. " +
+            "Prvo dodijelite drugog odgovornog nastavnika, pa tek onda uklonite ovog.",
+        ResponsibleTeacherErrorCodes.AlreadyAssigned =>
+            "Korisnik je već angažovan na ovom izvođenju. Ako treba da promijeni ulogu, prvo ga uklonite pa ponovo dodajte.",
+        ResponsibleTeacherErrorCodes.AssignmentNotActive =>
+            "Ovo angažovanje je već uklonjeno, pa nema šta da se uklanja. Osvježite spisak nastavnog osoblja.",
+        ResponsibleTeacherErrorCodes.AssignmentRequired or ResponsibleTeacherErrorCodes.AssignmentsRequired =>
+            "Angažovanje nije pronađeno na ovom izvođenju. Osvježite spisak nastavnog osoblja i pokušajte ponovo.",
+        _ => Unknown
+    };
+}
