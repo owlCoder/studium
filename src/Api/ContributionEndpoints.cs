@@ -1,3 +1,6 @@
+using System.Security.Claims;
+using Api.Home;
+using Api.Identity;
 using Application.Contributions;
 
 namespace Api;
@@ -22,29 +25,41 @@ public static class ContributionEndpoints
     }
     public static IEndpointRouteBuilder MapContributionEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/contributions", (Guid userId, string role, ContributionQueries queries) =>
-        {
-            if (!Enum.TryParse<ViewerRole>(role, ignoreCase: true, out var parsedRole))
-            {
-                return Results.BadRequest(new { error = "Uloga mora biti Student ili Teacher." });
-            }
+        // Pregled (Read): traži prijavu sesijom. ID korisnika daje sesija, nikad zahtev (query, ruta, telo, zaglavlja);
+        // nastavno osoblje je samo ko je angažovan na izvođenju kome doprinos pripada (ViewerResolver).
+        // Doprinos koji ne postoji i doprinos na koji pozivalac nema pravo daju isti odgovor (404).
+        var reading = app.MapGroup("/contributions")
+            .RequireAuthorization(HomeEndpoints.SessionOnlyPolicy);
 
-            return Results.Ok(queries.List(new Viewer(userId, parsedRole)));
+        // Lista: sopstveni doprinosi, a nastavno osoblje vidi i doprinose izvođenja na kojima je angažovano.
+        reading.MapGet("", async (
+            ClaimsPrincipal user,
+            ViewerResolver viewers,
+            ContributionQueries queries,
+            CancellationToken cancellationToken) =>
+        {
+            if (!user.TryGetSessionUserId(out var userId))
+                return Results.Unauthorized();
+
+            var viewer = await viewers.ResolveAsync(userId, cancellationToken);
+            return Results.Ok(queries.List(viewer));
         });
 
-        app.MapGet("/contributions/{id:guid}", (Guid id, Guid userId, string role, ContributionQueries queries) =>
+        reading.MapGet("/{id:guid}", async (
+            Guid id,
+            ClaimsPrincipal user,
+            ViewerResolver viewers,
+            ContributionQueries queries,
+            CancellationToken cancellationToken) =>
         {
-            if (!Enum.TryParse<ViewerRole>(role, ignoreCase: true, out var parsedRole))
-            {
-                return Results.BadRequest(new { error = "Uloga mora biti Student ili Teacher." });
-            }
+            if (!user.TryGetSessionUserId(out var userId))
+                return Results.Unauthorized();
 
-            return queries.TryGetDetails(new Viewer(userId, parsedRole), id, out var dto, out var error)
+            var viewer = await viewers.ResolveAsync(userId, cancellationToken);
+            return queries.TryGetDetails(viewer, id, out var dto, out var error)
                 ? Results.Ok(dto)
                 : Results.NotFound(new { error });
         });
-
-
 
         app.MapPost("/contributions/{id:guid}/confirm",
             (Guid id, Guid userId, string role, ReviewRequest request, ContributionReviewHandler handler) =>

@@ -3,37 +3,39 @@ using Domain.Models;
 
 namespace Application.Contributions;
 
-public enum ViewerRole { Student, Teacher }
-
-public record Viewer(Guid UserId, ViewerRole Role);
-
 public class ContributionQueries
 {
     private const string NotAvailable = "Doprinos ne postoji ili nemate pravo pristupa.";
 
     private readonly IContributionReader _reader;
+    private readonly IContributionOfferingReader _offerings;
 
-    public ContributionQueries(IContributionReader reader) => _reader = reader;
-
-    public IReadOnlyList<ContributionSummaryDto> List(Viewer viewer)
+    public ContributionQueries(IContributionReader reader, IContributionOfferingReader offerings)
     {
-        IReadOnlyList<Contribution> items = viewer.Role == ViewerRole.Teacher
+        _reader = reader;
+        _offerings = offerings;
+    }
+
+    public IReadOnlyList<ContributionSummaryDto> List(ContributionViewer viewer)
+    {
+        IReadOnlyList<Contribution> candidates = viewer.IsTeachingStaff
             ? _reader.GetAll()
             : _reader.GetByAuthor(viewer.UserId);
 
-        return items
+        return candidates
+            .Where(c => CanView(viewer, c))
             .OrderByDescending(c => c.ChangedAt)
             .Select(ToSummary)
             .ToList();
     }
 
-    public bool TryGetDetails(Viewer viewer, Guid id, out ContributionDetailsDto? result, out string error)
+    public bool TryGetDetails(ContributionViewer viewer, Guid id, out ContributionDetailsDto? result, out string error)
     {
         result = null;
         Contribution? c = _reader.GetById(id);
 
-        // ista poruka za "ne postoji" i "tudji zapis", da se ne otkriva postojanje
-        if (c is null || (viewer.Role == ViewerRole.Student && c.AuthorId != viewer.UserId))
+        // ista poruka za "ne postoji" i "nemate pravo", da se ne otkriva postojanje zapisa
+        if (c is null || !CanView(viewer, c))
         {
             error = NotAvailable;
             return false;
@@ -43,6 +45,12 @@ public class ContributionQueries
         error = string.Empty;
         return true;
     }
+
+    // Jedino mesto gde se odlučuje ko sme da vidi doprinos:
+    // autor (student) ili nastavno osoblje angažovano na izvođenju kome doprinos pripada.
+    private bool CanView(ContributionViewer viewer, Contribution contribution) =>
+        (viewer.UserId != Guid.Empty && contribution.AuthorId == viewer.UserId)
+        || viewer.Teaches(_offerings.FindOfferingId(contribution.IdTask));
 
     private static string StatusText(ContributionStatus status) => status switch
     {

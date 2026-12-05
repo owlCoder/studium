@@ -6,10 +6,8 @@ using Api.Home;
 using Api.Identity;
 using Api.Materials;
 using Api.TeachingSessions;
-using Application.Contributions;
 using Application.Courses;
 using Application.Users;
-using Infrastructure.Contributions;
 using Infrastructure.Courses;
 using Application.Dashboard;
 using Domain.Dashboard;
@@ -223,12 +221,8 @@ builder.Services.AddScoped<CreateUserHandler>();
 // Skladište (memorija ili JSON) i demo podaci se biraju u sekciji "TeachingSessions" (ADR-0006).
 builder.Services.AddTeachingSessionsAndAttendance(builder.Configuration);
 
-// ST-026: doprinosi (tim 1). Skladište je privremeno u memoriji sa demo podacima.
-var contributions = DemoContributions.Create();
-builder.Services.AddSingleton<IContributionReader>(contributions);
-builder.Services.AddSingleton<IContributionRepository>(contributions);
-builder.Services.AddSingleton<ContributionQueries>();
-builder.Services.AddSingleton<ContributionReviewHandler>();
+// ST-026: doprinosi (tim 1); registracije su u src/Api/ContributionServiceCollectionExtensions.cs.
+builder.Services.AddContributions();
 
 var app = builder.Build();
 

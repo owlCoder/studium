@@ -5,10 +5,14 @@ namespace Infrastructure.Contributions;
 
 /// <summary>
 /// Demo podaci za ST-026. Autori i nastavnik su isti korisnici kao u <see cref="DemoData"/>
-/// (demo student, demo nastavnik).
+/// (demo student, demo nastavnik), pa se mogu videti sa demo sesijama u Development okruženju.
 /// </summary>
 public static class DemoContributions
 {
+    // Isti ID-evi izvođenja kao u DemoData (ERS i OIB, 2026/27).
+    public static readonly Guid ErsOfferingId = Guid.Parse("33333333-0000-0000-0000-000000000001");
+    public static readonly Guid OibOfferingId = Guid.Parse("33333333-0000-0000-0000-000000000002");
+
     public static readonly Guid DemoStudentId = DemoData.DemoStudentId;
     public static readonly Guid OtherStudentId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000009");
 
@@ -44,11 +48,22 @@ public static class DemoContributions
             new[] { new Evidence { Link = "https://example.com/dokaz" } }, out _);
         reader.Add(c3);
 
-        // 4) Vracen na dopunu, jos nije dopunjen
+        // 4) Vracen na dopunu, jos nije dopunjen (izvođenje OIB)
         var c4 = new Contribution(TaskTests, DemoStudentId, PhaseTwo, "Testovi.", Array.Empty<Evidence>());
         c4.ReturnForSupplement(DemoData.DemoTeacherId, "Priloži dokaz.", out _);
         reader.Add(c4);
 
         return reader;
+    }
+
+    /// <summary>Privremena veza zaduženja i izvođenja za demo doprinose (do integracije ST-025).</summary>
+    public static InMemoryContributionOfferingReader CreateOfferingReader()
+    {
+        var offerings = new InMemoryContributionOfferingReader();
+        offerings.Link(TaskSearchCourses, ErsOfferingId);
+        offerings.Link(TaskEnterTasks, ErsOfferingId);
+        offerings.Link(TaskDisplay, ErsOfferingId);
+        offerings.Link(TaskTests, OibOfferingId);
+        return offerings;
     }
 }
