@@ -42,8 +42,7 @@ public class SqlitePersistenceTests
     }
 
     // "Ponovno pokretanje sistema": nova veza nad istim fajlom.
-    private SqliteStore Restart() => new(_path);
-
+    private SqliteStore Restart() => SqliteStore.Create(_path).Value!;
     private static AcademicYear NewYear(string label = "2026/2027", int startYear = 2026)
     {
         var created = AcademicYear.Create(

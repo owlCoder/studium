@@ -68,7 +68,10 @@ public sealed class SqliteAcademicYearRepository : IAcademicYearRepository
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
         {
-            years.Add(Read(reader));
+            if (Read(reader) is { } year)
+            {
+                years.Add(year);
+            }
         }
 
         return years;
@@ -105,7 +108,7 @@ public sealed class SqliteAcademicYearRepository : IAcademicYearRepository
         command.Parameters.AddWithValue("$ends", SqliteStore.ToText(year.EndsAt));
     }
 
-    private static AcademicYear Read(DbDataReader reader)
+    private static AcademicYear? Read(DbDataReader reader)
     {
         var created = AcademicYear.Create(
             Guid.Parse(reader.GetString(0)),
@@ -113,9 +116,7 @@ public sealed class SqliteAcademicYearRepository : IAcademicYearRepository
             SqliteStore.ParseDateTime(reader.GetString(2)),
             SqliteStore.ParseDateTime(reader.GetString(3)));
 
-        // Ne bi smelo da se desi: baza ima ista pravila kao domen. Oštećen zapis je stvarna greška.
-        return created.IsSuccess
-            ? created.Value!
-            : throw new InvalidDataException($"Oštećen zapis akademske godine: {created.Error}");
+        // Oštećen zapis se ne vraća (null), umesto izuzetka.
+        return created.IsSuccess ? created.Value! : null;
     }
 }

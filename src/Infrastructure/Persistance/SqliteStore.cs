@@ -1,6 +1,6 @@
 using System.Globalization;
 using Microsoft.Data.Sqlite;
-
+using Domain.Common;
 namespace Infrastructure.Persistence;
 
 /// <summary>
@@ -12,13 +12,8 @@ public sealed class SqliteStore
 {
     private readonly string _connectionString;
 
-    public SqliteStore(string databasePath)
+    private SqliteStore(string databasePath)
     {
-        if (string.IsNullOrWhiteSpace(databasePath))
-        {
-            throw new ArgumentException("Putanja do baze mora biti zadata.", nameof(databasePath));
-        }
-
         var directory = Path.GetDirectoryName(Path.GetFullPath(databasePath));
         if (!string.IsNullOrEmpty(directory))
         {
@@ -33,6 +28,17 @@ public sealed class SqliteStore
         }.ToString();
 
         EnsureCreated();
+    }
+
+    /// <summary>Otvara (ili pravi) bazu. Prazna putanja je odbijena preko Result-a, bez izuzetka.</summary>
+    public static Result<SqliteStore> Create(string databasePath)
+    {
+        if (string.IsNullOrWhiteSpace(databasePath))
+        {
+            return Result<SqliteStore>.Failure("Putanja do baze mora biti zadata.");
+        }
+
+        return Result<SqliteStore>.Success(new SqliteStore(databasePath));
     }
 
     public SqliteConnection Open()
