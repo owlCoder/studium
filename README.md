@@ -382,8 +382,8 @@ Nastavno osoblje za izabrani zadatak dobija tri odvojene liste: **Bez predaje**,
 | --- | --- | --- |
 | `IStaffAccessChecker` | angažovanje (ST-005, `IStaffOfferingsReader` iz US-7.2) | povezano: `EngagementStaffAccessChecker` |
 | identitet korisnika | sesija (US-7.5, `Authorization: Bearer`) | povezano: endpointi koriste politiku `StudiumSessionOnly` |
-| `IReviewTaskReader` | zadaci (ST-011) | memorijski adapter |
-| `IOfferingStudentReader` | članstvo (ST-006) | memorijski adapter |
+| `IReviewTaskReader` | zadaci (ST-011) | adapter `AssignmentReviewTaskReader` nad `IAssignmentRepository`; u Api-ju još memorijski |
+| `IOfferingStudentReader` | članstvo (ST-006) | adapter `OfferingStudentReaderAdapter` nad `IEnrollmentRepository`; u Api-ju još memorijski |
 | `ISubmittedWorkReader` | predaje (ST-012) | memorijski adapter; `ISubmissionRepository` ST-012 nema čitanje svih predaja zadatka |
 | `IReviewStatusReader` | pregledi (ST-014) | memorijski adapter; ST-014 još nije na `main` |
 
