@@ -4,9 +4,24 @@
       "commandName": "Project",
       "launchBrowser": true,
       "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Users__JsonDataDirectory": "App_Data/st-002"
+      },
+      "applicationUrl": "https://localhost:52492;http://localhost:52493"
+    }
+  }
+}
+/*
+{
+  "profiles": {
+    "Api": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       },
       "applicationUrl": "https://localhost:52492;http://localhost:52493"
     }
   }
 }
+*/

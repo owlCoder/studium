@@ -20,3 +20,6 @@
 !.env.example
 secrets.json
 appsettings.Development.local.json
+
+# Lokalni podaci (korisnici.json, ADR-0007)
+**/App_Data/
