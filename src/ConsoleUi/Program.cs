@@ -31,6 +31,8 @@ else if (first == "st-012")
     };
     await ViewOwnSubmissionScenario.RunAsync(client, Console.In, Console.Out);
 }
+else if (first == "--demo-baza")
+    await PersistenceDemo.RunAsync();
 // ST-004 (tim 5): dotnet run --project src/ConsoleUi -- --demo-st004 | --demo-godine | --sve
 else if (first is "--demo-st004" or "--demo-godine" or "--sve")
     return await RunSt004Async(first);
