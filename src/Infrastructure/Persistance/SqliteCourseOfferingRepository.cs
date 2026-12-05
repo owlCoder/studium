@@ -111,8 +111,10 @@ public sealed class SqliteCourseOfferingRepository
     /// <summary>
     /// Domen nema javni konstruktor za postojeće stanje, pa se izvođenje vraća istim dozvoljenim prelazima
     /// kojima je i nastalo (U pripremi → Aktivno → Završeno → arhivirano). Domen ostaje nepromenjen.
+    /// Oštećen zapis se ne vraća (null), umesto izuzetka. Baza ima ista pravila kao domen (CHECK ograničenja),
+    /// pa se to u praksi ne dešava.
     /// </summary>
-    private static CourseOffering Read(DbDataReader reader)
+    private static CourseOffering? Read(DbDataReader reader)
     {
         var state = (OfferingState)reader.GetInt32(3);
         var archived = reader.GetInt32(4) == 1;
@@ -121,35 +123,30 @@ public sealed class SqliteCourseOfferingRepository
             Guid.Parse(reader.GetString(0)),
             Guid.Parse(reader.GetString(1)),
             Guid.Parse(reader.GetString(2)));
-        Require(created.IsSuccess, created.Error);
+        if (created.IsFailure)
+        {
+            return null;
+        }
+
         var offering = created.Value!;
 
-        if (state is OfferingState.Active or OfferingState.Completed)
+        if (state is OfferingState.Active or OfferingState.Completed
+            && offering.ChangeState(OfferingState.Active).IsFailure)
         {
-            var toActive = offering.ChangeState(OfferingState.Active);
-            Require(toActive.IsSuccess, toActive.Error);
+            return null;
         }
 
-        if (state == OfferingState.Completed)
+        if (state == OfferingState.Completed
+            && offering.ChangeState(OfferingState.Completed).IsFailure)
         {
-            var toCompleted = offering.ChangeState(OfferingState.Completed);
-            Require(toCompleted.IsSuccess, toCompleted.Error);
+            return null;
         }
 
-        if (archived)
+        if (archived && offering.Archive().IsFailure)
         {
-            var archive = offering.Archive();
-            Require(archive.IsSuccess, archive.Error);
+            return null;
         }
 
         return offering;
-    }
-
-    private static void Require(bool condition, string error)
-    {
-        if (!condition)
-        {
-            throw new InvalidDataException($"Oštećen zapis izvođenja: {error}");
-        }
     }
 }
