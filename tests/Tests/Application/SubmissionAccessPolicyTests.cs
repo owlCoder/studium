@@ -1,6 +1,14 @@
-using NUnit.Framework;
-using Moq;
+using Application.Access;
+using Application.Identity;
 using Application.Submissions;
+using Domain.Courses;
+using Domain.Offerings;
+using Domain.Staff;
+using Infrastructure.Engagements;
+using Infrastructure.Identity;
+using Infrastructure.Submissions;
+using Moq;
+using NUnit.Framework;
 
 namespace Application.UnitTests.Submissions;
 
@@ -8,63 +16,147 @@ namespace Application.UnitTests.Submissions;
 public class SubmissionAccessPolicyTests
 {
     [Test]
-    public void EnsureAccess_KadaJeStudentVlasnik_DozvoljavaPristup()
+    public void EnsureCanOpenSubmission_StudentOwner_AllowsAccess()
     {
-        // Arrange
         var staffCheckerMock = new Mock<IStaffAccessChecker>();
         var policy = new SubmissionAccessPolicy(staffCheckerMock.Object);
         var studentId = Guid.NewGuid();
-        var courseId = Guid.NewGuid();
+        var user = new UserContext(studentId, UserRole.Student);
 
-        // Act & Assert
-        Assert.DoesNotThrow(() => 
-            policy.EnsureAccess(studentId, isStudent: true, submissionOwnerId: studentId, Guid.NewGuid(), courseId));
+        Assert.DoesNotThrow(() =>
+            policy.EnsureCanOpenSubmission(user, studentId, Guid.NewGuid()));
     }
 
     [Test]
-    public void EnsureAccess_KadaStudentNijeVlasnik_BacaUnauthorized()
+    public void EnsureCanOpenSubmission_StudentNotOwner_ThrowsUnauthorized()
     {
-        // Arrange
         var staffCheckerMock = new Mock<IStaffAccessChecker>();
         var policy = new SubmissionAccessPolicy(staffCheckerMock.Object);
+        var user = new UserContext(Guid.NewGuid(), UserRole.Student);
+
+        Assert.Throws<UnauthorizedAccessException>(() =>
+            policy.EnsureCanOpenSubmission(user, Guid.NewGuid(), Guid.NewGuid()));
+    }
+
+    [Test]
+    public void EnsureCanOpenSubmission_AssignedTeacher_AllowsAccess()
+    {
+        var staffCheckerMock = new Mock<IStaffAccessChecker>();
+        var staffId = Guid.NewGuid();
+        var offeringId = Guid.NewGuid();
+        staffCheckerMock.Setup(x => x.IsStaffAssignedToCourse(staffId, offeringId)).Returns(true);
+
+        var policy = new SubmissionAccessPolicy(staffCheckerMock.Object);
+        var user = new UserContext(staffId, UserRole.Teacher);
+
+        Assert.DoesNotThrow(() =>
+            policy.EnsureCanOpenSubmission(user, Guid.NewGuid(), offeringId));
+    }
+
+    [Test]
+    public void EnsureCanOpenSubmission_UnassignedTeacher_ThrowsUnauthorized()
+    {
+        var staffCheckerMock = new Mock<IStaffAccessChecker>();
+        var staffId = Guid.NewGuid();
+        var offeringId = Guid.NewGuid();
+        staffCheckerMock.Setup(x => x.IsStaffAssignedToCourse(staffId, offeringId)).Returns(false);
+
+        var policy = new SubmissionAccessPolicy(staffCheckerMock.Object);
+        var user = new UserContext(staffId, UserRole.Teacher);
+
+        Assert.Throws<UnauthorizedAccessException>(() =>
+            policy.EnsureCanOpenSubmission(user, Guid.NewGuid(), offeringId));
+    }
+
+    [Test]
+    public void EnsureCanViewOverview_StudentRole_ThrowsUnauthorized()
+    {
+        var staffCheckerMock = new Mock<IStaffAccessChecker>();
+        var policy = new SubmissionAccessPolicy(staffCheckerMock.Object);
+        var student = new UserContext(Guid.NewGuid(), UserRole.Student);
+
+        Assert.Throws<UnauthorizedAccessException>(() =>
+            policy.EnsureCanViewOverview(student, Guid.NewGuid()));
+    }
+
+    [Test]
+    public void EnsureCanViewOverview_AssignedAssistant_AllowsAccess()
+    {
+        var staffCheckerMock = new Mock<IStaffAccessChecker>();
+        var assistantId = Guid.NewGuid();
+        var offeringId = Guid.NewGuid();
+        staffCheckerMock.Setup(x => x.IsStaffAssignedToCourse(assistantId, offeringId)).Returns(true);
+
+        var policy = new SubmissionAccessPolicy(staffCheckerMock.Object);
+        var assistant = new UserContext(assistantId, UserRole.Assistant);
+
+        Assert.DoesNotThrow(() =>
+            policy.EnsureCanViewOverview(assistant, offeringId));
+    }
+
+    [Test]
+    public void TeachingAssignmentStaffAccessChecker_ActiveAssignment_ReturnsTrue()
+    {
+        var courseId = Guid.NewGuid();
+        var offeringId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
+
+        var course = new Course(courseId, "ERS", "Inženjerstvo");
+        var offering = new Offering(offeringId, courseId, "2026/2027");
+        var assignment = new TeachingAssignment(Guid.NewGuid(), offeringId, staffId, Responsibility.Teacher);
+
+        var offeringsReader = new InMemoryStaffOfferingsReader(new[] { course }, new[] { offering }, new[] { assignment });
+        var checker = new TeachingAssignmentStaffAccessChecker(offeringsReader);
+
+        Assert.That(checker.IsStaffAssignedToCourse(staffId, offeringId), Is.True);
+        Assert.That(checker.IsStaffAssignedToCourse(Guid.NewGuid(), offeringId), Is.False);
+    }
+
+    [Test]
+    public async Task OpenSubmissionContentHandler_ValidSessionAndAssignedTeacher_ReturnsSubmission()
+    {
+        var staffId = Guid.NewGuid();
+        var offeringId = Guid.NewGuid();
+        var taskId = Guid.NewGuid();
+        var submissionId = Guid.NewGuid();
         var studentId = Guid.NewGuid();
-        var otherStudentId = Guid.NewGuid();
-        var courseId = Guid.NewGuid();
 
-        // Act & Assert
-        Assert.Throws<UnauthorizedAccessException>(() => 
-            policy.EnsureAccess(studentId, isStudent: true, submissionOwnerId: otherStudentId, Guid.NewGuid(), courseId));
+        var sessionReader = new InMemorySessionReader();
+        var accountReader = new InMemoryAccountStatusReader();
+        accountReader.SetActive(staffId, true);
+        var token = sessionReader.CreateSession(staffId);
+
+        var store = new InMemorySubmissionReviewStore();
+        store.AddTask(new ReviewTask(taskId, offeringId, "Zadatak 1"));
+        store.AddStaff(staffId, offeringId);
+        store.AddSubmission(new SubmittedWork(submissionId, taskId, studentId, "https://example.test/rad", DateTimeOffset.UtcNow));
+
+        var handler = new OpenSubmissionContentHandler(
+            new ResolveSessionUserHandler(sessionReader, accountReader),
+            store,
+            store,
+            new SubmissionAccessPolicy(store));
+
+        var result = await handler.HandleAsync(token, UserRole.Teacher, submissionId);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.SubmissionId, Is.EqualTo(submissionId));
     }
 
     [Test]
-    public void EnsureAccess_KadaJeNastavnikAngazovan_DozvoljavaPristup()
+    public void OpenSubmissionContentHandler_InvalidSession_ThrowsUnauthorized()
     {
-        // Arrange
-        var staffCheckerMock = new Mock<IStaffAccessChecker>();
-        var staffId = Guid.NewGuid();
-        var courseId = Guid.NewGuid();
+        var sessionReader = new InMemorySessionReader();
+        var accountReader = new InMemoryAccountStatusReader();
+        var store = new InMemorySubmissionReviewStore();
 
-        staffCheckerMock.Setup(x => x.IsStaffAssignedToCourse(staffId, courseId)).Returns(true);
-        var policy = new SubmissionAccessPolicy(staffCheckerMock.Object);
+        var handler = new OpenSubmissionContentHandler(
+            new ResolveSessionUserHandler(sessionReader, accountReader),
+            store,
+            store,
+            new SubmissionAccessPolicy(store));
 
-        // Act & Assert
-        Assert.DoesNotThrow(() => 
-            policy.EnsureAccess(Guid.NewGuid(), isStudent: false, Guid.NewGuid(), staffId, courseId));
-    }
-
-    [Test]
-    public void EnsureAccess_KadaNastavnikNijeAngazovan_BacaUnauthorized()
-    {
-        // Arrange
-        var staffCheckerMock = new Mock<IStaffAccessChecker>();
-        var staffId = Guid.NewGuid();
-        var courseId = Guid.NewGuid();
-
-        staffCheckerMock.Setup(x => x.IsStaffAssignedToCourse(staffId, courseId)).Returns(false);
-        var policy = new SubmissionAccessPolicy(staffCheckerMock.Object);
-
-        // Act & Assert
-        Assert.Throws<UnauthorizedAccessException>(() => 
-            policy.EnsureAccess(Guid.NewGuid(), isStudent: false, Guid.NewGuid(), staffId, courseId));
+        Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            handler.HandleAsync("nepostojeci-token", UserRole.Teacher, Guid.NewGuid()));
     }
 }
