@@ -2,7 +2,7 @@ using Domain.Models;
 
 namespace Application.Contributions;
 
-/// <summary>Port za čitanje doprinosa. Pravo pristupa se NE proverava ovde, već u <see cref="ContributionQueries"/>.</summary>
+/// <summary>Port za čitanje doprinosa. Pravo pristupa se NE proverava ovde, već u <see cref="ContributionReadService"/>.</summary>
 public interface IContributionReader
 {
     Contribution? GetById(Guid id);

@@ -17,7 +17,7 @@ public static class ContributionServiceCollectionExtensions
         services.AddSingleton(_ => DemoContributions.CreateOfferingReader());
         services.AddSingleton<IContributionOfferingReader>(sp => sp.GetRequiredService<InMemoryContributionOfferingReader>());
 
-        services.AddSingleton<ContributionQueries>();
+        services.AddSingleton<IContributionReadService, ContributionReadService>();
         services.AddSingleton<ContributionReviewHandler>();
 
         // IStaffOfferingsReader (angažovanja, ST-007) registruje Program.cs.
