@@ -152,10 +152,10 @@ public sealed class GetCourseHandlerTests
     {
         var codes = new[]
         {
-        CourseErrorCodes.CourseNotFound,
-        CourseErrorCodes.QueryTooLong,
-        CourseErrorCodes.CoursesUnavailable,
-        CourseErrorCodes.RequestCancelled
+            CourseErrorCodes.CourseNotFound,
+            CourseErrorCodes.QueryTooLong,
+            CourseErrorCodes.CoursesUnavailable,
+            CourseErrorCodes.RequestCancelled
     };
 
         Assert.That(codes, Is.Unique);
