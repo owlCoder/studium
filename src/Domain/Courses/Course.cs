@@ -57,4 +57,8 @@ public sealed class Course
     {
         IsActive = true;
     }
+    public void Deactivate()
+    {
+        IsActive = false;
+    }
 }
