@@ -66,7 +66,32 @@ public sealed class AccountFlowTests
     private async Task<HttpStatusCode> ChangePasswordAsync(string token, string current, string next)
         => (await _client.SendAsync(Post("/api/auth/change-password", token,
             new { currentPassword = current, newPassword = next }))).StatusCode;
+    private async Task<string> LoginAdminAndGetTokenAsync()
+{
+    var response = await _client.PostAsJsonAsync(
+        "/api/auth/login",
+        new
+        {
+            username = "admin",
+            password = DemoPassword
+        });
 
+    Assert.That(response.StatusCode,
+        Is.EqualTo(HttpStatusCode.OK));
+
+    var body = await response.Content
+        .ReadFromJsonAsync<LoginResponse>();
+
+    return body!.Token;
+}
+
+private async Task<HttpStatusCode> CourseStatusAsync(string token)
+{
+    var response = await _client.SendAsync(
+        Get("/courses", token));
+
+    return response.StatusCode;
+}
     [Test]
     public async Task ChangePassword_WithoutToken_Returns401()
     {
@@ -209,4 +234,206 @@ public sealed class AccountFlowTests
         Assert.That(await SessionStatusAsync(newToken), Is.EqualTo(HttpStatusCode.OK));
         Assert.That(await SessionStatusAsync(oldToken), Is.EqualTo(HttpStatusCode.Unauthorized));
     }
+    [Test]
+public async Task ChangePassword_DoesNotAffectAnotherUser()
+{
+    var anaToken = await LoginAndGetTokenAsync();
+
+    // Prijava drugog korisnika.
+    var adminLogin = await _client.PostAsJsonAsync(
+        "/api/auth/login",
+        new
+        {
+            username = "admin",
+            password = DemoPassword
+        });
+
+    Assert.That(adminLogin.StatusCode,
+        Is.EqualTo(HttpStatusCode.OK));
+
+    var adminBody = await adminLogin.Content
+        .ReadFromJsonAsync<LoginResponse>();
+
+    var adminToken = adminBody!.Token;
+
+    // Ana menja svoju lozinku.
+    Assert.That(
+        await ChangePasswordAsync(
+            anaToken, DemoPassword, NewPassword),
+        Is.EqualTo(HttpStatusCode.NoContent));
+
+    // Administratorova stara lozinka i dalje važi.
+    var adminLoginAfter = await _client.PostAsJsonAsync(
+        "/api/auth/login",
+        new
+        {
+            username = "admin",
+            password = DemoPassword
+        });
+
+    Assert.That(adminLoginAfter.StatusCode,
+        Is.EqualTo(HttpStatusCode.OK));
+
+    // Anina nova lozinka ne važi za administratora.
+    var adminLoginWithNewPassword =
+        await _client.PostAsJsonAsync(
+            "/api/auth/login",
+            new
+            {
+                username = "admin",
+                password = NewPassword
+            });
+
+    Assert.That(adminLoginWithNewPassword.StatusCode,
+        Is.EqualTo(HttpStatusCode.Unauthorized));
+
+    // Administratorova postojeća sesija ostaje aktivna.
+    Assert.That(await SessionStatusAsync(adminToken),
+        Is.EqualTo(HttpStatusCode.OK));
+}
+[Test]
+public async Task ChangePassword_WithForeignUserId_ChangesOnlyOwnPassword()
+{
+    var token = await LoginAndGetTokenAsync();
+
+    var response = await _client.SendAsync(
+        Post("/api/auth/change-password", token,
+            new
+            {
+                userId = "dddddddd-dddd-dddd-dddd-dddddddddddd",
+                currentPassword = DemoPassword,
+                newPassword = NewPassword
+            }));
+
+    Assert.That(response.StatusCode,
+        Is.EqualTo(HttpStatusCode.NoContent));
+
+    // Anina lozinka je promenjena.
+    var anaLogin = await LoginAsync(NewPassword);
+
+    Assert.That(anaLogin.StatusCode,
+        Is.EqualTo(HttpStatusCode.OK));
+
+    // Administratorova lozinka nije promenjena.
+    var adminLogin = await _client.PostAsJsonAsync(
+        "/api/auth/login",
+        new
+        {
+            username = "admin",
+            password = DemoPassword
+        });
+
+    Assert.That(adminLogin.StatusCode,
+        Is.EqualTo(HttpStatusCode.OK));
+}
+[Test]
+public async Task ChangePassword_Twice_KeepsOnlyLatestSession()
+{
+    const string ThirdPassword = "Treca-Lozinka-3";
+
+    // Prijava na dva uređaja.
+    var laptop = await LoginAndGetTokenAsync();
+    var phone = await LoginAndGetTokenAsync();
+
+    // Prva promena lozinke sa laptopa.
+    Assert.That(
+        await ChangePasswordAsync(
+            laptop, DemoPassword, NewPassword),
+        Is.EqualTo(HttpStatusCode.NoContent));
+
+    Assert.That(await SessionStatusAsync(laptop),
+        Is.EqualTo(HttpStatusCode.OK));
+
+    Assert.That(await SessionStatusAsync(phone),
+        Is.EqualTo(HttpStatusCode.Unauthorized));
+
+    // Ponovna prijava na telefonu.
+    var newPhone = await LoginAndGetTokenAsync(NewPassword);
+
+    Assert.That(await SessionStatusAsync(newPhone),
+        Is.EqualTo(HttpStatusCode.OK));
+
+    // Druga promena lozinke, sada sa telefona.
+    Assert.That(
+        await ChangePasswordAsync(
+            newPhone, NewPassword, ThirdPassword),
+        Is.EqualTo(HttpStatusCode.NoContent));
+
+    // Samo poslednja zadržana sesija ostaje aktivna.
+    Assert.That(await SessionStatusAsync(newPhone),
+        Is.EqualTo(HttpStatusCode.OK));
+
+    Assert.That(await SessionStatusAsync(laptop),
+        Is.EqualTo(HttpStatusCode.Unauthorized));
+
+    Assert.That(await SessionStatusAsync(phone),
+        Is.EqualTo(HttpStatusCode.Unauthorized));
+
+    // Samo poslednja lozinka omogućava prijavu.
+    Assert.That((await LoginAsync(DemoPassword)).StatusCode,
+        Is.EqualTo(HttpStatusCode.Unauthorized));
+
+    Assert.That((await LoginAsync(NewPassword)).StatusCode,
+        Is.EqualTo(HttpStatusCode.Unauthorized));
+
+    Assert.That((await LoginAsync(ThirdPassword)).StatusCode,
+        Is.EqualTo(HttpStatusCode.OK));
+}
+[Test]
+public async Task Logout_RevokesAccessToProtectedCourses()
+{
+    // Arrange
+    var token = await LoginAdminAndGetTokenAsync();
+
+    Assert.That(
+        await CourseStatusAsync(token),
+        Is.EqualTo(HttpStatusCode.OK));
+
+    // Act
+    var logoutResponse = await _client.SendAsync(
+        Post("/api/auth/logout", token));
+
+    // Assert
+    Assert.That(logoutResponse.StatusCode,
+        Is.EqualTo(HttpStatusCode.NoContent));
+
+    Assert.That(
+        await CourseStatusAsync(token),
+        Is.EqualTo(HttpStatusCode.Unauthorized));
+}
+[Test]
+public async Task ChangePassword_RevokesOtherSessionAccessToProtectedCourses()
+{
+    // Arrange
+    var laptopToken = await LoginAdminAndGetTokenAsync();
+    var phoneToken = await LoginAdminAndGetTokenAsync();
+
+    Assert.That(laptopToken, Is.Not.EqualTo(phoneToken));
+
+    Assert.That(
+        await CourseStatusAsync(laptopToken),
+        Is.EqualTo(HttpStatusCode.OK));
+
+    Assert.That(
+        await CourseStatusAsync(phoneToken),
+        Is.EqualTo(HttpStatusCode.OK));
+
+    // Act
+    var changeStatus = await ChangePasswordAsync(
+        laptopToken,
+        DemoPassword,
+        NewPassword);
+
+    // Assert
+    Assert.That(changeStatus,
+        Is.EqualTo(HttpStatusCode.NoContent));
+
+    Assert.That(
+        await CourseStatusAsync(laptopToken),
+        Is.EqualTo(HttpStatusCode.OK));
+
+    Assert.That(
+        await CourseStatusAsync(phoneToken),
+        Is.EqualTo(HttpStatusCode.Unauthorized));
+}
 }
