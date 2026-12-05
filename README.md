@@ -362,7 +362,7 @@ Pojedinačni dijagrami su uklonjeni jer se na vežbama tražio zajednički dijag
 
 ## Tim 8: ST-013 i ST-014 (pregled pristiglih radova i povratna informacija)
 
-Dijagrami: [arhitektura](docs/tim8/ST-013_ST-014_arhitektura.png), [tok podataka (DFD nivo 1)](docs/tim8/ST-013_ST-014_DFD.png). Puna linija znači da je deo implementiran na grani ST-013, a isprekidana da je deo na grani ST-014 ili da je planiran.
+Dijagrami: [arhitektura](docs/tim8/ST-013_ST-014_arhitektura.png), [tok podataka (DFD nivo 1)](docs/tim8/ST-013_ST-014_DFD.png).
 
 ### Šta radi (ST-013)
 
