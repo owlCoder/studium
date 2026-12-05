@@ -60,4 +60,24 @@ public static class ResponsibleTeacherRules
             ? Result.Success()
             : Result.Failure(ResponsibleTeacherErrorCodes.LastResponsibleTeacher);
     }
+
+    /// <summary>
+    /// Isto pravilo kao CheckRemoval bez četvrtog parametra,
+    /// ali zna ko traži uklanjanje. Kada odgovorni nastavnik pokušava da ukloni sebe, a jedini je odgovorni,
+    /// vraća poseban kod <see cref="ResponsibleTeacherErrorCodes.CannotRemoveSelf"/>, da bi dobio objašnjenje
+    /// upućeno njemu (šta treba da uradi), a ne opšte objašnjenje za administratora.
+    /// </summary>
+    public static Result CheckRemoval(
+        IEnumerable<TeachingAssignment>? offeringAssignments,
+        TeachingAssignment? toRemove,
+        bool offeringIsActive,
+        Guid requestedBy)
+    {
+        var result = CheckRemoval(offeringAssignments, toRemove, offeringIsActive);
+
+        bool removingSelf = toRemove is not null && toRemove.UserId == requestedBy;
+        return result.IsFailure && removingSelf && result.Error == ResponsibleTeacherErrorCodes.LastResponsibleTeacher
+            ? Result.Failure(ResponsibleTeacherErrorCodes.CannotRemoveSelf)
+            : result;
+    }
 }

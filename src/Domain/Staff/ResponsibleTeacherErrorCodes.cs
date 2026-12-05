@@ -8,4 +8,5 @@ public static class ResponsibleTeacherErrorCodes
     public const string AlreadyAssigned = "AlreadyAssignedToOffering";
     public const string AssignmentNotActive = "AssignmentNotActive";
     public const string LastResponsibleTeacher = "LastResponsibleTeacher";
+    public const string CannotRemoveSelf = "CannotRemoveSelf";
 }
