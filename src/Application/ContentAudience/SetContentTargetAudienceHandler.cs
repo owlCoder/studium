@@ -66,8 +66,8 @@ public class SetContentTargetAudienceHandler
 
         if (existingAudience != null)
         {
-            existingAudience.IsForWholeCourseExecution = request.IsForWholeCourseExecution;
-            existingAudience.TargetGroupIds = request.IsForWholeCourseExecution ? new List<Guid>() : request.TargetGroupIds!;
+            // Priča AO: izmena postojeće publike ide kroz domensku metodu (ista pravila kao pri kreiranju).
+            existingAudience.Change(request.IsForWholeCourseExecution, request.TargetGroupIds);
             await _repository.AddOrUpdateAsync(existingAudience, cancellationToken);
         }
         else

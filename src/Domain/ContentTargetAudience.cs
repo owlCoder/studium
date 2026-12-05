@@ -26,8 +26,27 @@ public class ContentTargetAudience
             {
                 throw new InvalidOperationException("Morate izabrati bar jednu nastavnu grupu ako sadržaj nije namenjen celom izvođenju.");
             }
-            // Ista grupa izabrana više puta čuva se jednom.
             TargetGroupIds = targetGroupIds.Distinct().ToList();
         }
+    }
+
+    public void Change(bool isForWholeCourseExecution, IEnumerable<Guid>? targetGroupIds)
+    {
+        if (isForWholeCourseExecution)
+        {
+            IsForWholeCourseExecution = true;
+            TargetGroupIds = new List<Guid>();
+            return;
+        }
+
+        var groups = (targetGroupIds ?? Enumerable.Empty<Guid>()).Distinct().ToList();
+
+        if (groups.Count == 0)
+        {
+            throw new InvalidOperationException("Morate izabrati bar jednu nastavnu grupu ako sadržaj nije namenjen celom izvođenju.");
+        }
+
+        IsForWholeCourseExecution = false;
+        TargetGroupIds = groups;
     }
 }
