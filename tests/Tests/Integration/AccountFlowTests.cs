@@ -66,7 +66,32 @@ public sealed class AccountFlowTests
     private async Task<HttpStatusCode> ChangePasswordAsync(string token, string current, string next)
         => (await _client.SendAsync(Post("/api/auth/change-password", token,
             new { currentPassword = current, newPassword = next }))).StatusCode;
+    private async Task<string> LoginAdminAndGetTokenAsync()
+{
+    var response = await _client.PostAsJsonAsync(
+        "/api/auth/login",
+        new
+        {
+            username = "admin",
+            password = DemoPassword
+        });
 
+    Assert.That(response.StatusCode,
+        Is.EqualTo(HttpStatusCode.OK));
+
+    var body = await response.Content
+        .ReadFromJsonAsync<LoginResponse>();
+
+    return body!.Token;
+}
+
+private async Task<HttpStatusCode> CourseStatusAsync(string token)
+{
+    var response = await _client.SendAsync(
+        Get("/courses", token));
+
+    return response.StatusCode;
+}
     [Test]
     public async Task ChangePassword_WithoutToken_Returns401()
     {
@@ -353,5 +378,62 @@ public async Task ChangePassword_Twice_KeepsOnlyLatestSession()
 
     Assert.That((await LoginAsync(ThirdPassword)).StatusCode,
         Is.EqualTo(HttpStatusCode.OK));
+}
+[Test]
+public async Task Logout_RevokesAccessToProtectedCourses()
+{
+    // Arrange
+    var token = await LoginAdminAndGetTokenAsync();
+
+    Assert.That(
+        await CourseStatusAsync(token),
+        Is.EqualTo(HttpStatusCode.OK));
+
+    // Act
+    var logoutResponse = await _client.SendAsync(
+        Post("/api/auth/logout", token));
+
+    // Assert
+    Assert.That(logoutResponse.StatusCode,
+        Is.EqualTo(HttpStatusCode.NoContent));
+
+    Assert.That(
+        await CourseStatusAsync(token),
+        Is.EqualTo(HttpStatusCode.Unauthorized));
+}
+[Test]
+public async Task ChangePassword_RevokesOtherSessionAccessToProtectedCourses()
+{
+    // Arrange
+    var laptopToken = await LoginAdminAndGetTokenAsync();
+    var phoneToken = await LoginAdminAndGetTokenAsync();
+
+    Assert.That(laptopToken, Is.Not.EqualTo(phoneToken));
+
+    Assert.That(
+        await CourseStatusAsync(laptopToken),
+        Is.EqualTo(HttpStatusCode.OK));
+
+    Assert.That(
+        await CourseStatusAsync(phoneToken),
+        Is.EqualTo(HttpStatusCode.OK));
+
+    // Act
+    var changeStatus = await ChangePasswordAsync(
+        laptopToken,
+        DemoPassword,
+        NewPassword);
+
+    // Assert
+    Assert.That(changeStatus,
+        Is.EqualTo(HttpStatusCode.NoContent));
+
+    Assert.That(
+        await CourseStatusAsync(laptopToken),
+        Is.EqualTo(HttpStatusCode.OK));
+
+    Assert.That(
+        await CourseStatusAsync(phoneToken),
+        Is.EqualTo(HttpStatusCode.Unauthorized));
 }
 }
