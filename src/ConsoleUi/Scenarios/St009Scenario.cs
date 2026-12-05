@@ -21,7 +21,13 @@ public static class St009Scenario
 
         var materials = new InMemoryMaterialRepository();
         var demoMaterial = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", "Uvod u predmet");
-        await materials.AddAsync(demoMaterial);
+        // IMaterialRepository.AddAsync vraća MaterialResult (ADR-0005); neuspeh se ne sme prećutati.
+        var demoAdded = await materials.AddAsync(demoMaterial);
+        if (demoAdded.IsFailure)
+        {
+            Console.WriteLine($"Demonstracioni materijal nije sačuvan: {demoAdded.Error.Message}");
+            return;
+        }
 
         // ST-009: forma za unos naziva i opisa novog materijala.
         // Sintetički nastavnik je angažovan na sintetičkom izvođenju samo za ovu demonstraciju;
@@ -56,9 +62,9 @@ public static class St009Scenario
         var attachments = new InMemoryMaterialAttachmentRepository();
         var attachmentStorage = new LocalDiskAttachmentFileStorage(
             Path.Combine(Path.GetTempPath(), "studium-consoleui-attachments"));
-        var attachmentPolicy = new AttachmentUploadPolicy(
+        var attachmentPolicy = AttachmentUploadPolicy.Create(
             [".pdf", ".docx", ".pptx", ".xlsx", ".txt", ".png", ".jpg", ".jpeg", ".zip"],
-            20L * 1024 * 1024);
+            20L * 1024 * 1024).Value;
         var uploadForm = new UploadAttachmentsForm(
             new UploadMaterialAttachmentsHandler(
                 materials,
@@ -81,20 +87,13 @@ public static class St009Scenario
             externalLinks,
             new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)]));
         var enteredLink = new ExternalLinkField(Console.In, Console.Out).Read(demoMaterial.Id);
-        if (enteredLink is not null)
+        if (enteredLink.IsSuccess)
         {
-            // TODO(ST-009 Result): privremeni most M5. AddMaterialExternalLinkHandler (josicivana) još
-            // prijavljuje zabranu izuzetkom; zameniti proverom IsFailure kad pređe na MaterialResult.
-            try
-            {
-                await addLinkHandler.HandleAsync(
-                    new AddMaterialExternalLinkCommand(demoTeacherId, demoMaterial.Id, enteredLink.Url.AbsoluteUri));
-                Console.WriteLine("Veza je sačuvana.");
-            }
-            catch (MaterialAccessDeniedException ex)
-            {
-                Console.WriteLine($"Veza nije sačuvana: {ex.Message}");
-            }
+            var addedLink = await addLinkHandler.HandleAsync(
+                new AddMaterialExternalLinkCommand(demoTeacherId, demoMaterial.Id, enteredLink.Value.Url.AbsoluteUri));
+            Console.WriteLine(addedLink.IsSuccess
+                ? "Veza je sačuvana."
+                : $"Veza nije sačuvana: {addedLink.Error.Message}");
         }
         new ExternalLinkListView(Console.Out).Show(
             demoMaterial.Id,

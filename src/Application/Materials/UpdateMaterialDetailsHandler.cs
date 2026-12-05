@@ -3,12 +3,15 @@ namespace Application.Materials;
 /// <summary>
 /// Slučaj upotrebe: izmena naziva i opisa postojećeg materijala (ST-009, US-02).
 /// Redosled: materijal mora postojati → korisnik mora pripadati nastavnom osoblju
-/// izvođenja materijala (ST-005) → naziv i opis se proveravaju i menjaju.
-/// Vraća <c>false</c> ako materijal ne postoji; nevažeći naziv izaziva
-/// <see cref="ArgumentException"/> bez promene sačuvanog materijala.
+/// izvođenja materijala (ST-005) → naziv i vreme izmene se proveravaju → izmena se čuva.
 /// Podaci se proveravaju tek posle provere prava, pa korisnik bez prava dobija
 /// odbijanje pristupa, a ne poruku o nazivu. Odbijen zahtev ne menja materijal.
 /// Uspešna izmena beleži vreme poslednje izmene iz zadatog izvora vremena.
+/// Greške se vraćaju kroz <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005):
+/// <c>materijal.nije_pronadjen</c>, <c>materijal.pristup_odbijen</c>, <c>materijal.validacija</c>
+/// i greške repozitorijuma (npr. <c>zahtev.otkazan</c>).
+/// Provere naziva i vremena su ranije bile u <c>Material.UpdateDetails</c>; Domain ne sme da
+/// zavisi od Application, pa su preseljene ovde, pre poziva modela.
 /// </summary>
 public sealed class UpdateMaterialDetailsHandler
 {
@@ -21,27 +24,18 @@ public sealed class UpdateMaterialDetailsHandler
         IOfferingStaffChecker staffChecker,
         TimeProvider timeProvider)
     {
-        ArgumentNullException.ThrowIfNull(repository);
-        ArgumentNullException.ThrowIfNull(staffChecker);
-        ArgumentNullException.ThrowIfNull(timeProvider);
-
         _repository = repository;
         _staffChecker = staffChecker;
         _timeProvider = timeProvider;
     }
 
-    /// <exception cref="MaterialAccessDeniedException">
-    /// Korisnik nije zadat ili ne pripada nastavnom osoblju izvođenja materijala.
-    /// </exception>
-    public async Task<bool> HandleAsync(
+    public async Task<MaterialResult<Unit>> HandleAsync(
         UpdateMaterialDetailsCommand command,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(command);
-
         var material = await _repository.GetByIdAsync(command.MaterialId, cancellationToken);
         if (material is null)
-            return false;
+            return Failure("materijal.nije_pronadjen", "Materijal nije pronađen.");
 
         var isStaff = command.RequestingUserId != Guid.Empty
             && await _staffChecker.IsStaffOnOfferingAsync(
@@ -50,14 +44,24 @@ public sealed class UpdateMaterialDetailsHandler
                 cancellationToken);
 
         if (!isStaff)
-        {
-            throw new MaterialAccessDeniedException(
-                "Samo nastavno osoblje izvođenja može menjati materijal.");
-        }
+            return Failure("materijal.pristup_odbijen", "Samo nastavno osoblje izvođenja može menjati materijal.");
 
-        material.UpdateDetails(command.Name, command.Description, _timeProvider.GetUtcNow());
-        await _repository.UpdateAsync(material, cancellationToken);
+        if (string.IsNullOrWhiteSpace(command.Name))
+            return Failure("materijal.validacija", "Naziv materijala je obavezan.");
 
-        return true;
+        var modifiedAt = _timeProvider.GetUtcNow();
+        if (modifiedAt == default)
+            return Failure("materijal.validacija", "Vreme izmene mora biti zadato.");
+
+        material.UpdateDetails(command.Name, command.Description, modifiedAt);
+
+        var saved = await _repository.UpdateAsync(material, cancellationToken);
+        if (saved.IsFailure)
+            return Failure(saved.Error.Code, saved.Error.Message);
+
+        return MaterialResult<Unit>.Success(new Unit());
     }
+
+    private static MaterialResult<Unit> Failure(string code, string message) =>
+        MaterialResult<Unit>.Failure(code, message, new Unit());
 }
