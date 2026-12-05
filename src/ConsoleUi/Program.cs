@@ -33,6 +33,9 @@ else if (first == "st-012")
 }
 else if (first == "--demo-baza")
     await PersistenceDemo.RunAsync();
+// ST-005 (tim 5, saradnici): dotnet run --project src/ConsoleUi -- --demo-st005
+else if (first == "--demo-st005")
+    await St005Demo.RunAsync();
 // ST-004 (tim 5): dotnet run --project src/ConsoleUi -- --demo-st004 | --demo-godine | --sve
 else if (first is "--demo-st004" or "--demo-godine" or "--sve")
     return await RunSt004Async(first);
