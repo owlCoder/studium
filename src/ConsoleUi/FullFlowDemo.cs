@@ -53,7 +53,7 @@ public static class FullFlowDemo
 
         Console.WriteLine("1. Administrator otvara akademsku godinu 2026/2027");
         var year = await createYear.HandleAsync(new CreateAcademicYearCommand(
-            "2026/2027", new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)));
+           admin, "2026/2027", new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)));
         Print(year, "Godina otvorena.");
         if (year.IsFailure)
         {
