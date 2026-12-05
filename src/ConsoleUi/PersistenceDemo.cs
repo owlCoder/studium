@@ -22,8 +22,14 @@ public static class PersistenceDemo
         Console.WriteLine("--- Demo trajnog čuvanja (ST-004) ---");
         Console.WriteLine($"Baza: {Path.GetFullPath(path)} ({(existed ? "postoji od ranije" : "nova")})");
 
-        var store = new SqliteStore(path);
-        var years = new SqliteAcademicYearRepository(store);
+        var created = SqliteStore.Create(path);
+        if (created.IsFailure)
+        {
+            Console.WriteLine($"   Baza nije dostupna: {created.Error}");
+            return;
+        }
+
+        var store = created.Value!; var years = new SqliteAcademicYearRepository(store);
         var offerings = new SqliteCourseOfferingRepository(store);
 
         var saved = await years.ListAsync();

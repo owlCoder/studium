@@ -38,7 +38,8 @@ public sealed class InMemoryUserRepository : IUserRepository
         {
             return Task.FromResult<User?>(null);
         }
-        var normalized = username.Trim().ToLowerInvariant();
+
+        var normalized = User.NormalizeUsername(username);
 
         lock (_gate)
         {
