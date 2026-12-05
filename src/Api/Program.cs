@@ -1,8 +1,11 @@
 
+using Api.Users;
 using System.Security.Claims;
 using Api.Home;
 using Api.Identity;
 using Api.Materials;
+using Api.Courses;
+using Api.TeachingSessions;
 using Application.Courses;
 using Application.Users;
 using Infrastructure.Courses;
@@ -17,7 +20,6 @@ using Application.Assignments;
 using Domain.Staff;
 using Infrastructure.Assignments;
 using Infrastructure.Demo;
-using Application.Users;
 using Infrastructure.Users;
 using Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication;
@@ -43,12 +45,12 @@ using Infrastructure.Submissions;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddSingleton<InMemoryCourseStore>();
+builder.Services.AddSingleton<InMemoryCourseStore>(_ => DemoData.CreateCourseStore());
 builder.Services.AddSingleton<
     ICourseCreationRepository,
     InMemoryCourseCreationRepository>();
 builder.Services.AddScoped<CreateCourseHandler>();
-builder.Services.AddSingleton<ICourseReader>(_ => DemoData.CreateCourseReader());
+builder.Services.AddSingleton<ICourseReader, InMemoryCourseStoreReader>();
 builder.Services.AddScoped<ListCoursesHandler>();
 builder.Services.AddSingleton<IUserRepository>(_ => new InMemoryUserRepository(DemoUsers.Seed()));
 builder.Services.AddScoped<AdministratorGuard>();
@@ -214,6 +216,10 @@ builder.Services.AddScoped<GetOwnSubmissionHandler>();
 
 builder.Services.AddScoped<CreateUserHandler>();
 
+// ST-031 i ST-032: termini nastave i evidencija prisustva (src/Api/TeachingSessions).
+// Skladište (memorija ili JSON) i demo podaci se biraju u sekciji "TeachingSessions" (ADR-0006).
+builder.Services.AddTeachingSessionsAndAttendance(builder.Configuration);
+
 var app = builder.Build();
 
 // US-7.7: početna strana (wwwroot/index.html) i njeni statički fajlovi.
@@ -256,6 +262,11 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 // Iz main (ST-006): kontroleri, npr. EnrollmentsController ([Authorize], prijava preko Demo šeme).
 app.MapControllers();
 
+
+// ST001 endpoint za korisnika je u src/Api/Users/UserEndpoints.cs
+app.MapUserEndpoints();
+
+
 // ST-006: endpoint za upis studenta je u src/Api/CourseEnrollments/EnrollmentEndpoints.cs.
 app.MapEnrollmentEndpoints();
 
@@ -269,27 +280,9 @@ app.MapGet("/demo/courses", async (
     return Results.Ok(courses);
 });
 
-app.MapGet("/courses", async (
-    string? query,
-    SearchCoursesHandler handler,
-    CancellationToken cancellationToken) =>
-{
-    var courses = await handler.HandleAsync(query, cancellationToken);
-    return Results.Ok(courses);
-});
 
-app.MapGet("/courses/{id:guid}", async (
-    Guid id,
-    GetCourseHandler handler,
-    CancellationToken cancellationToken) =>
-{
-    var course = await handler.HandleAsync(id, cancellationToken);
-
-    return course is null
-        ? Results.NotFound(new { error = "Predmet ne postoji." })
-        : Results.Ok(course);
-});
-
+// ST-003: endpointi pretrage i prikaza predmeta su u src/Api/Courses/CourseEndpoints.cs.
+app.MapCourseEndpoints();
 
 // ST-007: endpointi početnog pregleda (US-7.1, 7.2, 7.4, 7.5, 7.6, 7.10) su u src/Api/Home/HomeEndpoints.cs.
 app.MapHomeEndpoints();
@@ -297,6 +290,9 @@ app.MapHomeEndpoints();
 
 // ST-009: endpointi za nastavne materijale i priloge (src/Api/Materials/MaterialEndpoints.cs).
 app.MapMaterialEndpoints();
+
+// ST-031 i ST-032: endpointi za termine i prisustvo (src/Api/TeachingSessions/TeachingEndpoints.cs).
+app.MapTeachingEndpoints();
 
 if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
     app.Configuration.GetValue<bool>("DemoSubmissions"))
