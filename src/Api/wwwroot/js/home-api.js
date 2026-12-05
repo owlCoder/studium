@@ -5,59 +5,61 @@
 
 export const HOME_ENDPOINT = "/pocetna";
 
-export class HomeApiError extends Error {
-    /**
-     * @param {string} message
-     * @param {number} status HTTP status odgovora (0 ako odgovora nije bilo)
-     */
-    constructor(message, status) {
-        super(message);
-        this.name = "HomeApiError";
-        this.status = status;
-    }
-
-    get isUnauthorized() {
-        return this.status === 401;
-    }
-}
+// Zamjena za odgovor kada server nije dostupan (fetch odbije obećanje).
+const UNREACHABLE = Object.freeze({ status: 0, ok: false });
 
 /**
- * Učitava početni pregled prijavljenog korisnika.
+ * Učitava početni pregled prijavljenog korisnika. Ne baca izuzetke: svaki ishod
+ * vraca kao objekat, pa pozivalac provjerava polje ok.
  *
  * @param {string} sessionToken token sesije iz US-7.5
  * @param {typeof fetch} fetchFn zamenjiv u testovima
- * @returns {Promise<{ teaching: object[], enrolled: object[] }>}
+ * @returns {Promise<{ ok: true, overview: { teaching: object[], enrolled: object[] } } |
+ * { ok: false, status: number, message: string, isUnauthorized: boolean } >}
  */
 export async function fetchHomeOverview(sessionToken, fetchFn = globalThis.fetch) {
     if (typeof sessionToken !== "string" || sessionToken.trim().length === 0) {
-        throw new HomeApiError("Niste prijavljeni.", 401);
+        return failure(401, "Niste prijavljeni.");
     }
 
-    let response;
-    try {
-        response = await fetchFn(HOME_ENDPOINT, {
-            method: "GET",
-            headers: {
-                Accept: "application/json",
-                Authorization: `Bearer ${sessionToken.trim()}`
-            },
-            cache: "no-store"
-        });
-    } catch {
-        throw new HomeApiError("Server nije dostupan.", 0);
+    // fetch odbija obećanje kada server nije dostupan; to se pretvara u ishod, ne u izuzetak.
+    const response = await fetchFn(HOME_ENDPOINT, {
+        method: "GET",
+        headers: {
+            Accept: "application/json",
+            Authorization: `Bearer ${sessionToken.trim()}`
+        },
+        cache: "no-store"
+    }).catch(() => UNREACHABLE);
+
+    if (response === UNREACHABLE) {
+        return failure(0, "Server nije dostupan.");
     }
 
     if (response.status === 401) {
-        throw new HomeApiError("Sesija ne važi. Prijavite se ponovo.", 401);
+        return failure(401, "Sesija ne važi. Prijavite se ponovo.");
     }
 
     if (!response.ok) {
-        throw new HomeApiError("Početni pregled trenutno nije dostupan.", response.status);
+        return failure(response.status, "Početni pregled trenutno nije dostupan.");
     }
 
-    const overview = await response.json();
+    // Odgovor koji nije ispravan JSON je greška servera, a ne prazna lista (US-7.11).
+    const overview = await response.json().catch(() => undefined);
+
+    if (overview === undefined) {
+        return failure(response.status, "Početni pregled trenutno nije dostupan.");
+    }
+
     return {
-        teaching: Array.isArray(overview?.teaching) ? overview.teaching : [],
-        enrolled: Array.isArray(overview?.enrolled) ? overview.enrolled : []
+        ok: true,
+        overview: {
+            teaching: Array.isArray(overview?.teaching) ? overview.teaching : [],
+            enrolled: Array.isArray(overview?.enrolled) ? overview.enrolled : []
+        }
     };
+}
+
+function failure(status, message) {
+    return { ok: false, status, message, isUnauthorized: status === 401 };
 }

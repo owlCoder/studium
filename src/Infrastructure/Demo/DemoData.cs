@@ -25,12 +25,26 @@ public static class DemoData
 
     public static ICourseReader CreateCourseReader()
     {
-        return new InMemoryCourseReader(new[]
-        {
-            new Course(ErsId, "ERS", "Elementi razvoja softvera"),
-            new Course(OibId, "OIB", "Osnove informacione bezbednosti")
-        });
+        return new InMemoryCourseReader(CreateDemoCourses());
     }
+
+    public static InMemoryCourseStore CreateCourseStore()
+    {
+        var store = new InMemoryCourseStore();
+
+        foreach (var course in CreateDemoCourses())
+        {
+            store.CoursesById.Add(course.Id, course);
+        }
+
+        return store;
+    }
+
+    private static Course[] CreateDemoCourses() => new[]
+    {
+        new Course(ErsId, "ERS", "Elementi razvoja softvera"),
+        new Course(OibId, "OIB", "Osnove informacione bezbednosti")
+    };
 
     public static IOfferingAccessReader CreateOfferingAccessReader()
     {
@@ -118,22 +132,17 @@ public static class DemoData
         var ersOffering = new Offering(Guid.Parse("33333333-0000-0000-0000-000000000001"), ers.Id, "2026/27");
         var oibOffering = new Offering(Guid.Parse("33333333-0000-0000-0000-000000000002"), oib.Id, "2026/27");
 
-
-        var removedFromErs = new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000004"),
-            ersOffering.Id, DemoAssistantId, Responsibility.Assistant);
-        removedFromErs.Remove(DemoTeacherId, new DateTime(2026, 10, 1, 8, 0, 0, DateTimeKind.Utc));
+        // Asistentkinja je bila na ERS, pa je uklonjena: ERS se njoj više ne vraća.
+        var removedFromErs = new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000004"), ersOffering.Id, DemoAssistantId, Responsibility.Assistant, DemoTeacherId, new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero));
 
         return new InMemoryStaffOfferingsReader(
             new[] { ers, oib },
             new[] { ersOffering, oibOffering },
             new[]
             {
-                new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000001"),
-                    ersOffering.Id, DemoTeacherId, Responsibility.ResponsibleTeacher),
-                new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000002"),
-                    oibOffering.Id, DemoTeacherId, Responsibility.Teacher),
-                new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000003"),
-                    oibOffering.Id, DemoAssistantId, Responsibility.Assistant),
+                new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000001"), ersOffering.Id, DemoTeacherId, Responsibility.ResponsibleTeacher),
+                new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000002"), oibOffering.Id, DemoTeacherId, Responsibility.Teacher),
+                new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000003"), oibOffering.Id, DemoAssistantId, Responsibility.Assistant),
                 removedFromErs
             });
     }
