@@ -9,21 +9,6 @@ public sealed record RemoveMaterialExternalLinkCommand(
     Guid LinkId);
 
 /// <summary>
-/// Ishod uklanjanja spoljne veze (ST-009, US-07).
-/// </summary>
-public enum RemoveMaterialExternalLinkOutcome
-{
-    /// <summary>Veza je uklonjena iz materijala.</summary>
-    Removed,
-
-    /// <summary>Materijal ne postoji.</summary>
-    MaterialNotFound,
-
-    /// <summary>Veza ne postoji, pripada drugom materijalu ili je već uklonjena.</summary>
-    LinkNotFound
-}
-
-/// <summary>
 /// Slučaj upotrebe: nastavnik uklanja spoljnu vezu iz materijala (ST-009, US-07, tačka 1).
 /// Redosled: materijal mora postojati → korisnik mora pripadati nastavnom osoblju
 /// izvođenja materijala (ST-005) → veza mora postojati i pripadati tom materijalu →
@@ -31,6 +16,10 @@ public enum RemoveMaterialExternalLinkOutcome
 /// Veza se traži tek posle provere prava, pa korisnik bez prava ne može da sazna
 /// koje veze postoje. Veza drugog materijala se ne može ukloniti preko ovog materijala.
 /// Za razliku od priloga, veza nema sadržaj u skladištu, pa se ništa drugo ne briše.
+/// Greške se vraćaju kroz <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005):
+/// <c>zahtev.otkazan</c>, <c>materijal.nije_pronadjen</c>, <c>materijal.pristup_odbijen</c>,
+/// <c>veza.nije_pronadjena</c>. Ranije je to bio enum <c>RemoveMaterialExternalLinkOutcome</c>
+/// uz izuzetak <c>MaterialAccessDeniedException</c> za zabranu pristupa.
 /// </summary>
 public sealed class RemoveMaterialExternalLinkHandler
 {
@@ -43,27 +32,23 @@ public sealed class RemoveMaterialExternalLinkHandler
         IMaterialExternalLinkRepository links,
         IOfferingStaffChecker staffChecker)
     {
-        ArgumentNullException.ThrowIfNull(materials);
-        ArgumentNullException.ThrowIfNull(links);
-        ArgumentNullException.ThrowIfNull(staffChecker);
-
         _materials = materials;
         _links = links;
         _staffChecker = staffChecker;
     }
 
-    /// <exception cref="MaterialAccessDeniedException">
-    /// Korisnik nije zadat ili ne pripada nastavnom osoblju izvođenja materijala.
-    /// </exception>
-    public async Task<RemoveMaterialExternalLinkOutcome> HandleAsync(
+    public async Task<MaterialResult<Unit>> HandleAsync(
         RemoveMaterialExternalLinkCommand command,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(command);
+        // Repozitorijum veza ne prijavljuje otkazivanje (vodič 4.2), pa se proverava ovde,
+        // pre svega ostalog, da se otkazan zahtev ne prijavi kao odbijen pristup (isto kao US-03).
+        if (cancellationToken.IsCancellationRequested)
+            return Failure("zahtev.otkazan", "Zahtev je otkazan.");
 
         var material = await _materials.GetByIdAsync(command.MaterialId, cancellationToken);
         if (material is null)
-            return RemoveMaterialExternalLinkOutcome.MaterialNotFound;
+            return Failure("materijal.nije_pronadjen", "Materijal ne postoji.");
 
         var isStaff = command.RequestingUserId != Guid.Empty
             && await _staffChecker.IsStaffOnOfferingAsync(
@@ -72,19 +57,23 @@ public sealed class RemoveMaterialExternalLinkHandler
                 cancellationToken);
 
         if (!isStaff)
-        {
-            throw new MaterialAccessDeniedException(
-                "Samo nastavno osoblje izvođenja može uklanjati spoljne veze materijala.");
-        }
+            return Failure("materijal.pristup_odbijen", "Samo nastavno osoblje izvođenja može uklanjati spoljne veze materijala.");
 
+        // Veza drugog materijala se prijavljuje isto kao nepostojeća, da se ne otkrije da postoji.
         var link = await _links.GetByIdAsync(command.LinkId, cancellationToken);
         if (link is null || link.MaterialId != material.Id)
-            return RemoveMaterialExternalLinkOutcome.LinkNotFound;
+            return LinkNotFound();
 
         // Istovremeni zahtev je mogao da ukloni istu vezu između čitanja i uklanjanja.
         var removed = await _links.RemoveAsync(link.Id, cancellationToken);
         return removed
-            ? RemoveMaterialExternalLinkOutcome.Removed
-            : RemoveMaterialExternalLinkOutcome.LinkNotFound;
+            ? MaterialResult<Unit>.Success(new Unit())
+            : LinkNotFound();
     }
+
+    private static MaterialResult<Unit> LinkNotFound() =>
+        Failure("veza.nije_pronadjena", "Veza ne postoji.");
+
+    private static MaterialResult<Unit> Failure(string code, string message) =>
+        MaterialResult<Unit>.Failure(code, message, new Unit());
 }

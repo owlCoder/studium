@@ -60,6 +60,7 @@ Kod je string oblika `oblast.razlog`. Pozivalac odlučuje na osnovu koda, a kori
 | `prilog.cuvanje_neuspesno` | greška skladišta | rezultat po datoteci (US-06) |
 | `veza.validacija` | neispravna spoljna veza (US-03) | 400 |
 | `veza.duplikat` | veza sa istim id već postoji | 400 |
+| `veza.nije_pronadjena` | US-07, veza ne postoji, već je uklonjena ili pripada drugom materijalu | 404 |
 | `veza.nije_uneta` | US-03, konzola: korisnik je pritisnuo Enter bez adrese | — (samo konzola) |
 | `unos.prekinut` | US-03, konzola: kraj ulaza pre unosa veze | — (samo konzola) |
 | `konfiguracija.neispravna` | neispravna podešavanja | greška pri pokretanju |
@@ -119,6 +120,7 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - (US-03) provere spoljne veze preseljene su iz konstruktora `MaterialExternalLink` u novu klasu `MaterialExternalLinkRules` (`ValidateUrl`, `Create`), koju koriste handler i `ExternalLinkField`; `MaterialExternalLink` ima prazan konstruktor i ne proverava podatke, a adresu koja nije zadata (`null`) ili nije apsolutna čuva kao `EmptyUrl` bez izuzetka;
   - (US-03) `ExternalLinkField.Read` vraća `MaterialResult<MaterialExternalLink>` umesto `MaterialExternalLink?` (kodovi `veza.validacija`, `veza.nije_uneta`, `unos.prekinut`); tekst koji polje ispisuje se ne menja;
   - (7mariJa) `MaterialAccessDeniedException` je uklonjen: posle uklanjanja mosta M5 (US-03) više ga niko nije koristio, a odbijen pristup se prijavljuje kodom `materijal.pristup_odbijen`;
+  - (US-07, nikolah712, drugi deo) `RemoveMaterialExternalLinkHandler.HandleAsync` vraća `Task<MaterialResult<Unit>>`; enum `RemoveMaterialExternalLinkOutcome` je uklonjen (kodovi `zahtev.otkazan`, `materijal.nije_pronadjen`, `materijal.pristup_odbijen`, `veza.nije_pronadjena`); otkazan zahtev se proverava prvi, jer `IMaterialExternalLinkRepository` ne prijavljuje otkazivanje (isto kao US-03); `RemoveMaterialSourceForm` i DELETE `/materials/{id}/links/{linkId}` (preko `ToHttp`) proveravaju `IsFailure`, uz iste tekstove i HTTP statuse kao ranije;
   - (US-06, Seciii) `IAttachmentFileStorage`: `SaveAsync` vraća `Task<MaterialResult<string>>` (ključ; kod neuspeha prazan string), a `DeleteAsync` vraća `Task<MaterialResult<bool>>` (`true` obrisano, `false` nije bilo šta da se obriše); kodovi `prilog.cuvanje_neuspesno` i `zahtev.otkazan`. `OpenReadAsync` namerno ostaje `Task<Stream?>`, jer ga koriste delovi drugih US koji još nisu na `main`;
   - (US-06) `LocalDiskAttachmentFileStorage` je granica infrastrukture: `IOException`, `UnauthorizedAccessException` i `OperationCanceledException` iz diska i .NET-a hvataju se u `SaveAsync`/`DeleteAsync` i pretvaraju u `Failure`; poruka ne sadrži tekst izuzetka ni putanju;
   - (US-06) `AttachFileToMaterialHandler.HandleAsync` vraća `Task<MaterialResult<Guid>>` umesto `Guid?` (kodovi `prilog.validacija`, `prilog.tip_nije_dozvoljen`, `prilog.prevelik`, `materijal.nije_pronadjen`, `zahtev.otkazan` i greške skladišta i repozitorijuma priloga); poruke odbijanja i dalje daje `AttachmentUploadPolicy.DescribeRejection`;
