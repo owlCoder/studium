@@ -55,9 +55,6 @@ builder.Services.AddSingleton<IUserRepository>(_ => new InMemoryUserRepository(D
 builder.Services.AddScoped<AdministratorGuard>();
 builder.Services.AddScoped<SearchCoursesHandler>();
 builder.Services.AddScoped<GetCourseHandler>();
-// ST-006 → ST-012: implementacija IEnrollmentChecker nad istim repozitorijumom
-builder.Services.AddScoped<IEnrollmentChecker, EnrollmentChecker>();
-builder.Services.AddScoped<EnrollmentGuard>();
 
 // ST-003: izmena postojećeg predmeta.
 builder.Services.AddSingleton<
@@ -86,7 +83,6 @@ builder.Services.AddControllers();
 builder.Services.AddSingleton(_ => new InMemoryCourseEnrollmentRepository(DemoData.CreateEnrollments()));
 builder.Services.AddSingleton<IEnrollmentRepository>(sp => sp.GetRequiredService<InMemoryCourseEnrollmentRepository>());
 builder.Services.AddSingleton<ICourseEnrollmentRepository>(sp => sp.GetRequiredService<InMemoryCourseEnrollmentRepository>());
-builder.Services.AddSingleton<IEnrollmentReader>(sp => sp.GetRequiredService<InMemoryCourseEnrollmentRepository>());
 builder.Services.AddSingleton<IOfferingAccessReader>(_ => DemoData.CreateOfferingAccessReader());
 builder.Services.AddScoped<EnrollmentService>();
 builder.Services.AddScoped<EnrollStudentHandler>();
