@@ -203,6 +203,38 @@ Za proveru grešaka probaj da potvrdiš prazan naziv ili da posle važećeg roka
 
 Scenario koristi demo prijavu i memorijsko čuvanje. Nacrti se gube kad se API zaustavi. [Dijagrami arhitekture i toka podataka za US-01](docs/tim14/st-011-us-01-kt2.md)
 
+## ST-006: upis studenata na predmet (tim 4)
+
+Nastavnik angažovan na izvođenju upisuje studenta, vidi spisak članova sa datumom upisa i statusom i prekida članstvo. Prekinuto članstvo ostaje sačuvano sa statusom `Ended`, a student više ne prolazi proveru aktivnog članstva koju koriste drugi moduli (ST-012, ST-013, ST-018). Neuspeh se vraća kao `Result`, bez izuzetaka (ADR-0006).
+
+### Pokretanje demoa
+
+```powershell
+dotnet run --project src/ConsoleUi -- st-006
+```
+
+Scenario ide kroz pravi kod nad jednim memorijskim skladištem: upis Ane, odbijen ponovni upis, odbijen upis od nastavnika koji nije na izvođenju, upis Marka, spisak, prekid Aninog članstva, odbijen ponovni prekid, spisak posle prekida i provera pre predaje rada (Ana `ne`, Marko `da`). Prva linija je `STUDIUM | ST-006: upis studenata na predmet`, a odbijena su tačno tri koraka (2, 3 i 7).
+
+### API
+
+| Ruta | Opis | Odgovori |
+|---|---|---|
+| `POST /api/enrollments` | upis studenta na izvođenje | 201 `{id}` · 400 · 401 · 403 · 409 (već aktivan član) |
+| `GET /api/offerings/{offeringId}/enrollments` | spisak članova: student, datum upisa, status | 200 · 401 · 403 |
+| `PATCH /api/offerings/{offeringId}/enrollments/{enrollmentId}/terminate` | prekid članstva | 204 · 401 · 403 · 404 · 409 (već prekinuto) |
+
+### Kod i testovi
+
+- Domen: `src/Domain/Enrollments` (`Enrollment`, `EnrollmentStatus`, `EnrollmentErrors`)
+- Slučajevi upotrebe: `src/Application/CourseEnrollments/EnrollStudentHandler.cs`, `src/Application/Services/EnrollmentService.cs`, `src/Application/Enrollments/EnrollmentGuard.cs`
+- Adapteri: `src/Infrastructure/CourseEnrollments/InMemoryCourseEnrollmentRepository.cs` (jedno skladište za `ICourseEnrollmentRepository`, `IEnrollmentRepository` i `IEnrollmentReader`), `src/Infrastructure/Enrollments/EnrollmentChecker.cs` (`IEnrollmentChecker` za ST-012)
+- Api: `src/Api/CourseEnrollments/EnrollmentEndpoints.cs`, `src/Api/Controllers/EnrollmentsController.cs`
+- Testovi: `tests/Tests/Domain/EnrollmentTests.cs`, `tests/Tests/Application/EnrollStudentHandlerTests.cs`, `tests/Tests/Application/EnrollStudentConcurrencyTests.cs`, `tests/Tests/Application/EnrollmentGuardTests.cs`, `tests/Tests/EnrollmentServiceTests.cs`, `tests/Tests/Infrastructure/EnrollmentCheckerTests.cs`, `tests/Tests/Infrastructure/Enrollments/InMemoryCourseEnrollmentRepositoryTests.cs`, `tests/Tests/EnrollmentsApiTests.cs`, `tests/Tests/ConsoleUi/St006ScenarioSmokeTests.cs`
+
+### Ograničenja
+
+Članstva se čuvaju u memoriji i gube se kad se aplikacija zaustavi. Angažovanja nastavnika su demo podaci dok se ne poveže ST-005. Otvorena pitanja za asistenta: da li ponovni upis posle prekida pravi novi zapis, da li se čuva datum prekida i šta obuhvata pretraga članova.
+
 ## Kako nastaviti
 
 1. Pročitati [specifikaciju i mapiranje zahteva](docs/requirements/README.md) i odabrati dodeljeni zahtev ST-xxx.

@@ -9,6 +9,9 @@ var first = args.Length > 0 ? args[0] : string.Empty;
 
 if (first == "st-031-032")
     await St031St032Scenario.RunAsync();
+// ST-006 (tim 4): dotnet run --project src/ConsoleUi -- st-006
+else if (first == "st-006")
+    await St006Scenario.RunAsync();
 else if (first == "st-009")
     await St009Scenario.RunAsync();
 else if (first == "st-013")
