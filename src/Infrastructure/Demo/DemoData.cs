@@ -25,12 +25,26 @@ public static class DemoData
 
     public static ICourseReader CreateCourseReader()
     {
-        return new InMemoryCourseReader(new[]
-        {
-            new Course(ErsId, "ERS", "Elementi razvoja softvera"),
-            new Course(OibId, "OIB", "Osnove informacione bezbednosti")
-        });
+        return new InMemoryCourseReader(CreateDemoCourses());
     }
+
+    public static InMemoryCourseStore CreateCourseStore()
+    {
+        var store = new InMemoryCourseStore();
+
+        foreach (var course in CreateDemoCourses())
+        {
+            store.CoursesById.Add(course.Id, course);
+        }
+
+        return store;
+    }
+
+    private static Course[] CreateDemoCourses() => new[]
+    {
+        new Course(ErsId, "ERS", "Elementi razvoja softvera"),
+        new Course(OibId, "OIB", "Osnove informacione bezbednosti")
+    };
 
     public static IOfferingAccessReader CreateOfferingAccessReader()
     {

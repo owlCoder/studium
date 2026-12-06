@@ -1,0 +1,36 @@
+using Domain.Users;
+
+namespace Application.Users;
+
+public sealed class ConfirmUserEmailHandler
+{
+    private readonly IUserRepository _userRepository;
+
+    public ConfirmUserEmailHandler(IUserRepository userRepository)
+    {
+        _userRepository = userRepository ?? throw new ArgumentNullException(nameof(userRepository));
+    }
+
+    public async Task<User> HandleAsync(
+        ConfirmUserEmailCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        if (command.UserId == Guid.Empty)
+        {
+            throw new ArgumentException("ID korisnika je obavezan.", nameof(command));
+        }
+
+        var user = await _userRepository.GetByIdAsync(command.UserId, cancellationToken);
+        if (user is null)
+        {
+            throw new KeyNotFoundException("Registrovani korisnik ne postoji.");
+        }
+
+        user.ConfirmEmail();
+        await _userRepository.UpdateAsync(user, cancellationToken);
+
+        return user;
+    }
+}

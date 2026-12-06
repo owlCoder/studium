@@ -22,14 +22,16 @@ public sealed class AssignmentActivityReader(
         var others = await otherActivities.ListForOfferingAsync(offeringId, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
 
-        // Activity zahteva rok. Nacrt se ne projektuje i ne dobija izmišljeni rok.
-        // Objavljeni zadatak već mora imati rok po pravilima Assignment.Publish.
+        // Activity zahteva rok, pa nepotpunom nacrtu ne izmišljamo vrednost.
+        // Nacrt sa rokom ostaje dostupan postojećoj proveri nastavničke veze;
+        // studentski prikaz i pristup i dalje proveravaju IsPublished.
         return others.Where(activity => activity.OfferingId == offeringId &&
                 activity.ActivityType != SupportedFeatures.Assignment)
             .Concat(tasks.Where(assignment => assignment.CourseOfferingId == offeringId &&
-                    assignment.Status == AssignmentStatus.Published && assignment.Deadline.HasValue)
+                    assignment.Deadline.HasValue)
                 .Select(assignment => new Activity(assignment.Id, assignment.CourseOfferingId,
-                    SupportedFeatures.Assignment, true, assignment.Deadline!.Value)))
+                    SupportedFeatures.Assignment, assignment.Status == AssignmentStatus.Published,
+                    assignment.Deadline!.Value)))
             .ToArray();
     }
 }

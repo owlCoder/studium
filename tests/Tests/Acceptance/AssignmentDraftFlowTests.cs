@@ -155,6 +155,10 @@ public sealed class AssignmentDraftFlowTests
     {
         var id = await Create(true, _clock.GetUtcNow().AddDays(1));
         var before = await _teacherClient.GetStringAsync(Draft(id));
+        Assert.That((await _teacherClient.GetAsync($"/offerings/{_offering}/assignments/{id}")).StatusCode,
+            Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await _studentClient.GetAsync($"/offerings/{_offering}/assignments/{id}")).StatusCode,
+            Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That((await _teacherClient.PutAsJsonAsync(Draft(id), new { title = " " })).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         Assert.That((await _otherTeacherClient.GetAsync(Draft(id))).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That((await _otherTeacherClient.PutAsJsonAsync(Draft(id), new { title = "Tuđe" })).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
