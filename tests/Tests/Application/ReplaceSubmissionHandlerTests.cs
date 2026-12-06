@@ -291,6 +291,103 @@ public class ReplaceSubmissionHandlerTests
         repository.Verify(x => x.ReplaceAsync(It.IsAny<Submission>(), It.IsAny<Submission>()), Times.Never);
     }
 
+    [Test]
+    public async Task HandleAsync_EmptyNewVersion_KeepsPreviousSubmission()
+    {
+        var studentId = Guid.NewGuid();
+        var assignmentId = Guid.NewGuid();
+        var deadline = new DateTimeOffset(2026, 12, 20, 23, 59, 0, TimeSpan.Zero);
+
+        var currentUser = new Mock<ICurrentUser>();
+        currentUser.Setup(x => x.GetStudentIdAsync()).ReturnsAsync(studentId);
+
+        var clock = new Mock<IClock>();
+        clock.Setup(x => x.UtcNow).Returns(new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero));
+
+        var assignmentReader = new Mock<IAssignmentReader>();
+        assignmentReader.Setup(x => x.GetByIdAsync(assignmentId))
+            .ReturnsAsync(new AssignmentInfo(Guid.NewGuid(), AssignmentState.Published, deadline));
+
+        var repository = new InMemorySubmissionRepository();
+        var previous = CreateSubmission(assignmentId, studentId, "Prva verzija");
+        await repository.AddAsync(previous);
+
+        // Nova verzija nema ni tekst ni priloge, pa zamena ne uspeva.
+        var handler = new ReplaceSubmissionHandler(currentUser.Object, clock.Object, assignmentReader.Object, repository);
+        var result = await handler.HandleAsync(new SubmitWorkCommand(assignmentId, "   ", null));
+
+        Assert.That(result.Success, Is.False);
+        Assert.That(result.ErrorCode, Is.EqualTo("EmptySubmission"));
+
+        // Prethodna predaja je i dalje važeća i dostupna studentu.
+        var view = new GetOwnSubmissionHandler(currentUser.Object, repository);
+        var shown = await view.HandleAsync(assignmentId);
+        Assert.That(shown.IsSuccess, Is.True);
+        Assert.That(shown.Value, Is.SameAs(previous));
+    }
+
+    [Test]
+    public async Task HandleAsync_RepositoryFails_PreviousSubmissionStaysCurrent()
+    {
+        var studentId = Guid.NewGuid();
+        var assignmentId = Guid.NewGuid();
+        var deadline = new DateTimeOffset(2026, 12, 20, 23, 59, 0, TimeSpan.Zero);
+        var previous = CreateSubmission(assignmentId, studentId, "Prva verzija");
+
+        var currentUser = new Mock<ICurrentUser>();
+        currentUser.Setup(x => x.GetStudentIdAsync()).ReturnsAsync(studentId);
+
+        var clock = new Mock<IClock>();
+        clock.Setup(x => x.UtcNow).Returns(new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero));
+
+        var assignmentReader = new Mock<IAssignmentReader>();
+        assignmentReader.Setup(x => x.GetByIdAsync(assignmentId))
+            .ReturnsAsync(new AssignmentInfo(Guid.NewGuid(), AssignmentState.Published, deadline));
+
+        // Repozitorijum odbija zamenu (npr. predaja je u međuvremenu promenjena).
+        var repository = new Mock<ISubmissionRepository>();
+        repository.Setup(x => x.FindCurrentAsync(assignmentId, studentId)).ReturnsAsync(previous);
+        repository.Setup(x => x.ReplaceAsync(It.IsAny<Submission>(), It.IsAny<Submission>()))
+            .ReturnsAsync(Result.Failure(new("SubmissionNotCurrent", "Predaja koja se menja više nije važeća.")));
+
+        var handler = new ReplaceSubmissionHandler(currentUser.Object, clock.Object, assignmentReader.Object, repository.Object);
+        var result = await handler.HandleAsync(new SubmitWorkCommand(assignmentId, "Nova verzija", null));
+
+        // Student ne dobija potvrdu, jer nova verzija nije postala važeća.
+        Assert.That(result.Success, Is.False);
+        Assert.That(result.ErrorCode, Is.EqualTo("SubmissionNotCurrent"));
+        Assert.That(result.Confirmation, Is.Null);
+    }
+
+    [Test]
+    public async Task HandleAsync_RejectedAfterDeadline_PreviousSubmissionStaysAvailable()
+    {
+        var studentId = Guid.NewGuid();
+        var assignmentId = Guid.NewGuid();
+        var deadline = new DateTimeOffset(2026, 12, 20, 23, 59, 0, TimeSpan.Zero);
+
+        var currentUser = new Mock<ICurrentUser>();
+        currentUser.Setup(x => x.GetStudentIdAsync()).ReturnsAsync(studentId);
+
+        var clock = new Mock<IClock>();
+        clock.Setup(x => x.UtcNow).Returns(deadline.AddMinutes(1));
+
+        var assignmentReader = new Mock<IAssignmentReader>();
+        assignmentReader.Setup(x => x.GetByIdAsync(assignmentId))
+            .ReturnsAsync(new AssignmentInfo(Guid.NewGuid(), AssignmentState.Published, deadline));
+
+        var repository = new InMemorySubmissionRepository();
+        var previous = CreateSubmission(assignmentId, studentId, "Prva verzija");
+        await repository.AddAsync(previous);
+
+        var handler = new ReplaceSubmissionHandler(currentUser.Object, clock.Object, assignmentReader.Object, repository);
+        var result = await handler.HandleAsync(new SubmitWorkCommand(assignmentId, "Nova verzija", null));
+
+        // Zamena je odbijena, a stara predaja je i dalje jedina važeća.
+        Assert.That(result.Success, Is.False);
+        Assert.That(await repository.FindCurrentAsync(assignmentId, studentId), Is.SameAs(previous));
+    }
+
     // Pomoćna metoda: pravi ispravnu predaju sa tekstom.
     private static Submission CreateSubmission(Guid assignmentId, Guid studentId, string text)
     {
