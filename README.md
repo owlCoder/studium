@@ -360,6 +360,7 @@ Prvi put upisuje godinu 2026/2027 i izvođenje, drugi put ih čita iz fajla `dat
 - [Upotreba AI alata (ST-004 izvođenja)](docs/tim5/upotreba-ai-st004.md)
 - [Plan tima 5](docs/tim5/plan.md)
 - [ST-005: Odgovorni nastavnik (opis, pravila i pokretanje)](docs/tim5/st-005-odgovorni-nastavnik.md)
+- [ST-004: Izvođenja predmeta (pravila, pokretanje, testovi)](docs/tim5/st-004-izvodjenja.md)
 
 
 ## ST-005: Saradnici na predmetu
