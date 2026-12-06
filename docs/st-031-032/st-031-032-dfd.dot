@@ -1,0 +1,70 @@
+// DFD nivo 1 za ST-031 + ST-032, stanje posle sprinta 4 (decembar 2026).
+// Crta se Graphviz-om, rasporedom neato (pozicije su zadate): neato -Tpng -o slika.png ovaj.dot
+digraph DFD {
+  graph [bgcolor="#FAFBFD", fontname="Segoe UI", splines=curved, pad=0.3, outputorder=nodesfirst, overlap=true,
+         labelloc=t, fontsize=26, fontcolor="#12284a",
+         label="STUDIUM | ST-031 + ST-032 — DFD nivo 1 (stanje posle sprinta 4)"];
+  node  [fontname="Segoe UI", fontsize=12, fontcolor="#12284a", penwidth=1.6, pin=true];
+  edge  [fontname="Segoe UI", fontsize=10, fontcolor="#33475f", color="#5d7189", arrowsize=0.8, penwidth=1.2];
+
+  // Granica aplikacije i granice pristupa
+  GR [shape=box, style="rounded,filled", fillcolor="#f2fbf7", color="#b4dccd", width=8.6, height=12.6, pos="13.0,6.7!",
+      label="APLIKACIONA GRANICA: termini nastave i prisustvo\n(svaki zahtev: prijava sesijom, inače 401)", labelloc=t, fontsize=13, fontcolor="#1d5a4a"];
+  GA [shape=box, style="rounded,filled,dashed", fillcolor="#f7fbec", color="#b9cf8a", width=7.6, height=8.2, pos="13.0,7.55!",
+      label="Granica pristupa A: samo nastavnik ili asistent angažovan na tom izvođenju (ostali: 403)", labelloc=t, fontsize=11, fontcolor="#5f7a22"];
+  GB [shape=box, style="rounded,filled,dashed", fillcolor="#f7fbec", color="#b9cf8a", width=7.6, height=2.5, pos="13.0,1.85!",
+      label="Granica pristupa B: svaki prijavljen korisnik (bez filtriranja po grupi)", labelloc=t, fontsize=11, fontcolor="#5f7a22"];
+
+  // Spoljni entiteti
+  node [shape=box, style="rounded,filled", fillcolor="#dff0ff", color="#8fb9dd", width=3.0, height=0.9];
+  NA [pos="1.9,8.4!", label="Nastavnik / Asistent\n(angažovan na izvođenju)"];
+  ST [pos="1.9,2.2!", label="Student i ostali\nprijavljeni korisnici"];
+
+  // Procesi
+  node [shape=ellipse, style=filled, fillcolor="#cdeee2", color="#8fcfb6", width=3.9, height=1.35];
+  P1 [pos="13.0,10.3!", label="1.0  Upravljanje terminima\nST-031: unos (Planiran),\noznači Održan, otkaži"];
+  P2 [pos="13.0,7.5!",  label="2.0  Spisak za prisustvo\nST-032: podobni u vreme termina\nsa stanjem i brojevima"];
+  P3 [pos="13.0,4.7!",  label="3.0  Unos i izmena prisustva\nST-032: Prisutan / Odsutan, napomena,\njedan zapis po studentu i terminu"];
+  P4 [pos="13.0,1.6!",  label="4.0  Termini izabranog dana\nST-031: po izvođenju i datumu\n(aktivni i otkazani)"];
+
+  // Skladišta podataka
+  node [shape=cylinder, style=filled, fillcolor="#ffefc4", color="#e0c47a", width=3.9, height=1.0];
+  D1 [pos="24.0,10.3!", label="D1 | Termini nastave\n(termini.json)"];
+  D2 [pos="24.0,6.1!",  label="D2 | Evidencija prisustva\n(prisustvo.json)"];
+  node [style="filled,dashed", fillcolor="#fff6dc"];
+  D3 [pos="24.0,3.4!",  label="D3 | Izvođenja, grupe i članstva\n(drugi moduli, samo čitanje;\nsada demo podaci)"];
+  D4 [pos="24.0,12.5!",  label="D4 | Angažovanja na izvođenju\n(ST-007, US-7.2, samo čitanje)"];
+
+  // Tokovi: nastavnik
+  NA -> P1 [label="vrsta, izvođenje, grupa,\npočetak, kraj, lokacija; održan / otkazan"];
+  P1 -> NA [style=dashed, label="termin sa stanjem / razlog odbijanja\n(400, 403, 404, 409)"];
+  NA -> P2 [label="izbor održanog termina"];
+  P2 -> NA [style=dashed, label="podobni studenti sa stanjem;\nbroj podobnih, unetih, neevidentiranih"];
+  NA -> P3 [label="student, Prisutan / Odsutan,\nnapomena"];
+  P3 -> NA [style=dashed, label="zapis / razlog odbijanja\n(nepodoban, termin nije održan)"];
+  NA -> P4 [label="izvođenje, datum"];
+
+  // Tokovi: student
+  ST -> P4 [label="izvođenje, datum"];
+  P4 -> ST [style=dashed, label="termini dana"];
+  ST -> GA [style=dotted, color="#b25b5b", fontcolor="#9a3f3f", label="pokušaj unosa
+ili spiska → 403"];
+
+  // Skladišta
+  P1 -> D1 [label="nov termin / promena stanja"];
+  D1 -> P2 [label="termin: stanje, početak, grupa"];
+  D2 -> P2 [label="postojeći zapisi"];
+  D1 -> P3 [label="stanje: samo Održan"];
+  P3 -> D2 [label="zapis: stanje, napomena, izvršilac"];
+  D1 -> P4;
+
+  edge [color="#8a97a6"];
+  D3 -> P1 [label="izvođenje postoji,\ngrupa pripada izvođenju"];
+  D3 -> P2 [label="članstva sa periodom [od, do)"];
+  D3 -> P3 [label="podobnost u vreme termina"];
+
+  edge [style=dashed, color="#b59a4a", fontcolor="#7a5c12"];
+  D4 -> P1 [label="da li korisnik predaje\nna izvođenju"];
+  D4 -> P2;
+  D4 -> P3;
+}

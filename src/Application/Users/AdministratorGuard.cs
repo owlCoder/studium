@@ -32,7 +32,7 @@ public sealed class AdministratorGuard
         if (actor is null)
             throw new ActorNotAuthenticatedException();
 
-        if (actor.Role != UserRole.Administrator)
+        if (actor.Role != UserRole.Administrator || !actor.IsActive)
             throw new ActorNotAuthorizedException();
     }
 }
