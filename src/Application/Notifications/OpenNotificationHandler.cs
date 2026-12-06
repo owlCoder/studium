@@ -43,7 +43,9 @@ public sealed class OpenNotificationHandler
         if (!notification.IsRead)
         {
             notification.MarkAsRead();
-            await _writer.SaveAsync(notification, cancellationToken);
+            var saved = await _writer.SaveAsync(notification, cancellationToken);
+            if (!saved)
+                return OpenNotificationResult.NotFound(); // obaveštenje više nije u skladištu
         }
 
         var state = await _sources.GetAsync(notification.Source, cancellationToken);

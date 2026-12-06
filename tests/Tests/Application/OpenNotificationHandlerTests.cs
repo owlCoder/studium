@@ -21,6 +21,16 @@ public sealed class OpenNotificationHandlerTests
             Task.FromResult(state == ContentState.Published && ActiveEnrollments.Contains(offeringId));
     }
 
+    /// <summary>Skladište koje ne uspeva da sačuva izmenu (obaveštenje je u međuvremenu nestalo).</summary>
+    private sealed class FailingSaveWriter : INotificationWriter
+    {
+        public Task<bool> AddAsync(Notification notification, CancellationToken cancellationToken = default) =>
+            Task.FromResult(true);
+
+        public Task<bool> SaveAsync(Notification notification, CancellationToken cancellationToken = default) =>
+            Task.FromResult(false);
+    }
+
     private InMemoryNotificationRepository _notifications = null!;
     private InMemorySourceStateReader _sources = null!;
     private EnrollmentPolicy _policy = null!;
@@ -102,6 +112,21 @@ public sealed class OpenNotificationHandlerTests
             Assert.That(foreign.Outcome, Is.EqualTo(OpenNotificationOutcome.NotFound));
             Assert.That(foreign.Message, Is.EqualTo(missing.Message));
             Assert.That(stored!.IsRead, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task HandleAsync_SaveFails_ReturnsNotFoundWithoutSource()
+    {
+        var notification = await AddNotificationFor(_student.UserId);
+        var handler = new OpenNotificationHandler(_notifications, new FailingSaveWriter(), _sources, _policy);
+
+        var result = await handler.HandleAsync(notification.Id, _student);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Outcome, Is.EqualTo(OpenNotificationOutcome.NotFound));
+            Assert.That(result.Source, Is.Null);
         });
     }
 }
