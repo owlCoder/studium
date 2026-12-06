@@ -437,4 +437,19 @@ public class CollaboratorTests
         // nalog uklonjenog saradnika i dalje postoji u imeniku (autorstvo ostaje čitljivo)
         Assert.That(await _users.GetByIdAsync(_asistent.Id), Is.Not.Null);
     }
+
+    // ---------- null zahtevi ----------
+
+    [Test]
+    public async Task Null_requests_are_rejected_without_exception()
+    {
+        var add = await Add().HandleAsync(null!);
+        var remove = await Remove().HandleAsync(null!);
+        var list = await List().HandleAsync(null!);
+
+        Assert.That(add.IsSuccess, Is.False);
+        Assert.That(remove.IsSuccess, Is.False);
+        Assert.That(list.IsSuccess, Is.False);
+        Assert.That(add.Error, Does.Contain("nije zadat"));
+    }
 }
