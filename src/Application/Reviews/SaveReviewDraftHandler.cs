@@ -1,65 +1,64 @@
-using System;
-using System.Threading;
-using System.Threading.Tasks;
-using Studium.Application.Interfaces.Repositories;
-using Studium.Domain.Models;
+using Domain.Reviews;
 
-namespace Studium.Application
+namespace Application.Reviews;
+
+/// <summary>ST-014: čuvanje i izmena nacrta pregleda konkretne predaje.</summary>
+public class SaveReviewDraftHandler
 {
-    public class SaveReviewDraftHandler
+    private readonly IReviewRepository _repository;
+    private readonly ReviewAccessGuard _access;
+
+    public SaveReviewDraftHandler(IReviewRepository repository, ReviewAccessGuard access)
     {
-        private readonly IReviewRepository _repository;
-
-        public SaveReviewDraftHandler(IReviewRepository repository)
-        {
-            _repository = repository;
-        }
-
-        public async Task<bool> HandleAsync(SaveReviewDraftCommand komanda, CancellationToken cancellationToken = default)
-        {
-            if (komanda.RadId == Guid.Empty
-                || string.IsNullOrWhiteSpace(komanda.Komentar)
-                || string.IsNullOrWhiteSpace(komanda.AutorId))
-            {
-                return false;
-            }
-
-            var pregled = await _repository.GetByRadIdAsync(komanda.RadId, cancellationToken);
-
-            if (pregled == null)
-            {
-                var novi = new PregledRada(komanda.RadId, komanda.Komentar, komanda.AutorId, komanda.Outcome);
-                if (await _repository.AddAsync(novi, cancellationToken))
-                {
-                    return true;
-                }
-
-                // Istovremeno je neko drugi napravio nacrt za isti rad: dalje važi
-                // ista provera vlasništva kao za postojeći nacrt.
-                pregled = await _repository.GetByRadIdAsync(komanda.RadId, cancellationToken);
-                if (pregled == null)
-                {
-                    return false;
-                }
-            }
-
-            // Kontrola vlasništva
-            if (pregled.AutorId != komanda.AutorId)
-            {
-                return false;
-            }
-
-            try
-            {
-                pregled.AzurirajNacrt(komanda.Komentar, komanda.AutorId, komanda.Outcome);
-            }
-            catch (InvalidOperationException)
-            {
-                return false;
-            }
-
-            await _repository.UpdateAsync(pregled, cancellationToken);
-            return true;
-        }
+        _repository = repository ?? throw new ArgumentNullException(nameof(repository));
+        _access = access ?? throw new ArgumentNullException(nameof(access));
     }
+
+    public async Task<ReviewCommandResult> HandleAsync(SaveReviewDraftCommand komanda, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(komanda);
+
+        if (komanda.RadId == Guid.Empty
+            || komanda.AutorId == Guid.Empty
+            || string.IsNullOrWhiteSpace(komanda.Komentar))
+        {
+            return ReviewCommandResult.Invalid;
+        }
+
+        var access = await _access.CanReviewAsync(komanda.AutorId, komanda.RadId, cancellationToken);
+        if (access != ReviewAccess.Allowed)
+            return Map(access);
+
+        var autorId = komanda.AutorId.ToString();
+        var pregled = await _repository.GetByRadIdAsync(komanda.RadId, cancellationToken);
+
+        if (pregled == null)
+        {
+            var novi = new PregledRada(komanda.RadId, komanda.Komentar, autorId, komanda.Outcome);
+            if (await _repository.AddAsync(novi, cancellationToken))
+                return ReviewCommandResult.Success;
+
+            // Istovremeno je neko drugi napravio nacrt za isti rad: dalje važi
+            // ista provera vlasništva kao za postojeći nacrt.
+            pregled = await _repository.GetByRadIdAsync(komanda.RadId, cancellationToken);
+            if (pregled == null)
+                return ReviewCommandResult.NotFound;
+        }
+
+        if (pregled.AutorId != autorId)
+            return ReviewCommandResult.Forbidden;
+
+        if (pregled.State == ReviewState.Objavljen)
+            return ReviewCommandResult.AlreadyPublished;
+
+        pregled.AzurirajNacrt(komanda.Komentar, autorId, komanda.Outcome);
+        await _repository.UpdateAsync(pregled, cancellationToken);
+        return ReviewCommandResult.Success;
+    }
+
+    internal static ReviewCommandResult Map(ReviewAccess access) => access switch
+    {
+        ReviewAccess.NotFound => ReviewCommandResult.NotFound,
+        _ => ReviewCommandResult.Forbidden
+    };
 }

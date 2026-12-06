@@ -67,6 +67,41 @@ Dodati su automatski testovi koji proveravaju:
 - Deljenje podataka između različitih instanci repozitorijuma koje koriste isto skladište.
 - Ispravno ponašanje pri otkazivanju operacija.
 
+### Izmena predmeta (ST-003)
+
+Administrator može da izmeni podatke postojećeg predmeta preko endpointa `PUT /courses/{id}`.
+
+Izmena obuhvata naziv, opis i oznaku predmeta. Promena oznake dozvoljena je samo kada ne postoji aktivno izvođenje predmeta, dok izmena naziva i opisa ostaje dozvoljena.
+
+Obrada zahteva realizovana je kroz `UpdateCourseHandler` u Application sloju, dok `InMemoryCourseManagementRepository` u Infrastructure sloju koristi postojeće zajedničko memorijsko skladište `InMemoryCourseStore`.
+
+Za pristup funkcionalnosti proveravaju se administratorska ovlašćenja.
+
+**Obrada grešaka**
+
+Za izmenu predmeta uveden je zaseban `CourseUpdateErrorResults` mapper, koji se koristi isključivo za PUT operaciju. Postojeći GET endpointi za pretragu i prikaz predmeta nastavljaju da koriste `CourseErrorResults`, čime je sačuvano postojeće mapiranje grešaka.
+
+Mapiranje grešaka prilikom izmene predmeta:
+- `CourseNotFound` – 404 Not Found
+- `DuplicateCourseCode` – 409 Conflict
+- `CourseCodeLocked` – 409 Conflict
+- `InvalidCourseData` – 400 Bad Request
+- `CoursesUnavailable` – 500 Internal Server Error
+- `RequestCancelled` – 499 (postojeća projektna konvencija)
+
+**Čuvanje podataka**
+
+Podaci se trenutno čuvaju u memoriji korišćenjem zajedničkog skladišta `InMemoryCourseStore`. Ovo predstavlja privremeno rešenje, jer baza podataka na nivou projekta još uvek nije uspostavljena. Prelazak na trajno čuvanje podataka biće implementiran nakon uspostavljanja baze podataka.
+
+**Testiranje**
+
+Dodati su aplikacioni, infrastrukturni i API testovi:
+- `tests/Tests/Application/UpdateCourseHandlerTests.cs`
+- `tests/Tests/Infrastructure/InMemoryCourseManagementRepositoryTests.cs`
+- `tests/Tests/Api/CourseErrorResultsMappingTests.cs`
+
+API testovi proveravaju ispravnost mapiranja grešaka postojećih GET operacija i nove PUT operacije na odgovarajuće HTTP status kodove.
+
 ### Izvođenja studenta (ST-007, US-7.1 tim 2)
 
 Prijavljeni student dobija listu izvođenja na koja je aktivno upisan (naziv predmeta i akademska godina) preko zaštićenog `GET /api/student/izvodjenja`. ID studenta se uzima isključivo iz sesije (US-7.5), nikad iz zahtjeva. Prekinuto članstvo se ne briše, već dobija status `Terminated` i ne prikazuje se, pa istorija ostaje sačuvana. Isto izvođenje se vraća samo jednom, sortirano po akademskoj godini pa po nazivu. Očekivani neuspjeh se ne prijavljuje izuzetkom ni `null` vrijednošću: slučaj upotrebe vraća `Result` sa kodom (`StudentRequired` → 401, `RequestCancelled` → 499). Kod: `src/Domain/Offerings`, `src/Domain/Enrollments`, `src/Domain/Common`, `src/Application/Enrollments`, `src/Infrastructure/Enrollments`. Testovi: `tests/Tests/Domain/Enrollments`, `tests/Tests/Domain/Common`, `tests/Tests/Application/Enrollments`, `tests/Tests/Infrastructure/Enrollments`, `tests/Tests/Architecture/StudentOfferingsConventionsTests.cs`.
@@ -290,8 +325,20 @@ U Visual Studio-u: desni klik na `ConsoleUi` → *Properties* → *Debug* → *C
 ### Ograničenja
 
 - Pregled izvođenja (P4) je planiran, još nije implementiran.
-- Podaci se čuvaju samo u memoriji; `lock` važi unutar jednog procesa. Trajna baza mora imati unique ograničenje nad oznakom godine i nad parom (CourseId, AcademicYearId).
+- Podaci se čuvaju u SQLite fajlu (videti Trajno čuvanje); in-memory repozitorijumi ostaju za testove i demo scenarije. Jedinstvenost oznake godine i para (CourseId, AcademicYearId) čuva sama baza.
 - Arhiviranje završenog izvođenja je urađeno; poseban zahtev za arhivu (ST-091) nije deo ST-004.
+
+### Trajno čuvanje (ST-004 i ST-005, tim 5: domen i baza)
+
+Godine, izvođenja i angažovanja nastavnika čuvaju se u SQLite fajlu, pa ostaju i posle ponovnog pokretanja. Kod: `src/Infrastructure/Persistance` (`SqliteStore`, `SqliteAcademicYearRepository`, `SqliteCourseOfferingRepository`, `SqliteTeachingAssignmentRepository`). Isti interfejsi kao in-memory repozitorijumi, pa Domain i Application nisu menjani. Ograničenja čuva baza: UNIQUE oznaka godine, UNIQUE par (CourseId, AcademicYearId), strani ključevi i jedno aktivno angažovanje po korisniku i izvođenju. U kodu nema izuzetaka (ADR-0006): `SqliteStore.Create` vraća `Result`. ER model: [docs/baza/er-model.md](docs/baza/er-model.md), odluka: [ADR-0007](docs/adr/0007-trajno-cuvanje-sqlite-st-004.md).
+
+Provera da podaci prežive restart (pokrenuti dvaput):
+
+    dotnet run --project src/ConsoleUi -- --demo-baza
+
+Prvi put upisuje godinu 2026/2027 i izvođenje, drugi put ih čita iz fajla `data/studium-demo.db` i odbija duplikat. Za novi početak obrisati taj fajl (nije u Git-u). Testovi: `dotnet test Solution.sln --filter "FullyQualifiedName~Persistence"`.
+
+**Ograničenje:** Api i postojeći scenariji ST-004 i dalje koriste in-memory; SQLite je povezan u `--demo-baza` i testovima. Nema migracija šeme.
 
 ### Dijagrami
 
@@ -321,7 +368,7 @@ U Visual Studio-u: desni klik na `ConsoleUi` → *Properties* → *Debug* → *C
 - Domain: `TeachingAssignment`, `Responsibility` (angažovanje se ne briše, nego se označava kao uklonjeno)
 - Application: `AddCollaboratorHandler`, `RemoveCollaboratorHandler`, `ListStaffHandler`, `ITeachingStaffQueries`, interfejsi repozitorijuma i korisnika
 - Infrastructure: InMemory repozitorijum angažovanja, privremeni `InMemoryUserDirectory`
-- Testovi: 23 NUnit testa (uspešni i odbijeni slučajevi, konkurentno dodavanje, autorstvo pri uklanjanju, regresija)
+- Testovi: 24 NUnit testa (uspešni i odbijeni slučajevi, konkurentno dodavanje, autorstvo pri uklanjanju, null zahtevi, regresija)
 
 ### Poslovni scenario
 Odgovorni nastavnik dodaje i uklanja nastavnika ili asistenta na svom izvođenju i pregleda spisak saradnika. Ovlašćenje se proverava nad konkretnim izvođenjem; nalog mora biti aktivan, a uloga naloga mora odgovarati odgovornosti; završeno ili arhivirano izvođenje ne prima izmene; ponovljen zahtev ne pravi duplikat, a korisnik dobija poruku u kojoj ulozi je već angažovan.
@@ -338,8 +385,15 @@ Greške se vraćaju kao zajednički `Result` (`Domain.Common`), bez izuzetaka u 
 - Vreme spolja: `TimeProvider` umesto sistemskog sata, pa su testovi deterministički
 - Ponovno korišćenje postojećeg `UserRole` iz `Application.Access` umesto duplikata
 - Jasna poruka kad je korisnik već angažovan (navodi se trenutna uloga)
-- Testovi: 23 NUnit testa; autorstvo pri uklanjanju je pokriveno posebnim testom
+- Testovi: 24 NUnit testa; autorstvo pri uklanjanju je pokriveno posebnim testom
 - Ispravke po pregledu PR-a #145 (Markov `TeachingAssignment.cs` vraćen nepromenjen)
+
+### KT2, Sprint 2: šta je urađeno
+- Demo scenario saradnika je u ConsoleUi (`St005Demo`): dodavanje, spisak, odbijeni slučajevi i uklanjanje, ukupno 9 koraka.
+- Pokretanje: `dotnet run --project src/ConsoleUi -- --demo-st005`
+- Poslovne greške se vraćaju kroz `Result`, bez izuzetaka i bez try/catch.
+- Dodata je zaštita od `null` zahteva u sva tri handlera (poruka „Zahtev nije zadat.") i test za nju.
+- Ukupno 24 NUnit testa za saradnike.
 
 ### Granica pristupa
 Ovlašćenje se proverava u Application sloju pri svakoj operaciji (`AddCollaboratorHandler`, `RemoveCollaboratorHandler` i `ListStaffHandler` preko `ITeachingStaffQueries`), a ne u korisničkom interfejsu.
@@ -347,7 +401,7 @@ Ovlašćenje se proverava u Application sloju pri svakoj operaciji (`AddCollabor
 ### Preostali rad (KT2)
 - Atomičnost kroz `StaffLock` i konkurentni test na nivou celog sistema (dodavanje je već atomično u repozitorijumu preko `TryAddAsync`)
 - Povezivanje sa pravim korisnicima (ST-001/002) umesto privremenog `IUserDirectory`
-- Povezivanje sa `Api`/`ConsoleUi`
+- Povezivanje sa `Api` i autentifikovanim identitetom (ConsoleUi za sada ima samo demo scenario)
 
 ### Zavisnosti od drugih delova
 - ST-004 (izvođenja): `ICourseOfferingRepository`, stanje izvođenja, zajednički `Result`
@@ -356,6 +410,120 @@ Ovlašćenje se proverava u Application sloju pri svakoj operaciji (`AddCollabor
 - Ostali delovi (ST-006, ST-008, ST-009, ST-011) koriste `ITeachingStaffQueries` za proveru prava
 
 ### Trenutno stanje (važno)
-Za ST-005 (deo "saradnici") implementiran je **in-memory tok** (dodavanje, pregled i uklanjanje saradnika na izvođenju). Ovaj deo **nije povezan** sa `Api`, `ConsoleUi` ni sa autentifikovanim identitetom. `Program.cs` nije menjan.
+Za ST-005 (deo "saradnici") implementiran je **in-memory tok** (dodavanje, pregled i uklanjanje saradnika na izvođenju). Tok se može pokazati kroz demo u ConsoleUi (`--demo-st005`), ali **nije povezan** sa `Api` ni sa autentifikovanim identitetom. U `Program.cs` je dodata samo jedna grana za pokretanje demoa.
 
 Pojedinačni dijagrami su uklonjeni jer se na vežbama tražio zajednički dijagram tima.
+
+## Tim 8: ST-013 i ST-014 (pregled pristiglih radova i povratna informacija)
+
+Dijagrami: [arhitektura](docs/tim8/ST-013_ST-014_arhitektura.png), [tok podataka (DFD nivo 1)](docs/tim8/ST-013_ST-014_DFD.png).
+
+### Šta radi (ST-013)
+
+Nastavno osoblje za izabrani zadatak dobija tri odvojene liste: **Bez predaje**, **Nepregledano** i **Pregledano**. Uz liste dobija i brojače. Liste nastaju povezivanjem članstva i predaja, bez praznih fiktivnih radova. Važeća predaja je poslednja evidentirana (ST-012). Brojači se računaju iz istih listi, pa uvek odgovaraju njihovoj dužini.
+
+| Sloj | Kod |
+| --- | --- |
+| Application | `src/Application/Submissions/SubmissionOverviewService.cs`, `TaskSubmissionReview.cs` (klasifikator i brojači), portovi u `SubmissionReviewPorts.cs` i `IStaffAccessChecker.cs` |
+| Infrastructure | `src/Infrastructure/Submissions/InMemorySubmissionReviewStore.cs` (zadaci, članstvo, predaje, stanja), `EngagementStaffAccessChecker.cs` (pravo iz angažovanja) |
+| Api | `src/Api/Submissions/SubmissionReviewEndpoints.cs`, registracija u `src/Api/Program.cs` |
+| ConsoleUi | `src/ConsoleUi/Scenarios/St013Scenario.cs` |
+| Demo podaci | `src/Infrastructure/Demo/SubmissionReviewDemo.cs` (10 studenata, 7 predaja, 4 pregledane; stalni ID-jevi) |
+
+### Povezanost sa drugim delovima
+
+| Port (ST-013) | Izvor | Stanje |
+| --- | --- | --- |
+| `IStaffAccessChecker` | angažovanje (ST-005, `IStaffOfferingsReader` iz US-7.2) | povezano: `EngagementStaffAccessChecker` |
+| identitet korisnika | sesija (US-7.5, `Authorization: Bearer`) | povezano: endpointi koriste politiku `StudiumSessionOnly` |
+| `IReviewTaskReader` | zadaci (ST-011) | adapter `AssignmentReviewTaskReader` nad `IAssignmentRepository`; u Api-ju još memorijski |
+| `IOfferingStudentReader` | članstvo (ST-006) | adapter `OfferingStudentReaderAdapter` nad `IEnrollmentRepository`; u Api-ju još memorijski |
+| `ISubmittedWorkReader` | predaje (ST-012) | memorijski adapter; `ISubmissionRepository` ST-012 nema čitanje svih predaja zadatka |
+| `IReviewStatusReader` | pregledi (ST-014) | povezano: `PublishedReviewStatusReader` čita objavljene preglede; demo stanja iz memorijskog skladišta važe dok za predaju nema objavljenog pregleda |
+
+Nastavnik, odgovorni nastavnik i asistent sa aktivnim angažovanjem na izvođenju zadatka imaju pristup. Uklonjeno angažovanje, drugo izvođenje i student dobijaju `403`.
+
+### Ponovljivo pokretanje
+
+Iz korena repozitorijuma (.NET 8 SDK):
+
+```bash
+dotnet restore Solution.sln
+dotnet build Solution.sln
+dotnet test Solution.sln
+```
+
+Samo testovi ST-013. Projekat koristi Microsoft Testing Platform, pa filter ide posle `--`. Klasičan `--filter` bez `--` se ne primenjuje i pokreće sve testove.
+
+```bash
+dotnet test tests/Tests/Tests.csproj -- --filter "FullyQualifiedName~SubmissionReview|FullyQualifiedName~SubmissionOverview|FullyQualifiedName~SubmissionAccessPolicy|FullyQualifiedName~EngagementStaffAccess"
+```
+
+**Konzola:**
+
+```bash
+dotnet run --project src/ConsoleUi -- st-013
+```
+
+Očekivani ispis (uvek isti, podaci su sintetički):
+
+```text
+STUDIUM | ST-013: pregled pristiglih radova (sintetički podaci u memoriji)
+Bez predaje: 3
+  Student 8 | nema predaje | bez predaje
+  Student 9 | nema predaje | bez predaje
+  Student 10 | nema predaje | bez predaje
+Nepregledano: 3
+  Student 5 | predato 01.12.2026. 20:05 UTC | nepregledano | https://example.test/rad-5
+  Student 6 | predato 01.12.2026. 20:06 UTC | nepregledano | https://example.test/rad-6
+  Student 7 | predato 01.12.2026. 20:07 UTC | nepregledano | https://example.test/rad-7
+Pregledano: 4
+  Student 1 | predato 01.12.2026. 20:01 UTC | pregledano (Accepted)
+  Student 2 | predato 01.12.2026. 20:02 UTC | pregledano (Accepted)
+  Student 3 | predato 01.12.2026. 20:03 UTC | pregledano (Accepted)
+  Student 4 | predato 01.12.2026. 20:04 UTC | pregledano (NeedsRevision)
+```
+
+**API:** pokreni API u Development okruženju. Profil iz `launchSettings.json` ga već postavlja.
+
+```bash
+dotnet run --project src/Api --urls http://127.0.0.1:5213
+```
+
+Pri pokretanju API u terminal ispisuje `Demo token sesije nastavnika (samo Development): <token>`. Demo nastavnik je angažovan na ERS-u, a demo zadatak `13000000-0000-0000-0000-000000000001` je na tom izvođenju. U drugom terminalu:
+
+```bash
+curl -H "Authorization: Bearer <token>" http://127.0.0.1:5213/api/zadaci/13000000-0000-0000-0000-000000000001/pregled-predaja
+curl -H "Authorization: Bearer <token>" http://127.0.0.1:5213/api/predaje/13000000-0000-0000-0002-000000000005
+```
+
+Prvi zahtev vraća `counts` `{ withoutSubmission: 3, unreviewed: 3, reviewed: 4 }` i tri liste. Kod studenata bez predaje polja predaje su `null`. Svaki red ima ime studenta, vreme predaje (`submittedAt`) i stanje (`state`: `bez-predaje`, `nepregledano` ili `pregledano`). Drugi zahtev otvara predaju studenta 5. Bez tokena oba zahteva vraćaju `401`. Sa tokenom asistentkinje, koja je uklonjena sa ERS-a, vraćaju `403`. Za nepoznat zadatak ili predaju vraćaju `404`. Podaci su u memoriji i resetuju se pri svakom pokretanju.
+
+**Filter:** dodaj `?filter=bez-predaje`, `?filter=nepregledano` ili `?filter=pregledano`. Odgovor tada ima samo jednu listu (`items`), a `counts` i dalje sadrži sva tri brojača. Velika i mala slova nisu bitna. Nepoznata ili prazna vrednost filtera vraća `400`.
+
+```bash
+curl -H "Authorization: Bearer <token>" "http://127.0.0.1:5213/api/zadaci/13000000-0000-0000-0000-000000000001/pregled-predaja?filter=nepregledano"
+```
+
+### ST-014: povratna informacija o radu
+
+Model je `PregledRada` (stanja Nacrt i Objavljen, ishodi Prihvaćen i Potrebna dorada). Pregled se odnosi na konkretnu predaju (`RadId` = ID predaje).
+
+| Endpoint | Ko sme | Ishodi |
+| --- | --- | --- |
+| `POST /api/reviews/drafts` | nastavno osoblje angažovano na izvođenju predaje; postojeći nacrt menja samo njegov autor | 200, 400, 401, 403, 404, 409 |
+| `POST /api/reviews/publish` | autor nacrta, ako je i dalje angažovan | 200, 400, 401, 403, 404, 409 |
+| `GET /api/reviews/{radId}` | student vlasnik predaje i angažovano osoblje; vidi se samo objavljen pregled | 200, 401, 403, 404 |
+
+Pravo pristupa proverava `ReviewAccessGuard` u Application sloju (predaja → zadatak → izvođenje → `IStaffAccessChecker`), pa ga endpoint ne može zaobići. Novi rok je obavezan i u budućnosti za ishod Potrebna dorada, a zabranjen za Prihvaćen. Ishod se šalje kao tekst (`"Prihvacen"`, `"PotrebnaDorada"`).
+
+Kod: `src/Domain/Reviews`, `src/Application/Reviews`, `src/Infrastructure/Reviews`, `src/Api/Reviews/ReviewEndpoints.cs`.
+
+Nije povezano: dorada kao nova verzija predaje (`Application/Reviews/Dorada`, `VerzijaPredaje`, `PregledVerzije`). Handleri postoje i testirani su, ali vode sopstvenu evidenciju verzija predaje pored ST-012 i nemaju implementaciju portova `IDoradaRepository` i `IZadatakStatusReader`.
+
+### Otvorena pitanja
+
+- Da li za zadatak na tuđem izvođenju vratiti `403` ili `404`? `403` otkriva da zadatak postoji. ST-007 za tuđ predmet vraća `404`.
+- ST-012 treba da ponudi čitanje svih predaja zadatka, da bi `ISubmittedWorkReader` mogao da čita njihovu evidenciju. To je promena njihovog ugovora i treba je dogovoriti sa njima.
+- Dorada: da li nova verzija rada ide kroz evidenciju predaja ST-012 (nova predaja uz novi rok) ili kroz zaseban model `VerzijaPredaje`? Od toga zavisi povezivanje `PredajDoraduHandler`. `OdobriDoraduHandler` se preklapa sa objavom pregleda sa ishodom Potrebna dorada.
+- Nacrt pregleda pripada prvom nastavniku koji ga sačuva; drugi angažovani nastavnik ne može da ga menja ni objavi. Da li je to namera?
