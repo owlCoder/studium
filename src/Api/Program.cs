@@ -4,6 +4,7 @@ using System.Security.Claims;
 using Api.Home;
 using Api.Identity;
 using Api.Materials;
+using Api.Reviews;
 using Api.Courses;
 using Api.TeachingSessions;
 using Application.Courses;
@@ -245,6 +246,11 @@ builder.Services.AddScoped<RemoveMaterialAttachmentHandler>();
 builder.Services.AddSingleton<IMaterialExternalLinkRepository, InMemoryMaterialExternalLinkRepository>();
 builder.Services.AddScoped<AddMaterialExternalLinkHandler>();
 
+// ST-014 (KT1 + KT2): čuvanje, izmena i objavljivanje pregleda rada
+builder.Services.AddSingleton<Studium.Application.Interfaces.Repositories.IReviewRepository, Studium.Infrastructure.InMemoryReviewRepository>();
+builder.Services.AddScoped<Studium.Application.SaveReviewDraftHandler>();
+builder.Services.AddScoped<Studium.Application.PublishReviewHandler>();
+
 builder.Services.AddSingleton<ISubmissionRepository, InMemorySubmissionRepository>();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentStudent>();
 builder.Services.AddScoped<GetOwnSubmissionHandler>();
@@ -344,6 +350,9 @@ app.MapHomeEndpoints();
 
 // ST-009: endpointi za nastavne materijale i priloge (src/Api/Materials/MaterialEndpoints.cs).
 app.MapMaterialEndpoints();
+
+// ST-014: endpointi za pregled rada (src/Api/Reviews/ReviewEndpoints.cs).
+app.MapReviewEndpoints();
 
 // ST-031 i ST-032: endpointi za termine i prisustvo (src/Api/TeachingSessions/TeachingEndpoints.cs).
 app.MapTeachingEndpoints();
