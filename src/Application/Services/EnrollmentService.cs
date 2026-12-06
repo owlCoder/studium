@@ -43,12 +43,12 @@ public class EnrollmentService
         }
 
         var enrollment = await _repository.GetByIdAsync(enrollmentId);
-        if (enrollment == null || enrollment.OfferingId != offeringId)
+        if (enrollment == null || enrollment.CourseOfferingId != offeringId)
         {
             return EnrollmentOperationResult.NotFound;
         }
 
-        enrollment.Terminate();
+        enrollment.End();
         await _repository.SaveChangesAsync();
 
         return EnrollmentOperationResult.Success;

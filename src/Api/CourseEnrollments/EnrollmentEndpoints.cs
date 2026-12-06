@@ -34,9 +34,13 @@ public static class EnrollmentEndpoints
         var command = new EnrollStudentCommand(teacherId, request.CourseExecutionId, request.StudentId);
         var result = await handler.HandleAsync(command, cancellationToken);
 
+        if (result.IsSuccess)
+        {
+            return Results.Created($"/api/enrollments/{result.Value}", new { id = result.Value });
+        }
+
         return result.Error switch
         {
-            null => Results.Created($"/api/enrollments/{result.Value}", new { id = result.Value }),
             EnrollmentErrorCodes.NotAuthenticated => Results.Unauthorized(),
             EnrollmentErrorCodes.NotTeacherOfOffering => Results.Json(new { code = result.Error }, statusCode: StatusCodes.Status403Forbidden),
             EnrollmentErrorCodes.InvalidEnrollmentData => Results.BadRequest(new { code = result.Error }),

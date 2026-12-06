@@ -4,7 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Application.DTOs;
 using Application.Interfaces;
-using Domain.Entities;
+using Domain.Enrollments;
 
 namespace Infrastructure.Repositories;
 
@@ -20,7 +20,7 @@ public class EnrollmentRepository : IEnrollmentRepository
     public Task<List<StudentEnrollmentDto>> GetEnrollmentsByOfferingAsync(Guid offeringId)
     {
         var enrollments = _enrollments
-            .Where(e => e.OfferingId == offeringId && e.IsActive)
+            .Where(e => e.CourseOfferingId == offeringId && e.IsActive)
             .Select(e => new StudentEnrollmentDto(e.Id, e.StudentId, e.IsActive))
             .ToList();
 

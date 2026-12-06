@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Application.DTOs;
-using Domain.Entities;
+using Domain.Enrollments;
 
 namespace Application.Interfaces;
 

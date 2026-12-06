@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using Application.Services;
-using Domain.Entities;
+using Domain.Enrollments;
 using Infrastructure.Repositories;
 
 namespace Tests;
@@ -23,15 +23,18 @@ public class EnrollmentServiceTests
         _access = new InMemoryOfferingAccessReader(new[] { (_teacherId, _offeringId) });
     }
 
+    private static Enrollment NewEnrollment(Guid offeringId) =>
+        Enrollment.Create(Guid.NewGuid(), Guid.NewGuid(), offeringId, DateTimeOffset.UtcNow).Value!;
+
     // ---------- ST: pretraga upisanih studenata ----------
 
     [Test]
     public async Task SearchAsync_ShouldReturnOnlyActiveEnrollments_ForGivenOffering()
     {
-        var active = new Enrollment { OfferingId = _offeringId, StudentId = Guid.NewGuid() };
-        var otherOffering = new Enrollment { OfferingId = Guid.NewGuid(), StudentId = Guid.NewGuid() };
-        var terminated = new Enrollment { OfferingId = _offeringId, StudentId = Guid.NewGuid() };
-        terminated.Terminate();
+        var active = NewEnrollment(_offeringId);
+        var otherOffering = NewEnrollment(Guid.NewGuid());
+        var terminated = NewEnrollment(_offeringId);
+        terminated.End();
 
         var service = new EnrollmentService(
             new EnrollmentRepository(new List<Enrollment> { active, otherOffering, terminated }), _access);
@@ -58,7 +61,7 @@ public class EnrollmentServiceTests
     [Test]
     public async Task SearchAsync_ShouldReturnNull_WhenTeacherHasNoAccess()
     {
-        var enrollment = new Enrollment { OfferingId = _offeringId, StudentId = Guid.NewGuid() };
+        var enrollment = NewEnrollment(_offeringId);
         var service = new EnrollmentService(
             new EnrollmentRepository(new List<Enrollment> { enrollment }), _access);
 
@@ -72,7 +75,7 @@ public class EnrollmentServiceTests
     [Test]
     public async Task TerminateAsync_ShouldSucceed_WhenTeacherHasAccess()
     {
-        var enrollment = new Enrollment { OfferingId = _offeringId, StudentId = Guid.NewGuid() };
+        var enrollment = NewEnrollment(_offeringId);
         var repository = new EnrollmentRepository(new List<Enrollment> { enrollment });
         var service = new EnrollmentService(repository, _access);
 
@@ -87,7 +90,7 @@ public class EnrollmentServiceTests
     [Test]
     public async Task TerminateAsync_ShouldReturnForbidden_WhenTeacherHasNoAccess()
     {
-        var enrollment = new Enrollment { OfferingId = _offeringId, StudentId = Guid.NewGuid() };
+        var enrollment = NewEnrollment(_offeringId);
         var service = new EnrollmentService(
             new EnrollmentRepository(new List<Enrollment> { enrollment }), _access);
 
@@ -100,7 +103,7 @@ public class EnrollmentServiceTests
     [Test]
     public async Task TerminateAsync_ShouldReturnNotFound_WhenEnrollmentBelongsToOtherOffering()
     {
-        var enrollment = new Enrollment { OfferingId = Guid.NewGuid(), StudentId = Guid.NewGuid() };
+        var enrollment = NewEnrollment(Guid.NewGuid());
         var service = new EnrollmentService(
             new EnrollmentRepository(new List<Enrollment> { enrollment }), _access);
 
