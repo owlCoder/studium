@@ -1,8 +1,3 @@
-
-using System;
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
 using Application.Courses;
 using Domain.Courses;
 using Moq;
@@ -11,104 +6,196 @@ using NUnit.Framework;
 namespace Tests.Application;
 
 [TestFixture]
-internal class UpdateCourseHandlerTests
+internal sealed class UpdateCourseHandlerTests
 {
-    private Mock<ICourseRepository> _repositoryMock = null!;
-    private Mock<ICourseOfferingLookup> _offeringLookupMock = null!;
+    private Mock<ICourseManagementRepository> _repository = null!;
+    private Mock<ICourseOfferingLookup> _offerings = null!;
     private UpdateCourseHandler _handler = null!;
 
     [SetUp]
     public void SetUp()
     {
-        _repositoryMock = new Mock<ICourseRepository>();
-        _offeringLookupMock = new Mock<ICourseOfferingLookup>();
-        _handler = new UpdateCourseHandler(_repositoryMock.Object, _offeringLookupMock.Object);
+        _repository = new Mock<ICourseManagementRepository>();
+        _offerings = new Mock<ICourseOfferingLookup>();
+
+        _handler = new UpdateCourseHandler(
+            _repository.Object,
+            _offerings.Object);
     }
 
     [Test]
-    public async Task HandleAsync_ValidData_UpdatesCourse()
+    public async Task HandleAsync_ValidData_UpdatesAndPersistsCourse()
     {
-        var courseId = Guid.NewGuid();
-        var course = new Course(courseId, "ERS-1", "Stari naziv", "Stari opis");
-        var command = new UpdateCourseCommand(courseId, "ERS-2", "Novi naziv", "Novi opis");
+        var id = Guid.NewGuid();
 
-        _repositoryMock.Setup(r => r.GetByIdAsync(courseId, It.IsAny<CancellationToken>())).ReturnsAsync(course);
-        _repositoryMock.Setup(r => r.ExistsByCodeAsync("ERS-2", It.IsAny<CancellationToken>())).ReturnsAsync(false);
-        _offeringLookupMock.Setup(l => l.HasActiveOfferings(courseId)).Returns(false);
+        var course = new Course(
+            id,
+            "ERS-1",
+            "Stari naziv",
+            "Stari opis");
 
-        await _handler.HandleAsync(command);
+        _repository
+            .Setup(r => r.GetByIdAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(course);
+
+        _offerings
+            .Setup(l => l.HasActiveOfferings(id))
+            .Returns(false);
+
+        var result = await _handler.HandleAsync(
+            new UpdateCourseCommand(
+                id,
+                " ers-2 ",
+                "Novi naziv",
+                "Novi opis"));
+
+        Assert.That(result.IsSuccess, Is.True);
 
         Assert.That(course.Code, Is.EqualTo("ERS-2"));
         Assert.That(course.Name, Is.EqualTo("Novi naziv"));
         Assert.That(course.Description, Is.EqualTo("Novi opis"));
 
-        _repositoryMock.Verify(r => r.UpdateAsync(course, It.IsAny<CancellationToken>()), Times.Once);
+        _repository.Verify(
+            r => r.UpdateAsync(course, It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     [Test]
-    public void HandleAsync_CourseDoesNotExist_ThrowsKeyNotFoundException()
+    public async Task HandleAsync_MissingCourse_ReturnsNotFound()
     {
-        var courseId = Guid.NewGuid();
-        var command = new UpdateCourseCommand(courseId, "ERS-2", "Novi naziv", "Novi opis");
+        var id = Guid.NewGuid();
 
-        _repositoryMock.Setup(r => r.GetByIdAsync(courseId, It.IsAny<CancellationToken>())).ReturnsAsync((Course?)null);
+        _repository
+            .Setup(r => r.GetByIdAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Course?)null);
 
-        Assert.ThrowsAsync<KeyNotFoundException>(async () => await _handler.HandleAsync(command));
+        var result = await _handler.HandleAsync(
+            new UpdateCourseCommand(
+                id,
+                "ERS-2",
+                "Novi naziv",
+                "Novi opis"));
 
-        _repositoryMock.Verify(r => r.UpdateAsync(It.IsAny<Course>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.That(result.IsFailure, Is.True);
+
+        Assert.That(
+            result.Error,
+            Is.EqualTo(UpdateCourseErrorCodes.CourseNotFound));
+
+        _repository.Verify(
+            r => r.UpdateAsync(It.IsAny<Course>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
-    [Test]
-    public void HandleAsync_CodeAlreadyExists_ThrowsInvalidOperationException()
+    [TestCase("", "Novi naziv")]
+    [TestCase("ERS-2", "  ")]
+    public async Task HandleAsync_InvalidData_ReturnsFailure(
+        string code,
+        string name)
     {
-        var courseId = Guid.NewGuid();
-        var course = new Course(courseId, "ERS-1", "Stari naziv", "Stari opis");
-        var command = new UpdateCourseCommand(courseId, "ERS-2", "Novi naziv", "Novi opis");
+        var id = Guid.NewGuid();
 
-        _repositoryMock.Setup(r => r.GetByIdAsync(courseId, It.IsAny<CancellationToken>())).ReturnsAsync(course);
-        _repositoryMock.Setup(r => r.ExistsByCodeAsync("ERS-2", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var course = new Course(
+            id,
+            "ERS-1",
+            "Stari naziv",
+            "Stari opis");
 
-        Assert.ThrowsAsync<InvalidOperationException>(async () => await _handler.HandleAsync(command));
+        _repository
+            .Setup(r => r.GetByIdAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(course);
 
-        _repositoryMock.Verify(r => r.UpdateAsync(It.IsAny<Course>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
+        var result = await _handler.HandleAsync(
+            new UpdateCourseCommand(
+                id,
+                code,
+                name,
+                "Novi opis"));
 
-    [Test]
-    public void HandleAsync_ActiveOfferingsAndChangedCode_ThrowsInvalidOperationException()
-    {
-        var courseId = Guid.NewGuid();
-        var course = new Course(courseId, "ERS-1", "Stari naziv", "Stari opis");
-        var command = new UpdateCourseCommand(courseId, "ERS-2", "Novi naziv", "Novi opis");
+        Assert.That(result.IsFailure, Is.True);
 
-        _repositoryMock.Setup(r => r.GetByIdAsync(courseId, It.IsAny<CancellationToken>())).ReturnsAsync(course);
-        _repositoryMock.Setup(r => r.ExistsByCodeAsync("ERS-2", It.IsAny<CancellationToken>())).ReturnsAsync(false);
-        _offeringLookupMock.Setup(l => l.HasActiveOfferings(courseId)).Returns(true);
-
-        Assert.ThrowsAsync<InvalidOperationException>(async () => await _handler.HandleAsync(command));
+        Assert.That(
+            result.Error,
+            Is.EqualTo(UpdateCourseErrorCodes.InvalidCourseData));
 
         Assert.That(course.Code, Is.EqualTo("ERS-1"));
         Assert.That(course.Name, Is.EqualTo("Stari naziv"));
-        Assert.That(course.Description, Is.EqualTo("Stari opis"));
 
-        _repositoryMock.Verify(r => r.UpdateAsync(It.IsAny<Course>(), It.IsAny<CancellationToken>()), Times.Never);
+        _repository.Verify(
+            r => r.UpdateAsync(It.IsAny<Course>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Test]
-    public async Task HandleAsync_SameCode_DoesNotCheckForDuplicate()
+    public async Task HandleAsync_ActiveOfferingAndChangedCode_IsRejected()
     {
-        var courseId = Guid.NewGuid();
-        var course = new Course(courseId, "ERS-1", "Stari naziv", "Stari opis");
-        var command = new UpdateCourseCommand(courseId, "ERS-1", "Novi naziv", "Novi opis");
+        var id = Guid.NewGuid();
 
-        _repositoryMock.Setup(r => r.GetByIdAsync(courseId, It.IsAny<CancellationToken>())).ReturnsAsync(course);
-        _offeringLookupMock.Setup(l => l.HasActiveOfferings(courseId)).Returns(true);
+        var course = new Course(
+            id,
+            "ERS-1",
+            "Stari naziv",
+            "Stari opis");
 
-        await _handler.HandleAsync(command);
+        _repository
+            .Setup(r => r.GetByIdAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(course);
 
-        Assert.That(course.Name, Is.EqualTo("Novi naziv"));
-        Assert.That(course.Description, Is.EqualTo("Novi opis"));
+        _offerings
+            .Setup(l => l.HasActiveOfferings(id))
+            .Returns(true);
 
-        _repositoryMock.Verify(r => r.ExistsByCodeAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
-        _repositoryMock.Verify(r => r.UpdateAsync(course, It.IsAny<CancellationToken>()), Times.Once);
+        var result = await _handler.HandleAsync(
+            new UpdateCourseCommand(
+                id,
+                "ERS-2",
+                "Novi naziv",
+                "Novi opis"));
+
+        Assert.That(
+            result.Error,
+            Is.EqualTo(UpdateCourseErrorCodes.CourseCodeLocked));
+
+        Assert.That(course.Code, Is.EqualTo("ERS-1"));
+        Assert.That(course.Name, Is.EqualTo("Stari naziv"));
+
+        _repository.Verify(
+            r => r.UpdateAsync(It.IsAny<Course>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Test]
+    public async Task HandleAsync_DuplicateCode_ReturnsFailure()
+    {
+        var id = Guid.NewGuid();
+
+        var course = new Course(
+            id,
+            "ERS-1",
+            "Stari naziv",
+            "Stari opis");
+
+        _repository
+            .Setup(r => r.GetByIdAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(course);
+
+        _offerings
+            .Setup(l => l.HasActiveOfferings(id))
+            .Returns(false);
+
+        _repository
+            .Setup(r => r.UpdateAsync(course, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("Duplikat oznake."));
+
+        var result = await _handler.HandleAsync(
+            new UpdateCourseCommand(
+                id,
+                "ERS-2",
+                "Novi naziv",
+                "Novi opis"));
+
+        Assert.That(
+            result.Error,
+            Is.EqualTo(UpdateCourseErrorCodes.DuplicateCourseCode));
     }
 }

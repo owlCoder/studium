@@ -57,6 +57,21 @@ builder.Services.AddScoped<AdministratorGuard>();
 builder.Services.AddScoped<SearchCoursesHandler>();
 builder.Services.AddScoped<GetCourseHandler>();
 
+// ST-003: izmena postojećeg predmeta.
+builder.Services.AddSingleton<
+    ICourseManagementRepository,
+    InMemoryCourseManagementRepository>();
+
+builder.Services.AddScoped<UpdateCourseHandler>();
+
+// Koristi se postojeća provera aktivnih izvođenja.
+builder.Services.AddSingleton<
+    Infrastructure.Academic.InMemoryCourseOfferingRepository>();
+
+builder.Services.AddSingleton<Domain.Courses.ICourseOfferingLookup>(sp =>
+    sp.GetRequiredService<
+        Infrastructure.Academic.InMemoryCourseOfferingRepository>());
+
 // Iz main (ST-006): upisi i pristup izvođenju preko kontrolera.
 builder.Services.AddControllers();
 // ST-006: jedna evidencija članstva za upis, pretragu i prekid (bez nezavisnih kopija).
@@ -215,6 +230,9 @@ builder.Services.AddScoped<ICurrentUser, HttpCurrentStudent>();
 builder.Services.AddScoped<GetOwnSubmissionHandler>();
 
 builder.Services.AddScoped<CreateUserHandler>();
+
+builder.Services.AddScoped<SetUserEmailHandler>();
+builder.Services.AddScoped<ConfirmUserEmailHandler>();
 
 // ST-031 i ST-032: termini nastave i evidencija prisustva (src/Api/TeachingSessions).
 // Skladište (memorija ili JSON) i demo podaci se biraju u sekciji "TeachingSessions" (ADR-0006).
