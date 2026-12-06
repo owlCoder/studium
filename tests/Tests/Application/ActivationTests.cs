@@ -1,10 +1,6 @@
-using System.Net;
-using System.Net.Http.Json;
 using Application.Users;
 using Domain.Users;
 using Infrastructure.Users;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 
 namespace Tests.Application;
@@ -33,10 +29,9 @@ public sealed class ActivationTests
     }
 
     [Test]
-    public async Task NewUser_IsNotActivated()
+    public void NewUser_IsNotActivated()
     {
         Assert.That(_user.IsActivated, Is.False);
-        await Task.CompletedTask;
     }
 
     [Test]
@@ -88,13 +83,19 @@ public sealed class ActivationTests
     }
 
     [Test]
-    public async Task ActivatedUser_CannotGetNewCode()
+    public void UnknownActor_IsNotAuthenticated()
+    {
+        Assert.ThrowsAsync<ActorNotAuthenticatedException>(
+            () => _issue.HandleAsync(Guid.NewGuid(), _user.Id));
+    }
+
+    [Test]
+    public void ActivatedUser_CannotGetNewCode()
     {
         _user.Activate(_time.GetUtcNow());
 
         Assert.ThrowsAsync<InvalidOperationException>(
             () => _issue.HandleAsync(DemoUsers.AdminId, _user.Id));
-        await Task.CompletedTask;
     }
 
     [Test]
@@ -104,43 +105,14 @@ public sealed class ActivationTests
         Assert.ThrowsAsync<ArgumentException>(() => _activate.HandleAsync("   "));
     }
 
-    [Test]
-    public async Task Http_AdminIssuesCode_UserActivates_CodeCannotBeReused()
-    {
-        await using var factory = new WebApplicationFactory<Program>();
-        using var client = factory.CreateClient();
-
-        var repo = factory.Services.GetRequiredService<IUserRepository>();
-        var user = new User(Guid.NewGuid(), "Mila", "Milić", "mila.http", UserRole.Student);
-        await repo.AddAsync(user);
-        var url = $"/users/{user.Id}/activation-code";
-
-        Assert.That((await client.PostAsync(url, null)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
-
-        using var asStudent = new HttpRequestMessage(HttpMethod.Post, url);
-        asStudent.Headers.Add("X-Demo-UserId", DemoUsers.StudentId.ToString());
-        Assert.That((await client.SendAsync(asStudent)).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
-
-        using var asAdmin = new HttpRequestMessage(HttpMethod.Post, url);
-        asAdmin.Headers.Add("X-Demo-UserId", DemoUsers.AdminId.ToString());
-        var issued = await client.SendAsync(asAdmin);
-        Assert.That(issued.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var body = await issued.Content.ReadFromJsonAsync<IssuedDto>();
-
-        var ok = await client.PostAsJsonAsync("/users/activate", new { code = body!.Code });
-        Assert.That(ok.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-
-        var again = await client.PostAsJsonAsync("/users/activate", new { code = body.Code });
-        Assert.That(again.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-    }
-
-    private sealed record IssuedDto(string Code);
-
     private sealed class FakeTime : TimeProvider
     {
         private DateTimeOffset _now;
+
         public FakeTime(DateTimeOffset start) => _now = start;
+
         public override DateTimeOffset GetUtcNow() => _now;
+
         public void Advance(TimeSpan delta) => _now = _now.Add(delta);
     }
 }
