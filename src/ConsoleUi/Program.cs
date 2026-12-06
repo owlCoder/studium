@@ -11,6 +11,9 @@ if (first == "st-031-032")
     await St031St032Scenario.RunAsync();
 else if (first == "st-009")
     await St009Scenario.RunAsync();
+// ST-017 (tim 6): dotnet run --project src/ConsoleUi -- st-017
+else if (first == "st-017")
+    await St017Scenario.RunAsync();
 // ST-018 (tim 6): dotnet run --project src/ConsoleUi -- st-018
 else if (first == "st-018")
     await St018Scenario.RunAsync();

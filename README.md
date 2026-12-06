@@ -413,3 +413,30 @@ Ovlašćenje se proverava u Application sloju pri svakoj operaciji (`AddCollabor
 Za ST-005 (deo "saradnici") implementiran je **in-memory tok** (dodavanje, pregled i uklanjanje saradnika na izvođenju). Tok se može pokazati kroz demo u ConsoleUi (`--demo-st005`), ali **nije povezan** sa `Api` ni sa autentifikovanim identitetom. U `Program.cs` je dodata samo jedna grana za pokretanje demoa.
 
 Pojedinačni dijagrami su uklonjeni jer se na vežbama tražio zajednički dijagram tima.
+
+## Tim 6: ST-017 Obaveštenja i ST-018 Pretraga sadržaja
+
+### Pokretanje
+
+```bash
+dotnet run --project src/ConsoleUi -- st-017   # obaveštenja: objava zadatka, pregled rada, promena roka, otvaranje
+dotnet run --project src/ConsoleUi -- st-018   # pretraga: student i nastavnik pretražuju isti katalog
+dotnet run --project src/Api                    # API, korisnik se bira zaglavljem X-Demo-UserId
+dotnet test
+```
+
+### ST-017: Obaveštenja (US-01 – US-08)
+
+Student dobija obaveštenje kada se na predmetu na koji je aktivno upisan objavi zadatak (US-01) ili promeni rok zadatka (US-02); autor rada dobija obaveštenje kada mu je pregled objavljen (US-03). Svako obaveštenje ima ključ događaja, pa isti događaj ne pravi duplikat za istog primaoca. Korisnik vidi samo svoja obaveštenja, najnovija prva (`GET /api/notifications`), može da ih označi kao pročitana (`POST /api/notifications/{id}/read`) i da otvori izvor (`POST /api/notifications/{id}/open`). Pri otvaranju se proverava trenutno stanje: ako je sadržaj povučen ili korisnik više nema pristup predmetu, vraća se razlog umesto izvora. Očekivani neuspeh se ne prijavljuje izuzetkom: koriste se `Result`, `true`/`false`, broj kreiranih obaveštenja i ishod sa razlogom.
+
+Kod: `src/Domain/Notifications`, `src/Application/Notifications`, `src/Infrastructure/Notifications`, `src/Api/Controllers/NotificationsController.cs`. Testovi: `tests/Tests/Domain/NotificationTests.cs`, `tests/Tests/Application/*Notif*Tests.cs`, `tests/Tests/Infrastructure/InMemoryNotificationRepositoryTests.cs`, `tests/Tests/Api/NotificationsApiTests.cs`, `tests/Tests/Api/OpenNotificationApiTests.cs`.
+
+### ST-018: Pretraga sadržaja (US-09 – US-16)
+
+Jedna pretraga (`GET /api/search?q=…&offeringId=…&types=…`) prolazi kroz izvođenja, materijale, zadatke i obaveštenja; svaki izvor implementira isti port `ISearchableContentSource`, a `SearchContentHandler` spaja rezultate. Student vidi samo sadržaj izvođenja na koja je upisan i samo objavljene zadatke; nastavnik vidi i svoje nacrte (`ContentAccessPolicy`, članstvo iz upisa preko `EnrollmentMembershipReader`, uloga preko `IUserRoleReader`; nepoznat korisnik se tretira kao student). Prazan upit ili nepoznata vrsta sadržaja vraća poruku o grešci (`SearchQuery.TryCreate`), bez izuzetka.
+
+Kod: `src/Domain/Search`, `src/Application/Search`, `src/Application/Access`, `src/Infrastructure/Search`, `src/Infrastructure/Access`, `src/Api/Controllers/SearchController.cs`. Testovi: `tests/Tests/Domain/SearchQueryTests.cs`, `tests/Tests/Application/ContentAccessPolicy*Tests.cs`, `tests/Tests/Application/SearchContentHandlerTests.cs`, `tests/Tests/Infrastructure/*SearchSource*Tests.cs`, `tests/Tests/Api/SearchApiTests.cs`.
+
+### Dijagrami
+
+Arhitektura i tok podataka za ST-017 i ST-018: `docs/6/`.
