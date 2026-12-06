@@ -1,4 +1,5 @@
 using Domain.Enums;
+using Domain.Common;
 
 namespace Domain.Models;
 
@@ -26,6 +27,35 @@ public class Contribution
         CreatedAt = DateTime.Now;
         ChangedAt = CreatedAt;
         _revisions.Add(new ContributionRevision(Id, 1, authorId, description, evidenceItems));
+    }
+
+    public static Result<Contribution> Create(Guid idTask, Guid authorId, Guid phaseId, string description, IEnumerable<Evidence>? evidenceItems)
+    {
+        if (idTask == Guid.Empty)
+            return Result<Contribution>.Failure(ContributionCreateErrors.TaskRequired);
+
+        if (authorId == Guid.Empty)
+            return Result<Contribution>.Failure(ContributionCreateErrors.AuthorRequired);
+
+        if (phaseId == Guid.Empty)
+            return Result<Contribution>.Failure(ContributionCreateErrors.PhaseRequired);
+
+        if (string.IsNullOrWhiteSpace(description))
+            return Result<Contribution>.Failure(ContributionCreateErrors.DescriptionRequired);
+
+        List<Evidence> items = evidenceItems?.ToList() ?? new List<Evidence>();
+
+        foreach (Evidence? evidence in items)
+        {
+            if (evidence is null)
+                return Result<Contribution>.Failure(ContributionCreateErrors.EvidenceEmpty);
+
+            if (!evidence.IsValid(out string errorCode))
+                return Result<Contribution>.Failure(errorCode);
+        }
+
+        return Result<Contribution>.Success(
+            new Contribution(idTask, authorId, phaseId, description.Trim(), items));
     }
 
     private bool IsInStatus(ContributionStatus expected, string message, out string error)
