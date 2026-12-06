@@ -48,6 +48,11 @@ builder.Services.AddSingleton<IAccountReader>(
     sp => new InMemoryAccountReader(sp.GetRequiredService<IReadOnlyList<User>>()));
 builder.Services.AddSingleton<LoginHandler>();
 
+// ST-002 Aktivacija naloga: isti skup naloga kao prijava, pa prijava odmah vidi novu lozinku.
+builder.Services.AddSingleton<IAccountActivationRepository>(
+    sp => sp.GetRequiredService<InMemoryUserStore>());
+builder.Services.AddScoped<ActivateAccountHandler>();
+
 // Odjava i promena sopstvene lozinke
 builder.Services.AddSingleton<IPasswordAccountRepository>(
     sp => sp.GetRequiredService<InMemoryUserStore>());
