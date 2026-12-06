@@ -69,3 +69,4 @@ Materijali predmeta i detaljna projektna specifikacija predstavljaju izvor poslo
 
 ### Dijagram toka podataka (ST-016)
 ![Dijagram toka podataka ST-016](docs/DijagramTokaPodataka-ST-016.png)
+
