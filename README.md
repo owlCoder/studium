@@ -61,8 +61,21 @@ Poslednje dve komande pokreću alternativne ulaze; nisu potrebne istovremeno. AP
 - [Predlog razvojnog toka prema oblastima ERS](docs/learning-path.md)
 - [Pravila za AI agente](AGENTS.md)
 - [ADR šablon](docs/templates/adr.md)
+- [ADR-0007: Čuvanje korisnika i lozinki](docs/adr/0007-cuvanje-korisnika-i-lozinki.md)
 
 Materijali predmeta i detaljna projektna specifikacija predstavljaju izvor poslovnih zahteva; primeri u repozitorijumu služe isključivo za početnu organizaciju koda.
+
+## Korisnici, lozinke i čuvanje (ST-002, tim 9)
+
+Aktivacija, prijava, promena lozinke i provera ovlašćenja koriste jedno skladište korisnika.
+
+- Pri `dotnet run --project src/Api` korisnici se čuvaju u `src/Api/App_Data/st-002/korisnici.json` (podešavanje `Users:JsonDataDirectory` u `launchSettings.json`); promene ostaju posle restarta. Testovi rade u memoriji.
+- Korisničko ime je jedinstveno bez razlike u veličini slova (`lower(username)`).
+- Lozinke se čuvaju samo kao PBKDF2-SHA256 heš sa solju; vreme se čita samo preko `IClock`.
+- Neispravan fajl se prijavljuje greškom i ne briše se; demo korisnici se upisuju samo kada fajl još ne postoji.
+- Demo nalozi: `Ana.Petrovic` (student), `admin` (administrator), `stari.nalog` (deaktiviran), lozinka `Demo-Lozinka-1`.
+
+Kod: `src/Application/Users/IUserRepository.cs`, `src/Infrastructure/Users/JsonUserRepository.cs`, `src/Infrastructure/Security/Pbkdf2PasswordHasher.cs`, `src/Application/Time/IClock.cs`. Testovi: `tests/Tests/Infrastructure/JsonUserRepositoryTests.cs`, `tests/Tests/Infrastructure/Pbkdf2PasswordHasherTests.cs`. Odluka: [ADR-0007](docs/adr/0007-cuvanje-korisnika-i-lozinki.md).
 
 ## Aktivacija naloga (ST-002, tim 9)
 
