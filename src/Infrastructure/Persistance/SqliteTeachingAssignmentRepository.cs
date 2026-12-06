@@ -51,48 +51,34 @@ public sealed class SqliteTeachingAssignmentRepository : ITeachingAssignmentRepo
         return await ListAsync(offeringId, onlyActive: false, cancellationToken);
     }
 
-    /// <summary>Atomično dodavanje: vraća false ako korisnik već ima aktivno angažovanje na izvođenju.</summary>
+    /// <summary>Atomično dodavanje: vraća false ako korisnik već ima aktivno angažovanje na izvođenju ili izvođenje ne postoji.</summary>
     public async Task<bool> TryAddAsync(
         TeachingAssignment assignment, CancellationToken cancellationToken = default)
     {
         await using var connection = await _store.OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText =
-            $"INSERT INTO TeachingAssignments ({Columns}) " +
-            "VALUES ($id, $offering, $user, $responsibility, $removedBy, $removedAt);";
+            $"INSERT OR IGNORE INTO TeachingAssignments ({Columns}) " +
+            "SELECT $id, $offering, $user, $responsibility, $removedBy, $removedAt " +
+            "WHERE EXISTS (SELECT 1 FROM CourseOfferings WHERE Id = $offering);";
         Bind(command, assignment);
 
-        try
-        {
-            await command.ExecuteNonQueryAsync(cancellationToken);
-            return true;
-        }
-        catch (SqliteException exception) when (SqliteStore.IsUniqueViolation(exception))
-        {
-            return false;
-        }
+        return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
     }
 
-    /// <summary>Vraća false ako angažovanje ne postoji.</summary>
+    /// <summary>Vraća false ako angažovanje ili izvođenje ne postoji.</summary>
     public async Task<bool> UpdateAsync(
         TeachingAssignment assignment, CancellationToken cancellationToken = default)
     {
         await using var connection = await _store.OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText =
-            "UPDATE TeachingAssignments SET OfferingId = $offering, UserId = $user, " +
+            "UPDATE OR IGNORE TeachingAssignments SET OfferingId = $offering, UserId = $user, " +
             "Responsibility = $responsibility, RemovedBy = $removedBy, RemovedAt = $removedAt " +
-            "WHERE Id = $id;";
+            "WHERE Id = $id AND EXISTS (SELECT 1 FROM CourseOfferings WHERE Id = $offering);";
         Bind(command, assignment);
 
-        try
-        {
-            return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
-        }
-        catch (SqliteException exception) when (SqliteStore.IsUniqueViolation(exception))
-        {
-            return false;
-        }
+        return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
     }
 
     private async Task<IReadOnlyList<TeachingAssignment>> ListAsync(

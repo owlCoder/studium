@@ -29,4 +29,4 @@ appsettings.Development.local.json
 # Lokalna baza (ST-004 trajno čuvanje)
 *.db
 *.db-journal
-data/
+/data/

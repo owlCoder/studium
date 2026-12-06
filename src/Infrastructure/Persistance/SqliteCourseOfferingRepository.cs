@@ -46,31 +46,24 @@ public sealed class SqliteCourseOfferingRepository
     }
 
     /// <summary>
-    /// Upisuje izvođenje ako par (predmet, godina) ne postoji. Vraća false za duplikat.
-    /// Godina mora postojati (strani ključ); to proverava CreateCourseOfferingHandler pre upisa.
+    /// Upisuje izvođenje ako godina postoji i par (predmet, godina) je slobodan.
+    /// Vraća false za duplikat ili nepostojeću godinu – bez izuzetka i bez try/catch.
     /// </summary>
     public async Task<bool> TryAddAsync(CourseOffering offering, CancellationToken cancellationToken = default)
     {
         await using var connection = await _store.OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText =
-            "INSERT INTO CourseOfferings (Id, CourseId, AcademicYearId, State, IsArchived) " +
-            "VALUES ($id, $course, $year, $state, $archived);";
+            "INSERT OR IGNORE INTO CourseOfferings (Id, CourseId, AcademicYearId, State, IsArchived) " +
+            "SELECT $id, $course, $year, $state, $archived " +
+            "WHERE EXISTS (SELECT 1 FROM AcademicYears WHERE Id = $year);";
         command.Parameters.AddWithValue("$id", SqliteStore.ToText(offering.Id));
         command.Parameters.AddWithValue("$course", SqliteStore.ToText(offering.CourseId));
         command.Parameters.AddWithValue("$year", SqliteStore.ToText(offering.AcademicYearId));
         command.Parameters.AddWithValue("$state", (int)offering.State);
         command.Parameters.AddWithValue("$archived", offering.IsArchived ? 1 : 0);
 
-        try
-        {
-            await command.ExecuteNonQueryAsync(cancellationToken);
-            return true;
-        }
-        catch (SqliteException exception) when (SqliteStore.IsUniqueViolation(exception))
-        {
-            return false;
-        }
+        return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
     }
 
     // Čuva promenu stanja ili arhiviranje. Vraća false ako izvođenje ne postoji.

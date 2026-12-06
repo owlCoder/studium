@@ -1,45 +1,52 @@
 
+using Api.Users;
 using System.Security.Claims;
-// Iz main (ST-006 i drugi timovi)
-using Api.Authentication;
-using Api.CourseEnrollments;
-using Api.Courses;
 using Api.Home;
 using Api.Identity;
 using Api.Materials;
+using Api.Reviews;
+using Api.Courses;
 using Api.TeachingSessions;
-using Api.Users;
-using Application.Access;
-using Application.Activities;
-using Application.Assignments;
-// ST-006: upis studenta na izvođenje
-using Application.CourseEnrollments;
 using Application.Courses;
+using Application.Users;
+using Infrastructure.Courses;
 using Application.Dashboard;
+using Domain.Dashboard;
+using Infrastructure.Dashboard;
 using Application.Engagements;
 using Application.Enrollments;
-using Application.Home;
 using Application.Identity;
+using Application.Access;
+using Application.Search;
+using Application.Assignments;
+using Domain.Staff;
+using Infrastructure.Assignments;
+using Infrastructure.Demo;
+using Infrastructure.Users;
+using Infrastructure.Identity;
+using Microsoft.AspNetCore.Authentication;
+using Application.Activities;
+using Application.Home;
+using Infrastructure.Activities;
+// Iz main (ST-006 i drugi timovi)
+using Api.Authentication;
 using Application.Interfaces;
 using Application.Materials;
 using Application.Services;
-using Application.Submissions;
-using Application.Users;
-using Domain.Dashboard;
-using Domain.Staff;
-using Infrastructure.Activities;
-using Infrastructure.Assignments;
-using Infrastructure.CourseEnrollments;
-using Infrastructure.Courses;
-using Infrastructure.Dashboard;
-using Infrastructure.Demo;
-using Infrastructure.Enrollments;
-using Infrastructure.Identity;
 using Infrastructure.Materials;
 using Infrastructure.Repositories;
+using Infrastructure.Access;
+using Infrastructure.Search;
+
+// ST-006: upis studenta na izvođenje
+using Application.CourseEnrollments;
+using Infrastructure.CourseEnrollments;
+using Api.CourseEnrollments;
+using Infrastructure.Enrollments;
+
+using Application.Submissions;
 using Infrastructure.Submissions;
-using Infrastructure.Users;
-using Microsoft.AspNetCore.Authentication;
+using Api.Submissions;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -116,6 +123,22 @@ builder.Services.AddScoped<IAssignmentCreationAccess>(services =>
     return new AssignmentCreationAccess(currentUser, offeringAccess);
 });
 builder.Services.AddScoped<CreateAssignmentHandler>();
+
+// ST-018 KT2 (US-09, US-10, US-11): pravila pristupa sadržaju za pretragu i obaveštenja.
+// Članstva se čitaju iz stvarnih upisa i pristupa izvođenju (gore), ne iz test podataka.
+builder.Services.AddSingleton<IMembershipReader, EnrollmentMembershipReader>();
+builder.Services.AddSingleton<IContentAccessPolicy, ContentAccessPolicy>();
+
+// ST-018 KT2 (US-16): pretraga sadržaja preko svih izvora (izvođenja, zadaci, materijali, obaveštenja).
+// Do baze i integracije ST-008/ST-009/ST-011 zadaci, materijali i obaveštenja su demo podaci u memoriji.
+builder.Services.AddSingleton<IAssignmentListReader>(_ => new InMemoryAssignmentListReader(SearchDemoCatalog.CreateAssignments()));
+builder.Services.AddSingleton<ISearchableContentSource, OfferingSearchSource>();
+builder.Services.AddSingleton<ISearchableContentSource, AssignmentSearchSource>();
+builder.Services.AddSingleton<ISearchableContentSource>(_ => new InMemoryMaterialSearchSource(SearchDemoCatalog.CreateMaterials()));
+builder.Services.AddSingleton<ISearchableContentSource>(_ => SearchDemoData.CreateAnnouncementSource());
+// Uloge dok se ne integriše ST-001/ST-002: demo nastavnik ERS-a je nastavnik, svi ostali su studenti.
+builder.Services.AddSingleton<IUserRoleReader>(_ => new InMemoryUserRoleReader(new[] { (DemoData.ErsTeacherId, UserRole.Teacher) }));
+builder.Services.AddScoped<SearchContentHandler>();
 
 // US-7.6: registar podržanih funkcija (ST-007); neispravna konfiguracija zaustavlja pokretanje.
 var featureRegistry = SupportedFeatures.CreateRegistry();
@@ -230,9 +253,31 @@ builder.Services.AddScoped<RemoveMaterialAttachmentHandler>();
 builder.Services.AddSingleton<IMaterialExternalLinkRepository, InMemoryMaterialExternalLinkRepository>();
 builder.Services.AddScoped<AddMaterialExternalLinkHandler>();
 
+// ST-014 (KT1 + KT2): čuvanje, izmena, objava i uvid u pregled rada. Pravo pristupa se proverava
+// nad predajom iz ST-013 portova (predaja → zadatak → izvođenje → angažovanje).
+builder.Services.AddSingleton<Application.Reviews.IReviewRepository, Infrastructure.Reviews.InMemoryReviewRepository>();
+builder.Services.AddScoped<Application.Reviews.ReviewAccessGuard>();
+builder.Services.AddScoped<Application.Reviews.SaveReviewDraftHandler>();
+builder.Services.AddScoped<Application.Reviews.PublishReviewHandler>();
+builder.Services.AddScoped<Application.Reviews.GetPublishedReviewHandler>();
+
 builder.Services.AddSingleton<ISubmissionRepository, InMemorySubmissionRepository>();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentStudent>();
 builder.Services.AddScoped<GetOwnSubmissionHandler>();
+
+// ST-013 (tim 8): pregled pristiglih radova. Zadaci, članstvo, predaje i stanja pregleda su
+// privremeno u jednom memorijskom skladištu (portovi u Application/Submissions/SubmissionReviewPorts.cs);
+// pravo pristupa se čita iz evidencije angažovanja (ST-005, US-7.2), ne iz sopstvene liste.
+builder.Services.AddSingleton<InMemorySubmissionReviewStore>();
+builder.Services.AddSingleton<IReviewTaskReader>(sp => sp.GetRequiredService<InMemorySubmissionReviewStore>());
+builder.Services.AddSingleton<IOfferingStudentReader>(sp => sp.GetRequiredService<InMemorySubmissionReviewStore>());
+builder.Services.AddSingleton<ISubmittedWorkReader>(sp => sp.GetRequiredService<InMemorySubmissionReviewStore>());
+// Stanje pregleda daje ST-014 (objavljeni pregledi); demo stanja iz skladišta važe dok pregled ne postoji.
+builder.Services.AddSingleton<IReviewStatusReader>(sp => new Infrastructure.Reviews.PublishedReviewStatusReader(
+    sp.GetRequiredService<Application.Reviews.IReviewRepository>(),
+    sp.GetRequiredService<InMemorySubmissionReviewStore>()));
+builder.Services.AddSingleton<IStaffAccessChecker, EngagementStaffAccessChecker>();
+builder.Services.AddScoped<Application.ISubmissionOverviewService, SubmissionOverviewService>();
 
 builder.Services.AddScoped<CreateUserHandler>();
 
@@ -267,6 +312,11 @@ if (app.Environment.IsDevelopment())
         DemoSession.StartForDemoTeacher(sessions, accounts));
     app.Logger.LogInformation("Demo token sesije asistentkinje (samo Development): {DemoToken}",
         DemoSession.StartForDemoAssistant(sessions, accounts));
+
+    // ST-013 (tim 8): demo zadatak na ERS (10 studenata, 7 predaja, 4 pregledane) za demo nastavnika.
+    SubmissionReviewDemo.Seed(
+        app.Services.GetRequiredService<InMemorySubmissionReviewStore>(),
+        DemoActivities.ErsOfferingId);
 
     // US-7.10: demo zadaci na ERS (jedan objavljen, jedan nacrt), da se vide veze ka zadacima.
     DemoActivities.Seed(
@@ -314,8 +364,14 @@ app.MapHomeEndpoints();
 // ST-009: endpointi za nastavne materijale i priloge (src/Api/Materials/MaterialEndpoints.cs).
 app.MapMaterialEndpoints();
 
+// ST-014: endpointi za pregled rada (src/Api/Reviews/ReviewEndpoints.cs).
+app.MapReviewEndpoints();
+
 // ST-031 i ST-032: endpointi za termine i prisustvo (src/Api/TeachingSessions/TeachingEndpoints.cs).
 app.MapTeachingEndpoints();
+
+// ST-013 (tim 8): pregled pristiglih radova (src/Api/Submissions/SubmissionReviewEndpoints.cs).
+app.MapSubmissionReviewEndpoints();
 
 if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
     app.Configuration.GetValue<bool>("DemoSubmissions"))
