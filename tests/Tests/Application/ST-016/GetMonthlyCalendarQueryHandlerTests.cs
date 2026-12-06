@@ -13,26 +13,24 @@ public class GetMonthlyCalendarQueryHandlerTests
     [Test]
     public async Task Handle_PretvaraDogadjajeUDto()
     {
-        // Arrange
         var mockRepo = new Mock<ICalendarReadRepository>();
+        var izvodjenjeId = Guid.NewGuid();
         var korisnikId = Guid.NewGuid();
         var dogadjajiIzBaze = new List<CalendarEvent>
         {
-            new CalendarEvent(Guid.NewGuid(), "Zadatak 1", new DateTime(2026, 11, 10), VrstaAktivnosti.Zadatak, "/url")
+            new CalendarEvent(Guid.NewGuid(), izvodjenjeId, "Zadatak 1", new DateTime(2026, 11, 10), VrstaAktivnosti.Zadatak, "/url")
         };
 
-        mockRepo.Setup(r => r.GetMonthlyEventsAsync(korisnikId, 2026, 11, It.IsAny<CancellationToken>()))
+        mockRepo.Setup(r => r.GetMonthlyEventsAsync(izvodjenjeId, korisnikId, 2026, 11, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(dogadjajiIzBaze);
 
         var handler = new GetMonthlyCalendarQueryHandler(mockRepo.Object);
 
-        // Act
-        var rezultat = await handler.Handle(new GetMonthlyCalendarQuery(korisnikId, 2026, 11), CancellationToken.None);
+        var rezultat = await handler.Handle(new GetMonthlyCalendarQuery(izvodjenjeId, korisnikId, 2026, 11), CancellationToken.None);
 
-        // Assert
         var lista = rezultat.ToList();
         Assert.That(lista.Count, Is.EqualTo(1));
         Assert.That(lista[0].Naziv, Is.EqualTo("Zadatak 1"));
-        Assert.That(lista[0].Tip, Is.EqualTo("Zadatak")); // Provera mapiranja Enuma u String
+        Assert.That(lista[0].Tip, Is.EqualTo("Zadatak")); 
     }
 }

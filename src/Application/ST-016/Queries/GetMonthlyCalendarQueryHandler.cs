@@ -9,13 +9,19 @@ public class GetMonthlyCalendarQueryHandler(ICalendarReadRepository _repository)
 {
     public async Task<IEnumerable<CalendarEventDto>> Handle(GetMonthlyCalendarQuery request, CancellationToken ct)
     {
-        var events = await _repository.GetMonthlyEventsAsync(request.KorisnikId, request.Godina, request.Mesec, ct);
+        var events = await _repository.GetMonthlyEventsAsync(
+            request.IzvodjenjeId,
+            request.KorisnikId,
+            request.Godina,
+            request.Mesec,
+            ct);
         
         return events.Select(e => new CalendarEventDto(
             e.Naziv,
             e.Vreme,
             e.Vrsta.ToString(),
-            e.UrlVeze
+            e.UrlVeze,
+            e.NapomenaProduzenja
         ));
     }
 }
