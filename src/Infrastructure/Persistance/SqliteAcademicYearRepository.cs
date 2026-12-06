@@ -43,19 +43,11 @@ public sealed class SqliteAcademicYearRepository : IAcademicYearRepository
         await using var connection = await _store.OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText =
-            "INSERT INTO AcademicYears (Id, Label, LabelKey, StartsAt, EndsAt) " +
+            "INSERT OR IGNORE INTO AcademicYears (Id, Label, LabelKey, StartsAt, EndsAt) " +
             "VALUES ($id, $label, $key, $starts, $ends);";
         Bind(command, year);
 
-        try
-        {
-            await command.ExecuteNonQueryAsync(cancellationToken);
-            return true;
-        }
-        catch (SqliteException exception) when (SqliteStore.IsUniqueViolation(exception))
-        {
-            return false;
-        }
+        return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
     }
 
     public async Task<IReadOnlyList<AcademicYear>> ListAsync(CancellationToken cancellationToken = default)
@@ -83,18 +75,11 @@ public sealed class SqliteAcademicYearRepository : IAcademicYearRepository
         await using var connection = await _store.OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText =
-            "UPDATE AcademicYears SET Label = $label, LabelKey = $key, StartsAt = $starts, EndsAt = $ends " +
+            "UPDATE OR IGNORE AcademicYears SET Label = $label, LabelKey = $key, StartsAt = $starts, EndsAt = $ends " +
             "WHERE Id = $id;";
         Bind(command, year);
 
-        try
-        {
-            return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
-        }
-        catch (SqliteException exception) when (SqliteStore.IsUniqueViolation(exception))
-        {
-            return false;
-        }
+        return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
     }
 
     private static string KeyOf(string label) => label.Trim().ToUpperInvariant();
