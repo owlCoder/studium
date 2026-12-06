@@ -1,0 +1,38 @@
+using Domain.Materials;
+
+namespace Application.Materials;
+
+/// <summary>
+/// Port za čuvanje nastavnih materijala (ST-009).
+/// Trajna implementacija (baza) dodaje se tek nakon ADR odluke o skladištu.
+/// Greške se vraćaju kroz <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005).
+/// </summary>
+public interface IMaterialRepository
+{
+    /// <summary>
+    /// Dodaje novi materijal. Neuspeh: <c>materijal.duplikat</c> ako materijal sa istim
+    /// identifikatorom već postoji (postojeći se ne menja), <c>zahtev.otkazan</c> ako je zahtev otkazan.
+    /// </summary>
+    Task<MaterialResult<Unit>> AddAsync(
+        Material material,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Vraća materijal ili <c>null</c> ako ne postoji.
+    /// Namerno ostaje <c>Material?</c>: „nije pronađen” nije izuzetak,
+    /// a postojeći pozivaoci proveravaju <c>is null</c>, pa bi prelazak na rezultat
+    /// tiho pokvario njihove provere.
+    /// </summary>
+    Task<Material?> GetByIdAsync(
+        Guid id,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Čuva izmene postojećeg materijala (ST-009, US-02).
+    /// Neuspeh: <c>materijal.nije_pronadjen</c> ako materijal ne postoji (ništa se ne dodaje),
+    /// <c>zahtev.otkazan</c> ako je zahtev otkazan.
+    /// </summary>
+    Task<MaterialResult<Unit>> UpdateAsync(
+        Material material,
+        CancellationToken cancellationToken = default);
+}
