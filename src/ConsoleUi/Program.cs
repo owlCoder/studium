@@ -14,6 +14,8 @@ else if (first == "st-009")
 // ST-017 (tim 6): dotnet run --project src/ConsoleUi -- st-017
 else if (first == "st-017")
     await St017Scenario.RunAsync();
+else if (first == "st-013")
+    await St013Scenario.RunAsync();
 // ST-018 (tim 6): dotnet run --project src/ConsoleUi -- st-018
 else if (first == "st-018")
     await St018Scenario.RunAsync();
@@ -37,6 +39,11 @@ else if (first == "st-012")
     };
     await ViewOwnSubmissionScenario.RunAsync(client, Console.In, Console.Out);
 }
+else if (first == "--demo-baza")
+    await PersistenceDemo.RunAsync();
+// ST-005 (tim 5, saradnici): dotnet run --project src/ConsoleUi -- --demo-st005
+else if (first == "--demo-st005")
+    await St005Demo.RunAsync();
 // ST-005 (tim 5): dotnet run --project src/ConsoleUi -- st-005
 else if (first == "st-005")
     St005Scenario.Run();

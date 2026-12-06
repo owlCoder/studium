@@ -2,8 +2,10 @@
 using Api.Users;
 using System.Security.Claims;
 using Api.Home;
+using Api.Assignments;
 using Api.Identity;
 using Api.Materials;
+using Api.Reviews;
 using Api.Courses;
 using Api.TeachingSessions;
 using Application.Courses;
@@ -44,6 +46,7 @@ using Api.CourseEnrollments;
 
 using Application.Submissions;
 using Infrastructure.Submissions;
+using Api.Submissions;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -59,6 +62,8 @@ builder.Services.AddSingleton<IUserRepository>(_ => new InMemoryUserRepository(D
 builder.Services.AddScoped<AdministratorGuard>();
 builder.Services.AddScoped<SearchCoursesHandler>();
 builder.Services.AddScoped<GetCourseHandler>();
+// Users: status i deaktivacija (Stefan)
+builder.Services.AddScoped<DeactivateUserHandler>();
 
 // ST-003: izmena postojećeg predmeta.
 builder.Services.AddSingleton<
@@ -91,6 +96,10 @@ builder.Services.AddSingleton<IAssignmentDraftWriter>(
     services => services.GetRequiredService<InMemoryAssignmentDraftWriter>());
 builder.Services.AddSingleton<IAssignmentRepository>(
     services => services.GetRequiredService<InMemoryAssignmentDraftWriter>());
+// Potpis porta odgovara postojećoj grani feature/st-011-us-08.
+builder.Services.AddSingleton<IStudentAssignmentReader>(
+    services => services.GetRequiredService<InMemoryAssignmentDraftWriter>());
+builder.Services.AddScoped<GetStudentAssignmentsHandler>();
 builder.Services.AddScoped<IAssignmentCreationAccess>(services =>
 {
     var user = services.GetRequiredService<IHttpContextAccessor>().HttpContext?.User;
@@ -114,6 +123,20 @@ builder.Services.AddScoped<IAssignmentCreationAccess>(services =>
     return new AssignmentCreationAccess(currentUser, offeringAccess);
 });
 builder.Services.AddScoped<CreateAssignmentHandler>();
+builder.Services.AddSingleton<IAssignmentDraftEditor>(
+    services => services.GetRequiredService<InMemoryAssignmentDraftWriter>());
+builder.Services.AddScoped<AssignmentDraftAccess>(services =>
+{
+    var user = services.GetRequiredService<IHttpContextAccessor>().HttpContext?.User;
+    Guid? userId = user?.Identity?.IsAuthenticated == true &&
+        Guid.TryParse(user.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id) ? id : null;
+    return new AssignmentDraftAccess(userId, services.GetRequiredService<IStaffOfferingsReader>(),
+        services.GetRequiredService<IAssignmentCreationAccess>());
+});
+builder.Services.AddScoped<AssignmentDraftHandler>(services => new AssignmentDraftHandler(
+    services.GetRequiredService<IAssignmentRepository>(),
+    services.GetRequiredService<AssignmentDraftAccess>(),
+    services.GetRequiredService<IAssignmentDraftEditor>()));
 
 // ST-018 KT2 (US-09, US-10, US-11): pravila pristupa sadržaju za pretragu i obaveštenja.
 // Članstva se čitaju iz stvarnih upisa i pristupa izvođenju (gore), ne iz test podataka.
@@ -152,8 +175,11 @@ builder.Services.AddScoped<IMyOfferingsQuery, ListMyOfferingsHandler>();
 // US-7.3: pravo pravilo otvorene aktivnosti
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<InMemoryActivityStore>();
-builder.Services.AddSingleton<IActivityReader>(sp => sp.GetRequiredService<InMemoryActivityStore>());
-builder.Services.AddSingleton<IActivitySubmissionReader>(sp => sp.GetRequiredService<InMemoryActivityStore>());
+builder.Services.AddSingleton<IActivityReader>(sp => new AssignmentActivityReader(
+    sp.GetRequiredService<IStudentAssignmentReader>(), sp.GetRequiredService<InMemoryActivityStore>()));
+builder.Services.AddSingleton<IActivitySubmissionReader>(sp => new AssignmentActivitySubmissionReader(
+    sp.GetRequiredService<IStudentAssignmentReader>(), sp.GetRequiredService<ISubmissionRepository>(),
+    sp.GetRequiredService<InMemoryActivityStore>(), sp.GetRequiredService<InMemoryActivityStore>()));
 // US-7.9: pojedinačni rokovi (ST-015); kad ST-015 uđe u main, ovde ide adapter nad njihovim IRokoviRepository.
 builder.Services.AddSingleton<IIndividualDeadlineReader>(sp => sp.GetRequiredService<InMemoryActivityStore>());
 builder.Services.AddSingleton<IOpenActivityCounter, OpenActivityCounter>();
@@ -259,9 +285,40 @@ builder.Services.AddScoped<RemoveMaterialAttachmentHandler>();
 builder.Services.AddSingleton<IMaterialExternalLinkRepository, InMemoryMaterialExternalLinkRepository>();
 builder.Services.AddScoped<AddMaterialExternalLinkHandler>();
 
+// ST-014 (KT1 + KT2): čuvanje, izmena, objava i uvid u pregled rada. Pravo pristupa se proverava
+// nad predajom iz ST-013 portova (predaja → zadatak → izvođenje → angažovanje).
+builder.Services.AddSingleton<Application.Reviews.IReviewRepository, Infrastructure.Reviews.InMemoryReviewRepository>();
+builder.Services.AddScoped<Application.Reviews.ReviewAccessGuard>();
+builder.Services.AddScoped<Application.Reviews.SaveReviewDraftHandler>();
+builder.Services.AddScoped<Application.Reviews.PublishReviewHandler>();
+builder.Services.AddScoped<Application.Reviews.GetPublishedReviewHandler>();
+
 builder.Services.AddSingleton<ISubmissionRepository, InMemorySubmissionRepository>();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentStudent>();
 builder.Services.AddScoped<GetOwnSubmissionHandler>();
+builder.Services.AddSingleton<IAssignmentReader, SubmissionAssignmentReader>();
+builder.Services.AddSingleton<IEnrollmentChecker, AssignmentEnrollmentChecker>();
+builder.Services.AddSingleton<IClock, SubmissionClock>();
+builder.Services.AddScoped<SubmitWorkHandler>(services => new SubmitWorkHandler(
+    services.GetRequiredService<ICurrentUser>(),
+    services.GetRequiredService<IClock>(),
+    services.GetRequiredService<IAssignmentReader>(),
+    services.GetRequiredService<IEnrollmentChecker>(),
+    services.GetRequiredService<ISubmissionRepository>()));
+
+// ST-013 (tim 8): pregled pristiglih radova. Zadaci, članstvo, predaje i stanja pregleda su
+// privremeno u jednom memorijskom skladištu (portovi u Application/Submissions/SubmissionReviewPorts.cs);
+// pravo pristupa se čita iz evidencije angažovanja (ST-005, US-7.2), ne iz sopstvene liste.
+builder.Services.AddSingleton<InMemorySubmissionReviewStore>();
+builder.Services.AddSingleton<IReviewTaskReader>(sp => sp.GetRequiredService<InMemorySubmissionReviewStore>());
+builder.Services.AddSingleton<IOfferingStudentReader>(sp => sp.GetRequiredService<InMemorySubmissionReviewStore>());
+builder.Services.AddSingleton<ISubmittedWorkReader>(sp => sp.GetRequiredService<InMemorySubmissionReviewStore>());
+// Stanje pregleda daje ST-014 (objavljeni pregledi); demo stanja iz skladišta važe dok pregled ne postoji.
+builder.Services.AddSingleton<IReviewStatusReader>(sp => new Infrastructure.Reviews.PublishedReviewStatusReader(
+    sp.GetRequiredService<Application.Reviews.IReviewRepository>(),
+    sp.GetRequiredService<InMemorySubmissionReviewStore>()));
+builder.Services.AddSingleton<IStaffAccessChecker, EngagementStaffAccessChecker>();
+builder.Services.AddScoped<Application.ISubmissionOverviewService, SubmissionOverviewService>();
 
 builder.Services.AddScoped<CreateUserHandler>();
 
@@ -297,10 +354,22 @@ if (app.Environment.IsDevelopment())
     app.Logger.LogInformation("Demo token sesije asistentkinje (samo Development): {DemoToken}",
         DemoSession.StartForDemoAssistant(sessions, accounts));
 
+    // ST-013 (tim 8): demo zadatak na ERS (10 studenata, 7 predaja, 4 pregledane) za demo nastavnika.
+    SubmissionReviewDemo.Seed(
+        app.Services.GetRequiredService<InMemorySubmissionReviewStore>(),
+        DemoActivities.ErsOfferingId);
+
     // US-7.10: demo zadaci na ERS (jedan objavljen, jedan nacrt), da se vide veze ka zadacima.
-    DemoActivities.Seed(
-        app.Services.GetRequiredService<InMemoryActivityStore>(),
+    var seededAssignments = await DemoActivities.SeedAssignmentsAsync(
+        app.Services.GetRequiredService<IAssignmentRepository>(),
         app.Services.GetRequiredService<TimeProvider>());
+    if (!seededAssignments.IsSuccess)
+    {
+        app.Logger.LogError("Demo zadaci nisu pripremljeni ({Code}). {Message}",
+            seededAssignments.Error.Code, seededAssignments.Error.Message);
+        Environment.ExitCode = 1;
+        return;
+    }
 
 }
 
@@ -338,13 +407,20 @@ app.MapCourseEndpoints();
 
 // ST-007: endpointi početnog pregleda (US-7.1, 7.2, 7.4, 7.5, 7.6, 7.10) su u src/Api/Home/HomeEndpoints.cs.
 app.MapHomeEndpoints();
+app.MapStudentAssignmentEndpoints();
 
 
 // ST-009: endpointi za nastavne materijale i priloge (src/Api/Materials/MaterialEndpoints.cs).
 app.MapMaterialEndpoints();
 
+// ST-014: endpointi za pregled rada (src/Api/Reviews/ReviewEndpoints.cs).
+app.MapReviewEndpoints();
+
 // ST-031 i ST-032: endpointi za termine i prisustvo (src/Api/TeachingSessions/TeachingEndpoints.cs).
 app.MapTeachingEndpoints();
+
+// ST-013 (tim 8): pregled pristiglih radova (src/Api/Submissions/SubmissionReviewEndpoints.cs).
+app.MapSubmissionReviewEndpoints();
 
 if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
     app.Configuration.GetValue<bool>("DemoSubmissions"))
@@ -357,6 +433,9 @@ if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
     if (!seeded.IsSuccess)
         app.Logger.LogError("Demo predaja nije sačuvana ({Code}). {Message}", seeded.Error.Code, seeded.Error.Message);
 }
+
+// TODO: PUT /users/{id}/deactivate se vraća tek kad postoje autentifikacija, provera administratora
+// (AdministratorGuard) i pravilo poslednjeg aktivnog administratora (Danijelov komentar na #45).
 
 app.Run();
 
