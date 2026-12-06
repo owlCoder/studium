@@ -28,7 +28,7 @@ public sealed class AcademicYearsHandlersTests
     private async Task<Guid> CreateYear(string label, int startYear)
     {
         var result = await _create.HandleAsync(
-            new CreateAcademicYearCommand(
+            new CreateAcademicYearCommand(TestUsers.Admin,
                 label,
                 new DateTime(startYear, 10, 1),
                 new DateTime(startYear + 1, 9, 30)));
@@ -84,7 +84,7 @@ public sealed class AcademicYearsHandlersTests
         var id = await CreateYear("2026/2027", 2026);
 
         var result = await _update.HandleAsync(
-            new UpdateAcademicYearCommand(
+            new UpdateAcademicYearCommand(TestUsers.Admin,
                 id,
                 "2026/2027",
                 new DateTime(2026, 10, 1),
@@ -105,7 +105,7 @@ public sealed class AcademicYearsHandlersTests
         var id = await CreateYear("2026/2027", 2026);
 
         var result = await _update.HandleAsync(
-            new UpdateAcademicYearCommand(
+            new UpdateAcademicYearCommand(TestUsers.Admin,
                 id,
                 " 2026/2027 ",
                 new DateTime(2026, 9, 1),
@@ -120,7 +120,7 @@ public sealed class AcademicYearsHandlersTests
     public async Task Update_NonexistentId_ReturnsFailure()
     {
         var result = await _update.HandleAsync(
-            new UpdateAcademicYearCommand(
+            new UpdateAcademicYearCommand(TestUsers.Admin,
                 Guid.NewGuid(),
                 "2099/2100",
                 new DateTime(2099, 10, 1),
@@ -136,7 +136,7 @@ public sealed class AcademicYearsHandlersTests
         var id = await CreateYear("2026/2027", 2026);
 
         var result = await _update.HandleAsync(
-            new UpdateAcademicYearCommand(
+            new UpdateAcademicYearCommand(TestUsers.Admin,
                 id,
                 "2026/2027",
                 new DateTime(2027, 9, 30),
@@ -157,7 +157,7 @@ public sealed class AcademicYearsHandlersTests
         var id = await CreateYear("2026/2027", 2026);
 
         var result = await _update.HandleAsync(
-            new UpdateAcademicYearCommand(
+            new UpdateAcademicYearCommand(TestUsers.Admin,
                 id,
                 "   ",
                 new DateTime(2026, 10, 1),
@@ -178,7 +178,7 @@ public sealed class AcademicYearsHandlersTests
         var secondId = await CreateYear("2027/2028", 2027);
 
         var result = await _update.HandleAsync(
-            new UpdateAcademicYearCommand(
+            new UpdateAcademicYearCommand(TestUsers.Admin,
                 secondId,
                 "2026/2027",
                 new DateTime(2027, 10, 1),
