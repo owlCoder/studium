@@ -196,6 +196,101 @@ public class ReplaceSubmissionHandlerTests
         repository.Verify(x => x.ReplaceAsync(It.IsAny<Submission>(), It.IsAny<Submission>()), Times.Never);
     }
 
+    [Test]
+    public async Task HandleAsync_ReplacedExactlyAtDeadline_IsAccepted()
+    {
+        var studentId = Guid.NewGuid();
+        var assignmentId = Guid.NewGuid();
+        var deadline = new DateTimeOffset(2026, 12, 20, 23, 59, 0, TimeSpan.Zero);
+
+        var currentUser = new Mock<ICurrentUser>();
+        currentUser.Setup(x => x.GetStudentIdAsync()).ReturnsAsync(studentId);
+
+        // Student menja rad tačno u trenutku roka.
+        var clock = new Mock<IClock>();
+        clock.Setup(x => x.UtcNow).Returns(deadline);
+
+        var assignmentReader = new Mock<IAssignmentReader>();
+        assignmentReader.Setup(x => x.GetByIdAsync(assignmentId))
+            .ReturnsAsync(new AssignmentInfo(Guid.NewGuid(), AssignmentState.Published, deadline));
+
+        var repository = new Mock<ISubmissionRepository>();
+        repository.Setup(x => x.FindCurrentAsync(assignmentId, studentId))
+            .ReturnsAsync(CreateSubmission(assignmentId, studentId, "Prva verzija"));
+        repository.Setup(x => x.ReplaceAsync(It.IsAny<Submission>(), It.IsAny<Submission>()))
+            .ReturnsAsync(Result.Success());
+
+        var handler = new ReplaceSubmissionHandler(currentUser.Object, clock.Object, assignmentReader.Object, repository.Object);
+        var result = await handler.HandleAsync(new SubmitWorkCommand(assignmentId, "Nova verzija", null));
+
+        // Rok je uključiv, pa zamena prolazi.
+        Assert.That(result.Success, Is.True);
+        Assert.That(result.Confirmation!.SubmittedAt, Is.EqualTo(deadline));
+        repository.Verify(x => x.ReplaceAsync(It.IsAny<Submission>(), It.IsAny<Submission>()), Times.Once);
+    }
+
+    [Test]
+    public async Task HandleAsync_ReplacedAfterDeadline_IsRejected()
+    {
+        var studentId = Guid.NewGuid();
+        var assignmentId = Guid.NewGuid();
+        var deadline = new DateTimeOffset(2026, 12, 20, 23, 59, 0, TimeSpan.Zero);
+
+        var currentUser = new Mock<ICurrentUser>();
+        currentUser.Setup(x => x.GetStudentIdAsync()).ReturnsAsync(studentId);
+
+        // Student pokušava zamenu jedan tick posle roka.
+        var clock = new Mock<IClock>();
+        clock.Setup(x => x.UtcNow).Returns(deadline.AddTicks(1));
+
+        var assignmentReader = new Mock<IAssignmentReader>();
+        assignmentReader.Setup(x => x.GetByIdAsync(assignmentId))
+            .ReturnsAsync(new AssignmentInfo(Guid.NewGuid(), AssignmentState.Published, deadline));
+
+        var repository = new Mock<ISubmissionRepository>();
+        repository.Setup(x => x.FindCurrentAsync(assignmentId, studentId))
+            .ReturnsAsync(CreateSubmission(assignmentId, studentId, "Prva verzija"));
+
+        var handler = new ReplaceSubmissionHandler(currentUser.Object, clock.Object, assignmentReader.Object, repository.Object);
+        var result = await handler.HandleAsync(new SubmitWorkCommand(assignmentId, "Nova verzija", null));
+
+        Assert.That(result.Success, Is.False);
+        Assert.That(result.ErrorCode, Is.EqualTo("DeadlinePassed"));
+        Assert.That(result.Confirmation, Is.Null);
+        repository.Verify(x => x.ReplaceAsync(It.IsAny<Submission>(), It.IsAny<Submission>()), Times.Never);
+    }
+
+    [Test]
+    public async Task HandleAsync_AssignmentClosed_IsRejected()
+    {
+        var studentId = Guid.NewGuid();
+        var assignmentId = Guid.NewGuid();
+        var deadline = new DateTimeOffset(2026, 12, 20, 23, 59, 0, TimeSpan.Zero);
+
+        var currentUser = new Mock<ICurrentUser>();
+        currentUser.Setup(x => x.GetStudentIdAsync()).ReturnsAsync(studentId);
+
+        // Rok još nije istekao, ali je zadatak zatvoren.
+        var clock = new Mock<IClock>();
+        clock.Setup(x => x.UtcNow).Returns(new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero));
+
+        var assignmentReader = new Mock<IAssignmentReader>();
+        assignmentReader.Setup(x => x.GetByIdAsync(assignmentId))
+            .ReturnsAsync(new AssignmentInfo(Guid.NewGuid(), AssignmentState.Closed, deadline));
+
+        var repository = new Mock<ISubmissionRepository>();
+        repository.Setup(x => x.FindCurrentAsync(assignmentId, studentId))
+            .ReturnsAsync(CreateSubmission(assignmentId, studentId, "Prva verzija"));
+
+        var handler = new ReplaceSubmissionHandler(currentUser.Object, clock.Object, assignmentReader.Object, repository.Object);
+        var result = await handler.HandleAsync(new SubmitWorkCommand(assignmentId, "Nova verzija", null));
+
+        Assert.That(result.Success, Is.False);
+        Assert.That(result.ErrorCode, Is.EqualTo("AssignmentClosed"));
+        Assert.That(result.Confirmation, Is.Null);
+        repository.Verify(x => x.ReplaceAsync(It.IsAny<Submission>(), It.IsAny<Submission>()), Times.Never);
+    }
+
     // Pomoćna metoda: pravi ispravnu predaju sa tekstom.
     private static Submission CreateSubmission(Guid assignmentId, Guid studentId, string text)
     {

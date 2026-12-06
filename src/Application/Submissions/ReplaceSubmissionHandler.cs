@@ -7,6 +7,7 @@ namespace Application.Submissions;
 /// Student menja svoju važeću predaju novom verzijom.
 /// Student se uzima iz prijave (ICurrentUser), pa može da zameni samo sopstvenu predaju.
 /// Vreme nove verzije se uzima iz sata (IClock).
+/// Zamena nije dozvoljena za zatvoren zadatak ni posle isteka roka.
 /// </summary>
 public class ReplaceSubmissionHandler
 {
@@ -45,7 +46,20 @@ public class ReplaceSubmissionHandler
             return SubmitWorkResult.Fail("AssignmentNotFound");
         }
 
-        // 3. Tražimo važeću predaju prijavljenog studenta za ovaj zadatak.
+        // 3. Za zadatak u stanju Zatvoren zamena nije dozvoljena.
+        if (assignment.State == AssignmentState.Closed)
+        {
+            return SubmitWorkResult.Fail("AssignmentClosed");
+        }
+
+        // 4. Rok je uključiv kao kod predaje: zamena tačno u trenutku roka prolazi.
+        //    Sve posle roka se odbija.
+        if (replacedAt > assignment.Deadline)
+        {
+            return SubmitWorkResult.Fail("DeadlinePassed");
+        }
+
+        // 5. Tražimo važeću predaju prijavljenog studenta za ovaj zadatak.
         //    Tuđa predaja se ovde nikad ne nalazi, jer tražimo samo po studentu iz prijave.
         Submission? current = await _repository.FindCurrentAsync(command.AssignmentId, studentId);
         if (current == null || current.StudentId != studentId)
@@ -53,7 +67,7 @@ public class ReplaceSubmissionHandler
             return SubmitWorkResult.Fail("SubmissionNotFound");
         }
 
-        // 4. Pravimo novu verziju predaje. Ista pravila važe kao za prvu predaju.
+        // 6. Pravimo novu verziju predaje. Ista pravila važe kao za prvu predaju.
         var created = Submission.Create(
             Guid.NewGuid(),
             command.AssignmentId,
@@ -67,7 +81,7 @@ public class ReplaceSubmissionHandler
             return SubmitWorkResult.Fail(created.Error.Code);
         }
 
-        // 5. Nova verzija postaje važeća umesto stare.
+        // 7. Nova verzija postaje važeća umesto stare.
         //    Ako zamena ne uspe, stara predaja ostaje važeća.
         Submission replacement = created.Value;
         var replaced = await _repository.ReplaceAsync(current, replacement);
