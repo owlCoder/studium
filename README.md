@@ -515,6 +515,72 @@ Za ST-005 (deo "saradnici") implementiran je **in-memory tok** (dodavanje, pregl
 
 Pojedinačni dijagrami su uklonjeni jer se na vežbama tražio zajednički dijagram tima.
 
+## ST-009: Nastavni materijali
+
+Nastavno osoblje izvođenja kreira materijal, menja naziv i opis, prilaže datoteke, dodaje spoljne veze i objavljuje materijal. Delimična in-memory implementacija; nije kompletan ST-009 (videti *Ograničenja*). Poslovni scenario, pravila i preostali rad: [poslovni-scenario.md](docs/st-009-st-010/poslovni-scenario.md).
+
+### Pokretanje
+
+```bash
+dotnet run --project src/ConsoleUi -- st-009   # kreiranje, izmena, prilozi i spoljna veza
+dotnet run --project src/Api                   # HTTP endpointi (tabela ispod)
+dotnet test Solution.sln --filter "FullyQualifiedName~Material|FullyQualifiedName~Attachment"
+```
+
+Konzolni scenario radi sa sintetičkim nastavnikom i izvođenjem; prilozi se čuvaju u privremenom direktorijumu (`studium-consoleui-attachments`), a podaci o njima u memoriji.
+
+### Urađeno
+
+- **Domain:** `Material` (nacrt, objavljen, povučen), `MaterialAttachment`, `MaterialExternalLink`.
+- **Application:** `CreateMaterialHandler`, `UpdateMaterialDetailsHandler`, `PublishMaterialHandler`, `UploadMaterialAttachmentsHandler` i `AttachFileToMaterialHandler`, `RemoveMaterialAttachmentHandler`, `AddMaterialExternalLinkHandler`; `AttachmentUploadPolicy` (tip i veličina priloga).
+- **Portovi:** `IMaterialRepository`, `IMaterialAttachmentRepository`, `IAttachmentFileStorage`, `IMaterialExternalLinkRepository`, `IOfferingStaffChecker`.
+- **Infrastructure:** InMemory repozitorijumi, `LocalDiskAttachmentFileStorage` ([ADR-0001](docs/adr/0001-skladistenje-priloga-materijala.md)), privremeni `InMemoryOfferingStaffChecker`.
+- **Api:** `MaterialEndpoints` (kreiranje, otpremanje i uklanjanje priloga); registracija u `src/Api/Program.cs`.
+- **ConsoleUi:** `St009Scenario` sa formama za kreiranje, izmenu, otpremanje i spoljnu vezu.
+- **Greške:** slučajevi upotrebe vraćaju `MaterialResult` umesto izuzetaka ([ADR-0005](docs/adr/0005-material-result-umesto-izuzetaka-st-009.md)); preostali izuzeci (pri pokretanju u `src/Api/Program.cs`, u konstruktoru `LocalDiskAttachmentFileStorage` i `NotSupportedException` u `ByteCountingStream`) navedeni su kao otvorena pitanja u ADR-0005.
+
+### HTTP endpointi
+
+| Ruta | Namena | Ishodi |
+| --- | --- | --- |
+| `POST /offerings/{offeringId}/materials` | kreiranje materijala (nacrt) | `201`; `400` neispravan unos; `403` nije osoblje izvođenja |
+| `POST /materials/{materialId}/attachments` | otpremanje jedne ili više datoteka | `201`; `200` ako deo datoteka nije sačuvan; `400`; `403`; `404` |
+| `DELETE /materials/{materialId}/attachments/{attachmentId}` | uklanjanje priloga | `204`; `400`; `403`; `404` |
+
+Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje demo prijava tima ST-006 (samo Development), dok ST-002 ne doda pravu prijavu. Greške prevodi `MaterialEndpoints.ToHttp`.
+
+### Poslovna pravila
+
+- Materijal pripada konkretnom izvođenju predmeta; naziv je obavezan, opis nije. Novi materijal je nacrt.
+- Uređivati sme samo nastavno osoblje tog izvođenja; pravo se proverava u Application sloju nad konkretnim zapisom.
+- Objavljuje se samo nacrt.
+- Dozvoljeni tipovi i najveća veličina priloga su u `src/Api/appsettings.json` (`MaterialAttachments`, [ADR-0002](docs/adr/0002-ogranicenje-tipa-i-velicine-priloga.md)). Konfiguraciju proverava `AttachmentUploadPolicy.Create`; neispravna konfiguracija (kod `konfiguracija.neispravna`) zaustavlja pokretanje.
+- Neuspelo slanje ne prijavljuje uspeh i ne ostavlja zapis priloga bez datoteke.
+- Spoljna veza mora biti puna adresa.
+- Odbijena operacija ne menja prethodno važeće stanje.
+
+### Integracija sa drugim delovima
+
+| Deo | Smer | Interfejs | Status |
+| --- | --- | --- | --- |
+| ST-002 prijava | ST-009 koristi | identitet korisnika (`ClaimTypes.NameIdentifier`) | privremeno demo prijava ST-006 |
+| ST-005 nastavnici i saradnici | ST-009 koristi | `IOfferingStaffChecker` | privremeni `InMemoryOfferingStaffChecker` |
+| ST-006 upis studenata | ST-009 koristi | članstvo studenta u izvođenju | planirano |
+| ST-010 organizacija materijala | ST-010 koristi ST-009 | `Material.Id` | planirano |
+
+### Ograničenja
+
+- Objava postoji samo u Application sloju (nema HTTP ni konzolnog ulaza); proverava se testom `PublishMaterialHandlerTests`.
+- Izmena materijala i spoljne veze imaju samo konzolni ulaz.
+- Povlačenje materijala i pregled/preuzimanje za studente nisu implementirani.
+- Podaci su u memoriji i gube se po zaustavljanju; datoteke priloga su na lokalnom disku.
+
+### Dijagrami i dokumenti
+
+- [Arhitektura](docs/st-009-st-010/dijagram-arhitekture.png) ([izvor](docs/st-009-st-010/dijagram-arhitekture.drawio)), [tok podataka (DFD nivo 1)](docs/st-009-st-010/dfd.png) ([izvor](docs/st-009-st-010/dfd.drawio))
+- [Poslovni scenario ST-009 i ST-010](docs/st-009-st-010/poslovni-scenario.md)
+- [ADR-0001](docs/adr/0001-skladistenje-priloga-materijala.md), [ADR-0002](docs/adr/0002-ogranicenje-tipa-i-velicine-priloga.md), [ADR-0003 (predlog)](docs/adr/0003-model-podataka-nastavnih-materijala.md), [ADR-0005](docs/adr/0005-material-result-umesto-izuzetaka-st-009.md)
+
 ## Tim 8: ST-013 i ST-014 (pregled pristiglih radova i povratna informacija)
 
 Dijagrami: [arhitektura](docs/tim8/ST-013_ST-014_arhitektura.png), [tok podataka (DFD nivo 1)](docs/tim8/ST-013_ST-014_DFD.png).
