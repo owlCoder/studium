@@ -8,8 +8,8 @@ using Application.Courses;
 using Application.Sessions;
 using Application.Time;
 using Application.Users;
-using Domain.Users;
-using Infrastructure.Auth;
+//using Domain.Users;
+//using Infrastructure.Auth;
 using Infrastructure.Demo;
 using Infrastructure.Security;
 using Infrastructure.Sessions;
@@ -27,6 +27,7 @@ builder.Services.AddScoped<GetCourseHandler>();
 // ST-003 Aktivacija predmeta
 builder.Services.AddSingleton<ICourseStatusRepository>(_ => DemoData.CreateCourseStatusRepository());
 builder.Services.AddScoped<ActivateCourseHandler>();
+builder.Services.AddScoped<DeactivateCourseHandler>();
 builder.Services.AddScoped<AuthorizeRequestHandler>();
 builder.Services.AddScoped<IRequestIdentityResolver, SessionRequestIdentityResolver>();
 
@@ -34,34 +35,37 @@ builder.Services.AddScoped<IRequestIdentityResolver, SessionRequestIdentityResol
 builder.Services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
 builder.Services.AddSingleton<IClock, SystemClock>();
 
-// ST-002 Prijava: handler zavisi od portova, a ovde se biraju konkretne implementacije.
-// Demo korisnici se prave jednom (heširanje lozinki je namerno sporo), pa ih dele
-// prijava (IUserLookup), promena lozinke (IPasswordAccountRepository) i provera
-// ovlašćenja (IAccountReader).
-builder.Services.AddSingleton<IReadOnlyList<User>>(sp =>
+// ST-002 osnova (ADR-0007): jedno skladište korisnika za prijavu, promenu lozinke,
+// aktivaciju i proveru ovlašćenja. Sa "Users:JsonDataDirectory" čuva se u korisnici.json.
+builder.Services.AddSingleton(sp =>
 {
-    var users = DemoData.CreateUsers(sp.GetRequiredService<IPasswordHasher>());
-    // ST-002: demo nalog "novi.nalog" dobija aktivacioni token za ručno isprobavanje.
-    DemoData.IssueDemoActivationToken(users,
-        sp.GetRequiredService<ISessionTokenProvider>(), sp.GetRequiredService<IClock>());
-    return users;
+    string? dir = sp.GetRequiredService<IConfiguration>()["Users:JsonDataDirectory"];
+    string? file = string.IsNullOrWhiteSpace(dir)
+        ? null
+        : Path.Combine(sp.GetRequiredService<IWebHostEnvironment>().ContentRootPath, dir, "korisnici.json");
+    return new JsonUserRepository(file, () =>
+    {
+        var users = DemoData.CreateUsers(sp.GetRequiredService<IPasswordHasher>());
+        // ST-002: demo nalog "novi.nalog" dobija aktivacioni token za ručno isprobavanje.
+        DemoData.IssueDemoActivationToken(users,
+            sp.GetRequiredService<ISessionTokenProvider>(), sp.GetRequiredService<IClock>());
+        return users;
+    });
 });
-builder.Services.AddSingleton(
-    sp => new InMemoryUserStore(sp.GetRequiredService<IReadOnlyList<User>>()));
-builder.Services.AddSingleton<IUserLookup>(
-    sp => sp.GetRequiredService<InMemoryUserStore>());
-builder.Services.AddSingleton<IAccountReader>(
-    sp => new InMemoryAccountReader(sp.GetRequiredService<IReadOnlyList<User>>()));
+builder.Services.AddSingleton<IUserRepository>(sp => sp.GetRequiredService<JsonUserRepository>());
+builder.Services.AddSingleton<IUserLookup>(sp => sp.GetRequiredService<JsonUserRepository>());
+builder.Services.AddSingleton<IAccountReader>(sp => sp.GetRequiredService<JsonUserRepository>());
 builder.Services.AddSingleton<LoginHandler>();
 
 // ST-002 Aktivacija naloga: isti skup naloga kao prijava, pa prijava odmah vidi novu lozinku.
 builder.Services.AddSingleton<IAccountActivationRepository>(
-    sp => sp.GetRequiredService<InMemoryUserStore>());
+    sp => sp.GetRequiredService<JsonUserRepository>());
 builder.Services.AddScoped<ActivateAccountHandler>();
 
 // Odjava i promena sopstvene lozinke
+
 builder.Services.AddSingleton<IPasswordAccountRepository>(
-    sp => sp.GetRequiredService<InMemoryUserStore>());
+    sp => sp.GetRequiredService<JsonUserRepository>());
 builder.Services.AddSingleton<InMemorySessionRevoker>();
 builder.Services.AddSingleton<ISessionRevoker>(
     sp => sp.GetRequiredService<InMemorySessionRevoker>());
