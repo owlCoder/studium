@@ -190,6 +190,118 @@ public sealed class SubmissionReviewEndpointTests
             Is.EqualTo((10, 0, 0)));
     }
 
+    // --- Filter (Bez predaje / Nepregledano / Pregledano) ---
+
+    [TestCase("bez-predaje", 3, new[] { "Student 8", "Student 9", "Student 10" })]
+    [TestCase("nepregledano", 3, new[] { "Student 5", "Student 6", "Student 7" })]
+    [TestCase("pregledano", 4, new[] { "Student 1", "Student 2", "Student 3", "Student 4" })]
+    public async Task Filter_VracaSamoIzabranuListu_IStanjeSvakogReda(string filter, int expected, string[] names)
+    {
+        using var client = ClientFor(DemoData.DemoTeacherId);
+
+        using var doc = JsonDocument.Parse(await client.GetStringAsync($"{ReviewUrl}?filter={filter}"));
+        var root = doc.RootElement;
+        var items = root.GetProperty("items").EnumerateArray().ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(root.GetProperty("filter").GetString(), Is.EqualTo(filter));
+            Assert.That(items, Has.Count.EqualTo(expected));
+            Assert.That(items.Select(i => i.GetProperty("fullName").GetString()), Is.EqualTo(names));
+            Assert.That(items.Select(i => i.GetProperty("state").GetString()), Has.All.EqualTo(filter));
+            // Ostale liste se ne vraćaju uz filter.
+            Assert.That(root.TryGetProperty("withoutSubmission", out _), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task Filter_BrojaciOstajuZaSveTriKategorije()
+    {
+        using var client = ClientFor(DemoData.DemoTeacherId);
+
+        using var doc = JsonDocument.Parse(await client.GetStringAsync($"{ReviewUrl}?filter=nepregledano"));
+        var counts = doc.RootElement.GetProperty("counts");
+
+        Assert.That(
+            (counts.GetProperty("withoutSubmission").GetInt32(),
+             counts.GetProperty("unreviewed").GetInt32(),
+             counts.GetProperty("reviewed").GetInt32()),
+            Is.EqualTo((3, 3, 4)));
+    }
+
+    [Test]
+    public async Task RedPregleda_ImaStudentaVremePredajeIStanje()
+    {
+        using var client = ClientFor(DemoData.DemoTeacherId);
+
+        using var doc = JsonDocument.Parse(await client.GetStringAsync(ReviewUrl));
+        var reviewed = doc.RootElement.GetProperty("reviewed")[3];
+        var without = doc.RootElement.GetProperty("withoutSubmission")[0];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(reviewed.GetProperty("fullName").GetString(), Is.EqualTo("Student 4"));
+            Assert.That(reviewed.GetProperty("submittedAt").GetDateTime(),
+                Is.EqualTo(new DateTime(2026, 12, 1, 20, 4, 0, DateTimeKind.Utc)));
+            Assert.That(reviewed.GetProperty("state").GetString(), Is.EqualTo("pregledano"));
+            Assert.That(reviewed.GetProperty("status").GetString(), Is.EqualTo(nameof(SubmissionStatus.NeedsRevision)));
+            // Student bez predaje nema vreme predaje, ali ima stanje.
+            Assert.That(without.GetProperty("submittedAt").ValueKind, Is.EqualTo(JsonValueKind.Null));
+            Assert.That(without.GetProperty("state").GetString(), Is.EqualTo("bez-predaje"));
+        });
+    }
+
+    [Test]
+    public async Task Filter_NeOsetljivNaVelikaSlova()
+    {
+        using var client = ClientFor(DemoData.DemoTeacherId);
+
+        using var doc = JsonDocument.Parse(await client.GetStringAsync($"{ReviewUrl}?filter=PREGLEDANO"));
+
+        Assert.That(doc.RootElement.GetProperty("items").GetArrayLength(), Is.EqualTo(4));
+    }
+
+    [TestCase("svi")]
+    [TestCase("Reviewed")]
+    [TestCase("")]
+    public async Task NepoznatFilter_400(string filter)
+    {
+        using var client = ClientFor(DemoData.DemoTeacherId);
+
+        var response = await client.GetAsync($"{ReviewUrl}?filter={filter}");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+    }
+
+    [Test]
+    public async Task FilterBezPravaPristupa_IdalJe401I403()
+    {
+        using var anonymous = _factory.CreateClient();
+        using var student = ClientFor(DemoData.DemoStudentId);
+
+        var noSession = await anonymous.GetAsync($"{ReviewUrl}?filter=pregledano");
+        var forbidden = await student.GetAsync($"{ReviewUrl}?filter=pregledano");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(noSession.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That(forbidden.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        });
+    }
+
+    [Test]
+    public async Task FilterNaZadatkuBezPredaja_PraznaListaNepregledanih()
+    {
+        var taskId = Guid.NewGuid();
+        _store.AddTask(new global::Application.Submissions.ReviewTask(taskId, DemoActivities.ErsOfferingId, "Prazan zadatak"));
+        using var client = ClientFor(DemoData.DemoTeacherId);
+
+        using var doc = JsonDocument.Parse(
+            await client.GetStringAsync($"/api/zadaci/{taskId}/pregled-predaja?filter=nepregledano"));
+
+        Assert.That(doc.RootElement.GetProperty("items").GetArrayLength(), Is.EqualTo(0));
+    }
+
     private HttpClient ClientFor(Guid userId)
     {
         var token = Guid.NewGuid().ToString("N");

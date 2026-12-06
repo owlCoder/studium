@@ -416,18 +416,18 @@ Očekivani ispis (uvek isti, podaci su sintetički):
 ```text
 STUDIUM | ST-013: pregled pristiglih radova (sintetički podaci u memoriji)
 Bez predaje: 3
-  Student 8
-  Student 9
-  Student 10
+  Student 8 | nema predaje | bez predaje
+  Student 9 | nema predaje | bez predaje
+  Student 10 | nema predaje | bez predaje
 Nepregledano: 3
-  Student 5 - https://example.test/rad-5
-  Student 6 - https://example.test/rad-6
-  Student 7 - https://example.test/rad-7
+  Student 5 | predato 01.12.2026. 20:05 UTC | nepregledano | https://example.test/rad-5
+  Student 6 | predato 01.12.2026. 20:06 UTC | nepregledano | https://example.test/rad-6
+  Student 7 | predato 01.12.2026. 20:07 UTC | nepregledano | https://example.test/rad-7
 Pregledano: 4
-  Student 1 - Accepted
-  Student 2 - Accepted
-  Student 3 - Accepted
-  Student 4 - NeedsRevision
+  Student 1 | predato 01.12.2026. 20:01 UTC | pregledano (Accepted)
+  Student 2 | predato 01.12.2026. 20:02 UTC | pregledano (Accepted)
+  Student 3 | predato 01.12.2026. 20:03 UTC | pregledano (Accepted)
+  Student 4 | predato 01.12.2026. 20:04 UTC | pregledano (NeedsRevision)
 ```
 
 **API:** pokreni API u Development okruženju. Profil iz `launchSettings.json` ga već postavlja.
@@ -443,7 +443,13 @@ curl -H "Authorization: Bearer <token>" http://127.0.0.1:5213/api/zadaci/1300000
 curl -H "Authorization: Bearer <token>" http://127.0.0.1:5213/api/predaje/13000000-0000-0000-0002-000000000005
 ```
 
-Prvi zahtev vraća `counts` `{ withoutSubmission: 3, unreviewed: 3, reviewed: 4 }` i tri liste. Kod studenata bez predaje polja predaje su `null`. Drugi zahtev otvara predaju studenta 5. Bez tokena oba zahteva vraćaju `401`. Sa tokenom asistentkinje, koja je uklonjena sa ERS-a, vraćaju `403`. Za nepoznat zadatak ili predaju vraćaju `404`. Podaci su u memoriji i resetuju se pri svakom pokretanju.
+Prvi zahtev vraća `counts` `{ withoutSubmission: 3, unreviewed: 3, reviewed: 4 }` i tri liste. Kod studenata bez predaje polja predaje su `null`. Svaki red ima ime studenta, vreme predaje (`submittedAt`) i stanje (`state`: `bez-predaje`, `nepregledano` ili `pregledano`). Drugi zahtev otvara predaju studenta 5. Bez tokena oba zahteva vraćaju `401`. Sa tokenom asistentkinje, koja je uklonjena sa ERS-a, vraćaju `403`. Za nepoznat zadatak ili predaju vraćaju `404`. Podaci su u memoriji i resetuju se pri svakom pokretanju.
+
+**Filter:** dodaj `?filter=bez-predaje`, `?filter=nepregledano` ili `?filter=pregledano`. Odgovor tada ima samo jednu listu (`items`), a `counts` i dalje sadrži sva tri brojača. Velika i mala slova nisu bitna. Nepoznata ili prazna vrednost filtera vraća `400`.
+
+```bash
+curl -H "Authorization: Bearer <token>" "http://127.0.0.1:5213/api/zadaci/13000000-0000-0000-0000-000000000001/pregled-predaja?filter=nepregledano"
+```
 
 ### ST-014 (grana `feature/st-014-povratna-informacija-tim-8`)
 

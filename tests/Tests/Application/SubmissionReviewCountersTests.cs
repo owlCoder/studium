@@ -248,4 +248,37 @@ public class SubmissionReviewCountersTests
         Assert.That(entry.Category, Is.EqualTo(expected));
         AssertCountersMatchLists(lists);
     }
+
+    // --- Filter: ListFor vraća tačno listu izabrane kategorije ---
+
+    [TestCase(SubmissionReviewCategory.WithoutSubmission, 1)]
+    [TestCase(SubmissionReviewCategory.Unreviewed, 2)]
+    [TestCase(SubmissionReviewCategory.Reviewed, 1)]
+    public void Filter_VracaListuIzabraneKategorije_IBrojJednakBrojacu(SubmissionReviewCategory category, int expected)
+    {
+        var students = Enumerable.Range(1, 4).Select(Student).ToList();
+        var lists = TaskSubmissionReviewClassifier.Classify(TaskId, students, new[]
+        {
+            Submission(students[0], SubmissionStatus.Pending),
+            Submission(students[1], SubmissionStatus.Pending),
+            Submission(students[2], SubmissionStatus.Accepted),
+        });
+
+        var filtered = lists.ListFor(category);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(filtered, Has.Count.EqualTo(expected));
+            Assert.That(filtered.Select(e => e.Category), Has.All.EqualTo(category));
+        });
+    }
+
+    [Test]
+    public void Filter_NepoznataKategorija_BacaIzuzetak()
+    {
+        var lists = TaskSubmissionReviewClassifier.Classify(
+            TaskId, Array.Empty<MemberContract>(), Array.Empty<SubmissionContract>());
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => lists.ListFor((SubmissionReviewCategory)99));
+    }
 }

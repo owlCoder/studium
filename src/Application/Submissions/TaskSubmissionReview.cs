@@ -34,7 +34,18 @@ public sealed record TaskSubmissionReviewLists(
     IReadOnlyList<SubmissionReviewEntry> WithoutSubmission,
     IReadOnlyList<SubmissionReviewEntry> Unreviewed,
     IReadOnlyList<SubmissionReviewEntry> Reviewed
-);
+)
+{
+    /// <summary>Filter pregleda: vraća tačno onu listu koja odgovara izabranoj kategoriji.</summary>
+    public IReadOnlyList<SubmissionReviewEntry> ListFor(SubmissionReviewCategory category) =>
+        category switch
+        {
+            SubmissionReviewCategory.WithoutSubmission => WithoutSubmission,
+            SubmissionReviewCategory.Unreviewed => Unreviewed,
+            SubmissionReviewCategory.Reviewed => Reviewed,
+            _ => throw new ArgumentOutOfRangeException(nameof(category), category, "Nepoznata kategorija pregleda.")
+        };
+}
 
 /// <summary>
 /// ST-013: brojači stanja predaja. Mogu nastati isključivo iz listi pregleda,
