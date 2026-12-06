@@ -7,9 +7,9 @@ public class AssignmentInfo
 {
     public Guid OfferingId { get; }
     public AssignmentState State { get; }
-    public DateTimeOffset Deadline { get; }
+    public DateTimeOffset? Deadline { get; }
 
-    public AssignmentInfo(Guid offeringId, AssignmentState state, DateTimeOffset deadline)
+    public AssignmentInfo(Guid offeringId, AssignmentState state, DateTimeOffset? deadline)
     {
         OfferingId = offeringId;
         State = state;
