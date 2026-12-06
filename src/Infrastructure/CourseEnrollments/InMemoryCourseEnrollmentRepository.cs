@@ -1,12 +1,17 @@
 using Application.CourseEnrollments;
 using Application.DTOs;
+using Application.Enrollments;
 using Application.Interfaces;
-using Domain.CourseEnrollments;
-using Domain.Entities;
+using Domain.Enrollments;
 
 namespace Infrastructure.CourseEnrollments;
 
-public sealed class InMemoryCourseEnrollmentRepository : ICourseEnrollmentRepository, IEnrollmentRepository
+/// <summary>
+/// Jedno skladište članstava za ST-006: upis, pretraga i prekid (IEnrollmentRepository)
+/// i provera aktivnog članstva (IEnrollmentReader) rade nad istim podacima.
+/// </summary>
+public sealed class InMemoryCourseEnrollmentRepository :
+    ICourseEnrollmentRepository, IEnrollmentRepository, IEnrollmentReader
 {
     private readonly List<Enrollment> _enrollments;
     private readonly object _lock = new();
@@ -16,13 +21,12 @@ public sealed class InMemoryCourseEnrollmentRepository : ICourseEnrollmentReposi
         _enrollments = enrollments?.ToList() ?? new List<Enrollment>();
     }
 
-
-    public Task<bool> TryAddActiveEnrollmentAsync(CourseEnrollment enrollment, CancellationToken cancellationToken = default)
+    public Task<bool> TryAddActiveEnrollmentAsync(Enrollment enrollment, CancellationToken cancellationToken = default)
     {
         lock (_lock)
         {
             var alreadyActive = _enrollments.Any(e =>
-                e.OfferingId == enrollment.CourseExecutionId &&
+                e.CourseOfferingId == enrollment.CourseOfferingId &&
                 e.StudentId == enrollment.StudentId &&
                 e.IsActive);
 
@@ -31,24 +35,43 @@ public sealed class InMemoryCourseEnrollmentRepository : ICourseEnrollmentReposi
                 return Task.FromResult(false);
             }
 
-            _enrollments.Add(new Enrollment
-            {
-                Id = enrollment.Id,
-                OfferingId = enrollment.CourseExecutionId,
-                StudentId = enrollment.StudentId
-            });
-
+            _enrollments.Add(enrollment);
             return Task.FromResult(true);
         }
     }
 
+    public Task<IReadOnlyList<Enrollment>> GetByOfferingAsync(Guid courseOfferingId, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            IReadOnlyList<Enrollment> enrollments = _enrollments
+                .Where(e => e.CourseOfferingId == courseOfferingId)
+                .OrderBy(e => e.EnrolledAt)
+                .ToList();
+
+            return Task.FromResult(enrollments);
+        }
+    }
+
+    public Task<Enrollment?> GetActiveAsync(Guid courseOfferingId, Guid studentId, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            var active = _enrollments.FirstOrDefault(e =>
+                e.CourseOfferingId == courseOfferingId &&
+                e.StudentId == studentId &&
+                e.IsActive);
+
+            return Task.FromResult(active);
+        }
+    }
 
     public Task<List<StudentEnrollmentDto>> GetEnrollmentsByOfferingAsync(Guid offeringId)
     {
         lock (_lock)
         {
             var enrollments = _enrollments
-                .Where(e => e.OfferingId == offeringId && e.IsActive)
+                .Where(e => e.CourseOfferingId == offeringId && e.IsActive)
                 .Select(e => new StudentEnrollmentDto(e.Id, e.StudentId, e.IsActive))
                 .ToList();
 

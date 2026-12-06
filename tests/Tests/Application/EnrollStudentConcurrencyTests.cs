@@ -26,7 +26,7 @@ public sealed class EnrollStudentConcurrencyTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(results.Count(r => r.Success), Is.EqualTo(1));
+            Assert.That(results.Count(r => r.IsSuccess), Is.EqualTo(1));
             Assert.That(results.Count(r => r.Error == EnrollmentErrorCodes.AlreadyActiveEnrollment), Is.EqualTo(9));
         });
     }

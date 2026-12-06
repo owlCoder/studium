@@ -78,6 +78,7 @@ builder.Services.AddControllers();
 builder.Services.AddSingleton(_ => new InMemoryCourseEnrollmentRepository(DemoData.CreateEnrollments()));
 builder.Services.AddSingleton<IEnrollmentRepository>(sp => sp.GetRequiredService<InMemoryCourseEnrollmentRepository>());
 builder.Services.AddSingleton<ICourseEnrollmentRepository>(sp => sp.GetRequiredService<InMemoryCourseEnrollmentRepository>());
+builder.Services.AddSingleton<IEnrollmentReader>(sp => sp.GetRequiredService<InMemoryCourseEnrollmentRepository>());
 builder.Services.AddSingleton<IOfferingAccessReader>(_ => DemoData.CreateOfferingAccessReader());
 builder.Services.AddScoped<EnrollmentService>();
 builder.Services.AddScoped<EnrollStudentHandler>();

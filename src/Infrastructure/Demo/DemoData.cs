@@ -10,9 +10,6 @@ using Infrastructure.Courses;
 using Infrastructure.Engagements;
 using Infrastructure.Enrollments;
 using Infrastructure.Repositories;
-// Integracija ST-007 i main: Enrollment postoji i u Domain.Entities (ovde) i u Domain.Enrollments (ST-006),
-// pa se ovim alijasom jasno bira onaj koji koristi CreateEnrollments.
-using Enrollment = Domain.Entities.Enrollment;
 
 namespace Infrastructure.Demo;
 
@@ -56,36 +53,26 @@ public static class DemoData
 
     public static IEnumerable<Enrollment> CreateEnrollments()
     {
-        var prekinut = new Enrollment
-        {
-            OfferingId = ErsId,
-            StudentId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000003")
-        };
-        prekinut.Terminate();
+        var prekinut = DemoEnrollment(Guid.NewGuid(), ErsId, Guid.Parse("aaaaaaaa-0000-0000-0000-000000000003"));
+        prekinut.End();
 
         return new List<Enrollment>
         {
-            new Enrollment
-            {
-                Id = Guid.Parse("eeeeeeee-0000-0000-0000-000000000001"),
-                OfferingId = ErsId,
-                StudentId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001")
-            },
-            new Enrollment
-            {
-                Id = Guid.Parse("eeeeeeee-0000-0000-0000-000000000002"),
-                OfferingId = ErsId,
-                StudentId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000002")
-            },
-            new Enrollment
-            {
-                Id = Guid.Parse("eeeeeeee-0000-0000-0000-000000000003"),
-                OfferingId = OibId,
-                StudentId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001")
-            },
+            DemoEnrollment(Guid.Parse("eeeeeeee-0000-0000-0000-000000000001"), ErsId,
+                Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001")),
+            DemoEnrollment(Guid.Parse("eeeeeeee-0000-0000-0000-000000000002"), ErsId,
+                Guid.Parse("aaaaaaaa-0000-0000-0000-000000000002")),
+            DemoEnrollment(Guid.Parse("eeeeeeee-0000-0000-0000-000000000003"), OibId,
+                Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001")),
             prekinut
         };
     }
+
+    private static readonly DateTimeOffset DemoEnrolledAt = new(2026, 10, 1, 9, 0, 0, TimeSpan.Zero);
+
+    // Demo podaci su ispravni, pa Create uvek uspeva.
+    private static Enrollment DemoEnrollment(Guid id, Guid offeringId, Guid studentId) =>
+        Enrollment.Create(id, studentId, offeringId, DemoEnrolledAt).Value!;
 
     // ---------------- ST-007 (US-7.1, US-7.2) ----------------
 

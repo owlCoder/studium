@@ -1,5 +1,5 @@
 using Application.CourseEnrollments;
-using Domain.CourseEnrollments;
+using Domain.Enrollments;
 using Infrastructure.CourseEnrollments;
 using Infrastructure.Repositories;
 using NUnit.Framework;
@@ -33,12 +33,17 @@ public sealed class EnrollStudentHandlerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(result.Success, Is.True);
-            Assert.That(result.Error, Is.Null);
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Error, Is.Empty);
             Assert.That(result.Value, Is.Not.EqualTo(Guid.Empty));
         });
         var stored = await _repository.GetByIdAsync(result.Value);
-        Assert.That(stored!.IsActive, Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(stored!.IsActive, Is.True);
+            Assert.That(stored.Status, Is.EqualTo(EnrollmentStatus.Active));
+            Assert.That(stored.EnrolledAt, Is.EqualTo(FixedNow));
+        });
     }
 
     [Test]
@@ -50,7 +55,7 @@ public sealed class EnrollStudentHandlerTests
 
         await handler.HandleAsync(new EnrollStudentCommand(_teacherId, _executionId, Guid.NewGuid()));
 
-        Assert.That(spy.Last!.EnrolledAt, Is.EqualTo(FixedNow.UtcDateTime));
+        Assert.That(spy.Last!.EnrolledAt, Is.EqualTo(FixedNow));
     }
 
     [Test]
@@ -89,7 +94,7 @@ public sealed class EnrollStudentHandlerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(first.Success, Is.True);
+            Assert.That(first.IsSuccess, Is.True);
             Assert.That(second.Error, Is.EqualTo(EnrollmentErrorCodes.AlreadyActiveEnrollment));
         });
         Assert.That(await _repository.GetEnrollmentsByOfferingAsync(_executionId), Has.Count.EqualTo(1));
@@ -102,12 +107,18 @@ public sealed class EnrollStudentHandlerTests
 
     private sealed class RecordingRepository : ICourseEnrollmentRepository
     {
-        public CourseEnrollment? Last { get; private set; }
+        public Enrollment? Last { get; private set; }
 
-        public Task<bool> TryAddActiveEnrollmentAsync(CourseEnrollment enrollment, CancellationToken cancellationToken = default)
+        public Task<bool> TryAddActiveEnrollmentAsync(Enrollment enrollment, CancellationToken cancellationToken = default)
         {
             Last = enrollment;
             return Task.FromResult(true);
+        }
+
+        public Task<IReadOnlyList<Enrollment>> GetByOfferingAsync(Guid courseOfferingId, CancellationToken cancellationToken = default)
+        {
+            IReadOnlyList<Enrollment> stored = Last is null ? Array.Empty<Enrollment>() : new[] { Last };
+            return Task.FromResult(stored);
         }
     }
 }
