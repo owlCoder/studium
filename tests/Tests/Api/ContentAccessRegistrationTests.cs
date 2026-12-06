@@ -67,7 +67,7 @@ public sealed class ContentAccessRegistrationTests
         var enrollments = _factory.Services.GetRequiredService<IEnrollmentRepository>();
 
         var enrollment = await enrollments.GetByIdAsync(DemoEnrollmentId);
-        enrollment!.Terminate();
+        enrollment!.End();
         var canView = await _policy.CanViewAsync(student, DemoData.ErsId, ContentState.Published);
 
         Assert.That(canView, Is.False);
