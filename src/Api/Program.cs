@@ -1,46 +1,45 @@
 
-using Api.Users;
 using System.Security.Claims;
+// Iz main (ST-006 i drugi timovi)
+using Api.Authentication;
+using Api.CourseEnrollments;
+using Api.Courses;
 using Api.Home;
 using Api.Identity;
 using Api.Materials;
-using Api.Courses;
 using Api.TeachingSessions;
+using Api.Users;
+using Application.Access;
+using Application.Activities;
+using Application.Assignments;
+// ST-006: upis studenta na izvođenje
+using Application.CourseEnrollments;
 using Application.Courses;
-using Application.Users;
-using Infrastructure.Courses;
 using Application.Dashboard;
-using Domain.Dashboard;
-using Infrastructure.Dashboard;
 using Application.Engagements;
 using Application.Enrollments;
-using Application.Identity;
-using Application.Access;
-using Application.Assignments;
-using Domain.Staff;
-using Infrastructure.Assignments;
-using Infrastructure.Demo;
-using Infrastructure.Users;
-using Infrastructure.Identity;
-using Microsoft.AspNetCore.Authentication;
-using Application.Activities;
 using Application.Home;
-using Infrastructure.Activities;
-// Iz main (ST-006 i drugi timovi)
-using Api.Authentication;
+using Application.Identity;
 using Application.Interfaces;
 using Application.Materials;
 using Application.Services;
+using Application.Submissions;
+using Application.Users;
+using Domain.Dashboard;
+using Domain.Staff;
+using Infrastructure.Activities;
+using Infrastructure.Assignments;
+using Infrastructure.CourseEnrollments;
+using Infrastructure.Courses;
+using Infrastructure.Dashboard;
+using Infrastructure.Demo;
+using Infrastructure.Enrollments;
+using Infrastructure.Identity;
 using Infrastructure.Materials;
 using Infrastructure.Repositories;
-
-// ST-006: upis studenta na izvođenje
-using Application.CourseEnrollments;
-using Infrastructure.CourseEnrollments;
-using Api.CourseEnrollments;
-
-using Application.Submissions;
 using Infrastructure.Submissions;
+using Infrastructure.Users;
+using Microsoft.AspNetCore.Authentication;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -72,13 +71,18 @@ builder.Services.AddSingleton<Domain.Courses.ICourseOfferingLookup>(sp =>
     sp.GetRequiredService<
         Infrastructure.Academic.InMemoryCourseOfferingRepository>());
 
+builder.Services.AddSingleton<IEnrollmentReader>(sp => sp.GetRequiredService<InMemoryCourseEnrollmentRepository>());
+
+// ST-006 → ST-012: implementacija IEnrollmentChecker nad istim repozitorijumom
+builder.Services.AddSingleton<EnrollmentGuard>();
+builder.Services.AddSingleton<IEnrollmentChecker, EnrollmentChecker>();
+
 // Iz main (ST-006): upisi i pristup izvođenju preko kontrolera.
 builder.Services.AddControllers();
 // ST-006: jedna evidencija članstva za upis, pretragu i prekid (bez nezavisnih kopija).
 builder.Services.AddSingleton(_ => new InMemoryCourseEnrollmentRepository(DemoData.CreateEnrollments()));
 builder.Services.AddSingleton<IEnrollmentRepository>(sp => sp.GetRequiredService<InMemoryCourseEnrollmentRepository>());
 builder.Services.AddSingleton<ICourseEnrollmentRepository>(sp => sp.GetRequiredService<InMemoryCourseEnrollmentRepository>());
-builder.Services.AddSingleton<IEnrollmentReader>(sp => sp.GetRequiredService<InMemoryCourseEnrollmentRepository>());
 builder.Services.AddSingleton<IOfferingAccessReader>(_ => DemoData.CreateOfferingAccessReader());
 builder.Services.AddScoped<EnrollmentService>();
 builder.Services.AddScoped<EnrollStudentHandler>();
