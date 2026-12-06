@@ -38,8 +38,14 @@ builder.Services.AddSingleton<IClock, SystemClock>();
 // Demo korisnici se prave jednom (heširanje lozinki je namerno sporo), pa ih dele
 // prijava (IUserLookup), promena lozinke (IPasswordAccountRepository) i provera
 // ovlašćenja (IAccountReader).
-builder.Services.AddSingleton<IReadOnlyList<User>>(
-    sp => DemoData.CreateUsers(sp.GetRequiredService<IPasswordHasher>()));
+builder.Services.AddSingleton<IReadOnlyList<User>>(sp =>
+{
+    var users = DemoData.CreateUsers(sp.GetRequiredService<IPasswordHasher>());
+    // ST-002: demo nalog "novi.nalog" dobija aktivacioni token za ručno isprobavanje.
+    DemoData.IssueDemoActivationToken(users,
+        sp.GetRequiredService<ISessionTokenProvider>(), sp.GetRequiredService<IClock>());
+    return users;
+});
 builder.Services.AddSingleton(
     sp => new InMemoryUserStore(sp.GetRequiredService<IReadOnlyList<User>>()));
 builder.Services.AddSingleton<IUserLookup>(
