@@ -174,6 +174,8 @@ dotnet run --project src/ConsoleUi -- st-031-032
 
 Komanda pokreće scenario kontrolne tačke: odbijen termin koji se završava pre početka, kreiranje termina, označavanje kao Održan, spisak podobnih studenata, unos prisustva i prikaz da student bez unosa ostaje `Neevidentirano` (ne `Odsutan`), kao i odbijanje unosa na otkazan termin.
 
+Pokretanje i provera ST-031 i ST-032 kroz HTTP API (demo tokeni, skripta sa 12 koraka za Windows, macOS i Linux): [docs/st-031-032/pokretanje.md](docs/st-031-032/pokretanje.md).
+
 ### Provera oba scenarija
 
 1. `dotnet run --project src/ConsoleUi` → prva linija je `STUDIUM | Demonstracija čitanja kataloga (nije ST-003)` i ispisuje listu predmeta.
