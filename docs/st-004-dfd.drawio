@@ -1,6 +1,6 @@
 <mxfile host="app.diagrams.net">
   <diagram name="Page-1" id="H0AbKmaS0QFM1vNh6VWr">
-    <mxGraphModel dx="1046" dy="827" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+    <mxGraphModel dx="832" dy="599" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -39,6 +39,14 @@
             <mxGeometry height="67" width="171" x="3003" y="78" as="geometry" />
           </mxCell>
         </UserObject>
+        <mxCell id="uFJELsLx94rJBP-I3Eb1-5" edge="1" parent="MYF6EIuw7JVDFJg4Z_Je-1" source="MYF6EIuw7JVDFJg4Z_Je-8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="MYF6EIuw7JVDFJg4Z_Je-4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uFJELsLx94rJBP-I3Eb1-6" connectable="0" parent="uFJELsLx94rJBP-I3Eb1-5" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="postojeće godine" vertex="1">
+          <mxGeometry relative="1" x="0.0075" y="-2" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
         <UserObject label="D1: Akademske godine" mermaidId="n:D1" mermaidBaseStyle="html=1;shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=10;strokeWidth=2;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#28253D;fontColor=#28253D;fontFamily=Recursive;fontSize=14;shadow=1;shadowColor=#000000;shadowOffsetX=4;shadowOffsetY=4;shadowBlur=0;shadowOpacity=6;" mermaidBaseValue="D1: Akademske godine" id="MYF6EIuw7JVDFJg4Z_Je-8">
           <mxCell parent="MYF6EIuw7JVDFJg4Z_Je-1" style="html=1;shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=10;strokeWidth=2;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#28253D;fontColor=#28253D;fontFamily=Recursive;fontSize=14;shadow=1;shadowColor=#000000;shadowOffsetX=4;shadowOffsetY=4;shadowBlur=0;shadowOpacity=6;labelWidth=120;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3DRecursive;" vertex="1">
             <mxGeometry height="108" width="144" x="2674" y="30" as="geometry" />
@@ -64,9 +72,10 @@
             </mxGeometry>
           </mxCell>
         </UserObject>
-        <UserObject label="nova godina" mermaidId="e:P1-&gt;D1#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=block;endSize=8;jumpStyle=arc;jumpSize=12;strokeColor=#000000;html=1;fontSize=16;labelBackgroundColor=#cccccc;fontFamily=Recursive;fontColor=#28253D;exitX=1;exitY=0.5;entryX=0;entryY=0.63;strokeWidth=2;targetPerimeterSpacing=4;" mermaidBaseValue="nova godina" id="MYF6EIuw7JVDFJg4Z_Je-12">
+        <UserObject label="nova ili izmenjena godina" mermaidId="e:P1-&gt;D1#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=block;endSize=8;jumpStyle=arc;jumpSize=12;strokeColor=#000000;html=1;fontSize=16;labelBackgroundColor=#cccccc;fontFamily=Recursive;fontColor=#28253D;exitX=1;exitY=0.5;entryX=0;entryY=0.63;strokeWidth=2;targetPerimeterSpacing=4;" mermaidBaseValue="nova godina" id="MYF6EIuw7JVDFJg4Z_Je-12">
           <mxCell edge="1" parent="MYF6EIuw7JVDFJg4Z_Je-1" source="MYF6EIuw7JVDFJg4Z_Je-4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=block;endSize=8;jumpStyle=arc;jumpSize=12;strokeColor=#000000;html=1;fontSize=14;labelBackgroundColor=#cccccc;fontFamily=Recursive;fontColor=#28253D;exitX=1;exitY=0.5;entryX=0;entryY=0.63;strokeWidth=2;targetPerimeterSpacing=4;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3DRecursive;" target="MYF6EIuw7JVDFJg4Z_Je-8">
-            <mxGeometry relative="1" as="geometry">
+            <mxGeometry relative="1" x="-0.0746" y="-12" as="geometry">
+              <mxPoint as="offset" />
               <Array as="points">
                 <mxPoint x="2654" y="129" />
                 <mxPoint x="2654" y="98" />
@@ -254,6 +263,21 @@
         <mxCell id="MYF6EIuw7JVDFJg4Z_Je-28" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="&lt;div style=&quot;text-align: justify;&quot;&gt;&lt;div&gt;&lt;span style=&quot;font-size: 18px;&quot;&gt;&lt;b&gt;GRANICE PRISTUPA&lt;/b&gt;&lt;/span&gt;&lt;/div&gt;&lt;div&gt;&lt;span style=&quot;font-size: 18px;&quot;&gt;&lt;b&gt;&lt;br&gt;&lt;/b&gt;&lt;/span&gt;&lt;/div&gt;&lt;div&gt;&lt;span style=&quot;font-size: 18px;&quot;&gt;&lt;b&gt;P1 (otvaranje i izmena), P2, P3: samo Administrator (uloga se proverava preko UserContext, ST-002); pregled godina nije ograničen.&lt;/b&gt;&lt;/span&gt;&lt;/div&gt;&lt;div&gt;&lt;span style=&quot;font-size: 18px;&quot;&gt;&lt;b&gt;P3: dozvoljeni prelazi U pripremi → Aktivno → Završeno; arhivira se samo završeno izvođenje, jednom.&lt;/b&gt;&lt;/span&gt;&lt;/div&gt;&lt;div&gt;&lt;span style=&quot;font-size: 18px;&quot;&gt;&lt;b&gt;P4: planirano; korisnik vidi samo izvođenja na kojima je član (ST-005, ST-006).&lt;/b&gt;&lt;/span&gt;&lt;/div&gt;&lt;div&gt;&lt;span style=&quot;font-size: 18px;&quot;&gt;&lt;b&gt;P5, P6: interni pozivi drugih delova sistema (ST-003, ST-006), samo čitanje.&lt;/b&gt;&lt;/span&gt;&lt;/div&gt;&lt;div&gt;&lt;span style=&quot;font-size: 18px;&quot;&gt;&lt;b&gt;D3 (katalog predmeta): samo čitanje, vlasnik je ST-003.&lt;/b&gt;&lt;/span&gt;&lt;/div&gt;&lt;div&gt;&lt;span style=&quot;font-size: 18px;&quot;&gt;&lt;b&gt;Odbijena operacija ne menja podatke u skladištima.&lt;/b&gt;&lt;/span&gt;&lt;/div&gt;&lt;/div&gt;" vertex="1">
           <mxGeometry height="128" width="700" x="50" y="486" as="geometry" />
         </mxCell>
+        <mxCell id="uFJELsLx94rJBP-I3Eb1-2" edge="1" parent="1" source="17PY0AWqwXx3ua016_vf-3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="MYF6EIuw7JVDFJg4Z_Je-4">
+          <mxGeometry relative="1" x="0.0225" as="geometry">
+            <Array as="points">
+              <mxPoint x="508" y="330" />
+              <mxPoint x="800" y="330" />
+              <mxPoint x="800" y="600" />
+              <mxPoint x="2424.5" y="600" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="uFJELsLx94rJBP-I3Eb1-4" connectable="0" parent="uFJELsLx94rJBP-I3Eb1-2" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="korisnik i uloga" vertex="1">
+          <mxGeometry relative="1" x="-0.029" y="-1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
         <UserObject label="&lt;div&gt;ST-002: Prijava&lt;/div&gt;&lt;div&gt;(korisnik i uloga)&lt;/div&gt;" mermaidId="n:A" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#ffffff;strokeColor=#28253D;fontColor=#28253D;fontFamily=Recursive;fontSize=14;shadow=1;shadowColor=#000000;shadowOffsetX=4;shadowOffsetY=4;shadowBlur=0;shadowOpacity=6;" mermaidBaseValue="AKTER: Administrator" id="17PY0AWqwXx3ua016_vf-3">
           <mxCell parent="1" style="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#ffffff;strokeColor=#28253D;fontColor=#28253D;fontFamily=Recursive;fontSize=14;shadow=1;shadowColor=#000000;shadowOffsetX=4;shadowOffsetY=4;shadowBlur=0;shadowOpacity=6;labelWidth=120;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3DRecursive;" vertex="1">
             <mxGeometry height="67" width="152" x="432" y="293" as="geometry" />
@@ -309,7 +333,7 @@
             <mxPoint y="-18" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="17PY0AWqwXx3ua016_vf-20" edge="1" parent="1" source="17PY0AWqwXx3ua016_vf-14" style="edgeStyle=none;curved=1;rounded=0;curveGeometry=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=0.222;entryY=-0.006;entryDx=0;entryDy=0;fontSize=12;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endSize=8;entryPerimeter=0;" target="17PY0AWqwXx3ua016_vf-15">
+        <mxCell id="17PY0AWqwXx3ua016_vf-20" edge="1" parent="1" source="17PY0AWqwXx3ua016_vf-14" style="edgeStyle=none;curved=1;rounded=0;curveGeometry=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=0.222;entryY=-0.006;entryDx=0;entryDy=0;fontSize=12;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endSize=8;entryPerimeter=0;dashed=1;" target="17PY0AWqwXx3ua016_vf-15">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="17PY0AWqwXx3ua016_vf-21" connectable="0" parent="17PY0AWqwXx3ua016_vf-20" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;fontSize=12;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="stanje ili „ne postoji&quot;" vertex="1">
@@ -317,12 +341,12 @@
             <mxPoint as="offset" />
           </mxGeometry>
         </mxCell>
-        <UserObject label="&lt;div&gt;P6: Čitanje stanja&lt;/div&gt;&lt;div&gt;izvođenja&lt;/div&gt;" mermaidId="n:P2" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=2;fillColor=#ffffff;strokeColor=#28253D;fontColor=#28253D;fontFamily=Recursive;fontSize=14;shadow=1;shadowColor=#000000;shadowOffsetX=4;shadowOffsetY=4;shadowBlur=0;shadowOpacity=6;" mermaidBaseValue="P2: Kreiranje izvođenja predmeta" id="17PY0AWqwXx3ua016_vf-14">
+        <UserObject label="P6: Čitanje stanja izvođenja (za ST-006, planirano)" mermaidId="n:P2" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=2;fillColor=#ffffff;strokeColor=#28253D;fontColor=#28253D;fontFamily=Recursive;fontSize=14;shadow=1;shadowColor=#000000;shadowOffsetX=4;shadowOffsetY=4;shadowBlur=0;shadowOpacity=6;" mermaidBaseValue="P2: Kreiranje izvođenja predmeta" id="17PY0AWqwXx3ua016_vf-14">
           <mxCell parent="1" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=2;fillColor=#ffffff;strokeColor=#28253D;fontColor=#28253D;fontFamily=Recursive;fontSize=14;shadow=1;shadowColor=#000000;shadowOffsetX=4;shadowOffsetY=4;shadowBlur=0;shadowOpacity=6;labelWidth=120;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3DRecursive;" vertex="1">
             <mxGeometry height="87" width="171" x="1200" y="320" as="geometry" />
           </mxCell>
         </UserObject>
-        <mxCell id="17PY0AWqwXx3ua016_vf-16" edge="1" parent="1" source="17PY0AWqwXx3ua016_vf-15" style="edgeStyle=none;curved=1;rounded=0;curveGeometry=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.75;exitY=0;exitDx=0;exitDy=0;entryX=0.722;entryY=1.003;entryDx=0;entryDy=0;fontSize=12;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endSize=8;entryPerimeter=0;" target="17PY0AWqwXx3ua016_vf-14">
+        <mxCell id="17PY0AWqwXx3ua016_vf-16" edge="1" parent="1" source="17PY0AWqwXx3ua016_vf-15" style="edgeStyle=none;curved=1;rounded=0;curveGeometry=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.75;exitY=0;exitDx=0;exitDy=0;entryX=0.722;entryY=1.003;entryDx=0;entryDy=0;fontSize=12;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endSize=8;entryPerimeter=0;dashed=1;" target="17PY0AWqwXx3ua016_vf-14">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="17PY0AWqwXx3ua016_vf-17" connectable="0" parent="17PY0AWqwXx3ua016_vf-16" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;fontSize=12;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="id izvođenja" vertex="1">
@@ -347,6 +371,20 @@
         </mxCell>
         <mxCell id="17PY0AWqwXx3ua016_vf-19" connectable="0" parent="17PY0AWqwXx3ua016_vf-18" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;fontSize=12;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="stanje izvođenja" vertex="1">
           <mxGeometry relative="1" x="0.3853" y="-3" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="uFJELsLx94rJBP-I3Eb1-1" edge="1" parent="1" source="17PY0AWqwXx3ua016_vf-3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0;exitY=0.25;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="MYF6EIuw7JVDFJg4Z_Je-6">
+          <mxGeometry relative="1" x="-0.3146" as="geometry">
+            <Array as="points">
+              <mxPoint x="412" y="309.8" />
+              <mxPoint x="412" y="40" />
+              <mxPoint x="1456.5" y="40" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="uFJELsLx94rJBP-I3Eb1-3" connectable="0" parent="uFJELsLx94rJBP-I3Eb1-1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="korisnik i uloga" vertex="1">
+          <mxGeometry relative="1" x="0.0105" y="-2" as="geometry">
             <mxPoint as="offset" />
           </mxGeometry>
         </mxCell>
