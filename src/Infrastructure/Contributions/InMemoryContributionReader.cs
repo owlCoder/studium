@@ -7,7 +7,7 @@ namespace Infrastructure.Contributions;
 // Api ga koristi iz više zahteva istovremeno, zato su sve operacije iza zaključavanja.
 // Ako tim doda pravi repozitorijum za Create, on treba da implementira IContributionReader i
 // IContributionRepository, pa ova klasa više nije potrebna.
-public class InMemoryContributionReader : IContributionReader, IContributionRepository
+public class InMemoryContributionReader : IContributionReader, IContributionRepository, IContributionWriter
 {
     private readonly object _gate = new();
     private readonly List<Contribution> _items = new();
