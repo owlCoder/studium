@@ -230,6 +230,21 @@ builder.Services.AddAuthorization(options =>
         .RequireAuthenticatedUser());
 });
 
+// ST-017 (tim 6): obaveštenja u memoriji do uvođenja baze; jedno skladište za čitanje i pisanje.
+builder.Services.AddSingleton<Infrastructure.Notifications.InMemoryNotificationRepository>();
+builder.Services.AddSingleton<Application.Notifications.INotificationReader>(sp =>
+    sp.GetRequiredService<Infrastructure.Notifications.InMemoryNotificationRepository>());
+builder.Services.AddSingleton<Application.Notifications.INotificationWriter>(sp =>
+    sp.GetRequiredService<Infrastructure.Notifications.InMemoryNotificationRepository>());
+builder.Services.AddScoped<Application.Notifications.ListMyNotificationsHandler>();
+builder.Services.AddScoped<Application.Notifications.MarkNotificationReadHandler>();
+// ST-017 KT2 (US-07, US-08): otvaranje obaveštenja i razlog kad izvor nije dostupan.
+// Stanje izvora je u memoriji dok se ne poveže sa materijalima i zadacima (ST-009, ST-011).
+builder.Services.AddSingleton<Infrastructure.Notifications.InMemorySourceStateReader>();
+builder.Services.AddSingleton<Application.Notifications.ISourceStateReader>(sp =>
+    sp.GetRequiredService<Infrastructure.Notifications.InMemorySourceStateReader>());
+builder.Services.AddScoped<Application.Notifications.OpenNotificationHandler>();
+
 // ST-009: memorijsko skladište materijala do odluke o bazi (ADR).
 builder.Services.AddSingleton<IMaterialRepository, InMemoryMaterialRepository>();
 builder.Services.AddScoped<CreateMaterialHandler>();
