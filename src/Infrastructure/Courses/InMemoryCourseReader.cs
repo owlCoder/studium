@@ -20,4 +20,10 @@ public sealed class InMemoryCourseReader : ICourseReader
         cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult(_courses);
     }
+
+    public Task<Course?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(_courses.FirstOrDefault(course => course.Id == id));
+    }
 }

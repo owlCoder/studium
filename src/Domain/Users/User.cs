@@ -1,21 +1,6 @@
 namespace Domain.Users;
 
-public enum UserRole
-{
-    Administrator,
-    Nastavnik,
-    Asistent,
-    Student
-}
-
-public enum UserStatus
-{
-    Active,
-    Inactive,
-    Suspended
-}
-
-public sealed class User
+public sealed partial class User
 {
     public Guid Id { get; }
     public string FirstName { get; }
@@ -23,9 +8,14 @@ public sealed class User
     public string Username { get; }
     public string? Email { get; private set; }
     public UserRole Role { get; private set; }
-    public UserStatus Status { get; private set; } = UserStatus.Active;
 
-    public User(Guid id, string firstName, string lastName, string username, UserRole role)
+    public User(
+        Guid id,
+        string firstName,
+        string lastName,
+        string username,
+        UserRole role,
+        string? email = null)
     {
         if (id == Guid.Empty)
         {
@@ -39,23 +29,32 @@ public sealed class User
         {
             throw new ArgumentException("Prezime je obavezno.", nameof(lastName));
         }
+        if (!Enum.IsDefined(role))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(role),
+                "Nepoznata uloga korisnika.");
+        }
+
+        Id = id;
+        FirstName = firstName.Trim();
+        LastName = lastName.Trim();
+        Username = NormalizeUsername(username);
+        Role = role;
+
+        if (!string.IsNullOrWhiteSpace(email))
+        {
+            UpdateEmail(email);
+        }
+    }
+
+    public static string NormalizeUsername(string username)
+    {
         if (string.IsNullOrWhiteSpace(username))
         {
             throw new ArgumentException("Korisničko ime je obavezno.", nameof(username));
         }
-        Id = id;
-        FirstName = firstName.Trim();
-        LastName = lastName.Trim();
-        Username = username.Trim().ToLowerInvariant(); // Normalizacija
-        Role = role;
-    }
 
-    public void Deactivate()
-    {
-        if (Status == UserStatus.Inactive)
-        {
-            throw new InvalidOperationException("Nalog je već deaktiviran.");
-        }
-        Status = UserStatus.Inactive;
+        return username.Trim().ToLowerInvariant();
     }
 }
