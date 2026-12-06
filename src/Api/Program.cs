@@ -246,10 +246,13 @@ builder.Services.AddScoped<RemoveMaterialAttachmentHandler>();
 builder.Services.AddSingleton<IMaterialExternalLinkRepository, InMemoryMaterialExternalLinkRepository>();
 builder.Services.AddScoped<AddMaterialExternalLinkHandler>();
 
-// ST-014 (KT1 + KT2): čuvanje, izmena i objavljivanje pregleda rada
-builder.Services.AddSingleton<Studium.Application.Interfaces.Repositories.IReviewRepository, Studium.Infrastructure.InMemoryReviewRepository>();
-builder.Services.AddScoped<Studium.Application.SaveReviewDraftHandler>();
-builder.Services.AddScoped<Studium.Application.PublishReviewHandler>();
+// ST-014 (KT1 + KT2): čuvanje, izmena, objava i uvid u pregled rada. Pravo pristupa se proverava
+// nad predajom iz ST-013 portova (predaja → zadatak → izvođenje → angažovanje).
+builder.Services.AddSingleton<Application.Reviews.IReviewRepository, Infrastructure.Reviews.InMemoryReviewRepository>();
+builder.Services.AddScoped<Application.Reviews.ReviewAccessGuard>();
+builder.Services.AddScoped<Application.Reviews.SaveReviewDraftHandler>();
+builder.Services.AddScoped<Application.Reviews.PublishReviewHandler>();
+builder.Services.AddScoped<Application.Reviews.GetPublishedReviewHandler>();
 
 builder.Services.AddSingleton<ISubmissionRepository, InMemorySubmissionRepository>();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentStudent>();
@@ -262,7 +265,10 @@ builder.Services.AddSingleton<InMemorySubmissionReviewStore>();
 builder.Services.AddSingleton<IReviewTaskReader>(sp => sp.GetRequiredService<InMemorySubmissionReviewStore>());
 builder.Services.AddSingleton<IOfferingStudentReader>(sp => sp.GetRequiredService<InMemorySubmissionReviewStore>());
 builder.Services.AddSingleton<ISubmittedWorkReader>(sp => sp.GetRequiredService<InMemorySubmissionReviewStore>());
-builder.Services.AddSingleton<IReviewStatusReader>(sp => sp.GetRequiredService<InMemorySubmissionReviewStore>());
+// Stanje pregleda daje ST-014 (objavljeni pregledi); demo stanja iz skladišta važe dok pregled ne postoji.
+builder.Services.AddSingleton<IReviewStatusReader>(sp => new Infrastructure.Reviews.PublishedReviewStatusReader(
+    sp.GetRequiredService<Application.Reviews.IReviewRepository>(),
+    sp.GetRequiredService<InMemorySubmissionReviewStore>()));
 builder.Services.AddSingleton<IStaffAccessChecker, EngagementStaffAccessChecker>();
 builder.Services.AddScoped<Application.ISubmissionOverviewService, SubmissionOverviewService>();
 

@@ -1,11 +1,10 @@
 using System;
 using System.Threading.Tasks;
 using NUnit.Framework;
-using Studium.Domain.Enums;
-using Studium.Domain.Models;
-using Studium.Infrastructure;
+using Domain.Reviews;
+using Infrastructure.Reviews;
 
-namespace Studium.Tests
+namespace Tests.Infrastructure.Reviews
 {
     public class InMemoryReviewRepositoryTests
     {

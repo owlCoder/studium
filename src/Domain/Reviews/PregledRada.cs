@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using Studium.Domain.Enums;
+using Domain.Reviews;
 
-namespace Studium.Domain.Models
+namespace Domain.Reviews
 {
     public class PregledRada
     {
@@ -55,6 +55,12 @@ namespace Studium.Domain.Models
             if (outcome == ReviewOutcome.PotrebnaDorada && (!noviRok.HasValue || noviRok.Value <= DateTime.UtcNow))
             {
                 throw new InvalidOperationException("Za ishod 'Potrebna dorada' mora biti definisan novi rok u budućnosti.");
+            }
+
+            // Novi rok postoji samo uz doradu: prihvaćen rad sa rokom bi studentu pokazao rok koji ne važi.
+            if (outcome != ReviewOutcome.PotrebnaDorada && noviRok.HasValue)
+            {
+                throw new InvalidOperationException("Novi rok se zadaje samo za ishod 'Potrebna dorada'.");
             }
 
             Outcome = outcome;

@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Studium.Application.Interfaces.Repositories;
-using Studium.Domain.Models;
+using Application.Reviews;
+using Domain.Reviews;
 
-namespace Studium.Infrastructure
+namespace Infrastructure.Reviews
 {
     /// <summary>
     /// Memorijsko skladište pregleda. Registrovano je kao singleton, pa je svaki pristup

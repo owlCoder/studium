@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Studium.Domain.Models;
+using Domain.Reviews;
 
-namespace Studium.Application.Interfaces.Repositories
+namespace Application.Reviews
 {
     public interface IReviewRepository
     {

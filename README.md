@@ -439,7 +439,7 @@ Nastavno osoblje za izabrani zadatak dobija tri odvojene liste: **Bez predaje**,
 | `IReviewTaskReader` | zadaci (ST-011) | adapter `AssignmentReviewTaskReader` nad `IAssignmentRepository`; u Api-ju još memorijski |
 | `IOfferingStudentReader` | članstvo (ST-006) | adapter `OfferingStudentReaderAdapter` nad `IEnrollmentRepository`; u Api-ju još memorijski |
 | `ISubmittedWorkReader` | predaje (ST-012) | memorijski adapter; `ISubmissionRepository` ST-012 nema čitanje svih predaja zadatka |
-| `IReviewStatusReader` | pregledi (ST-014) | memorijski adapter; ST-014 još nije na `main` |
+| `IReviewStatusReader` | pregledi (ST-014) | povezano: `PublishedReviewStatusReader` čita objavljene preglede; demo stanja iz memorijskog skladišta važe dok za predaju nema objavljenog pregleda |
 
 Nastavnik, odgovorni nastavnik i asistent sa aktivnim angažovanjem na izvođenju zadatka imaju pristup. Uklonjeno angažovanje, drugo izvođenje i student dobijaju `403`.
 
@@ -505,12 +505,25 @@ Prvi zahtev vraća `counts` `{ withoutSubmission: 3, unreviewed: 3, reviewed: 4 
 curl -H "Authorization: Bearer <token>" "http://127.0.0.1:5213/api/zadaci/13000000-0000-0000-0000-000000000001/pregled-predaja?filter=nepregledano"
 ```
 
-### ST-014 (grana `feature/st-014-povratna-informacija-tim-8`)
+### ST-014: povratna informacija o radu
 
-Na grani postoje domenski model `PregledRada` (stanja Nacrt i Objavljen, ishodi Prihvaćen i Potrebna dorada), `SaveReviewDraftHandler` i `InMemoryReviewRepository`. Objava studentu, uvid studenta i dorada sa novim rokom još nisu urađeni. Grana nije spojena u `main`, pa ST-013 stanje pregleda za sada čita iz sopstvenog memorijskog skladišta.
+Model je `PregledRada` (stanja Nacrt i Objavljen, ishodi Prihvaćen i Potrebna dorada). Pregled se odnosi na konkretnu predaju (`RadId` = ID predaje).
+
+| Endpoint | Ko sme | Ishodi |
+| --- | --- | --- |
+| `POST /api/reviews/drafts` | nastavno osoblje angažovano na izvođenju predaje; postojeći nacrt menja samo njegov autor | 200, 400, 401, 403, 404, 409 |
+| `POST /api/reviews/publish` | autor nacrta, ako je i dalje angažovan | 200, 400, 401, 403, 404, 409 |
+| `GET /api/reviews/{radId}` | student vlasnik predaje i angažovano osoblje; vidi se samo objavljen pregled | 200, 401, 403, 404 |
+
+Pravo pristupa proverava `ReviewAccessGuard` u Application sloju (predaja → zadatak → izvođenje → `IStaffAccessChecker`), pa ga endpoint ne može zaobići. Novi rok je obavezan i u budućnosti za ishod Potrebna dorada, a zabranjen za Prihvaćen. Ishod se šalje kao tekst (`"Prihvacen"`, `"PotrebnaDorada"`).
+
+Kod: `src/Domain/Reviews`, `src/Application/Reviews`, `src/Infrastructure/Reviews`, `src/Api/Reviews/ReviewEndpoints.cs`.
+
+Nije povezano: dorada kao nova verzija predaje (`Application/Reviews/Dorada`, `VerzijaPredaje`, `PregledVerzije`). Handleri postoje i testirani su, ali vode sopstvenu evidenciju verzija predaje pored ST-012 i nemaju implementaciju portova `IDoradaRepository` i `IZadatakStatusReader`.
 
 ### Otvorena pitanja
 
 - Da li za zadatak na tuđem izvođenju vratiti `403` ili `404`? `403` otkriva da zadatak postoji. ST-007 za tuđ predmet vraća `404`.
 - ST-012 treba da ponudi čitanje svih predaja zadatka, da bi `ISubmittedWorkReader` mogao da čita njihovu evidenciju. To je promena njihovog ugovora i treba je dogovoriti sa njima.
-- Na grani ST-014 postoje dva modela pregleda (`PregledRada` i `ReviewDraft`) i dva oblika `IReviewRepository`. Pre spajanja u `main` treba izabrati jedan model i dodati adapter `IReviewStatusReader`.
+- Dorada: da li nova verzija rada ide kroz evidenciju predaja ST-012 (nova predaja uz novi rok) ili kroz zaseban model `VerzijaPredaje`? Od toga zavisi povezivanje `PredajDoraduHandler`. `OdobriDoraduHandler` se preklapa sa objavom pregleda sa ishodom Potrebna dorada.
+- Nacrt pregleda pripada prvom nastavniku koji ga sačuva; drugi angažovani nastavnik ne može da ga menja ni objavi. Da li je to namera?

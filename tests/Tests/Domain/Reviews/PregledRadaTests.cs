@@ -1,9 +1,8 @@
 using System;
-using Studium.Domain.Enums;
-using Studium.Domain.Models;
+using Domain.Reviews;
 using NUnit.Framework;
 
-namespace Studium.Domain.Tests
+namespace Tests.Domain.Reviews
 {
     public class PregledRadaTests
     {
@@ -49,6 +48,17 @@ namespace Studium.Domain.Tests
 
             Assert.That(pregled.State, Is.EqualTo(ReviewState.Objavljen));
             Assert.That(pregled.Outcome, Is.EqualTo(ReviewOutcome.Prihvacen));
+            Assert.That(pregled.NoviRok, Is.Null);
+        }
+
+        [Test]
+        public void Objavi_PrihvacenSaNovimRokom_BacaIzuzetakIOstajeNacrt()
+        {
+            var pregled = new PregledRada(Guid.NewGuid(), "Odličan rad", "nastavnik1");
+
+            Assert.Throws<InvalidOperationException>(() =>
+                pregled.Objavi(ReviewOutcome.Prihvacen, DateTime.UtcNow.AddDays(5)));
+            Assert.That(pregled.State, Is.EqualTo(ReviewState.Nacrt));
             Assert.That(pregled.NoviRok, Is.Null);
         }
     }

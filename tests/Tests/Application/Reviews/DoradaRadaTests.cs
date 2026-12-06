@@ -4,10 +4,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
-using Studium.Application.Reviews.Dorada;
-using Studium.Domain.Reviews;
+using Application.Reviews.Dorada;
+using Domain.Reviews;
 
-namespace Studium.Tests.Application
+namespace Tests.Application.Reviews
 {
     [TestFixture]
     public class DoradaRadaTests
