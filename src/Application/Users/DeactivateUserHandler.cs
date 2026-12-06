@@ -1,27 +1,43 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Domain.Common;
 
 namespace Application.Users;
 
 public sealed class DeactivateUserHandler
 {
     private readonly IUserRepository _userRepository;
+    private readonly AdministratorGuard _administratorGuard;
 
-    public DeactivateUserHandler(IUserRepository userRepository)
+    public DeactivateUserHandler(
+        IUserRepository userRepository,
+        AdministratorGuard administratorGuard)
     {
-        _userRepository = userRepository;
+        _userRepository = userRepository
+            ?? throw new ArgumentNullException(nameof(userRepository));
+
+        _administratorGuard = administratorGuard
+            ?? throw new ArgumentNullException(nameof(administratorGuard));
     }
 
-    public async Task HandleAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<Result> HandleAsync(
+        Guid actorId,
+        Guid targetUserId,
+        CancellationToken cancellationToken = default)
     {
-        var user = await _userRepository.GetByIdAsync(id, cancellationToken);
-        if (user == null)
+        var authorization = await _administratorGuard.AuthorizeAdministratorAsync(
+            actorId,
+            cancellationToken);
+
+        if (authorization.IsFailure)
         {
-            throw new ArgumentException($"Korisnik sa ID-jem {id} nije pronađen.");
+            return authorization;
         }
 
-        user.Deactivate();
-        await _userRepository.UpdateAsync(user, cancellationToken);
+        return await _userRepository.TryDeactivateAsync(
+            actorId,
+            targetUserId,
+            cancellationToken);
     }
 }
