@@ -25,6 +25,18 @@ Priloženi **demo katalog predmeta** prikazuje tok `API/ConsoleUi → Applicatio
 
 **Ograničenje:** i ovaj endpoint trenutno čita isključivo memorijske demo podatke (`DemoData.CreateCourseReader()`), bez trajne baze, autentifikacije, autorizacije, unosa/izmene/brisanja predmeta i provere jedinstvenosti. Ne tretirati ga kao završen ST-003 niti koristiti za stvarne podatke. Za integraciju potpunog ST-003 potrebni su zasebni zahtevi, validacija i testovi prema projektnoj specifikaciji.
 
+### Delimična ST-001 implementacija (Korisnički nalozi)
+
+U okviru prvog sprinta, implementiran je deo funkcionalnosti **ST-001 (Korisnički nalozi)**. Implementacija striktno prati obrazac `Command → Handler → Repository → Domain` i ne narušava arhitektonske granice između slojeva.
+
+**Šta je trenutno implementirano:**
+*   **Kreiranje korisnika:** Implementiran je `CreateUserHandler` u `Application` sloju, koji omogućava kreiranje naloga sa imenom, prezimenom, korisničkim imenom i ulogom.
+*   **Normalizacija i validacija:** Korisničko ime se automatski normalizuje (trim + mala slova). Sistem odbija kreiranje naloga sa praznim obaveznim poljima (ime, prezime, korisničko ime) bacanjem `ArgumentException`.
+*   **Provera duplikata:** Onemogućeno je kreiranje naloga ako korisničko ime već postoji (provera je case-insensitive). U slučaju duplikata baca se `InvalidOperationException`.
+*   **Email adresa:** Omogućen je opcioni unos i validacija email adrese, čija je logika izdvojena u `User.Email.cs` (partial klasa).
+*   **Automatski testovi:** Dodati su testovi (`CreateUserHandlerTests`) koji pokrivaju uspešne scenarije, nevalidne unose, odbijanje duplikata, kao i test za paralelno kreiranje (thread-safety) koji osigurava da se u istom trenutku ne može kreirati više naloga sa istim korisničkim imenom.
+
+**Ograničenje:** Autentifikacija, autorizacija, čuvanje u trajnoj bazi, kao i potpuna aktivacija naloga (slanje tokena, postavljanje lozinke) nisu deo ove faze. Endpoint za kreiranje korisnika nije izložen na API nivou, već je implementiran isključivo na nivou aplikacionog sloja (Application).
 ## Kreiranje i čuvanje predmeta (ST-003, tim 9)
 
 Implementirana je funkcionalnost kreiranja novih predmeta i njihovog čuvanja u zajedničkom memorijskom skladištu, u skladu sa zahtevom ST-003. Funkcionalnost omogućava kreiranje predmeta sa oznakom, nazivom i opisom, uz proveru ispravnosti podataka i jedinstvenosti oznake.
