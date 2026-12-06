@@ -1,6 +1,6 @@
 using System;
 
-namespace Studium.Domain.Reviews
+namespace Domain.Reviews
 {
     public class PregledVerzije
     {

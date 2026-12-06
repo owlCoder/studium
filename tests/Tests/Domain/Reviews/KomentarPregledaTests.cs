@@ -1,6 +1,6 @@
 using System;
 using NUnit.Framework;
-using Studium.Domain.Models;
+using Domain.Reviews;
 
 public class KomentarPregledaTests
 {

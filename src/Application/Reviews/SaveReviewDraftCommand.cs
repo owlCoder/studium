@@ -1,13 +1,13 @@
-using System;
-using Studium.Domain.Enums;
+using Domain.Reviews;
 
-namespace Studium.Application
+namespace Application.Reviews;
+
+public class SaveReviewDraftCommand
 {
-    public class SaveReviewDraftCommand
-    {
-        public Guid RadId { get; set; }
-        public string? Komentar { get; set; }
-        public string? AutorId { get; set; }
-        public ReviewOutcome? Outcome { get; set; }
-    }
+    /// <summary>ID predaje na koju se pregled odnosi.</summary>
+    public Guid RadId { get; set; }
+    public string? Komentar { get; set; }
+    /// <summary>Prijavljeni korisnik iz sesije, nikad iz tela zahteva.</summary>
+    public Guid AutorId { get; set; }
+    public ReviewOutcome? Outcome { get; set; }
 }

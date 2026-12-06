@@ -1,4 +1,4 @@
-namespace Studium.Domain.Enums
+namespace Domain.Reviews
 {
     public enum ReviewOutcome
     {

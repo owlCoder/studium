@@ -1,8 +1,8 @@
 using System;
 using NUnit.Framework;
-using Studium.Domain.Reviews;
+using Domain.Reviews;
 
-namespace Studium.Tests.Domain
+namespace Tests.Domain.Reviews
 {
     [TestFixture]
     public class PregledVerzijeTests

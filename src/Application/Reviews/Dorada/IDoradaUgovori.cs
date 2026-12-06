@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Studium.Domain.Reviews;
+using Domain.Reviews;
 
-namespace Studium.Application.Reviews.Dorada
+namespace Application.Reviews.Dorada
 {
     
     public interface IZadatakStatusReader

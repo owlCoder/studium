@@ -1,6 +1,6 @@
 using System;
 
-namespace Studium.Domain.Models
+namespace Domain.Reviews
 {
     public class KomentarPregleda
     {

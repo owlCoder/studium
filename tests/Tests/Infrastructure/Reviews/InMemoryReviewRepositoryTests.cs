@@ -1,11 +1,10 @@
 using System;
 using System.Threading.Tasks;
 using NUnit.Framework;
-using Studium.Domain.Enums;
-using Studium.Domain.Models;
-using Studium.Infrastructure;
+using Domain.Reviews;
+using Infrastructure.Reviews;
 
-namespace Studium.Tests
+namespace Tests.Infrastructure.Reviews
 {
     public class InMemoryReviewRepositoryTests
     {
@@ -55,6 +54,32 @@ namespace Studium.Tests
             Assert.That(drugi, Is.False);
             Assert.That(svi, Has.Count.EqualTo(1));
             Assert.That(svi[0].AutorId, Is.EqualTo("Autor1"));
+        }
+
+        [Test]
+        public async Task GetById_IGetByRadId_VracajuIstiPregled_ANepostojeciNull()
+        {
+            var repo = new InMemoryReviewRepository();
+            var pregled = new PregledRada(Guid.NewGuid(), "Komentar", "Autor1");
+            await repo.AddAsync(pregled);
+
+            Assert.That(await repo.GetByIdAsync(pregled.Id), Is.SameAs(pregled));
+            Assert.That(await repo.GetByRadIdAsync(pregled.RadId), Is.SameAs(pregled));
+            Assert.That(await repo.GetByIdAsync(Guid.NewGuid()), Is.Null);
+            Assert.That(await repo.GetByRadIdAsync(Guid.NewGuid()), Is.Null);
+            Assert.That(await repo.GetAllByRadIdAsync(Guid.NewGuid()), Is.Empty);
+        }
+
+        [Test]
+        public async Task UpdateAsync_NepostojeciPregled_NeDodajeNista()
+        {
+            var repo = new InMemoryReviewRepository();
+            var pregled = new PregledRada(Guid.NewGuid(), "Komentar", "Autor1");
+
+            await repo.UpdateAsync(pregled);
+
+            Assert.That(await repo.GetByRadIdAsync(pregled.RadId), Is.Null);
+            Assert.That(await repo.GetByIdAsync(pregled.Id), Is.Null);
         }
 }
 }
