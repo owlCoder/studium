@@ -1,78 +1,44 @@
-# ST-034 Pregled prisustva studenta – arhitektura
+# ST-034 Pregled prisustva studenta – dijagram arhitekture
 
-Dijagram prikazuje komponente ST-034, njihove odgovornosti, interfejse (portove) i veze sa ostatkom sistema STUDIUM.
+![Dijagram arhitekture ST-034](st-034-arhitektura.png)
 
-```mermaid
-flowchart TB
-  subgraph API["① Api – ulaz"]
-    direction LR
-    E1["GET /offerings/{id}/attendance/me<br/>student"]
-    E2["GET /offerings/{id}/attendance?groupId&from&to&kind<br/>nastavnik"]
-  end
+Izvorni fajl dijagrama: `st-034-arhitektura.vsdx` (Visio).
 
-  subgraph APP["② Application – ST-034"]
-    direction LR
-    H1["GetMyAttendanceHandler<br/><i>lični pregled (US1, US3, US4)</i>"]
-    H2["GetGroupAttendanceHandler<br/><i>pregled grupe (US2, US4)</i>"]
-    DTO["AttendanceOverviewDto<br/><i>izlazni model</i>"]
-  end
+Dijagram prikazuje komponente ST-034 po slojevima, interfejse (portove) preko kojih ST-034 čita podatke i veze sa ostatkom sistema STUDIUM. Boje: plavo – kod ST-034; ljubičasto – kod drugih timova; žuto – zajednički tipovi i composition root.
 
-  subgraph DOM["③ Domain – ST-034"]
-    S["AttendanceSummary<br/><i>broji Prisutan / Odsutan / Neevidentirano<br/>% = P / (P + O) × 100  ili  'Nema evidencije'</i>"]
-  end
+## Komponente i mesto u kodu
 
-  subgraph PORTS["④ Portovi – interfejsi koje ST-034 koristi"]
-    direction LR
-    P1["ICurrentUser<br/><i>ko je prijavljen → ST-002</i>"]
-    P2["IOfferingAccess<br/><i>član / angažovan? → ST-005, ST-006</i>"]
-    P3["ITeachingSessionReader<br/><i>održani termini → ST-031</i>"]
-    P4["IAttendanceRecordReader<br/><i>zapisi prisustva → ST-032, ST-033</i>"]
-    P5["IEligibilityProvider<br/><i>ko je bio u grupi → ST-006, ST-019</i>"]
-  end
+| Element na dijagramu | Sloj | Fajl | Odgovornost |
+| --- | --- | --- | --- |
+| `Program.cs` | Api | `src/Api/Program.cs` | Composition root: `AddAttendanceOverview()` i `MapAttendanceOverviewEndpoints()` |
+| `DemoAuthHandler` | Api | `src/Api/Authentication/DemoAuthHandler.cs` (tim ST-006) | Zaglavlje `X-Demo-UserId` → identitet (`NameIdentifier`) |
+| `AttendanceOverviewEndpoints` | Api | `src/Api/Attendance/AttendanceOverviewEndpoints.cs` | `GET /offerings/{id}/attendance/me` i `GET /offerings/{id}/attendance`; 401 / 400 / 403 / 200 |
+| `GetMyAttendanceHandler` | Application | `src/Application/AttendanceOverview/GetMyAttendanceHandler.cs` | Lični pregled studenta (US1, US3, US4) → `MyAttendanceResult` |
+| `GetGroupAttendanceHandler` | Application | `src/Application/AttendanceOverview/GetGroupAttendanceHandler.cs` | Pregled grupe za nastavnika (US2, US4); `GroupAttendanceQuery` → `GroupAttendanceResult` |
+| `UserContext`, `UserRole` | Application | `src/Application/Access/` (zajedničko) | Identitet i uloga korisnika koji izvršava operaciju |
+| `AttendanceSummary` | Domain | `src/Domain/AttendanceOverview/AttendanceSummary.cs` | `Create(p, o, n)` → `Result`, `FromStates(stanja)`; P / (P + O) × 100; „Nema evidencije” |
+| `Result` / `Result<T>` | Domain | `src/Domain/Common/Result.cs` (ADR-0006) | Ishod bez izuzetaka |
+| `TeachingSession`, `SessionState` | Domain | `src/Domain/TeachingSessions/` (ST-031) | Termin nastave i njegovo stanje |
+| `SessionAttendance`, `AttendanceState` | Domain | `src/Domain/Attendance/` (ST-032) | Evidencija prisustva po terminu |
+| `InMemoryTeachingSessionReader` | Infrastructure | `src/Infrastructure/AttendanceOverview/` | Memorijska implementacija `ITeachingSessionReader` |
+| `AttendanceOverviewDemoData` | Infrastructure | `src/Infrastructure/AttendanceOverview/` | Sintetički demo podaci (primer iz specifikacije, 80%) |
 
-  subgraph OTHER["⑤ Ostatak sistema STUDIUM – drugi timovi"]
-    direction LR
-    O1["ST-002<br/>Prijava"]
-    O2["ST-005 / ST-006<br/>Angažovanje, članstvo"]
-    O3["ST-031<br/>Termini nastave"]
-    O4["ST-032 / ST-033<br/>Prisustvo, ispravke"]
-    O5["ST-019<br/>Grupe"]
-  end
+## Portovi i vlasnici podataka
 
-  INF["Infrastructure<br/><i>memorijski adapteri za testiranje</i>"]
+| Port | Metoda koju ST-034 koristi | Fajl | Implementacija | Vlasnik podataka |
+| --- | --- | --- | --- | --- |
+| `ITeachingSessionReader` | `ListByOfferingAsync` | `src/Application/AttendanceOverview/` | `InMemoryTeachingSessionReader` | ST-031 |
+| `IMembershipReader` | `IsActiveStudentAsync`, `IsEngagedStaffAsync` | `src/Application/Access/` | `InMemoryMembershipReader` | ST-005 / ST-006 |
+| `IEligibilityProvider` | `ListEligibleStudentIdsAsync` | `src/Application/Attendance/` | `InMemoryEligibilityProvider` | ST-006 / ST-019 |
+| `IAttendanceRepository` | `GetAsync` | `src/Application/Attendance/` | `InMemoryAttendanceRepository` | ST-032 / ST-033 |
 
-  E1 --> H1
-  E2 --> H2
-  APP --> DOM
-  APP --> PORTS
-  PORTS -. "implementiraju drugi timovi" .-> OTHER
-  INF -. implementira .-> PORTS
+Oba handlera koriste sva četiri porta. Portove drugih timova ST-034 samo čita; demo adapteri se registruju sa `TryAdd`, pa ih stvarna implementacija drugog tima ne gubi.
 
-  classDef mine fill:#e6f4f1,stroke:#0f766e,stroke-width:2px;
-  classDef other fill:#f3f4f6,stroke:#9ca3af;
-  class H1,H2,DTO,S,E1,E2 mine;
-  class O1,O2,O3,O4,O5 other;
-```
+## Testovi
 
-## Komponente i odgovornosti
-
-| Komponenta | Sloj | Odgovornost |
+| Test klasa | Sloj | Šta proverava |
 | --- | --- | --- |
-| `GET /offerings/{id}/attendance/me` | Api | Ulaz za studenta; identitet se uzima iz prijave |
-| `GET /offerings/{id}/attendance` | Api | Ulaz za nastavnika; filteri grupa, period, vrsta nastave |
-| `GetMyAttendanceHandler` | Application | Lični pregled: provera članstva, izbor podobnih održanih termina, sastavljanje pregleda |
-| `GetGroupAttendanceHandler` | Application | Pregled grupe: provera angažovanja, filteri, pregled po studentu |
-| `AttendanceOverviewDto` | Application | Izlazni model: termini sa stanjem, brojevi, procenat ili „Nema evidencije“ |
-| `AttendanceSummary` | Domain | Brojanje stanja i računanje procenta P / (P + O) × 100, dve decimale, polovina naviše |
-
-## Portovi i vlasnici
-
-| Port | Šta daje | Izvor (drugi tim) |
-| --- | --- | --- |
-| `ICurrentUser` | Identitet prijavljenog korisnika | ST-002 |
-| `IOfferingAccess` | Da li je korisnik član ili angažovan na izvođenju | ST-005, ST-006 |
-| `ITeachingSessionReader` | Održani i otkazani termini izvođenja | ST-031 (`TeachingSession`) |
-| `IAttendanceRecordReader` | Zapisi prisustva po terminu | ST-032, ST-033 (`AttendanceRecord`) |
-| `IEligibilityProvider` | Podobni studenti za termin u vreme održavanja | ST-006, ST-019 |
-
-Dok drugi timovi ne završe svoje delove, portove implementiraju memorijski adapteri u `Infrastructure`.
+| `tests/Tests/Domain/AttendanceSummaryTests.cs` | Domain | Formula, zaokruživanje, „Nema evidencije”, odbijanje negativnih brojeva bez izuzetka |
+| `tests/Tests/Application/GetMyAttendanceHandlerTests.cs` | Application | Lični pregled: primer 80%, otkazani termini, tuđi zapisi, odbijen pristup |
+| `tests/Tests/Application/GetGroupAttendanceHandlerTests.cs` | Application | Pregled grupe: filteri, promena grupe, prazan period, 403 i 400 |
+| `tests/Tests/Api/AttendanceOverviewApiTests.cs` | Api | HTTP statusi i telo odgovora; parametar ne može izabrati tuđeg studenta |
