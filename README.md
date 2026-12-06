@@ -70,3 +70,8 @@ Materijali predmeta i detaljna projektna specifikacija predstavljaju izvor poslo
 ### Dijagram toka podataka (ST-016)
 ![Dijagram toka podataka ST-016](docs/DijagramTokaPodataka-ST-016.png)
 
+### Ponovljivo pokretanje i demonstracija (ST-016)
+```bash
+dotnet build
+dotnet test
+dotnet run --project src/ConsoleUi
