@@ -5,6 +5,8 @@ using Domain.Courses;
 using Domain.Users;
 using Infrastructure.Courses;
 using Infrastructure.Auth;
+using Application.Sessions;
+using Application.Time;
 
 namespace Infrastructure.Demo;
 
@@ -56,6 +58,20 @@ public static class DemoData
             new User(Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd"), "admin",
                 UserRole.Administrator, passwordHasher.Hash(demoPassword), isActive: true)
         };
+    }
+
+        /// <summary>
+    /// Sintetički aktivacioni token za demo nalog "novi.nalog" (ST-002), važi 24h od pokretanja.
+    /// Samo za ručno isprobavanje aktivacije; ne koristiti za stvarne naloge.
+    /// </summary>
+    public const string DemoActivationToken = "demo-aktivacioni-token";
+
+    public static void IssueDemoActivationToken(
+        IEnumerable<User> users, ISessionTokenProvider tokens, IClock clock)
+    {
+        User novi = users.Single(u => User.NormalizeUsername(u.Username) == "novi.nalog");
+        DateTimeOffset now = clock.UtcNow;
+        novi.IssueActivationToken(tokens.Hash(DemoActivationToken), now.AddHours(24), now);
     }
 
     public static IUserLookup CreateUserLookup(IPasswordHasher passwordHasher)

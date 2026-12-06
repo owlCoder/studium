@@ -8,7 +8,7 @@ namespace Infrastructure.Users;
 /// Memorijski adapter, samo za demonstraciju i testove. Deli skup naloga između prijave
 /// (IUserLookup) i promene lozinke (IPasswordAccountRepository).
 /// </summary>
-public sealed class InMemoryUserStore : IUserLookup, IPasswordAccountRepository
+public sealed class InMemoryUserStore : IUserLookup, IPasswordAccountRepository, IAccountActivationRepository
 {
     private readonly object _lock = new();
     private readonly Dictionary<Guid, User> _usersById;
@@ -60,6 +60,21 @@ public sealed class InMemoryUserStore : IUserLookup, IPasswordAccountRepository
 
             _usersById[userId] = new User(
                 user.Id, user.Username, user.Role, newPasswordHash, user.IsActive);
+        }
+        return Task.CompletedTask;
+    }
+
+    
+    /// <summary>ST-002: snima nalog posle aktivacije (postavljena lozinka, poništen token).</summary>
+    public Task SaveAsync(User user, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_lock)
+        {
+            if (!_usersById.ContainsKey(user.Id))
+                throw new InvalidOperationException("Nalog ne postoji.");
+
+            _usersById[user.Id] = user;
         }
         return Task.CompletedTask;
     }

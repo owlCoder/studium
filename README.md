@@ -63,3 +63,19 @@ Poslednje dve komande pokreću alternativne ulaze; nisu potrebne istovremeno. AP
 - [ADR šablon](docs/templates/adr.md)
 
 Materijali predmeta i detaljna projektna specifikacija predstavljaju izvor poslovnih zahteva; primeri u repozitorijumu služe isključivo za početnu organizaciju koda.
+
+## Aktivacija naloga (ST-002, tim 9)
+
+Nalog se kreira bez lozinke i dobija jednokratni aktivacioni token sa rokom važenja. Korisnik tokenom postavlja prvu lozinku, posle čega može da se prijavi.
+
+- Endpoint: `POST /api/auth/activate` sa telom `{ "username", "token", "newPassword" }`; uspeh vraća 204, svako odbijanje 400.
+- Token se čuva samo kao SHA-256 heš, poredi se u konstantnom vremenu i važi do roka (`IClock`).
+- Posle postavljanja lozinke token se poništava; ponovna upotreba se odbija. Novi token poništava prethodni.
+- Nepoznat nalog, pogrešan, istekao ili iskorišćen token i deaktiviran nalog daju isti odgovor. Aktivacija ne menja `IsActive`.
+- Lozinka mora imati najmanje 8 znakova.
+
+Kod: `src/Domain/Users/User.cs`, `src/Application/Auth/ActivateAccountHandler.cs`, `src/Infrastructure/Users/JsonUserRepository.cs`, `src/Api/Users/AccountEndpoints.cs`. Testovi: `tests/Tests/Application/ActivateAccountTests.cs` (uključuje primer iz specifikacije).
+
+Demo: nalog `novi.nalog`, token `demo-aktivacioni-token` (važi 24h od prvog pokretanja). Za ponovno isprobavanje obrisati `src/Api/App_Data/st-002/korisnici.json`.
+
+Nije obuhvaćeno: izdavanje tokena pri kreiranju naloga (ST-001).

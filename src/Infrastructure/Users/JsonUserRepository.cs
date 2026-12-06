@@ -13,11 +13,11 @@ namespace Infrastructure.Users;
 /// i provera ovlašćenja, pa podaci ne mogu da se razilaze.
 /// </summary>
 public sealed class JsonUserRepository :
-    IUserRepository, IUserLookup, IPasswordAccountRepository, IAccountReader
+    IUserRepository, IUserLookup, IPasswordAccountRepository, IAccountReader, IAccountActivationRepository
 {
     // Uloga je opciona samo da bi izostavljena uloga u fajlu bila greška, a ne Administrator.
     private sealed record Row(Guid Id, string Username, UserRole? Role, string? PasswordHash,
-        bool IsActive, string? ActivationToken, DateTime? TokenExpiration);
+        bool IsActive, string? ActivationTokenHash, DateTimeOffset? ActivationTokenExpiresAt);
 
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -107,6 +107,13 @@ public sealed class JsonUserRepository :
             cancellationToken);
     }
 
+    
+    // Aktivacija naloga (IAccountActivationRepository)
+    public Task SaveAsync(User user, CancellationToken cancellationToken = default)
+    {
+        return UpdateAsync(user, cancellationToken);
+    }
+
     // Provera ovlašćenja pri svakom zahtevu (IAccountReader)
     public async Task<AccountInfo?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
@@ -176,9 +183,9 @@ public sealed class JsonUserRepository :
     }
 
     private static Row ToRow(User u) => new(u.Id, u.Username, u.Role, u.PasswordHash, u.IsActive,
-        u.ActivationToken, u.TokenExpiration);
+        u.ActivationTokenHash, u.ActivationTokenExpiresAt);
 
     private static User ToUser(Row r) => new(r.Id, r.Username,
         r.Role ?? throw new ArgumentException("Uloga nedostaje."),
-        r.PasswordHash, r.IsActive, r.ActivationToken, r.TokenExpiration);
+        r.PasswordHash, r.IsActive, r.ActivationTokenHash, r.ActivationTokenExpiresAt);
 }

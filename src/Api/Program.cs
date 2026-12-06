@@ -35,20 +35,32 @@ builder.Services.AddScoped<IRequestIdentityResolver, SessionRequestIdentityResol
 builder.Services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
 builder.Services.AddSingleton<IClock, SystemClock>();
 
-// ST-002 osnova (ADR-0007): jedno skladište korisnika za prijavu, promenu lozinke i
-// proveru ovlašćenja. Sa "Users:JsonDataDirectory" čuva se u korisnici.json.
+// ST-002 osnova (ADR-0007): jedno skladište korisnika za prijavu, promenu lozinke,
+// aktivaciju i proveru ovlašćenja. Sa "Users:JsonDataDirectory" čuva se u korisnici.json.
 builder.Services.AddSingleton(sp =>
 {
     string? dir = sp.GetRequiredService<IConfiguration>()["Users:JsonDataDirectory"];
     string? file = string.IsNullOrWhiteSpace(dir)
         ? null
         : Path.Combine(sp.GetRequiredService<IWebHostEnvironment>().ContentRootPath, dir, "korisnici.json");
-    return new JsonUserRepository(file, () => DemoData.CreateUsers(sp.GetRequiredService<IPasswordHasher>()));
+    return new JsonUserRepository(file, () =>
+    {
+        var users = DemoData.CreateUsers(sp.GetRequiredService<IPasswordHasher>());
+        // ST-002: demo nalog "novi.nalog" dobija aktivacioni token za ručno isprobavanje.
+        DemoData.IssueDemoActivationToken(users,
+            sp.GetRequiredService<ISessionTokenProvider>(), sp.GetRequiredService<IClock>());
+        return users;
+    });
 });
 builder.Services.AddSingleton<IUserRepository>(sp => sp.GetRequiredService<JsonUserRepository>());
 builder.Services.AddSingleton<IUserLookup>(sp => sp.GetRequiredService<JsonUserRepository>());
 builder.Services.AddSingleton<IAccountReader>(sp => sp.GetRequiredService<JsonUserRepository>());
 builder.Services.AddSingleton<LoginHandler>();
+
+// ST-002 Aktivacija naloga: isti skup naloga kao prijava, pa prijava odmah vidi novu lozinku.
+builder.Services.AddSingleton<IAccountActivationRepository>(
+    sp => sp.GetRequiredService<JsonUserRepository>());
+builder.Services.AddScoped<ActivateAccountHandler>();
 
 // Odjava i promena sopstvene lozinke
 
