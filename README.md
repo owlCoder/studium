@@ -325,8 +325,20 @@ U Visual Studio-u: desni klik na `ConsoleUi` → *Properties* → *Debug* → *C
 ### Ograničenja
 
 - Pregled izvođenja (P4) je planiran, još nije implementiran.
-- Podaci se čuvaju samo u memoriji; `lock` važi unutar jednog procesa. Trajna baza mora imati unique ograničenje nad oznakom godine i nad parom (CourseId, AcademicYearId).
+- Podaci se čuvaju u SQLite fajlu (videti Trajno čuvanje); in-memory repozitorijumi ostaju za testove i demo scenarije. Jedinstvenost oznake godine i para (CourseId, AcademicYearId) čuva sama baza.
 - Arhiviranje završenog izvođenja je urađeno; poseban zahtev za arhivu (ST-091) nije deo ST-004.
+
+### Trajno čuvanje (ST-004 i ST-005, tim 5: domen i baza)
+
+Godine, izvođenja i angažovanja nastavnika čuvaju se u SQLite fajlu, pa ostaju i posle ponovnog pokretanja. Kod: `src/Infrastructure/Persistance` (`SqliteStore`, `SqliteAcademicYearRepository`, `SqliteCourseOfferingRepository`, `SqliteTeachingAssignmentRepository`). Isti interfejsi kao in-memory repozitorijumi, pa Domain i Application nisu menjani. Ograničenja čuva baza: UNIQUE oznaka godine, UNIQUE par (CourseId, AcademicYearId), strani ključevi i jedno aktivno angažovanje po korisniku i izvođenju. U kodu nema izuzetaka (ADR-0006): `SqliteStore.Create` vraća `Result`. ER model: [docs/baza/er-model.md](docs/baza/er-model.md), odluka: [ADR-0007](docs/adr/0007-trajno-cuvanje-sqlite-st-004.md).
+
+Provera da podaci prežive restart (pokrenuti dvaput):
+
+    dotnet run --project src/ConsoleUi -- --demo-baza
+
+Prvi put upisuje godinu 2026/2027 i izvođenje, drugi put ih čita iz fajla `data/studium-demo.db` i odbija duplikat. Za novi početak obrisati taj fajl (nije u Git-u). Testovi: `dotnet test Solution.sln --filter "FullyQualifiedName~Persistence"`.
+
+**Ograničenje:** Api i postojeći scenariji ST-004 i dalje koriste in-memory; SQLite je povezan u `--demo-baza` i testovima. Nema migracija šeme.
 
 ### Dijagrami
 
