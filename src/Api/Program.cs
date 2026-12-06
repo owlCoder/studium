@@ -260,6 +260,13 @@ builder.Services.AddSingleton<ISubmissionRepository, InMemorySubmissionRepositor
 builder.Services.AddScoped<ICurrentUser, HttpCurrentStudent>();
 builder.Services.AddScoped<GetOwnSubmissionHandler>();
 
+// ST-012: predaja i zamena predatog rada. Zadatak se čita iz ST-011, a članstvo iz upisa (ST-006).
+builder.Services.AddSingleton<IAssignmentReader, AssignmentInfoReader>();
+builder.Services.AddSingleton<IEnrollmentChecker, MembershipEnrollmentChecker>();
+builder.Services.AddSingleton<IClock, SubmissionClock>();
+builder.Services.AddScoped<SubmitWorkHandler>();
+builder.Services.AddScoped<ReplaceSubmissionHandler>();
+
 // ST-013 (tim 8): pregled pristiglih radova. Zadaci, članstvo, predaje i stanja pregleda su
 // privremeno u jednom memorijskom skladištu (portovi u Application/Submissions/SubmissionReviewPorts.cs);
 // pravo pristupa se čita iz evidencije angažovanja (ST-005, US-7.2), ne iz sopstvene liste.
@@ -378,6 +385,17 @@ if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
 
     if (!seeded.IsSuccess)
         app.Logger.LogError("Demo predaja nije sačuvana ({Code}). {Message}", seeded.Error.Code, seeded.Error.Message);
+
+    // ST-012: objavljen demo zadatak na ERS izvođenju, za demonstraciju predaje i zamene rada.
+    var demoAssignment = SubmissionDemoData.CreatePublishedAssignment();
+    if (demoAssignment.IsSuccess)
+    {
+        await app.Services.GetRequiredService<IAssignmentRepository>().SaveAsync(demoAssignment.Value);
+    }
+    else
+    {
+        app.Logger.LogError("Demo zadatak nije sačuvan ({Code}). {Message}", demoAssignment.Error.Code, demoAssignment.Error.Message);
+    }
 }
 
 // TODO: PUT /users/{id}/deactivate se vraća tek kad postoje autentifikacija, provera administratora
