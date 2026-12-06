@@ -13,15 +13,18 @@ public sealed class TeachingAssignmentStaffAccessChecker : IStaffAccessChecker
         _staffOfferingsReader = staffOfferingsReader ?? throw new ArgumentNullException(nameof(staffOfferingsReader));
     }
 
-    public bool IsStaffAssignedToCourse(Guid staffId, Guid courseId)
+    public async Task<bool> IsStaffAssignedToOfferingAsync(
+        Guid staffId,
+        Guid offeringId,
+        CancellationToken cancellationToken = default)
     {
-        if (staffId == Guid.Empty || courseId == Guid.Empty)
+        if (staffId == Guid.Empty || offeringId == Guid.Empty)
             return false;
 
-        var offerings = _staffOfferingsReader.ListActiveForUserAsync(staffId).GetAwaiter().GetResult();
+        var offerings = await _staffOfferingsReader.ListActiveForUserAsync(staffId, cancellationToken);
 
         return offerings.Any(o =>
-            o.OfferingId == courseId &&
+            o.OfferingId == offeringId &&
             o.Role is Responsibility.ResponsibleTeacher or Responsibility.Teacher or Responsibility.Assistant);
     }
 }

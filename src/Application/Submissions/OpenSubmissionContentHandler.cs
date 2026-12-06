@@ -47,7 +47,11 @@ public sealed class OpenSubmissionContentHandler
             ?? throw new KeyNotFoundException("Zadatak nije pronađen.");
 
         var currentUser = new UserContext(session.Value, role);
-        _accessPolicy.EnsureCanOpenSubmission(currentUser, work.StudentId, task.OfferingId);
+        await _accessPolicy.EnsureCanOpenSubmissionAsync(
+            currentUser,
+            work.StudentId,
+            task.OfferingId,
+            cancellationToken);
 
         return new OpenedSubmissionDto(
             work.SubmissionId,
