@@ -107,8 +107,18 @@ public class MockSubmissionOverviewService : ISubmissionOverviewService
         return Task.FromResult(counts);
     }
 
-    private TaskSubmissionReviewLists ClassifyTask(Guid taskId) =>
-        TaskSubmissionReviewClassifier.Classify(taskId, _members, _submissions);
+    private TaskSubmissionReviewLists ClassifyTask(Guid taskId)
+    {
+        // Nepostojeći zadatak nema studente "bez predaje": prazne liste i nula brojači.
+        if (!_tasks.Any(t => t.TaskId == taskId))
+            return new TaskSubmissionReviewLists(
+                taskId,
+                Array.Empty<SubmissionReviewEntry>(),
+                Array.Empty<SubmissionReviewEntry>(),
+                Array.Empty<SubmissionReviewEntry>());
+
+        return TaskSubmissionReviewClassifier.Classify(taskId, _members, _submissions);
+    }
 
     private void EnsureAuthorized(Guid requestingMemberId)
     {

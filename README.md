@@ -359,3 +359,104 @@ Ovlašćenje se proverava u Application sloju pri svakoj operaciji (`AddCollabor
 Za ST-005 (deo "saradnici") implementiran je **in-memory tok** (dodavanje, pregled i uklanjanje saradnika na izvođenju). Ovaj deo **nije povezan** sa `Api`, `ConsoleUi` ni sa autentifikovanim identitetom. `Program.cs` nije menjan.
 
 Pojedinačni dijagrami su uklonjeni jer se na vežbama tražio zajednički dijagram tima.
+
+## Tim 8: ST-013 i ST-014 (pregled pristiglih radova i povratna informacija)
+
+Dijagrami: [arhitektura](docs/tim8/ST-013_ST-014_arhitektura.png), [tok podataka (DFD nivo 1)](docs/tim8/ST-013_ST-014_DFD.png).
+
+### Šta radi (ST-013)
+
+Nastavno osoblje za izabrani zadatak dobija tri odvojene liste: **Bez predaje**, **Nepregledano** i **Pregledano**. Uz liste dobija i brojače. Liste nastaju povezivanjem članstva i predaja, bez praznih fiktivnih radova. Važeća predaja je poslednja evidentirana (ST-012). Brojači se računaju iz istih listi, pa uvek odgovaraju njihovoj dužini.
+
+| Sloj | Kod |
+| --- | --- |
+| Application | `src/Application/Submissions/SubmissionOverviewService.cs`, `TaskSubmissionReview.cs` (klasifikator i brojači), portovi u `SubmissionReviewPorts.cs` i `IStaffAccessChecker.cs` |
+| Infrastructure | `src/Infrastructure/Submissions/InMemorySubmissionReviewStore.cs` (zadaci, članstvo, predaje, stanja), `EngagementStaffAccessChecker.cs` (pravo iz angažovanja) |
+| Api | `src/Api/Submissions/SubmissionReviewEndpoints.cs`, registracija u `src/Api/Program.cs` |
+| ConsoleUi | `src/ConsoleUi/Scenarios/St013Scenario.cs` |
+| Demo podaci | `src/Infrastructure/Demo/SubmissionReviewDemo.cs` (10 studenata, 7 predaja, 4 pregledane; stalni ID-jevi) |
+
+### Povezanost sa drugim delovima
+
+| Port (ST-013) | Izvor | Stanje |
+| --- | --- | --- |
+| `IStaffAccessChecker` | angažovanje (ST-005, `IStaffOfferingsReader` iz US-7.2) | povezano: `EngagementStaffAccessChecker` |
+| identitet korisnika | sesija (US-7.5, `Authorization: Bearer`) | povezano: endpointi koriste politiku `StudiumSessionOnly` |
+| `IReviewTaskReader` | zadaci (ST-011) | adapter `AssignmentReviewTaskReader` nad `IAssignmentRepository`; u Api-ju još memorijski |
+| `IOfferingStudentReader` | članstvo (ST-006) | adapter `OfferingStudentReaderAdapter` nad `IEnrollmentRepository`; u Api-ju još memorijski |
+| `ISubmittedWorkReader` | predaje (ST-012) | memorijski adapter; `ISubmissionRepository` ST-012 nema čitanje svih predaja zadatka |
+| `IReviewStatusReader` | pregledi (ST-014) | memorijski adapter; ST-014 još nije na `main` |
+
+Nastavnik, odgovorni nastavnik i asistent sa aktivnim angažovanjem na izvođenju zadatka imaju pristup. Uklonjeno angažovanje, drugo izvođenje i student dobijaju `403`.
+
+### Ponovljivo pokretanje
+
+Iz korena repozitorijuma (.NET 8 SDK):
+
+```bash
+dotnet restore Solution.sln
+dotnet build Solution.sln
+dotnet test Solution.sln
+```
+
+Samo testovi ST-013. Projekat koristi Microsoft Testing Platform, pa filter ide posle `--`. Klasičan `--filter` bez `--` se ne primenjuje i pokreće sve testove.
+
+```bash
+dotnet test tests/Tests/Tests.csproj -- --filter "FullyQualifiedName~SubmissionReview|FullyQualifiedName~SubmissionOverview|FullyQualifiedName~SubmissionAccessPolicy|FullyQualifiedName~EngagementStaffAccess"
+```
+
+**Konzola:**
+
+```bash
+dotnet run --project src/ConsoleUi -- st-013
+```
+
+Očekivani ispis (uvek isti, podaci su sintetički):
+
+```text
+STUDIUM | ST-013: pregled pristiglih radova (sintetički podaci u memoriji)
+Bez predaje: 3
+  Student 8 | nema predaje | bez predaje
+  Student 9 | nema predaje | bez predaje
+  Student 10 | nema predaje | bez predaje
+Nepregledano: 3
+  Student 5 | predato 01.12.2026. 20:05 UTC | nepregledano | https://example.test/rad-5
+  Student 6 | predato 01.12.2026. 20:06 UTC | nepregledano | https://example.test/rad-6
+  Student 7 | predato 01.12.2026. 20:07 UTC | nepregledano | https://example.test/rad-7
+Pregledano: 4
+  Student 1 | predato 01.12.2026. 20:01 UTC | pregledano (Accepted)
+  Student 2 | predato 01.12.2026. 20:02 UTC | pregledano (Accepted)
+  Student 3 | predato 01.12.2026. 20:03 UTC | pregledano (Accepted)
+  Student 4 | predato 01.12.2026. 20:04 UTC | pregledano (NeedsRevision)
+```
+
+**API:** pokreni API u Development okruženju. Profil iz `launchSettings.json` ga već postavlja.
+
+```bash
+dotnet run --project src/Api --urls http://127.0.0.1:5213
+```
+
+Pri pokretanju API u terminal ispisuje `Demo token sesije nastavnika (samo Development): <token>`. Demo nastavnik je angažovan na ERS-u, a demo zadatak `13000000-0000-0000-0000-000000000001` je na tom izvođenju. U drugom terminalu:
+
+```bash
+curl -H "Authorization: Bearer <token>" http://127.0.0.1:5213/api/zadaci/13000000-0000-0000-0000-000000000001/pregled-predaja
+curl -H "Authorization: Bearer <token>" http://127.0.0.1:5213/api/predaje/13000000-0000-0000-0002-000000000005
+```
+
+Prvi zahtev vraća `counts` `{ withoutSubmission: 3, unreviewed: 3, reviewed: 4 }` i tri liste. Kod studenata bez predaje polja predaje su `null`. Svaki red ima ime studenta, vreme predaje (`submittedAt`) i stanje (`state`: `bez-predaje`, `nepregledano` ili `pregledano`). Drugi zahtev otvara predaju studenta 5. Bez tokena oba zahteva vraćaju `401`. Sa tokenom asistentkinje, koja je uklonjena sa ERS-a, vraćaju `403`. Za nepoznat zadatak ili predaju vraćaju `404`. Podaci su u memoriji i resetuju se pri svakom pokretanju.
+
+**Filter:** dodaj `?filter=bez-predaje`, `?filter=nepregledano` ili `?filter=pregledano`. Odgovor tada ima samo jednu listu (`items`), a `counts` i dalje sadrži sva tri brojača. Velika i mala slova nisu bitna. Nepoznata ili prazna vrednost filtera vraća `400`.
+
+```bash
+curl -H "Authorization: Bearer <token>" "http://127.0.0.1:5213/api/zadaci/13000000-0000-0000-0000-000000000001/pregled-predaja?filter=nepregledano"
+```
+
+### ST-014 (grana `feature/st-014-povratna-informacija-tim-8`)
+
+Na grani postoje domenski model `PregledRada` (stanja Nacrt i Objavljen, ishodi Prihvaćen i Potrebna dorada), `SaveReviewDraftHandler` i `InMemoryReviewRepository`. Objava studentu, uvid studenta i dorada sa novim rokom još nisu urađeni. Grana nije spojena u `main`, pa ST-013 stanje pregleda za sada čita iz sopstvenog memorijskog skladišta.
+
+### Otvorena pitanja
+
+- Da li za zadatak na tuđem izvođenju vratiti `403` ili `404`? `403` otkriva da zadatak postoji. ST-007 za tuđ predmet vraća `404`.
+- ST-012 treba da ponudi čitanje svih predaja zadatka, da bi `ISubmittedWorkReader` mogao da čita njihovu evidenciju. To je promena njihovog ugovora i treba je dogovoriti sa njima.
+- Na grani ST-014 postoje dva modela pregleda (`PregledRada` i `ReviewDraft`) i dva oblika `IReviewRepository`. Pre spajanja u `main` treba izabrati jedan model i dodati adapter `IReviewStatusReader`.

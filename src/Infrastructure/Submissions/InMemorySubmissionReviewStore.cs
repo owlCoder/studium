@@ -40,5 +40,6 @@ public sealed class InMemorySubmissionReviewStore :
         Task.FromResult<IReadOnlyDictionary<Guid, SubmissionStatus>>(
             submissionIds.Distinct().Where(_statuses.ContainsKey).ToDictionary(id => id, id => _statuses[id]));
 
-    public bool IsStaffAssignedToCourse(Guid staffId, Guid courseId) => _staff.Contains((staffId, courseId));
+    public Task<bool> IsStaffAssignedToOfferingAsync(Guid staffId, Guid offeringId) =>
+        Task.FromResult(_staff.Contains((staffId, offeringId)));
 }

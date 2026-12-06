@@ -1,3 +1,5 @@
+using System.Globalization;
+using Application.Submissions;
 using Infrastructure.Demo;
 
 namespace ConsoleUi.Scenarios;
@@ -18,14 +20,18 @@ public static class St013Scenario
 
         Console.WriteLine($"Bez predaje: {counts.WithoutSubmissionCount}");
         foreach (var entry in lists.WithoutSubmission)
-            Console.WriteLine($"  {entry.Student.FullName}");
+            Console.WriteLine($"  {entry.Student.FullName} | nema predaje | bez predaje");
 
         Console.WriteLine($"Nepregledano: {counts.UnreviewedCount}");
         foreach (var entry in lists.Unreviewed)
-            Console.WriteLine($"  {entry.Student.FullName} - {entry.ValidSubmission!.ContentUrl}");
+            Console.WriteLine($"  {Row(entry)} | nepregledano | {entry.ValidSubmission!.ContentUrl}");
 
         Console.WriteLine($"Pregledano: {counts.ReviewedCount}");
         foreach (var entry in lists.Reviewed)
-            Console.WriteLine($"  {entry.Student.FullName} - {entry.ValidSubmission!.Status}");
+            Console.WriteLine($"  {Row(entry)} | pregledano ({entry.ValidSubmission!.Status})");
     }
+
+    // Student i vreme važeće predaje (UTC, jer demo podaci nemaju vremensku zonu korisnika).
+    private static string Row(SubmissionReviewEntry entry) =>
+        $"{entry.Student.FullName} | predato {entry.ValidSubmission!.SubmittedAt.ToString("dd.MM.yyyy. HH:mm", CultureInfo.InvariantCulture)} UTC";
 }

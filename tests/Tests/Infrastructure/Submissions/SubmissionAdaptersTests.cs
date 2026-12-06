@@ -17,8 +17,8 @@ public class SubmissionAdaptersTests
         var studentId = Guid.NewGuid();
         var reader = new InMemorySubmittedWorkReader();
 
-        reader.Save(new Submission(Guid.NewGuid(), taskId, studentId, "Prva verzija", null, DateTimeOffset.UtcNow.AddHours(-1)));
-        reader.Save(new Submission(Guid.NewGuid(), taskId, studentId, "Nova verzija", null, DateTimeOffset.UtcNow));
+        reader.Save(Submission.Create(Guid.NewGuid(), taskId, studentId, "Prva verzija", null, DateTimeOffset.UtcNow.AddHours(-1)).Value!);
+        reader.Save(Submission.Create(Guid.NewGuid(), taskId, studentId, "Nova verzija", null, DateTimeOffset.UtcNow).Value!);
 
         var result = await reader.ListForTaskAsync(taskId);
 
@@ -67,7 +67,7 @@ public class SubmissionAdaptersTests
 
         var studentAdapter = new OfferingStudentReaderAdapter(repo, new InMemoryStudentNameReader());
         var workReader = new InMemorySubmittedWorkReader();
-        workReader.Save(new Submission(Guid.NewGuid(), taskId, studentWithWork, "Rad", null, DateTimeOffset.UtcNow));
+        workReader.Save(Submission.Create(Guid.NewGuid(), taskId, studentWithWork, "Rad", null, DateTimeOffset.UtcNow).Value!);
 
         var students = await studentAdapter.ListActiveStudentsAsync(offeringId);
         var works = await workReader.ListForTaskAsync(taskId);
