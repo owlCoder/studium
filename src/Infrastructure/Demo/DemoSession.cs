@@ -10,41 +10,16 @@ namespace Infrastructure.Demo;
 /// </summary>
 public static class DemoSession
 {
-    public static string StartForDemoStudent(
-        InMemorySessionReader sessions,
-        InMemoryAccountStatusReader accounts)
-    {
-        ArgumentNullException.ThrowIfNull(sessions);
-        ArgumentNullException.ThrowIfNull(accounts);
-
-        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-
-        accounts.Activate(DemoData.DemoStudentId);
-        sessions.Register(token, DemoData.DemoStudentId);
-
-        return token;
-    }
+    public static string StartForDemoStudent(InMemorySessionReader sessions, InMemoryAccountStatusReader accounts) => StartFor(DemoData.DemoStudentId, sessions, accounts);
 
     /// <summary>US-7.8: sesija demo nastavnika (odgovorni nastavnik na ERS, nastavnik na OIB).</summary>
-    public static string StartForDemoTeacher(
-        InMemorySessionReader sessions,
-        InMemoryAccountStatusReader accounts)
-        => StartFor(DemoData.DemoTeacherId, sessions, accounts);
+    public static string StartForDemoTeacher(InMemorySessionReader sessions, InMemoryAccountStatusReader accounts) => StartFor(DemoData.DemoTeacherId, sessions, accounts);
 
     /// <summary>US-7.8: sesija demo asistentkinje (asistent na OIB, uklonjena sa ERS).</summary>
-    public static string StartForDemoAssistant(
-        InMemorySessionReader sessions,
-        InMemoryAccountStatusReader accounts)
-        => StartFor(DemoData.DemoAssistantId, sessions, accounts);
+    public static string StartForDemoAssistant(InMemorySessionReader sessions, InMemoryAccountStatusReader accounts) => StartFor(DemoData.DemoAssistantId, sessions, accounts);
 
-    private static string StartFor(
-        Guid userId,
-        InMemorySessionReader sessions,
-        InMemoryAccountStatusReader accounts)
+    private static string StartFor(Guid userId, InMemorySessionReader sessions, InMemoryAccountStatusReader accounts)
     {
-        ArgumentNullException.ThrowIfNull(sessions);
-        ArgumentNullException.ThrowIfNull(accounts);
-
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
         accounts.Activate(userId);

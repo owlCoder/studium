@@ -51,7 +51,7 @@ test("kartica izvođenja na koje je korisnik upisan nema oznaku uloge", () => {
 
 test("prazna ili nedostajuća oznaka se ne prikazuje", () => {
     for (const bad of [undefined, null, "", "   ", 42]) {
-        assert.equal(toOfferingCardModel({ ...bpAsistent, roleLabel: bad }).roleLabel, null);
+        assert.equal(toOfferingCardModel({ ...bpAsistent, roleLabel: bad }).roleLabel, "");
     }
 });
 

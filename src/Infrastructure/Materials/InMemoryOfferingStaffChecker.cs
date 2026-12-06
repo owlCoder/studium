@@ -22,7 +22,12 @@ public sealed class InMemoryOfferingStaffChecker : IOfferingStaffChecker
         Guid offeringId,
         CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
+        // Ranije ThrowIfCancellationRequested(). Bez izuzetka (ADR-0005) otkazan zahtev
+        // se tretira kao odbijen pristup (podrazumevano zabranjeno), pa se ništa ne kreira.
+        // Port ostaje Task<bool> jer ima isti potpis kao ugovor tima ST-005.
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromResult(false);
+
         return Task.FromResult(_assignments.Contains((userId, offeringId)));
     }
 }

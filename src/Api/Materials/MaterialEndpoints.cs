@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Application.Materials;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Api.Materials;
 
@@ -49,16 +50,19 @@ public static class MaterialEndpoints
         if (!TryGetUserId(httpContext, out var userId))
             return Results.Unauthorized();
 
-        return await ExecuteAsync(validationKey: null, async () =>
-        {
-            var id = await handler.HandleAsync(
-                new CreateMaterialCommand(userId, offeringId, request.Name ?? string.Empty, request.Description),
-                cancellationToken);
+        // Create je bio poslednji endpoint koji je koristio ExecuteAsync (most M4, hvatanje izuzetaka).
+        // Sada ide kao i ostali: proveri se IsFailure, a ToHttp prevede kod greške u status
+        // (pristup_odbijen → 403, validacija → 400 pod ključem "name", kao i ranije).
+        var result = await handler.HandleAsync(
+            new CreateMaterialCommand(userId, offeringId, request.Name ?? string.Empty, request.Description),
+            cancellationToken);
 
-            return Results.Created(
-                $"/offerings/{offeringId}/materials/{id}",
-                new CreateMaterialResponse(id, "Draft"));
-        });
+        if (result.IsFailure)
+            return ToHttp(result.Error, validationKey: "name");
+
+        return Results.Created(
+            $"/offerings/{offeringId}/materials/{result.Value}",
+            new CreateMaterialResponse(result.Value, "Draft"));
     }
 
     // US-10: 401 bez identiteta → 403 ako korisnik nije aktivan student izvođenja (ST-006)
@@ -99,22 +103,19 @@ public static class MaterialEndpoints
             .Select(f => new UploadedFile(f.FileName, f.ContentType, f.Length, f.OpenReadStream))
             .ToArray();
 
-        return await ExecuteAsync(validationKey: "files", async () =>
-        {
-            var results = await handler.HandleAsync(
-                new UploadMaterialAttachmentsCommand(userId, materialId, uploaded),
-                cancellationToken);
+        var result = await handler.HandleAsync(
+            new UploadMaterialAttachmentsCommand(userId, materialId, uploaded), cancellationToken);
 
-            if (results is null)
-                return Results.NotFound();
+        if (result.IsFailure)
+            return ToHttp(result.Error, validationKey: "files");
 
-            return results.All(r => r.Saved)
-                ? Results.Created((string?)null, results)
-                : Results.Ok(results);
-        });
+        return result.Value.All(r => r.Saved)
+            ? Results.Created((string?)null, result.Value)
+            : Results.Ok(result.Value);
     }
 
     // 204 kada je prilog uklonjen; 404 ako materijal ili prilog ne postoji ili prilog pripada drugom materijalu.
+    // 403 ako korisnik nije nastavno osoblje izvođenja materijala.
     private static async Task<IResult> RemoveAttachmentAsync(
         Guid materialId,
         Guid attachmentId,
@@ -125,16 +126,12 @@ public static class MaterialEndpoints
         if (!TryGetUserId(httpContext, out var userId))
             return Results.Unauthorized();
 
-        return await ExecuteAsync(validationKey: null, async () =>
-        {
-            var outcome = await handler.HandleAsync(
-                new RemoveMaterialAttachmentCommand(userId, materialId, attachmentId),
-                cancellationToken);
+        var result = await handler.HandleAsync(
+            new RemoveMaterialAttachmentCommand(userId, materialId, attachmentId), cancellationToken);
 
-            return outcome == RemoveMaterialAttachmentOutcome.Removed
-                ? Results.NoContent()
-                : Results.NotFound();
-        });
+        return result.IsSuccess
+            ? Results.NoContent()
+            : ToHttp(result.Error, validationKey: "request");
     }
 
     // 204 kada je veza uklonjena; 404 ako materijal ili veza ne postoji ili veza pripada drugom materijalu.
@@ -201,36 +198,19 @@ public static class MaterialEndpoints
     }
 
     /// <summary>
-    /// Prevodi izuzetke slučajeva upotrebe ST-009 u HTTP odgovore:
-    /// <see cref="MaterialAccessDeniedException"/> → 403,
-    /// <see cref="AttachmentRejectedException"/> i <see cref="ArgumentException"/> → 400.
-    /// <paramref name="validationKey"/> je ključ greške u odgovoru; <c>null</c> znači naziv
-    /// parametra iz izuzetka (npr. <c>name</c>).
+    /// Prevodi grešku slučaja upotrebe ST-009 (<see cref="MaterialError"/>) u HTTP odgovor
+    /// prema kodu greške: <c>materijal.nije_pronadjen</c> i <c>prilog.nije_pronadjen</c> → 404,
+    /// <c>materijal.pristup_odbijen</c> → 403 sa porukom, svaki drugi kod → 400 sa porukom
+    /// pod ključem <paramref name="validationKey"/>.
     /// </summary>
-    private static async Task<IResult> ExecuteAsync(string? validationKey, Func<Task<IResult>> action)
-    {
-        try
-        {
-            return await action();
-        }
-        catch (MaterialAccessDeniedException ex)
-        {
-            // Results.Forbid() zahteva šemu prijave koja podržava zabranu; ovde se vraća 403 sa porukom.
-            return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status403Forbidden);
-        }
-        catch (AttachmentRejectedException ex)
-        {
-            return ValidationProblem(validationKey ?? "files", ex.Message);
-        }
-        catch (ArgumentException ex)
-        {
-            var message = ex.ParamName is null
-                ? ex.Message
-                : ex.Message.Replace($" (Parameter '{ex.ParamName}')", string.Empty);
 
-            return ValidationProblem(validationKey ?? ex.ParamName ?? "request", message);
-        }
-    }
+    private static IResult ToHttp(MaterialError error, string validationKey) =>
+        error.Code switch
+        {
+            "materijal.nije_pronadjen" or "prilog.nije_pronadjen" => Results.NotFound(),
+            "materijal.pristup_odbijen" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status403Forbidden),
+            _ => ValidationProblem(validationKey, error.Message),
+        };
 
     private static IResult ValidationProblem(string key, string message) =>
         Results.ValidationProblem(new Dictionary<string, string[]> { [key] = [message] });

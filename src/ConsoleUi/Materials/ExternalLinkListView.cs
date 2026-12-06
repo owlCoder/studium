@@ -16,20 +16,21 @@ public sealed class ExternalLinkListView
 
     public ExternalLinkListView(TextWriter output)
     {
-        ArgumentNullException.ThrowIfNull(output);
-
         _output = output;
     }
 
     /// <summary>
     /// Ispisuje veze materijala i vraća broj prikazanih veza.
     /// Veze koje pripadaju drugom materijalu se ne prikazuju.
+    /// Ako materijal nije zadat, ispisuje poruku i vraća 0.
     /// </summary>
     public int Show(Guid materialId, IEnumerable<MaterialExternalLink> links)
     {
         if (materialId == Guid.Empty)
-            throw new ArgumentException("Materijal mora biti zadat.", nameof(materialId));
-        ArgumentNullException.ThrowIfNull(links);
+        {
+            _output.WriteLine("Spoljne veze nisu prikazane: Materijal mora biti zadat.");
+            return 0;
+        }
 
         var materialLinks = links
             .Where(link => link is not null && link.MaterialId == materialId)
