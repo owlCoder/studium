@@ -44,6 +44,7 @@ using Api.CourseEnrollments;
 
 using Application.Submissions;
 using Infrastructure.Submissions;
+using Api.Submissions;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -248,6 +249,17 @@ builder.Services.AddSingleton<ISubmissionRepository, InMemorySubmissionRepositor
 builder.Services.AddScoped<ICurrentUser, HttpCurrentStudent>();
 builder.Services.AddScoped<GetOwnSubmissionHandler>();
 
+// ST-013 (tim 8): pregled pristiglih radova. Zadaci, članstvo, predaje i stanja pregleda su
+// privremeno u jednom memorijskom skladištu (portovi u Application/Submissions/SubmissionReviewPorts.cs);
+// pravo pristupa se čita iz evidencije angažovanja (ST-005, US-7.2), ne iz sopstvene liste.
+builder.Services.AddSingleton<InMemorySubmissionReviewStore>();
+builder.Services.AddSingleton<IReviewTaskReader>(sp => sp.GetRequiredService<InMemorySubmissionReviewStore>());
+builder.Services.AddSingleton<IOfferingStudentReader>(sp => sp.GetRequiredService<InMemorySubmissionReviewStore>());
+builder.Services.AddSingleton<ISubmittedWorkReader>(sp => sp.GetRequiredService<InMemorySubmissionReviewStore>());
+builder.Services.AddSingleton<IReviewStatusReader>(sp => sp.GetRequiredService<InMemorySubmissionReviewStore>());
+builder.Services.AddSingleton<IStaffAccessChecker, EngagementStaffAccessChecker>();
+builder.Services.AddScoped<Application.ISubmissionOverviewService, SubmissionOverviewService>();
+
 builder.Services.AddScoped<CreateUserHandler>();
 
 builder.Services.AddScoped<SetUserEmailHandler>();
@@ -281,6 +293,11 @@ if (app.Environment.IsDevelopment())
         DemoSession.StartForDemoTeacher(sessions, accounts));
     app.Logger.LogInformation("Demo token sesije asistentkinje (samo Development): {DemoToken}",
         DemoSession.StartForDemoAssistant(sessions, accounts));
+
+    // ST-013 (tim 8): demo zadatak na ERS (10 studenata, 7 predaja, 4 pregledane) za demo nastavnika.
+    SubmissionReviewDemo.Seed(
+        app.Services.GetRequiredService<InMemorySubmissionReviewStore>(),
+        DemoActivities.ErsOfferingId);
 
     // US-7.10: demo zadaci na ERS (jedan objavljen, jedan nacrt), da se vide veze ka zadacima.
     DemoActivities.Seed(
@@ -330,6 +347,9 @@ app.MapMaterialEndpoints();
 
 // ST-031 i ST-032: endpointi za termine i prisustvo (src/Api/TeachingSessions/TeachingEndpoints.cs).
 app.MapTeachingEndpoints();
+
+// ST-013 (tim 8): pregled pristiglih radova (src/Api/Submissions/SubmissionReviewEndpoints.cs).
+app.MapSubmissionReviewEndpoints();
 
 if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
     app.Configuration.GetValue<bool>("DemoSubmissions"))
