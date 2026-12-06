@@ -19,11 +19,72 @@ Početni šablon, napravljen po uzoru na nastavni primer Logger–Blogger, sadr�
 
 Priloženi **demo katalog predmeta** prikazuje tok `API/ConsoleUi → Application → Domain` i korišćenje interfejsa umesto zavisnosti od konkretne infrastrukture. Endpoint `/demo/courses` i demo podaci **nisu kompletna implementacija ST-003**: nema čuvanja u bazi, uređivanja predmeta, prijavljivanja korisnika niti provere ovlašćenja.
 
-### Delimična ST-003 pretraga (grana tima 9)
+## Pretraga i prikaz predmeta (ST-003, tim 9)
 
-`GET /courses?query=ers` pretražuje postojeći demonstracioni katalog po oznaci i nazivu predmeta (bez razlike između velikih i malih slova) i vraća `Id`, `Code` i `Name`. Prazan ili izostavljen `query` vraća sve demonstracione predmete, sortirane po oznaci.
+Korisnik može da pretraži katalog predmeta po oznaci i nazivu i da otvori detalje jednog predmeta. Svaki ishod je `Result`: uspeh sa podacima ili neuspeh sa šifrom razloga, koju API prevodi u odgovarajući HTTP status.
 
-**Ograničenje:** i ovaj endpoint trenutno čita isključivo memorijske demo podatke (`DemoData.CreateCourseReader()`), bez trajne baze, autentifikacije, autorizacije, unosa/izmene/brisanja predmeta i provere jedinstvenosti. Ne tretirati ga kao završen ST-003 niti koristiti za stvarne podatke. Za integraciju potpunog ST-003 potrebni su zasebni zahtevi, validacija i testovi prema projektnoj specifikaciji.
+### Pretraga predmeta
+
+`GET /courses?query=ers` pretražuje katalog po oznaci i nazivu predmeta (bez razlike između velikih i malih slova) i vraća `Id`, `Code`, `Name`, `Description` i `IsActive`, sortirano po oznaci.
+
+- Upit se trimuje; prazan ili izostavljen `query` vraća ceo katalog.
+- Upit duži od 100 znakova (posle trimovanja) se odbija, a izvor podataka se ne poziva.
+- Prazna lista rezultata je uspeh, a pad izvora podataka je neuspeh.
+- Deaktiviran predmet se ne briše i prikazuje se sa `IsActive = false`, pa ranije evidencije ostaju sačuvane.
+
+### Prikaz predmeta
+
+`GET /courses/{id}` vraća detalje predmeta (`CourseDetails`). Predmet koji ne postoji vraća 404.
+
+### Obrada grešaka
+
+`SearchCoursesHandler` i `GetCourseHandler` ne prijavljuju neuspeh izuzetkom ni `null` vrednošću, nego vraćaju `Result` sa šifrom iz `CourseErrorCodes` (ADR-0006). `try/catch` postoji samo oko poziva izvora podataka (`ICourseReader`). Mapiranje u HTTP radi `CourseErrorResults`:
+
+- `CourseNotFound` – 404 Not Found
+- `QueryTooLong` – 400 Bad Request
+- `CoursesUnavailable` – 500 Internal Server Error
+- `RequestCancelled` – 499 (postojeća projektna konvencija)
+
+Telo odgovora greške je `{ "error": "poruka", "code": "šifra" }`. Izmena predmeta (`PUT`) koristi zaseban `CourseUpdateErrorResults`.
+
+### Čitanje iz zajedničkog skladišta
+
+`InMemoryCourseStoreReader` implementira `ICourseReader` nad istim `InMemoryCourseStore` u koje upisuju kreiranje i izmena predmeta, pa se novokreiran predmet odmah vidi u pretrazi i prikazu. Pristup skladištu je pod zaključavanjem (`SyncRoot`), a čitanje vraća kopiju liste. Pri pokretanju se skladište puni demo predmetima ERS i OIB (`DemoData.CreateCourseStore()`), jer ih po istim identifikatorima koriste i druge celine.
+
+### Ograničenja
+
+- Podaci su samo u memoriji i gube se pri ponovnom pokretanju.
+- Pretraga i prikaz (`GET`) još nisu zaštićeni prijavom; zaštita zavisi od integracije ST-002.
+- Pretraga ne obuhvata opis predmeta, samo oznaku i naziv.
+
+### Testiranje
+
+Dodati su automatski testovi koji proveravaju:
+
+- pretragu po oznaci i delu naziva, bez obzira na veličinu slova, uz trimovanje i sortiranje po oznaci
+- ceo katalog za prazan upit, praznu listu kao uspeh i granicu dužine upita (100 prihvaćeno, 101 odbijeno bez poziva izvora)
+- prikaz predmeta, nepoznat identifikator, deaktiviran predmet i `Guid.Empty`
+- pad izvora (`CoursesUnavailable`) i otkazivanje zahteva (`RequestCancelled`), kao i razliku između otkazivanja i otkazanog tokena
+- čitanje iz zajedničkog skladišta, uključujući da pretraga nalazi predmet kreiran posle pokretanja
+
+Testovi: `tests/Tests/Application/SearchCoursesHandlerTests.cs`, `tests/Tests/Application/GetCourseHandlerTests.cs`, `tests/Tests/Infrastructure/InMemoryCourseStoreReaderTests.cs`.
+
+### Ručna provera
+
+Pokreni API i u drugom terminalu proveri odgovore:
+
+```powershell
+dotnet run --project src/Api --configuration Release -- --urls http://127.0.0.1:5098
+```
+
+```powershell
+curl.exe -i "http://127.0.0.1:5098/courses"
+curl.exe -i "http://127.0.0.1:5098/courses?query=ers"
+curl.exe -i "http://127.0.0.1:5098/courses/11111111-1111-1111-1111-111111111111"
+curl.exe -i "http://127.0.0.1:5098/courses/00000000-0000-0000-0000-000000000001"
+```
+
+Prva tri odgovora su 200, a poslednji je 404 sa šifrom `CourseNotFound`. Za 400 pošalji upit duži od 100 znakova.
 
 ### Delimična ST-001 implementacija (Korisnički nalozi)
 
