@@ -219,6 +219,31 @@ Automatski testovi prihvatanja (`tests/Tests/Acceptance`) proveravaju ceo počet
 
 Rezultati izvršavanja i merenja: [docs/2/us-7.12-testovi-prihvatanja.md](docs/2/us-7.12-testovi-prihvatanja.md).
 
+## ST-001: Dodeljivanje uloga pri kreiranju i aktivacija naloga
+
+**Dodeljivanje uloga i skladištenje korisničkih podataka (sprint 1).** Korisnik (`User`) ima jednu od uloga `Administrator`, `Nastavnik`, `Asistent` ili `Student` (`UserRole`), a uloga se zadaje pri kreiranju kroz `CreateUserCommand`. Podaci se validiraju u domenu, a korisničko ime se normalizuje (trim i mala slova). Čuvanje ide kroz port `IUserRepository`, a memorijska implementacija `InMemoryUserRepository` pod `lock`-om garantuje jedinstvenost ID-a i korisničkog imena. Radnje koje sme samo administrator proverava `AdministratorGuard`.
+
+**Aktivacija naloga (sprint 2).** Nalog se aktivira jedinstvenim kodom: administrator izdaje kod, korisnik njime aktivira nalog.
+
+- Kod je nasumičan (32 bajta), važi 24 sata i može se iskoristiti samo jednom.
+- Novi kod za istog korisnika poništava prethodni.
+- Izdavanje koda je dozvoljeno samo administratoru, a aktivacija je javna jer je sam kod dokaz.
+
+| Ruta | Ko sme | Odgovori |
+| --- | --- | --- |
+| `POST /users/{userId}/activation-code` | administrator | 201, 401, 403, 404, 409 |
+| `POST /users/activate` | svako ko ima kod | 200, 400, 404, 409 |
+
+**Gde je kod:** `Domain/Users` (`User`, `UserRole`, `ActivationCode`), `Application/Users` (`IUserRepository`, `AdministratorGuard`, `IssueActivationCodeHandler`, `ActivateWithCodeHandler`), `Infrastructure/Users` (`InMemoryUserRepository`, `InMemoryActivationCodeRepository`, `DemoUsers`), `Api/Users` (`ActivationEndpoints`).
+
+**Testovi:** `dotnet test Solution.sln` pokreće testove za `User`, `InMemoryUserRepository` (uključujući paralelno dodavanje), `AdministratorGuard` i aktivaciju (važeći, istekao i iskorišćen kod, zamena koda, ovlašćenja).
+
+**Ograničenja:**
+- Podaci i kodovi se čuvaju u memoriji i nestaju kad se aplikacija ugasi.
+- Kod se vraća administratoru u odgovoru, jer slanje mejlom nije deo ovog zadatka.
+- Identitet aktera dolazi iz demo prijave (`X-Demo-UserId`, samo u Development okruženju), što nije prava autentifikacija.
+- HTTP testovi za rute aktivacije nisu dodati.
+
 ## Preduslovi
 
 - .NET **8 SDK** (`dotnet --version`)
