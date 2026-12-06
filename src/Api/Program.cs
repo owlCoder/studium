@@ -61,6 +61,8 @@ builder.Services.AddSingleton<IUserRepository>(_ => new InMemoryUserRepository(D
 builder.Services.AddScoped<AdministratorGuard>();
 builder.Services.AddScoped<SearchCoursesHandler>();
 builder.Services.AddScoped<GetCourseHandler>();
+// Users: status i deaktivacija (Stefan)
+builder.Services.AddScoped<DeactivateUserHandler>();
 
 // ST-003: izmena postojećeg predmeta.
 builder.Services.AddSingleton<
@@ -377,6 +379,9 @@ if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
     if (!seeded.IsSuccess)
         app.Logger.LogError("Demo predaja nije sačuvana ({Code}). {Message}", seeded.Error.Code, seeded.Error.Message);
 }
+
+// TODO: PUT /users/{id}/deactivate se vraća tek kad postoje autentifikacija, provera administratora
+// (AdministratorGuard) i pravilo poslednjeg aktivnog administratora (Danijelov komentar na #45).
 
 app.Run();
 
