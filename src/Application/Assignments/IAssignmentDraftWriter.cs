@@ -1,10 +1,12 @@
 
+using Domain.Results;
+
 namespace Application.Assignments;
 
 public interface IAssignmentDraftWriter
 {
-    Task SaveAsync(
+    Task<Result> SaveAsync(
         Guid assignmentId,
-        CreateAssignmentCommand command,
+        CreateAssignmentCommand? command,
         CancellationToken cancellationToken = default);
 }

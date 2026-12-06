@@ -118,9 +118,31 @@ test("bez ijednog izvođenja nema nijedne sekcije", () => {
     assert.equal(container.children.length, 0);
 });
 
-test("neispravan odgovor se odbija", () => {
+test("neispravan odgovor daje prazne sekcije, bez izuzetka", () => {
+    // Arrange
+    const container = new FakeElement("div");
+    container.append(new FakeElement("section"));
+
+    // Act
+    const fromNull = renderHomeSections(container, null, fakeDocument);
+    const fromText = renderHomeSections(container, { teaching: "BP", enrolled: [ers] }, fakeDocument);
+
+    // Assert
+    assert.deepEqual(fromNull, { teaching: 0, enrolled: 0 });
+    assert.deepEqual(fromText, { teaching: 0, enrolled: 1 });
+    assert.equal(section(container, "predajem"), null);
+    assert.deepEqual(titles(section(container, "upisan-sam")), ["Elementi razvoja softvera"]);
+});
+
+test("neispravno izvođenje se ne broji i ne pravi praznu sekciju", () => {
+    // Arrange
     const container = new FakeElement("div");
 
-    assert.throws(() => renderHomeSections(container, null, fakeDocument), TypeError);
-    assert.throws(() => renderHomeSections(container, { teaching: "BP" }, fakeDocument), TypeError);
+    // Act
+    const counts = renderHomeSections(container, { teaching: [{}], enrolled: [ers, {}] }, fakeDocument);
+
+    // Assert
+    assert.deepEqual(counts, { teaching: 0, enrolled: 1 });
+    assert.equal(container.children.length, 1);
+    assert.deepEqual(titles(section(container, "upisan-sam")), ["Elementi razvoja softvera"]);
 });

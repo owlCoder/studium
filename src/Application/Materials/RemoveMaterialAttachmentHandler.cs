@@ -85,18 +85,11 @@ public sealed class RemoveMaterialAttachmentHandler
 
     private async Task TryDeleteStoredContentAsync(string storageKey)
     {
-        // TODO(ST-009 Result): privremeni most M3. IAttachmentFileStorage još prijavljuje greške
-        // izuzecima; ukloniti try/catch kada DeleteAsync bude vraćao MaterialResult.
-        try
-        {
-            // Bez tokena otkazivanja: zapis je već uklonjen, pa datoteka treba da se obriše
-            // i kada je zahtev u međuvremenu otkazan.
-            await _storage.DeleteAsync(storageKey, CancellationToken.None);
-        }
-        catch (Exception)
-        {
-            // Prilog je uklonjen iz materijala; zaostali sadržaj nema zapis, pa ga korisnik
-            // ne vidi niti može da preuzme. Greška brisanja ne sme da poništi uspešno uklanjanje.
-        }
+        // Bez tokena otkazivanja: zapis je već uklonjen, pa datoteka treba da se obriše
+        // i kada je zahtev u međuvremenu otkazan.
+        // Ishod brisanja se namerno ne prosleđuje: prilog je uklonjen iz materijala, a zaostali
+        // sadržaj nema zapis, pa ga korisnik ne vidi niti može da preuzme. Greška brisanja
+        // ne sme da poništi uspešno uklanjanje.
+        _ = await _storage.DeleteAsync(storageKey, CancellationToken.None);
     }
 }

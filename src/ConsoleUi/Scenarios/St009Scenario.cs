@@ -62,9 +62,9 @@ public static class St009Scenario
         var attachments = new InMemoryMaterialAttachmentRepository();
         var attachmentStorage = new LocalDiskAttachmentFileStorage(
             Path.Combine(Path.GetTempPath(), "studium-consoleui-attachments"));
-        var attachmentPolicy = new AttachmentUploadPolicy(
+        var attachmentPolicy = AttachmentUploadPolicy.Create(
             [".pdf", ".docx", ".pptx", ".xlsx", ".txt", ".png", ".jpg", ".jpeg", ".zip"],
-            20L * 1024 * 1024);
+            20L * 1024 * 1024).Value;
         var uploadForm = new UploadAttachmentsForm(
             new UploadMaterialAttachmentsHandler(
                 materials,
@@ -87,20 +87,13 @@ public static class St009Scenario
             externalLinks,
             new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)]));
         var enteredLink = new ExternalLinkField(Console.In, Console.Out).Read(demoMaterial.Id);
-        if (enteredLink is not null)
+        if (enteredLink.IsSuccess)
         {
-            // TODO(ST-009 Result): privremeni most M5. AddMaterialExternalLinkHandler (josicivana) još
-            // prijavljuje zabranu izuzetkom; zameniti proverom IsFailure kad pređe na MaterialResult.
-            try
-            {
-                await addLinkHandler.HandleAsync(
-                    new AddMaterialExternalLinkCommand(demoTeacherId, demoMaterial.Id, enteredLink.Url.AbsoluteUri));
-                Console.WriteLine("Veza je sačuvana.");
-            }
-            catch (MaterialAccessDeniedException ex)
-            {
-                Console.WriteLine($"Veza nije sačuvana: {ex.Message}");
-            }
+            var addedLink = await addLinkHandler.HandleAsync(
+                new AddMaterialExternalLinkCommand(demoTeacherId, demoMaterial.Id, enteredLink.Value.Url.AbsoluteUri));
+            Console.WriteLine(addedLink.IsSuccess
+                ? "Veza je sačuvana."
+                : $"Veza nije sačuvana: {addedLink.Error.Message}");
         }
         new ExternalLinkListView(Console.Out).Show(
             demoMaterial.Id,
