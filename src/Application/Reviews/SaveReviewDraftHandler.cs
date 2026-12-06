@@ -48,10 +48,17 @@ public class SaveReviewDraftHandler
         if (pregled.AutorId != autorId)
             return ReviewCommandResult.Forbidden;
 
-        if (pregled.State == ReviewState.Objavljen)
+        // Stanje proverava samo domen: posebna provera ovde bi ostavila prozor u kome istovremena
+        // objava prođe posle provere, pa bi izuzetak postao 500. Ovako je objavljen pregled uvek 409.
+        try
+        {
+            pregled.AzurirajNacrt(komanda.Komentar, autorId, komanda.Outcome);
+        }
+        catch (InvalidOperationException)
+        {
             return ReviewCommandResult.AlreadyPublished;
+        }
 
-        pregled.AzurirajNacrt(komanda.Komentar, autorId, komanda.Outcome);
         await _repository.UpdateAsync(pregled, cancellationToken);
         return ReviewCommandResult.Success;
     }

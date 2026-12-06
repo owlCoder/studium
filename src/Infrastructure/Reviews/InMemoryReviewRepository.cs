@@ -1,72 +1,72 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using Application.Reviews;
 using Domain.Reviews;
 
-namespace Infrastructure.Reviews
+namespace Infrastructure.Reviews;
+
+/// <summary>
+/// Memorijsko skladište pregleda. Registrovano je kao singleton, pa je svaki pristup
+/// zaključan, a dodavanje je atomsko: za jedan rad (RadId) postoji najviše jedan pregled.
+/// Pregledi su indeksirani po RadId i po Id, pa je čitanje stanja za ST-013 (jedno čitanje
+/// po predaji) O(1) po predaji, nezavisno od broja pregleda na drugim zadacima.
+/// </summary>
+public class InMemoryReviewRepository : IReviewRepository
 {
-    /// <summary>
-    /// Memorijsko skladište pregleda. Registrovano je kao singleton, pa je svaki pristup
-    /// listi zaključan, a dodavanje je atomsko: za jedan rad (RadId) postoji najviše jedan pregled.
-    /// </summary>
-    public class InMemoryReviewRepository : IReviewRepository
+    private readonly Dictionary<Guid, PregledRada> _poRadu = new();
+    private readonly Dictionary<Guid, PregledRada> _poId = new();
+    private readonly object _lock = new();
+
+    public Task<PregledRada?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        private readonly List<PregledRada> _pregledi = new();
-        private readonly object _lock = new();
+        lock (_lock)
+            return Task.FromResult(_poId.GetValueOrDefault(id));
+    }
 
-        public Task<PregledRada?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    public Task<PregledRada?> GetByRadIdAsync(Guid radId, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+            return Task.FromResult(_poRadu.GetValueOrDefault(radId));
+    }
+
+    public Task<IReadOnlyList<PregledRada>> GetAllByRadIdAsync(Guid radId, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
         {
-            lock (_lock)
-                return Task.FromResult(_pregledi.FirstOrDefault(p => p.Id == id));
+            IReadOnlyList<PregledRada> result = _poRadu.TryGetValue(radId, out var pregled)
+                ? new[] { pregled }
+                : Array.Empty<PregledRada>();
+            return Task.FromResult(result);
         }
+    }
 
-        public Task<PregledRada?> GetByRadIdAsync(Guid radId, CancellationToken cancellationToken = default)
+    public Task<bool> AddAsync(PregledRada pregled, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pregled);
+
+        lock (_lock)
         {
-            lock (_lock)
-                return Task.FromResult(_pregledi.FirstOrDefault(p => p.RadId == radId));
+            // Provera i dodavanje pod istim zaključavanjem: dva istovremena čuvanja
+            // ne mogu oba da naprave pregled za isti rad.
+            if (!_poRadu.TryAdd(pregled.RadId, pregled))
+                return Task.FromResult(false);
+
+            _poId[pregled.Id] = pregled;
+            return Task.FromResult(true);
         }
+    }
 
-        public Task<IReadOnlyList<PregledRada>> GetAllByRadIdAsync(Guid radId, CancellationToken cancellationToken = default)
+    public Task UpdateAsync(PregledRada pregled, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pregled);
+
+        lock (_lock)
         {
-            lock (_lock)
+            // Menja se samo postojeći pregled; RadId pregleda je nepromenljiv.
+            if (_poId.ContainsKey(pregled.Id))
             {
-                IReadOnlyList<PregledRada> result = _pregledi.Where(p => p.RadId == radId).ToList();
-                return Task.FromResult(result);
+                _poId[pregled.Id] = pregled;
+                _poRadu[pregled.RadId] = pregled;
             }
         }
-
-        public Task<bool> AddAsync(PregledRada pregled, CancellationToken cancellationToken = default)
-        {
-            ArgumentNullException.ThrowIfNull(pregled);
-
-            lock (_lock)
-            {
-                // Provera i dodavanje pod istim zaključavanjem: dva istovremena čuvanja
-                // ne mogu oba da naprave pregled za isti rad.
-                if (_pregledi.Any(p => p.RadId == pregled.RadId))
-                    return Task.FromResult(false);
-
-                _pregledi.Add(pregled);
-                return Task.FromResult(true);
-            }
-        }
-
-        public Task UpdateAsync(PregledRada pregled, CancellationToken cancellationToken = default)
-        {
-            ArgumentNullException.ThrowIfNull(pregled);
-
-            lock (_lock)
-            {
-                var index = _pregledi.FindIndex(p => p.Id == pregled.Id);
-                if (index >= 0)
-                {
-                    _pregledi[index] = pregled;
-                }
-            }
-            return Task.CompletedTask;
-        }
+        return Task.CompletedTask;
     }
 }

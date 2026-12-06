@@ -32,16 +32,19 @@ public class PublishReviewHandler
         if (pregled.AutorId != komanda.AutorId.ToString())
             return ReviewCommandResult.Forbidden;
 
-        if (pregled.State == ReviewState.Objavljen)
-            return ReviewCommandResult.AlreadyPublished;
-
+        // Stanje i rok proverava samo domen (Objavi); izuzetak se razvrstava po stanju posle pokušaja,
+        // pa i istovremena objava daje 409, a ne 400.
         try
         {
             pregled.Objavi(komanda.Outcome, komanda.NoviRok);
         }
         catch (InvalidOperationException)
         {
-            return ReviewCommandResult.Invalid;
+            // Istovremena objava je mogla da prođe posle provere stanja: to je konflikt (409),
+            // a ne neispravan rok (400).
+            return pregled.State == ReviewState.Objavljen
+                ? ReviewCommandResult.AlreadyPublished
+                : ReviewCommandResult.Invalid;
         }
 
         await _repository.UpdateAsync(pregled, cancellationToken);
