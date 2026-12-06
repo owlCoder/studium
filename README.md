@@ -530,3 +530,67 @@ Nije povezano: dorada kao nova verzija predaje (`Application/Reviews/Dorada`, `V
 - ST-012 treba da ponudi čitanje svih predaja zadatka, da bi `ISubmittedWorkReader` mogao da čita njihovu evidenciju. To je promena njihovog ugovora i treba je dogovoriti sa njima.
 - Dorada: da li nova verzija rada ide kroz evidenciju predaja ST-012 (nova predaja uz novi rok) ili kroz zaseban model `VerzijaPredaje`? Od toga zavisi povezivanje `PredajDoraduHandler`. `OdobriDoraduHandler` se preklapa sa objavom pregleda sa ishodom Potrebna dorada.
 - Nacrt pregleda pripada prvom nastavniku koji ga sačuva; drugi angažovani nastavnik ne može da ga menja ni objavi. Da li je to namera?
+
+## ST-001: Registracija korisnika i verifikacija email adrese
+
+
+### Šta je urađeno (obuhvaćeni deo ST-001)
+
+**US-1.1 — Registracija korisnika**
+- **Domain:** model korisnika (`src/Domain/Users/User.cs`) sa osnovnim podacima, ulogom i domenskim invarijantama.
+- **Application:** komanda i handler za registraciju korisnika (`src/Application/Users/CreateUserCommand.cs`, `CreateUserHandler.cs`) sa proverom validnosti podataka i jedinstvenosti korisnika.
+- **Infrastructure:** memorijsko skladište korisnika (`src/Infrastructure/Users/`).
+- **Api:** HTTP endpoint za kreiranje korisnika u `src/Api/Users/UserEndpoint.cs` i registracija servisa u `src/Api/Program.cs`.
+- **Testovi:** jedinični i aplikacioni testovi u `tests/Tests/Application/CreateUserHandlerTests.cs`.
+
+**US-1.7 — Unos i potvrda email adrese**
+- **Domain:** proširenje entiteta korisnika (`src/Domain/Users/User.Email.cs`) za dodelu email adrese, upravljanje statusom potvrde i validaciju verifikacionog toka.
+- **Application:** komande i handleri za dodelu email adrese (`SetUserEmailCommand.cs`, `SetUserEmailHandler.cs`) i potvrdu email adrese (`ConfirmUserEmailCommand.cs`, `ConfirmUserEmailHandler.cs`).
+- **Api:** REST rute `POST /users/{userId}/email` i `POST /users/{userId}/email/confirm` u `src/Api/Users/UserEndpoint.cs` i DI registracije u `src/Api/Program.cs`.
+- **Testovi:** testovi uspešnih i odbijenih ishoda verifikacije u `tests/Tests/Application/UserEmailConfirmationTests.cs`.
+
+### Poslovna pravila
+
+- **Obaveznost i ispravnost podataka:** kreiranje korisnika zahteva validne ulazne podatke i dodeljenu ulogu; neispravan unos se odbija pre upisa.
+- **Jedinstvenost naloga:** sistem ne dozvoljava registraciju duplikata korisnika niti dodelu već zauzete email adrese; pokušaj dupliranja vraća kontrolisanu grešku bez izmene postojećeg stanja.
+- **Tok verifikacije email adrese:**
+  - Unosom email adrese preko `POST /users/{userId}/email` adresa se povezuje sa korisnikom u nepotvrđenom stanju i generiše se verifikacioni tok.
+  - Potvrda preko `POST /users/{userId}/email/confirm` uspeva isključivo za postojećeg korisnika uz ispravan verifikacioni kod.
+  - Pogrešan kod, nepostojeći `userId` ili nevalidno stanje naloga vraćaju odgovarajući HTTP status greške (`400 Bad Request` / `404 Not Found` / `409 Conflict`), bez neuhvaćenih izuzetaka (`500`).
+
+### Javni API ugovori
+
+| Ruta | Namena | Očekivani ishodi |
+| --- | --- | --- |
+| `POST /users` | Registracija novog korisnika (US-1.1) | `200 OK` / `201 Created` sa podacima korisnika; `400` / `409` za neispravan unos ili duplikat |
+| `POST /users/{userId}/email` | Dodela email adrese korisniku i pokretanje verifikacije (US-1.2) | `200 OK`; `400` za nevalidan format emaila; `404` ako korisnik ne postoji; `409` za duplikat |
+| `POST /users/{userId}/email/confirm` | Potvrda dodeljene email adrese verifikacionim kodom (US-1.2) | `200 OK`; `400` za pogrešan kod ili neispravno stanje; `404` ako korisnik ne postoji |
+
+### Integracija sa drugim delovima
+
+| Deo | Smer | Veza / napomena | Status |
+| --- | --- | --- | --- |
+| Ostali delovi ST-001 | Dopuna istog zahteva | Izmena podataka profila, deaktivacija/aktivacija naloga i trajno skladište | van obima ovog dela |
+| ST-002 prijava i sesije | ST-002 koristi ST-001 | Identitet i uloga registrovanog korisnika služe kao osnova za autentifikaciju | planirano |
+| ST-005 saradnici na predmetu | ST-005 koristi ST-001 | Provera postojanja, uloge i aktivnosti naloga umesto privremenog `InMemoryUserDirectory` | planirano |
+| ST-007 početni pregled | ST-007 koristi ST-001 | Povezivanje korisničkog naloga i statusa aktivnosti sa pregledom izvođenja | planirano |
+
+### Ograničenja (šta nije deo ovog koda)
+
+- **Nije kompletan ST-001:** obuhvaćeni su isključivo registracija korisnika (US-1.1) i unos/potvrda email adrese (US-1.2); ostale funkcionalnosti iz specifikacije ST-001 nisu implementirane u ovom delu.
+- **Memorijsko čuvanje podataka:** korisnici i stanja verifikacije čuvaju se isključivo u memoriji tokom rada aplikacije; po zaustavljanju servera podaci se gube (trajna baza nije povezana).
+- **Bez eksternog SMTP servisa:** slanje stvarnih email poruka korisnicima nije implementirano; verifikacija se odvija kroz aplikacioni i API sloj.
+- **Bez konzolnog ulaza (`ConsoleUi`):** funkcionalnosti su izložene isključivo kroz `Api` sloj.
+
+### Pokretanje i provera
+
+```powershell
+dotnet build Solution.sln --configuration Release
+dotnet exec tests\Tests\bin\Release\net8.0\Tests.dll
+```
+
+Pokretanje API servera za ručnu proveru ruta (`/users`, `/users/{userId}/email`, `/users/{userId}/email/confirm`):
+
+```powershell
+dotnet run --project src\Api\Api.csproj --configuration Release
+```
