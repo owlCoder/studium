@@ -13,7 +13,7 @@ using System.Diagnostics.Contracts;
 
 namespace Application.Services;
 
-public sealed class TeamTaskService: ITeamTaskService
+public sealed partial class TeamTaskService: ITeamTaskService
 {
     private readonly ITeamTaskRepository _teamTaskRepository;
     private readonly ITeamMembershipReader _membershipReader;
