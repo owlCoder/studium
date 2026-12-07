@@ -138,7 +138,7 @@ public sealed class OpenNotificationApiTests
     {
         var (notification, _) = await AddForStudent(ContentState.Published);
         var enrollments = _factory.Services.GetRequiredService<IEnrollmentRepository>();
-        (await enrollments.GetByIdAsync(DemoEnrollmentId))!.Terminate();
+        (await enrollments.GetByIdAsync(DemoEnrollmentId))!.End();
         LoginAs(DemoData.DemoStudentId);
 
         var (status, body) = await OpenAsync(notification.Id);
