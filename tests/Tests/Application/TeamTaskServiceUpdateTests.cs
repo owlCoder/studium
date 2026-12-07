@@ -35,7 +35,7 @@ public class TeamTaskServiceUpdateTests
         _clanstvo = new Mock<ITeamMembershipReader>();
         _vreme = new Mock<TimeProvider>();
 
-        _zaduzenje = new TeamTask(TimId, "Stari naziv", "Stari opis", TeamTaskStatus.Planned, FazaId, Clan, Clan, Juce);
+        _zaduzenje = new TeamTask(Guid.NewGuid(), TimId, "Stari naziv", "Stari opis", TeamTaskStatus.Planned, FazaId, Clan, Clan, Juce);
 
         _repo.Setup(r => r.GetBy(_zaduzenje.Id)).Returns(TeamTaskResult<TeamTask>.Success(_zaduzenje));
         _repo.Setup(r => r.Update(It.IsAny<TeamTask>())).Returns<TeamTask>(TeamTaskResult<TeamTask>.Success);
