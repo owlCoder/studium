@@ -11,6 +11,7 @@ public class Contribution
     public Guid AuthorId { get; private set; } = Guid.Empty;
     public Guid PhaseId { get; set; } = Guid.Empty;
     public ContributionStatus Status { get; private set; } = ContributionStatus.Podnet;
+    public bool IsWithdrawn { get; private set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public DateTime ChangedAt { get; set; } = DateTime.Now;
 
@@ -60,6 +61,12 @@ public class Contribution
 
     private bool IsInStatus(ContributionStatus expected, string message, out string error)
     {
+        if (IsWithdrawn)
+        {
+            error = "Povučen doprinos se ne može pregledati.";
+            return false;
+        }
+
         bool matches = Status == expected;
         error = matches ? string.Empty : message;
         return matches;
@@ -97,7 +104,15 @@ public class Contribution
 
     public bool Supplement(Guid editorId, string newDescription, IEnumerable<Evidence> evidenceItems, out string error)
     {
-        if(editorId != AuthorId)
+
+        if (IsWithdrawn)
+        {
+            error = "Povučen doprinos se ne može dopuniti.";
+            return false;
+        }
+
+
+        if (editorId != AuthorId)
         {
             error = "Samo autor moze da dopuni svoj doprinos!";
             return false;
@@ -117,9 +132,42 @@ public class Contribution
             return false;
         }
 
+        foreach (var evidence in revision.EvidenceItems)
+        {
+            if (evidence is null)
+            {
+                error = ContributionCreateErrors.EvidenceEmpty;
+                return false;
+            }
+
+            if (!evidence.IsValid(out error))
+                return false;
+        }
+
         _revisions.Add(revision);
         Status = ContributionStatus.Podnet;
         ChangedAt = DateTime.Now;
+        return true;
+    }
+
+
+    public bool Withdraw(Guid authorId, out string error)
+    {
+        if (authorId == Guid.Empty || authorId != AuthorId)
+        {
+            error = "Samo autor može da povuče doprinos.";
+            return false;
+        }
+
+        if (IsWithdrawn)
+        {
+            error = "Doprinos je već povučen.";
+            return false;
+        }
+
+        IsWithdrawn = true;
+        ChangedAt = DateTime.Now;
+        error = string.Empty;
         return true;
     }
 }

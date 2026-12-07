@@ -7,7 +7,7 @@ namespace Infrastructure.Contributions;
 // Api ga koristi iz više zahteva istovremeno, zato su sve operacije iza zaključavanja.
 // Ako tim doda pravi repozitorijum za Create, on treba da implementira IContributionReader i
 // IContributionRepository, pa ova klasa više nije potrebna.
-public class InMemoryContributionReader : IContributionReader, IContributionRepository, IContributionWriter
+public class InMemoryContributionReader : IContributionReader, IContributionRepository, IContributionWriter, IContributionUpdater, IContributionRemover
 {
     private readonly object _gate = new();
     private readonly List<Contribution> _items = new();
@@ -47,5 +47,10 @@ public class InMemoryContributionReader : IContributionReader, IContributionRepo
             _items.RemoveAll(c => c.Id == contribution.Id);
             _items.Add(contribution);
         }
+    }
+
+    public void SaveWithdrawal(Contribution contribution)
+    {
+        Save(contribution);
     }
 }
