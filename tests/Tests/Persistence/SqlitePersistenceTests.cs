@@ -262,12 +262,12 @@ public class SqlitePersistenceTests
     }
 
     [Test]
-    public async Task Offering_UnknownYear_IsRejectedByDatabase_AndNothingIsSaved()
+    public async Task Offering_UnknownYear_ReturnsFalse_AndNothingIsSaved()
     {
         var repository = new SqliteCourseOfferingRepository(Restart());
         var orphan = NewOffering(ErsId, Guid.NewGuid());
 
-        Assert.ThrowsAsync<SqliteException>(async () => await repository.TryAddAsync(orphan));
+        Assert.That(await repository.TryAddAsync(orphan), Is.False);
 
         Assert.That(await repository.GetByIdAsync(orphan.Id), Is.Null);
     }
@@ -381,12 +381,12 @@ public class SqlitePersistenceTests
     }
 
     [Test]
-    public async Task Assignment_UnknownOffering_IsRejectedByDatabase()
+    public async Task Assignment_UnknownOffering_ReturnsFalse()
     {
         var repository = new SqliteTeachingAssignmentRepository(Restart());
         var orphan = NewAssignment(Guid.NewGuid(), Guid.NewGuid(), Responsibility.Teacher);
 
-        Assert.ThrowsAsync<SqliteException>(async () => await repository.TryAddAsync(orphan));
+        Assert.That(await repository.TryAddAsync(orphan), Is.False);
 
         Assert.That(await repository.GetActiveAsync(orphan.OfferingId, orphan.UserId), Is.Null);
     }

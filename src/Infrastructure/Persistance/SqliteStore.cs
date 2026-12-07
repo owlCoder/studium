@@ -77,9 +77,6 @@ public sealed class SqliteStore
     // Id-jevi se uvek čuvaju kao tekst malim slovima, da poređenje u bazi bude pouzdano.
     internal static string ToText(Guid value) => value.ToString("D", CultureInfo.InvariantCulture);
 
-    /// <summary>Povreda UNIQUE ili PRIMARY KEY ograničenja (duplikat). Ostale greške se ne guraju pod duplikat.</summary>
-    internal static bool IsUniqueViolation(SqliteException exception) =>
-        exception.SqliteErrorCode == 19 &&
-        (exception.SqliteExtendedErrorCode is 2067 or 1555 ||
-         exception.Message.Contains("UNIQUE constraint failed", StringComparison.Ordinal));
+  
 }
+

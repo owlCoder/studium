@@ -18,7 +18,7 @@ public sealed class InMemoryNotificationRepositoryTests
             new SourceReference(SourceType.Submission, Guid.NewGuid()),
             "Objavljen pregled rada",
             eventKey,
-            CreatedAt);
+            CreatedAt).Value!;
 
     [Test]
     public async Task ExistsForEventAsync_ReturnsTrueAfterFirstAdd()
@@ -80,10 +80,41 @@ public sealed class InMemoryNotificationRepositoryTests
     }
 
     [Test]
-    public void AddAsync_RejectsMissingNotification()
+    public async Task AddAsync_MissingNotification_ReturnsFalseWithoutException()
     {
         var repository = new InMemoryNotificationRepository();
 
-        Assert.That(() => repository.AddAsync(null!), Throws.TypeOf<ArgumentNullException>());
+        var added = await repository.AddAsync(null!);
+
+        Assert.That(added, Is.False);
+    }
+
+    [Test]
+    public async Task SaveAsync_ExistingNotification_ReturnsTrue()
+    {
+        var repository = new InMemoryNotificationRepository();
+        var notification = CreateNotification(Guid.NewGuid(), "review-published:42");
+        await repository.AddAsync(notification);
+
+        notification.MarkAsRead();
+        var saved = await repository.SaveAsync(notification);
+
+        var stored = await repository.GetByIdAsync(notification.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved, Is.True);
+            Assert.That(stored!.IsRead, Is.True);
+        });
+    }
+
+    [Test]
+    public async Task SaveAsync_UnknownNotification_ReturnsFalseWithoutException()
+    {
+        var repository = new InMemoryNotificationRepository();
+        var notification = CreateNotification(Guid.NewGuid(), "review-published:42");
+
+        var saved = await repository.SaveAsync(notification);
+
+        Assert.That(saved, Is.False);
     }
 }
