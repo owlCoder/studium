@@ -795,7 +795,7 @@ Nastavnik angažovan na izvođenju upisuje studenta, vidi spisak članova sa dat
 ```powershell
 dotnet run --project src/ConsoleUi -- st-006   # konzolni demo: upis, spisak, prekid
 dotnet run --project src/Api                    # HTTP rute (tabela ispod)
-dotnet test Solution.sln -- --filter "FullyQualifiedName~Enroll|FullyQualifiedName~St006"
+dotnet test Solution.sln --filter "FullyQualifiedName~Enroll|FullyQualifiedName~St006"
 ```
 
 Scenario ide kroz pravi kod nad jednim memorijskim skladištem: upis Ane, odbijen ponovni upis, odbijen upis od nastavnika koji nije na izvođenju, upis Marka, spisak, prekid Aninog članstva, odbijen ponovni prekid, spisak posle prekida i provera pre predaje rada (Ana `ne`, Marko `da`). Prva linija je `STUDIUM | ST-006: upis studenata na predmet`, a odbijena su tačno tri koraka (2, 3 i 7).
