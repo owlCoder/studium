@@ -16,7 +16,7 @@ public sealed class MarkNotificationReadHandlerTests
             new SourceReference(SourceType.Submission, Guid.NewGuid()),
             "Objavljen pregled rada",
             $"review-published:{Guid.NewGuid()}",
-            new DateTimeOffset(2026, 11, 10, 12, 0, 0, TimeSpan.Zero));
+            new DateTimeOffset(2026, 11, 10, 12, 0, 0, TimeSpan.Zero)).Value!;
 
     [Test]
     public async Task HandleAsync_OwnNotification_MarksAsReadAndSaves()
@@ -27,6 +27,8 @@ public sealed class MarkNotificationReadHandlerTests
         reader.Setup(x => x.GetByIdAsync(notification.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(notification);
         var writer = new Mock<INotificationWriter>();
+        writer.Setup(x => x.SaveAsync(notification, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
 
         var result = await new MarkNotificationReadHandler(reader.Object, writer.Object)
             .HandleAsync(notification.Id, me);
@@ -88,6 +90,24 @@ public sealed class MarkNotificationReadHandlerTests
 
         var result = await new MarkNotificationReadHandler(reader.Object, writer.Object)
             .HandleAsync(Guid.NewGuid(), Guid.NewGuid());
+
+        Assert.That(result, Is.EqualTo(MarkNotificationReadResult.NotFound));
+    }
+
+    [Test]
+    public async Task HandleAsync_SaveFails_ReturnsNotFoundWithoutException()
+    {
+        var me = Guid.NewGuid();
+        var notification = CreateNotification(me);
+        var reader = new Mock<INotificationReader>();
+        reader.Setup(x => x.GetByIdAsync(notification.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(notification);
+        var writer = new Mock<INotificationWriter>();
+        writer.Setup(x => x.SaveAsync(notification, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        var handler = new MarkNotificationReadHandler(reader.Object, writer.Object);
+
+        var result = await handler.HandleAsync(notification.Id, me);
 
         Assert.That(result, Is.EqualTo(MarkNotificationReadResult.NotFound));
     }
