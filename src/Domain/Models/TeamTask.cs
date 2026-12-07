@@ -14,54 +14,18 @@ public sealed class TeamTask
     public DateTime LastChangedAt { get; set; }
 
     public TeamTask() { }
-    public TeamTask(Guid teamId, string? name, string desc, TeamTaskStatus status, Guid phase, Guid respMemb, Guid lcby, DateTime lcat)
+    public TeamTask(Guid id, Guid teamId, string? name, string desc, TeamTaskStatus status, Guid phase, Guid respMemb, Guid lcby, DateTime lcat)
     {
         // generisanje unique id za interni id klase umesto prosledjivanja kroz parametre konstruktora
-        Id = Guid.NewGuid();
+        Id = id;
         TeamID = teamId;
         Name = name?.Trim() ?? string.Empty; 
         Description = desc?.Trim() ?? string.Empty;
-        Status = TeamTaskStatus.Planned;
+        Status = status;
         PhaseId = phase;
         ResponsibleMemberId = respMemb;
         LastChangedBy = lcby;
         LastChangedAt = lcat;
     }
 
-    public bool IsValid()
-    {
-        if (Id == Guid.Empty) {
-            return false;
-        }
-        else if (string.IsNullOrWhiteSpace(Name)) {
-            return false;
-        }
-        return true;
-    }
-
-    public void ChangeStatus(TeamTaskStatus status, Guid lcby, DateTime lcat)
-    {
-        Status = status;
-        LastChangedBy = lcby;
-        LastChangedAt = lcat;
-    }
-
-    public void UpdateAll(  string? newName, 
-                            string? newDesc, 
-                            TeamTaskStatus? newStatus,
-                            Guid? newPhase, 
-                            Guid? newRespMemb, 
-                            Guid lcby, 
-                            DateTime lcat)
-    {
-        Name = newName?.Trim() ?? Name;
-        Description = newDesc?.Trim() ?? Description;
-        Status = newStatus ?? Status;
-        PhaseId = newPhase ?? PhaseId;
-        ResponsibleMemberId = newRespMemb ?? ResponsibleMemberId;
-        LastChangedBy = lcby;
-        LastChangedAt = lcat;
-    }
-
-    // delete: application layer
 }

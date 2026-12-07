@@ -69,6 +69,7 @@ public sealed class TeamTaskService: ITeamTaskService
         }
 
         TeamTask zaduzenje = new(
+            request.Id,
             request.TeamId,
             request.Name.Trim(),
             request.Description?.Trim() ?? string.Empty,
