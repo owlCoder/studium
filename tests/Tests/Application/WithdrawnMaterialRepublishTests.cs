@@ -75,6 +75,7 @@ public sealed class WithdrawnMaterialRepublishTests
     private async Task<IReadOnlyList<Guid>> StudentSeesAsync() =>
         (await StudentListHandler().HandleAsync(
             new ListPublishedMaterialsForStudentQuery(StudentId, OfferingId)))
+        .Value
         .Select(m => m.Id)
         .ToArray();
 

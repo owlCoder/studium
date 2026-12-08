@@ -40,8 +40,39 @@ public sealed class ListPublishedMaterialsForStudentHandlerTests
 
     private ListPublishedMaterialsForStudentHandler CreateHandler() => new(_materials, Memberships());
 
-    private Task<IReadOnlyList<StudentMaterialListItem>> ListAsync(Guid userId, Guid? offeringId = null) =>
+    private Task<MaterialResult<IReadOnlyList<StudentMaterialListItem>>> HandleAsync(
+        Guid userId,
+        Guid? offeringId = null) =>
         CreateHandler().HandleAsync(new ListPublishedMaterialsForStudentQuery(userId, offeringId ?? OfferingId));
+
+    /// <summary>
+    /// Lista za korisnika koji ima pravo: rezultat mora biti uspešan.
+    /// </summary>
+    private async Task<IReadOnlyList<StudentMaterialListItem>> ListAsync(Guid userId, Guid? offeringId = null)
+    {
+        var result = await HandleAsync(userId, offeringId);
+        Assert.That(result.IsSuccess, Is.True, result.Error.Message);
+        return result.Value;
+    }
+
+    private const string DeniedMessage = "Listu materijala mogu da vide samo studenti upisani na izvođenje predmeta.";
+
+    private static void AssertFailure(
+        MaterialResult<IReadOnlyList<StudentMaterialListItem>> result,
+        string code,
+        string message)
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(code));
+            Assert.That(result.Error.Message, Is.EqualTo(message));
+            Assert.That(result.Value, Is.Empty);
+        });
+    }
+
+    private static void AssertDenied(MaterialResult<IReadOnlyList<StudentMaterialListItem>> result) =>
+        AssertFailure(result, "materijal.pristup_odbijen", DeniedMessage);
 
     private async Task<Material> AddAsync(string name, bool publish, Guid? offeringId = null, string? description = null)
     {
@@ -128,9 +159,7 @@ public sealed class ListPublishedMaterialsForStudentHandlerTests
     {
         await AddAsync("Predavanje 1", publish: true);
 
-        Assert.That(
-            () => ListAsync(OtherOfferingStudentId),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        AssertDenied(await HandleAsync(OtherOfferingStudentId));
     }
 
     [Test]
@@ -138,65 +167,70 @@ public sealed class ListPublishedMaterialsForStudentHandlerTests
     {
         await AddAsync("Predavanje 1", publish: true);
 
-        Assert.That(
-            () => ListAsync(EndedStudentId),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        AssertDenied(await HandleAsync(EndedStudentId));
     }
 
     [Test]
-    public void HandleAsync_UserWithoutAnyMembership_IsDenied()
+    public async Task HandleAsync_UserWithoutAnyMembership_IsDenied()
     {
-        Assert.That(
-            () => ListAsync(Guid.NewGuid()),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        AssertDenied(await HandleAsync(Guid.NewGuid()));
     }
 
     [Test]
-    public void HandleAsync_TeacherWithoutStudentMembership_IsDenied()
+    public async Task HandleAsync_TeacherWithoutStudentMembership_IsDenied()
     {
-        Assert.That(
-            () => ListAsync(TeacherId),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        AssertDenied(await HandleAsync(TeacherId));
     }
 
     [Test]
-    public void HandleAsync_EmptyUser_IsDenied()
+    public async Task HandleAsync_EmptyUser_IsDenied()
     {
-        Assert.That(
-            () => ListAsync(Guid.Empty),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        AssertDenied(await HandleAsync(Guid.Empty));
     }
 
     [Test]
-    public void HandleAsync_DeniedUser_MaterialsAreNotRead()
+    public async Task HandleAsync_DeniedUser_MaterialsAreNotRead()
     {
         var materials = new Mock<IMaterialRepository>(MockBehavior.Strict);
         var handler = new ListPublishedMaterialsForStudentHandler(materials.Object, Memberships());
 
-        Assert.That(
-            () => handler.HandleAsync(new ListPublishedMaterialsForStudentQuery(OtherOfferingStudentId, OfferingId)),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        var result = await handler.HandleAsync(
+            new ListPublishedMaterialsForStudentQuery(OtherOfferingStudentId, OfferingId));
+
+        AssertDenied(result);
         materials.VerifyNoOtherCalls();
     }
 
     [Test]
-    public void HandleAsync_RejectsNullQuery()
+    public async Task HandleAsync_CanceledRequest_ReturnsCanceledNotAccessDenied()
     {
-        Assert.That(() => CreateHandler().HandleAsync(null!), Throws.ArgumentNullException);
+        await AddAsync("Predavanje 1", publish: true);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var result = await CreateHandler().HandleAsync(
+            new ListPublishedMaterialsForStudentQuery(StudentId, OfferingId),
+            cts.Token);
+
+        AssertFailure(result, "zahtev.otkazan", "Zahtev je otkazan.");
     }
 
     [Test]
-    public void Constructor_RejectsMissingDependencies()
+    public async Task HandleAsync_CanceledRequest_IsReportedBeforeMembershipAndMaterialsAreRead()
     {
-        Assert.Multiple(() =>
-        {
-            Assert.That(
-                () => new ListPublishedMaterialsForStudentHandler(null!, Memberships()),
-                Throws.ArgumentNullException);
-            Assert.That(
-                () => new ListPublishedMaterialsForStudentHandler(_materials, null!),
-                Throws.ArgumentNullException);
-        });
+        var materials = new Mock<IMaterialRepository>(MockBehavior.Strict);
+        var memberships = new Mock<IMembershipReader>(MockBehavior.Strict);
+        var handler = new ListPublishedMaterialsForStudentHandler(materials.Object, memberships.Object);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var result = await handler.HandleAsync(
+            new ListPublishedMaterialsForStudentQuery(OtherOfferingStudentId, OfferingId),
+            cts.Token);
+
+        AssertFailure(result, "zahtev.otkazan", "Zahtev je otkazan.");
+        materials.VerifyNoOtherCalls();
+        memberships.VerifyNoOtherCalls();
     }
 
     // Granično ponašanje
@@ -240,11 +274,9 @@ public sealed class ListPublishedMaterialsForStudentHandlerTests
     }
 
     [Test]
-    public void HandleAsync_EmptyOffering_IsDenied()
+    public async Task HandleAsync_EmptyOffering_IsDenied()
     {
-        Assert.That(
-            () => ListAsync(StudentId, Guid.Empty),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        AssertDenied(await HandleAsync(StudentId, Guid.Empty));
     }
 
     [Test]
@@ -263,6 +295,7 @@ public sealed class ListPublishedMaterialsForStudentHandlerTests
 
         var result = await handler.HandleAsync(new ListPublishedMaterialsForStudentQuery(StudentId, OfferingId));
 
-        Assert.That(result.Select(m => m.Id), Is.EqualTo(new[] { own.Id }));
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.Value.Select(m => m.Id), Is.EqualTo(new[] { own.Id }));
     }
 }

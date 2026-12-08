@@ -146,6 +146,38 @@ public sealed class StudentMaterialListViewTests
     }
 
     [Test]
+    public async Task ShowAsync_StudentOfAnotherOffering_ShowsHandlerMessage()
+    {
+        var shown = await CreateView().ShowAsync(OtherStudentId, OfferingId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(shown, Is.Null);
+            Assert.That(
+                _output.ToString().TrimEnd(),
+                Is.EqualTo("Lista materijala nije dostupna: Listu materijala mogu da vide samo studenti upisani na izvođenje predmeta."));
+        });
+    }
+
+    [Test]
+    public async Task ShowAsync_CanceledRequest_ShowsMessageWithoutEmptyState()
+    {
+        await AddAsync("Predavanje 1", "Uvod u predmet");
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var shown = await CreateView().ShowAsync(StudentId, OfferingId, cts.Token);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(shown, Is.Null);
+            Assert.That(_output.ToString(), Does.StartWith("Lista materijala nije dostupna: Zahtev je otkazan."));
+            Assert.That(_output.ToString(), Does.Not.Contain(StudentMaterialListView.EmptyStateMessage));
+            Assert.That(_output.ToString(), Does.Not.Contain("Predavanje 1"));
+        });
+    }
+
+    [Test]
     public void Constructor_RejectsMissingDependencies()
     {
         var handler = new ListPublishedMaterialsForStudentHandler(
