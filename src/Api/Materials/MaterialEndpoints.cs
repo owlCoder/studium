@@ -77,14 +77,14 @@ public static class MaterialEndpoints
         if (!TryGetUserId(httpContext, out var userId))
             return Results.Unauthorized();
 
-        return await ExecuteAsync(validationKey: null, async () =>
-        {
-            var materials = await handler.HandleAsync(
-                new ListPublishedMaterialsForStudentQuery(userId, offeringId),
-                cancellationToken);
+        var result = await handler.HandleAsync(
+            new ListPublishedMaterialsForStudentQuery(userId, offeringId),
+            cancellationToken);
 
-            return Results.Ok(materials);
-        });
+        if (result.IsFailure)
+            return ToHttp(result.Error, validationKey: "request");
+
+        return Results.Ok(result.Value);
     }
 
     // 201 ako su sve datoteke sačuvane, 200 ako bar jedna nije; telo uvek sadrži

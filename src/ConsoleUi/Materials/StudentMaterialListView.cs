@@ -50,19 +50,17 @@ public sealed class StudentMaterialListView
         Guid courseOfferingId,
         CancellationToken cancellationToken = default)
     {
-        IReadOnlyList<StudentMaterialListItem> materials;
-        try
+        var result = await _handler.HandleAsync(
+            new ListPublishedMaterialsForStudentQuery(requestingUserId, courseOfferingId),
+            cancellationToken);
+
+        if (result.IsFailure)
         {
-            materials = await _handler.HandleAsync(
-                new ListPublishedMaterialsForStudentQuery(requestingUserId, courseOfferingId),
-                cancellationToken);
-        }
-        catch (MaterialAccessDeniedException ex)
-        {
-            _output.WriteLine($"Lista materijala nije dostupna: {ex.Message}");
+            _output.WriteLine($"Lista materijala nije dostupna: {result.Error.Message}");
             return null;
         }
 
+        var materials = result.Value;
         _output.WriteLine($"Materijali predmeta ({materials.Count}):");
 
         if (materials.Count == 0)

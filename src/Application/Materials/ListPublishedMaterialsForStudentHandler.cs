@@ -27,6 +27,7 @@ public sealed record StudentMaterialListItem(Guid Id, string Name, string Descri
 /// Lista je uređena po nazivu da bi odgovor bio stabilan.
 /// Prazna lista znači da student nema dostupnih materijala; stranica je prikazuje kao
 /// prazno stanje (<c>StudentMaterialListView</c>, tačke 2 i 3).
+/// Greške se vraćaju kroz <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005).
 /// </summary>
 public sealed class ListPublishedMaterialsForStudentHandler
 {
@@ -37,24 +38,24 @@ public sealed class ListPublishedMaterialsForStudentHandler
         IMaterialRepository materials,
         IMembershipReader memberships)
     {
-        ArgumentNullException.ThrowIfNull(materials);
-        ArgumentNullException.ThrowIfNull(memberships);
-
         _materials = materials;
         _memberships = memberships;
     }
 
     /// <summary>
     /// Vraća objavljene materijale izvođenja; prazna lista znači da objavljenih materijala nema.
+    /// Neuspeh (vrednost je prazna lista): <c>zahtev.otkazan</c> (proverava se pre svega ostalog),
+    /// <c>materijal.pristup_odbijen</c> (korisnik ili izvođenje nisu zadati, ili korisnik nije
+    /// aktivan student izvođenja).
     /// </summary>
-    /// <exception cref="MaterialAccessDeniedException">
-    /// Korisnik nije zadat ili nije aktivan student izvođenja.
-    /// </exception>
-    public async Task<IReadOnlyList<StudentMaterialListItem>> HandleAsync(
+    public async Task<MaterialResult<IReadOnlyList<StudentMaterialListItem>>> HandleAsync(
         ListPublishedMaterialsForStudentQuery query,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(query);
+        // Otkazan zahtev se proverava prvi, da se ne prijavi kao odbijen pristup (isto kao US-03).
+        // Tako ni ListByOfferingAsync, koji za otkazan zahtev još baca izuzetak, ne dobija otkazan zahtev.
+        if (cancellationToken.IsCancellationRequested)
+            return Failure("zahtev.otkazan", "Zahtev je otkazan.");
 
         var isActiveStudent = query.RequestingUserId != Guid.Empty
             && query.CourseOfferingId != Guid.Empty
@@ -65,13 +66,14 @@ public sealed class ListPublishedMaterialsForStudentHandler
 
         if (!isActiveStudent)
         {
-            throw new MaterialAccessDeniedException(
+            return Failure(
+                "materijal.pristup_odbijen",
                 "Listu materijala mogu da vide samo studenti upisani na izvođenje predmeta.");
         }
 
         var materials = await _materials.ListByOfferingAsync(query.CourseOfferingId, cancellationToken);
 
-        return materials
+        IReadOnlyList<StudentMaterialListItem> visible = materials
             .Where(m => m is not null
                 && m.CourseOfferingId == query.CourseOfferingId
                 && m.PublicationState.IsVisibleToStudents())
@@ -79,5 +81,13 @@ public sealed class ListPublishedMaterialsForStudentHandler
             .ThenBy(m => m.Id)
             .Select(m => new StudentMaterialListItem(m.Id, m.Name, m.Description))
             .ToArray();
+
+        return MaterialResult<IReadOnlyList<StudentMaterialListItem>>.Success(visible);
     }
+
+    private static MaterialResult<IReadOnlyList<StudentMaterialListItem>> Failure(string code, string message) =>
+        MaterialResult<IReadOnlyList<StudentMaterialListItem>>.Failure(
+            code,
+            message,
+            Array.Empty<StudentMaterialListItem>());
 }
