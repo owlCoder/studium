@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Api.Home;
 using Api.Identity;
 using Api.Materials;
+using Api.Users;
 using Application.Courses;
 using Application.Dashboard;
 using Domain.Dashboard;
@@ -12,6 +13,17 @@ using Application.Identity;
 using Infrastructure.Demo;
 using Application.Users;
 using Infrastructure.Users;
+using Infrastructure.Identity;
+using Microsoft.AspNetCore.Authentication;
+using Application.Activities;
+using Application.Home;
+using Infrastructure.Activities;
+using Api.Authentication;
+using Application.Interfaces;
+using Application.Materials;
+using Application.Services;
+using Infrastructure.Materials;
+using Infrastructure.Repositories;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -19,6 +31,10 @@ builder.Services.AddSingleton<ICourseReader>(_ => DemoData.CreateCourseReader())
 builder.Services.AddScoped<ListCoursesHandler>();
 builder.Services.AddSingleton<IUserRepository>(_ => new InMemoryUserRepository(DemoUsers.Seed()));
 builder.Services.AddScoped<AdministratorGuard>();
+
+builder.Services.AddSingleton<IActivationCodeRepository, InMemoryActivationCodeRepository>();
+builder.Services.AddScoped<IssueActivationCodeHandler>();
+builder.Services.AddScoped<ActivateWithCodeHandler>();
 var app = builder.Build();
 
 // US-7.7: početna strana (wwwroot/index.html) i njeni statički fajlovi.
@@ -70,6 +86,7 @@ app.MapGet("/demo/courses", async (
     var courses = await handler.HandleAsync(cancellationToken);
     return Results.Ok(courses);
 });
+app.MapActivationEndpoints();
 app.Run();
 
 // US-7.5: omogućava HTTP testove preko WebApplicationFactory<Program>.
