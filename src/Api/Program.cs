@@ -1,40 +1,51 @@
+
+using Api.Users;
 using System.Security.Claims;
 using Api.Home;
 using Api.Identity;
 using Api.Materials;
+using Api.Reviews;
+using Api.Courses;
+using Api.TeachingSessions;
 using Api.Users;
 using Application.Courses;
+using Application.Users;
+using Infrastructure.Courses;
 using Application.Dashboard;
 using Domain.Dashboard;
 using Infrastructure.Dashboard;
 using Application.Engagements;
 using Application.Enrollments;
 using Application.Identity;
+using Application.Access;
+using Application.Search;
+using Application.Assignments;
+using Domain.Staff;
+using Infrastructure.Assignments;
 using Infrastructure.Demo;
-using Application.Users;
 using Infrastructure.Users;
-using Infrastructure.Identity;
-using Microsoft.AspNetCore.Authentication;
-using Application.Activities;
-using Application.Home;
-using Infrastructure.Activities;
-using Api.Authentication;
-using Application.Interfaces;
-using Application.Materials;
-using Application.Services;
-using Infrastructure.Materials;
-using Infrastructure.Repositories;
+
+// ST-006: upis studenta na izvođenje
+using Application.CourseEnrollments;
+using Infrastructure.CourseEnrollments;
+using Api.CourseEnrollments;
+
+using Application.Submissions;
+using Infrastructure.Submissions;
+using Api.Submissions;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddSingleton<ICourseReader>(_ => DemoData.CreateCourseReader());
+builder.Services.AddSingleton<InMemoryCourseStore>(_ => DemoData.CreateCourseStore());
+builder.Services.AddSingleton<
+    ICourseCreationRepository,
+    InMemoryCourseCreationRepository>();
+builder.Services.AddScoped<CreateCourseHandler>();
+builder.Services.AddSingleton<ICourseReader, InMemoryCourseStoreReader>();
 builder.Services.AddScoped<ListCoursesHandler>();
 builder.Services.AddSingleton<IUserRepository>(_ => new InMemoryUserRepository(DemoUsers.Seed()));
 builder.Services.AddScoped<AdministratorGuard>();
-
-builder.Services.AddSingleton<IActivationCodeRepository, InMemoryActivationCodeRepository>();
-builder.Services.AddScoped<IssueActivationCodeHandler>();
-builder.Services.AddScoped<ActivateWithCodeHandler>();
 var app = builder.Build();
 
 // US-7.7: početna strana (wwwroot/index.html) i njeni statički fajlovi.
@@ -60,6 +71,11 @@ if (app.Environment.IsDevelopment())
     app.Logger.LogInformation("Demo token sesije asistentkinje (samo Development): {DemoToken}",
         DemoSession.StartForDemoAssistant(sessions, accounts));
 
+    // ST-013 (tim 8): demo zadatak na ERS (10 studenata, 7 predaja, 4 pregledane) za demo nastavnika.
+    SubmissionReviewDemo.Seed(
+        app.Services.GetRequiredService<InMemorySubmissionReviewStore>(),
+        DemoActivities.ErsOfferingId);
+
     // US-7.10: demo zadaci na ERS (jedan objavljen, jedan nacrt), da se vide veze ka zadacima.
     DemoActivities.Seed(
         app.Services.GetRequiredService<InMemoryActivityStore>(),
@@ -77,6 +93,14 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 // Iz main (ST-006): kontroleri, npr. EnrollmentsController ([Authorize], prijava preko Demo šeme).
 app.MapControllers();
 
+
+// ST001 endpoint za korisnika je u src/Api/Users/UserEndpoints.cs
+app.MapUserEndpoints();
+
+
+// ST-006: endpoint za upis studenta je u src/Api/CourseEnrollments/EnrollmentEndpoints.cs.
+app.MapEnrollmentEndpoints();
+
 // Javno dostupan demonstracioni endpoint, bez autentifikacije:
 // ne predstavlja funkcionalnost ST-003 i ne koristiti ga za stvarne podatke.
 app.MapGet("/demo/courses", async (
@@ -86,8 +110,18 @@ app.MapGet("/demo/courses", async (
     var courses = await handler.HandleAsync(cancellationToken);
     return Results.Ok(courses);
 });
-app.MapActivationEndpoints();
 app.Run();
+
 
 // US-7.5: omogućava HTTP testove preko WebApplicationFactory<Program>.
 public partial class Program { }
+
+file sealed class SessionAssignmentOfferingAccess(IStaffOfferingsReader staffOfferings) : IOfferingAccessReader
+{
+    public async Task<bool> IsTeacherOfOfferingAsync(Guid teacherId, Guid offeringId)
+    {
+        var offerings = await staffOfferings.ListActiveForUserAsync(teacherId);
+        return offerings.Any(offering => offering.OfferingId == offeringId &&
+            (offering.Role == Responsibility.ResponsibleTeacher || offering.Role == Responsibility.Teacher));
+    }
+}

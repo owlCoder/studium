@@ -1,5 +1,4 @@
 import { formatLocalDateTime } from "./date-format.js";
-import { HomeApiError } from "./home-api.js";
 
 export const PAGE_LINK_LABELS = {
     izvodjenje: "Otvori predmet",
@@ -12,6 +11,9 @@ const TASK_LABELS = {
     assignment: "Zadatak"
 };
 
+// Zamjena za odgovor kada server nije dostupan (fetch odbije obećanje), kao u home-api.js.
+const UNREACHABLE = Object.freeze({ status: 0, ok: false });
+
 
 export function isSafeRelativeHref(href) {
     return typeof href === "string" && /^\/(?![\/\\])[^\s\\]*$/.test(href);
@@ -19,8 +21,8 @@ export function isSafeRelativeHref(href) {
 
 
 export function toLinkModels(offering) {
-    if (offering === null || typeof offering !== "object") {
-        throw new TypeError("Izvođenje mora biti zadato.");
+    if (!offering || typeof offering !== "object") {
+        return { pageLinks: [], taskLinks: [] };
     }
 
     const seen = new Set();
@@ -44,7 +46,7 @@ export function toLinkModels(offering) {
 
         const name = TASK_LABELS[task.activityType] ?? "Obaveza";
         const deadline = deadlineLabel(task.deadline);
-        const label = deadline === null ? name : `${name}, rok ${deadline}`;
+        const label = deadline === "" ? name : `${name}, rok ${deadline}`;
         taskLinks.push({ label, href: task.href, ariaLabel: `Otvori: ${label}` });
     }
 
@@ -52,15 +54,18 @@ export function toLinkModels(offering) {
 }
 
 
+// Da li izvođenje ima bar jednu vezu; kartica bez veza nema blok sa vezama.
+export function hasOfferingLinks(offering) {
+    const { pageLinks, taskLinks } = toLinkModels(offering);
+    return pageLinks.length > 0 || taskLinks.length > 0;
+}
+
 export function createOfferingLinks(offering, doc = globalThis.document) {
     const { pageLinks, taskLinks } = toLinkModels(offering);
-    if (pageLinks.length === 0 && taskLinks.length === 0) {
-        return null;
-    }
 
     const nav = doc.createElement("nav");
     nav.className = "offering-card__links";
-    nav.setAttribute("aria-label", `Veze: ${offering.courseName ?? "predmet"}`);
+    nav.setAttribute("aria-label", `Veze: ${offering?.courseName ?? "predmet"}`);
 
     if (pageLinks.length > 0) {
         const list = doc.createElement("ul");
@@ -85,39 +90,47 @@ export function createOfferingLinks(offering, doc = globalThis.document) {
 }
 
 
+/**
+ * Otvara vezu ka sadržaju. Ne baca izuzetke: svaki ishod vraća kao objekat, pa pozivalac provjerava polje ok.
+ *
+ * @returns {Promise<{ ok: true, content: object } | { ok: false, status: number, message: string, isUnauthorized: boolean }>}
+ */
 export async function openContentLink(href, sessionToken, fetchFn = globalThis.fetch) {
     if (!isSafeRelativeHref(href)) {
-        throw new HomeApiError("Veza nije ispravna.", 400);
+        return failure(400, "Veza nije ispravna.");
     }
     if (typeof sessionToken !== "string" || sessionToken.trim().length === 0) {
-        throw new HomeApiError("Niste prijavljeni.", 401);
+        return failure(401, "Niste prijavljeni.");
     }
 
-    let response;
-    try {
-        response = await fetchFn(href, {
-            method: "GET",
-            headers: {
-                Accept: "application/json",
-                Authorization: `Bearer ${sessionToken.trim()}`
-            },
-            cache: "no-store"
-        });
-    } catch {
-        throw new HomeApiError("Server nije dostupan.", 0);
-    }
+    const response = await fetchFn(href, {
+        method: "GET",
+        headers: {
+            Accept: "application/json",
+            Authorization: `Bearer ${sessionToken.trim()}`
+        },
+        cache: "no-store"
+    }).catch(() => UNREACHABLE);
 
+    if (response === UNREACHABLE) {
+        return failure(0, "Server nije dostupan.");
+    }
     if (response.status === 401) {
-        throw new HomeApiError("Sesija ne važi. Prijavite se ponovo.", 401);
+        return failure(401, "Sesija ne važi. Prijavite se ponovo.");
     }
     if (response.status === 403 || response.status === 404) {
-        throw new HomeApiError("Ovaj sadržaj nije dostupan ili nemate pristup.", response.status);
+        return failure(response.status, "Ovaj sadržaj nije dostupan ili nemate pristup.");
     }
     if (!response.ok) {
-        throw new HomeApiError("Sadržaj trenutno nije dostupan.", response.status);
+        return failure(response.status, "Sadržaj trenutno nije dostupan.");
     }
 
-    return response.json();
+    const content = await response.json().catch(() => undefined);
+    if (content === undefined) {
+        return failure(response.status, "Sadržaj trenutno nije dostupan.");
+    }
+
+    return { ok: true, content };
 }
 
 export function attachContentLinks({ container, output, getToken, onUnauthorized = () => {}, fetchFn = globalThis.fetch }) {
@@ -127,21 +140,21 @@ export function attachContentLinks({ container, output, getToken, onUnauthorized
     }
 
     async function open(href) {
-        try {
-            const content = await openContentLink(href, getToken(), fetchFn);
-            show(describeOpenedContent(content));
-        } catch (error) {
-            if (error?.isUnauthorized) {
-                onUnauthorized();
-            }
-            show(error?.message ?? "Sadržaj trenutno nije dostupan.");
+        const result = await openContentLink(href, getToken(), fetchFn);
+        if (result.ok) {
+            show(describeOpenedContent(result.content));
+            return;
         }
+        if (result.isUnauthorized) {
+            onUnauthorized();
+        }
+        show(result.message);
     }
 
     container.addEventListener("click", event => {
         const link = event.target?.closest?.("a[data-content-link]");
         if (!link) {
-            return undefined;
+            return;
         }
         event.preventDefault();
         return open(link.getAttribute("href"));
@@ -154,7 +167,7 @@ export function attachContentLinks({ container, output, getToken, onUnauthorized
 export function describeOpenedContent(content) {
     if (content?.activityId) {
         const deadline = deadlineLabel(content.deadline);
-        return deadline === null ? "Otvoren zadatak." : `Otvoren zadatak, rok ${deadline}.`;
+        return deadline === "" ? "Otvoren zadatak." : `Otvoren zadatak, rok ${deadline}.`;
     }
         if (content?.area && content?.courseName) {
         const label = PAGE_LINK_LABELS[content.area] ?? content.area;
@@ -179,12 +192,17 @@ function createLinkItem(doc, text, href, ariaLabel) {
     return item;
 }
 
+// Rok u formatu dd.MM.yyyy. HH:mm; prazan tekst kada rok nije ispravan datum.
 function deadlineLabel(value) {
-    try {
-        return formatLocalDateTime(value);
-    } catch {
-        return null;
+    if (value === null || value === undefined || value === "") {
+        return "";
     }
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "" : formatLocalDateTime(date);
+}
+
+function failure(status, message) {
+    return { ok: false, status, message, isUnauthorized: status === 401 };
 }
 
 function asArray(value) {

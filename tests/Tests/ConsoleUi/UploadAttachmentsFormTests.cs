@@ -16,9 +16,9 @@ public sealed class UploadAttachmentsFormTests
     private static readonly Guid TeacherId = Guid.NewGuid();
     private static readonly Guid OtherUserId = Guid.NewGuid();
 
-    private static readonly AttachmentUploadPolicy Policy = new(
+    private static readonly AttachmentUploadPolicy Policy = AttachmentUploadPolicy.Create(
         new[] { ".pdf", ".docx", ".pptx", ".xlsx", ".txt", ".png", ".jpg", ".jpeg", ".zip" },
-        20L * 1024 * 1024);
+        20L * 1024 * 1024).Value;
 
     private string _sourceDir = null!;
     private string _storageDir = null!;
@@ -259,7 +259,7 @@ public sealed class UploadAttachmentsFormTests
     [Test]
     public async Task RunAsync_TooLargeFile_IsRejectedAtInputAndNothingIsSent()
     {
-        var small = new AttachmentUploadPolicy(new[] { ".pdf" }, 1024);
+        var small = AttachmentUploadPolicy.Create(new[] { ".pdf" }, 1024).Value;
         var tooLarge = CreateSourceFile("velika.pdf", new string('a', 1025));
         var storage = new Mock<IAttachmentFileStorage>(MockBehavior.Strict);
 
@@ -277,7 +277,7 @@ public sealed class UploadAttachmentsFormTests
     [Test]
     public async Task RunAsync_FileExactlyAtLimit_IsSent()
     {
-        var small = new AttachmentUploadPolicy(new[] { ".pdf" }, 1024);
+        var small = AttachmentUploadPolicy.Create(new[] { ".pdf" }, 1024).Value;
         var atLimit = CreateSourceFile("tacno.pdf", new string('a', 1024));
 
         var (results, _) = await RunFormAsync($"{atLimit}\n\n", policy: small);
@@ -337,7 +337,7 @@ public sealed class UploadAttachmentsFormTests
         storage
             .Setup(s => s.SaveAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>()))
             .Returns<Stream, CancellationToken>((stream, ct) =>
-                ++calls == 1 ? real.SaveAsync(stream, ct) : throw new IOException("Disk je pun."));
+                ++calls == 1 ? real.SaveAsync(stream, ct) : Task.FromResult(MaterialResult<string>.Failure("prilog.cuvanje_neuspesno", "Disk je pun.", string.Empty)));
         var first = CreateSourceFile("prva.pdf", "1");
         var second = CreateSourceFile("druga.pdf", "2");
 

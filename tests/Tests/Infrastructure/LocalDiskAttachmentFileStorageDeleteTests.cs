@@ -6,6 +6,7 @@ namespace Tests.Infrastructure;
 
 /// <summary>
 /// ST-009, US-06: brisanje sadržaja iz lokalnog skladišta priloga.
+/// Uspeh nosi true (obrisano) ili false (nije bilo šta da se obriše); greške su MaterialResult.
 /// </summary>
 [TestFixture]
 public sealed class LocalDiskAttachmentFileStorageDeleteTests
@@ -27,20 +28,28 @@ public sealed class LocalDiskAttachmentFileStorageDeleteTests
         }
     }
 
+    private static async Task<string> SaveAsync(LocalDiskAttachmentFileStorage storage, byte[] content)
+    {
+        var saved = await storage.SaveAsync(new MemoryStream(content));
+        Assert.That(saved.IsSuccess, Is.True, "Priprema testa: sadržaj mora biti sačuvan.");
+        return saved.Value;
+    }
+
     // Pozitivno ponašanje
 
     [Test]
     public async Task DeleteAsync_ExistingKey_RemovesContentAndReturnsTrue()
     {
         var storage = new LocalDiskAttachmentFileStorage(_root);
-        var key = await storage.SaveAsync(new MemoryStream(Encoding.UTF8.GetBytes("sadrzaj")));
+        var key = await SaveAsync(storage, Encoding.UTF8.GetBytes("sadrzaj"));
 
         var deleted = await storage.DeleteAsync(key);
 
         var reopened = await storage.OpenReadAsync(key);
         Assert.Multiple(() =>
         {
-            Assert.That(deleted, Is.True);
+            Assert.That(deleted.IsSuccess, Is.True);
+            Assert.That(deleted.Value, Is.True);
             Assert.That(reopened, Is.Null);
             Assert.That(Directory.GetFiles(_root), Is.Empty);
         });
@@ -50,35 +59,51 @@ public sealed class LocalDiskAttachmentFileStorageDeleteTests
     public async Task DeleteAsync_DeletesOnlyGivenKey()
     {
         var storage = new LocalDiskAttachmentFileStorage(_root);
-        var first = await storage.SaveAsync(new MemoryStream(new byte[] { 1 }));
-        var second = await storage.SaveAsync(new MemoryStream(new byte[] { 2 }));
+        var first = await SaveAsync(storage, new byte[] { 1 });
+        var second = await SaveAsync(storage, new byte[] { 2 });
 
-        await storage.DeleteAsync(first);
+        var deleted = await storage.DeleteAsync(first);
 
         await using var remaining = await storage.OpenReadAsync(second);
-        Assert.That(remaining, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(deleted.IsSuccess, Is.True);
+            Assert.That(remaining, Is.Not.Null);
+        });
     }
 
     // Granično ponašanje
 
     [Test]
-    public async Task DeleteAsync_CalledTwice_SecondReturnsFalse()
+    public async Task DeleteAsync_CalledTwice_SecondSucceedsWithFalse()
     {
         var storage = new LocalDiskAttachmentFileStorage(_root);
-        var key = await storage.SaveAsync(new MemoryStream(new byte[] { 1 }));
+        var key = await SaveAsync(storage, new byte[] { 1 });
         await storage.DeleteAsync(key);
 
-        Assert.That(await storage.DeleteAsync(key), Is.False);
+        var second = await storage.DeleteAsync(key);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(second.IsSuccess, Is.True, "Ponovljeno brisanje nije greška.");
+            Assert.That(second.Value, Is.False);
+        });
     }
 
     // Negativno ponašanje
 
     [Test]
-    public async Task DeleteAsync_UnknownKey_ReturnsFalse()
+    public async Task DeleteAsync_UnknownKey_SucceedsWithFalse()
     {
         var storage = new LocalDiskAttachmentFileStorage(_root);
 
-        Assert.That(await storage.DeleteAsync(Guid.NewGuid().ToString("N")), Is.False);
+        var deleted = await storage.DeleteAsync(Guid.NewGuid().ToString("N"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(deleted.IsSuccess, Is.True);
+            Assert.That(deleted.Value, Is.False);
+        });
     }
 
     [TestCase(null)]
@@ -86,11 +111,17 @@ public sealed class LocalDiskAttachmentFileStorageDeleteTests
     [TestCase("..")]
     [TestCase("../outside")]
     [TestCase("..\\outside")]
-    public async Task DeleteAsync_InvalidKey_ReturnsFalse(string? key)
+    public async Task DeleteAsync_InvalidKey_SucceedsWithFalse(string? key)
     {
         var storage = new LocalDiskAttachmentFileStorage(_root);
 
-        Assert.That(await storage.DeleteAsync(key!), Is.False);
+        var deleted = await storage.DeleteAsync(key!);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(deleted.IsSuccess, Is.True);
+            Assert.That(deleted.Value, Is.False);
+        });
     }
 
     [Test]
@@ -104,17 +135,24 @@ public sealed class LocalDiskAttachmentFileStorageDeleteTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(deleted, Is.False);
+            Assert.That(deleted.Value, Is.False);
             Assert.That(File.Exists(outside), Is.True);
         });
     }
 
     [Test]
-    public void DeleteAsync_WhenCancelled_Throws()
+    public async Task DeleteAsync_WhenCancelled_ReturnsCancelledAndKeepsContent()
     {
         var storage = new LocalDiskAttachmentFileStorage(_root);
+        var key = await SaveAsync(storage, new byte[] { 1 });
 
-        Assert.ThrowsAsync<OperationCanceledException>(
-            () => storage.DeleteAsync(Guid.NewGuid().ToString("N"), new CancellationToken(canceled: true)));
+        var deleted = await storage.DeleteAsync(key, new CancellationToken(canceled: true));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(deleted.IsFailure, Is.True);
+            Assert.That(deleted.Error.Code, Is.EqualTo("zahtev.otkazan"));
+            Assert.That(Directory.GetFiles(_root), Has.Length.EqualTo(1));
+        });
     }
 }

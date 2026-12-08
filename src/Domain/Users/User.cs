@@ -1,13 +1,5 @@
 namespace Domain.Users;
 
-public enum UserRole
-{
-    Administrator,
-    Nastavnik,
-    Asistent,
-    Student
-}
-
 public sealed partial class User
 {
     public Guid Id { get; }
@@ -17,7 +9,13 @@ public sealed partial class User
     public string? Email { get; private set; }
     public UserRole Role { get; private set; }
 
-    public User(Guid id, string firstName, string lastName, string username, UserRole role)
+    public User(
+        Guid id,
+        string firstName,
+        string lastName,
+        string username,
+        UserRole role,
+        string? email = null)
     {
         if (id == Guid.Empty)
         {
@@ -31,14 +29,32 @@ public sealed partial class User
         {
             throw new ArgumentException("Prezime je obavezno.", nameof(lastName));
         }
+        if (!Enum.IsDefined(role))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(role),
+                "Nepoznata uloga korisnika.");
+        }
+
+        Id = id;
+        FirstName = firstName.Trim();
+        LastName = lastName.Trim();
+        Username = NormalizeUsername(username);
+        Role = role;
+
+        if (!string.IsNullOrWhiteSpace(email))
+        {
+            UpdateEmail(email);
+        }
+    }
+
+    public static string NormalizeUsername(string username)
+    {
         if (string.IsNullOrWhiteSpace(username))
         {
             throw new ArgumentException("Korisničko ime je obavezno.", nameof(username));
         }
-        Id = id;
-        FirstName = firstName.Trim();
-        LastName = lastName.Trim();
-        Username = username.Trim().ToLowerInvariant(); // Normalizacija
-        Role = role;
+
+        return username.Trim().ToLowerInvariant();
     }
 }
