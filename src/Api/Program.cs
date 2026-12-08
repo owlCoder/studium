@@ -7,7 +7,6 @@ using Api.Materials;
 using Api.Reviews;
 using Api.Courses;
 using Api.TeachingSessions;
-using Api.Users;
 using Application.Courses;
 using Application.Users;
 using Infrastructure.Courses;
@@ -24,6 +23,9 @@ using Domain.Staff;
 using Infrastructure.Assignments;
 using Infrastructure.Demo;
 using Infrastructure.Users;
+using Infrastructure.Identity;
+using Infrastructure.Activities;
+using Application.Interfaces;
 
 // ST-006: upis studenta na izvođenje
 using Application.CourseEnrollments;
@@ -46,6 +48,9 @@ builder.Services.AddSingleton<ICourseReader, InMemoryCourseStoreReader>();
 builder.Services.AddScoped<ListCoursesHandler>();
 builder.Services.AddSingleton<IUserRepository>(_ => new InMemoryUserRepository(DemoUsers.Seed()));
 builder.Services.AddScoped<AdministratorGuard>();
+builder.Services.AddSingleton<IActivationCodeRepository, InMemoryActivationCodeRepository>();
+builder.Services.AddScoped<IssueActivationCodeHandler>();
+builder.Services.AddScoped<ActivateWithCodeHandler>();
 var app = builder.Build();
 
 // US-7.7: početna strana (wwwroot/index.html) i njeni statički fajlovi.
@@ -110,6 +115,7 @@ app.MapGet("/demo/courses", async (
     var courses = await handler.HandleAsync(cancellationToken);
     return Results.Ok(courses);
 });
+app.MapActivationEndpoints();
 app.Run();
 
 
