@@ -60,6 +60,9 @@ builder.Services.AddSingleton<ICourseReader, InMemoryCourseStoreReader>();
 builder.Services.AddScoped<ListCoursesHandler>();
 builder.Services.AddSingleton<IUserRepository>(_ => new InMemoryUserRepository(DemoUsers.Seed()));
 builder.Services.AddScoped<AdministratorGuard>();
+builder.Services.AddSingleton<IActivationCodeRepository, InMemoryActivationCodeRepository>();
+builder.Services.AddScoped<IssueActivationCodeHandler>();
+builder.Services.AddScoped<ActivateWithCodeHandler>();
 builder.Services.AddScoped<SearchCoursesHandler>();
 builder.Services.AddScoped<GetCourseHandler>();
 // Users: status i deaktivacija (Stefan)
@@ -405,6 +408,7 @@ app.MapGet("/demo/courses", async (
     var courses = await handler.HandleAsync(cancellationToken);
     return Results.Ok(courses);
 });
+app.MapActivationEndpoints();
 
 
 // ST-003: endpointi pretrage i prikaza predmeta su u src/Api/Courses/CourseEndpoints.cs.
