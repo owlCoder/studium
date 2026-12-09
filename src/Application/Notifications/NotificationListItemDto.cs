@@ -1,4 +1,3 @@
-using System.Globalization;
 using Domain.Notifications;
 
 namespace Application.Notifications;
@@ -6,22 +5,23 @@ namespace Application.Notifications;
 /// <summary>
 /// Jedna stavka u listi obaveštenja prijavljenog korisnika (ST-017, US-3).
 /// Sadrži samo podatke koje primalac sme da vidi.
+/// Vreme nastanka je trenutak (DateTimeOffset); u tekst ga pretvara ulazni sloj
+/// (Api, ConsoleUi) u vremenskoj zoni korisnika, da se ne bi prikazivalo UTC vreme.
+/// Ne baca izuzetke: stavku uvek pravi handler liste iz postojećeg obaveštenja.
 /// </summary>
 public sealed class NotificationListItemDto
 {
-    private const string CreatedAtFormat = "dd.MM.yyyy. HH:mm";
-
     public Guid Id { get; }
     public NotificationEventType EventType { get; }
     public string Summary { get; }
-    public string CreatedAt { get; }
+    public DateTimeOffset CreatedAt { get; }
     public bool IsRead { get; }
 
     public NotificationListItemDto(
         Guid id,
         NotificationEventType eventType,
         string summary,
-        string createdAt,
+        DateTimeOffset createdAt,
         bool isRead)
     {
         Id = id;
@@ -31,15 +31,11 @@ public sealed class NotificationListItemDto
         IsRead = isRead;
     }
 
-    public static NotificationListItemDto FromNotification(Notification notification)
-    {
-        ArgumentNullException.ThrowIfNull(notification);
-
-        return new NotificationListItemDto(
+    public static NotificationListItemDto FromNotification(Notification notification) =>
+        new(
             notification.Id,
             notification.EventType,
             notification.Summary,
-            notification.CreatedAt.ToString(CreatedAtFormat, CultureInfo.InvariantCulture),
+            notification.CreatedAt,
             notification.IsRead);
-    }
 }
