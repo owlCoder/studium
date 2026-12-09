@@ -3,6 +3,8 @@ using Infrastructure.Demo;
 using Studium.Application.ST015.Queries;
 using Studium.Domain.ST015.Repositories;
 using Studium.Infrastructure.ST015;
+using Studium.Domain.ST016.Repositories;
+using Studium.Infrastructure.ST016.Repositories;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -13,6 +15,7 @@ builder.Services.AddScoped<SearchCoursesHandler>();
 
 // Registracija kontrolera, MediatR-a, repozitorijuma i autentifikacije za ST-015
 builder.Services.AddScoped<IRokoviRepository, FailClosedRokoviRepository>();
+builder.Services.AddScoped<ICalendarReadRepository, MockCalendarReadRepository>();
 builder.Services.AddControllers();
 builder.Services.AddMediatR(cfg =>
     cfg.RegisterServicesFromAssembly(typeof(GetPrimenljiviRokQuery).Assembly));

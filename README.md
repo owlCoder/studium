@@ -25,6 +25,16 @@ Priloženi **demo katalog predmeta** prikazuje tok `API/ConsoleUi → Applicatio
 
 **Ograničenje:** i ovaj endpoint trenutno čita isključivo memorijske demo podatke (`DemoData.CreateCourseReader()`), bez trajne baze, autentifikacije, autorizacije, unosa/izmene/brisanja predmeta i provere jedinstvenosti. Ne tretirati ga kao završen ST-003 niti koristiti za stvarne podatke. Za integraciju potpunog ST-003 potrebni su zasebni zahtevi, validacija i testovi prema projektnoj specifikaciji.
 
+### Upravljanje rokovima i mesečni kalendar (ST-015 i ST-016 — tim 10)
+
+Implementirani su zahtevi za pregled i produženje rokova (**ST-015**) i mesečni pregled kalendara obaveza (**ST-016**):
+
+- `GET /api/StudentRokovi/zadaci/{zadatakId}/studenti/{studentId}/primenljivi-rok` — vraća važeći rok za studenta (pojedinačni produženi rok ako postoji, inače osnovni rok zadatka).
+- `PUT /api/nastavnik/rokovi/pojedinacni` — produžava pojedinačni rok studentu; zahteva autentifikaciju (`[Authorize]`), ulogu `Nastavnik` iz serverskih claim-ova i proveru prava nastavnika nad konkretnim zadatkom (`401`/`403`/`200`).
+- `GET /api/calendar?godina=2026&mesec=11` — vraća mesečni raspored aktivnosti za prijavljenog korisnika (identitet se preuzima iz serverskih claim-ova).
+
+**Napomena:** Trenutna infrastruktura koristi memorijske/testne repozitorijume (`FailClosedRokoviRepository` i `MockCalendarReadRepository`) dok se ne poveže trajna baza podataka. Arhitekturni dijagram i DFD nalaze se u folderu `docs/`.
+
 ## Preduslovi
 
 - .NET **8 SDK** (`dotnet --version`)
