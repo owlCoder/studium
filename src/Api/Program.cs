@@ -15,7 +15,7 @@ builder.Services.AddScoped<SearchCoursesHandler>();
 
 // Registracija kontrolera, MediatR-a, repozitorijuma i autentifikacije za ST-015
 builder.Services.AddScoped<IRokoviRepository, FailClosedRokoviRepository>();
-builder.Services.AddScoped<ICalendarReadRepository, MockCalendarReadRepository>();
+builder.Services.AddScoped<ICalendarReadRepository, InMemoryCalendarReadRepository>();
 builder.Services.AddControllers();
 builder.Services.AddMediatR(cfg =>
     cfg.RegisterServicesFromAssembly(typeof(GetPrimenljiviRokQuery).Assembly));
