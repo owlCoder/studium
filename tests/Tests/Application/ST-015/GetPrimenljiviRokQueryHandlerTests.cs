@@ -42,7 +42,78 @@ public class GetPrimenljiviRokQueryHandlerTests
         var query = new GetPrimenljiviRokQuery(studentId, zadatakId, studentId, false);
         var rezultat = await _handler.Handle(query, CancellationToken.None);
 
-        Assert.That(rezultat, Is.EqualTo(zajednickiRok));
+        Assert.That(rezultat.PrimenljiviRedovniRok, Is.EqualTo(zajednickiRok));
+        Assert.That(rezultat.DozvoljenoKasnjenje, Is.False);
+        Assert.That(rezultat.DodatniDatumZaKasnjenje, Is.Null);
+        Assert.That(rezultat.ZaDoradu, Is.False);
+    }
+
+    [Test]
+    public async Task Handle_StudentImaPojedinacniRokIDozvoljenoKasnjenje_VracaPojedinacniRokIGranicuKasnjenja()
+    {
+        var zadatakId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var zajednickiRok = new DateTime(2026, 11, 10, 23, 59, 0, DateTimeKind.Utc);
+        var pojedinacniRok = new DateTime(2026, 11, 12, 23, 59, 0, DateTimeKind.Utc);
+        var dodatniDatum = new DateTime(2026, 11, 15, 23, 59, 0, DateTimeKind.Utc);
+
+        var zadatak = new Zadatak(zadatakId, zajednickiRok);
+        zadatak.DozvoliZakasnelePredaje(dodatniDatum);
+
+        var studentRok = new StudentZadatakRok(studentId, zadatakId);
+        studentRok.PostaviPojedinacniRok(pojedinacniRok);
+
+        _repositoryMock
+            .Setup(r => r.GetZadatakAsync(zadatakId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(zadatak);
+
+        _repositoryMock
+            .Setup(r => r.GetStudentRokAsync(studentId, zadatakId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(studentRok);
+
+        var query = new GetPrimenljiviRokQuery(studentId, zadatakId, studentId, false);
+        var rezultat = await _handler.Handle(query, CancellationToken.None);
+
+        Assert.That(rezultat.PrimenljiviRedovniRok, Is.EqualTo(pojedinacniRok));
+        Assert.That(rezultat.DozvoljenoKasnjenje, Is.True);
+        Assert.That(rezultat.DodatniDatumZaKasnjenje, Is.EqualTo(dodatniDatum));
+        Assert.That(rezultat.ZaDoradu, Is.False);
+    }
+
+    [Test]
+    public async Task Handle_RokDoradeVaziSamoZaDoradu_NeMenjaRedovniRok()
+    {
+        var zadatakId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var zajednickiRok = new DateTime(2026, 11, 10, 23, 59, 0, DateTimeKind.Utc);
+        var pojedinacniRok = new DateTime(2026, 11, 12, 23, 59, 0, DateTimeKind.Utc);
+        var rokDorade = new DateTime(2026, 11, 20, 23, 59, 0, DateTimeKind.Utc);
+
+        var zadatak = new Zadatak(zadatakId, zajednickiRok);
+        var studentRok = new StudentZadatakRok(studentId, zadatakId);
+        studentRok.PostaviPojedinacniRok(pojedinacniRok);
+        studentRok.PostaviRokDorade(rokDorade);
+
+        _repositoryMock
+            .Setup(r => r.GetZadatakAsync(zadatakId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(zadatak);
+
+        _repositoryMock
+            .Setup(r => r.GetStudentRokAsync(studentId, zadatakId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(studentRok);
+
+        var redovniRezultat = await _handler.Handle(
+            new GetPrimenljiviRokQuery(studentId, zadatakId, studentId, false, JeDorada: false),
+            CancellationToken.None);
+
+        var doradaRezultat = await _handler.Handle(
+            new GetPrimenljiviRokQuery(studentId, zadatakId, studentId, false, JeDorada: true),
+            CancellationToken.None);
+
+        Assert.That(redovniRezultat.PrimenljiviRedovniRok, Is.EqualTo(pojedinacniRok));
+        Assert.That(redovniRezultat.ZaDoradu, Is.False);
+        Assert.That(doradaRezultat.PrimenljiviRedovniRok, Is.EqualTo(rokDorade));
+        Assert.That(doradaRezultat.ZaDoradu, Is.True);
     }
 
     [Test]

@@ -254,6 +254,19 @@ Implementirani su zahtevi za pregled i produÅ¾enje rokova (**ST-015**) i mese�
 
 **Napomena:** Trenutna infrastruktura koristi memorijske/testne repozitorijume (`FailClosedRokoviRepository` i `MockCalendarReadRepository`) dok se ne poveÅ¾e trajna baza podataka. Arhitekturni dijagram i DFD nalaze se u folderu `docs/`.
 
+### ST-015 – Produženje rokova i provera zakasnelih predaja (grana tima 10)
+
+Implementirana je domenska i aplikaciona logika za hijerarhiju primenljivih rokova i evaluaciju vremena predaje zadatka, zajedno sa zaštićenim HTTP rutama i automatskim testovima:
+
+- **Hijerarhija primenljivog redovnog roka:** `RokDorade` (važi isključivo kada je `jeDorada=true`) → `PojedinacniRok` studenta → `ZajednickiRok` zadatka.
+- **Evaluacija predaje i kašnjenja:** Za prosleđeno stvarno vreme predaje određuje se da li je predaja blagovremena (`Kasnjenje = 0`), prihvaćena sa zakašnjenjem (kada je na zadatku dozvoljeno kašnjenje do `DodatniDatumZaKasnjenje`, uz računanje tačnog kašnjenja u odnosu na primenljivi redovni rok) ili odbijena.
+- **API rute (`StudentRokoviController`, zahtevaju autentifikaciju i proveru prava nad zadatkom/studentom):**
+  - `GET /api/StudentRokovi/zadatci/{zadatakId}/studenti/{studentId}/primenljivi-rok?jeDorada=false`
+  - `GET /api/StudentRokovi/zadatci/{zadatakId}/studenti/{studentId}/provera-predaje?vremePredaje={ISO8601}&jeDorada=false`
+- **Testovi:** Pokreću se komandom `dotnet test Solution.sln` (unit testovi za `GetPrimenljiviRokQueryHandler` i `ProveriPredajuRokaQueryHandler`, kao i HTTP integracioni testovi za `StudentRokoviController`).
+
+**Trenutni status integracije:** Upiti, kontroler i testovi su kompletni; trajna perzistencija u `Infrastructure` sloju (zamena `FailClosedRokoviRepository`) i nastavničke komande za izmenu rokova dopunjuju se u okviru iste grane `tim10---ST-015`.
+
 ## Preduslovi
 
 - .NET **8 SDK** (`dotnet --version`)
@@ -263,7 +276,7 @@ Implementirani su zahtevi za pregled i produÅ¾enje rokova (**ST-015**) i mese�
 ## Prvo pokretanje
 
 ```bash
-git clone https://github.com/owlCoder/studium.git
+git clone [https://github.com/owlCoder/studium.git](https://github.com/owlCoder/studium.git)
 cd studium
 dotnet restore Solution.sln
 dotnet build Solution.sln --configuration Release

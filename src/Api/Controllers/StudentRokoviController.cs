@@ -21,22 +21,19 @@ public class StudentRokoviController : ControllerBase
     }
 
     [HttpGet("zadatci/{zadatakId:guid}/studenti/{studentId:guid}/primenljivi-rok")]
-    public async Task<IActionResult> GetPrimenljiviRok(Guid zadatakId, Guid studentId)
+    public async Task<IActionResult> GetPrimenljiviRok(
+        Guid zadatakId,
+        Guid studentId,
+        [FromQuery] bool jeDorada = false)
     {
-        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
-        if (!Guid.TryParse(userIdClaim, out var akterId))
-        {
+        if (!TryGetAkter(out var akterId, out var jeNastavnik))
             return Unauthorized();
-        }
-
-        var jeNastavnik = User.IsInRole("Nastavnik");
 
         try
         {
-            var query = new GetPrimenljiviRokQuery(studentId, zadatakId, akterId, jeNastavnik);
-            var primenljiviRok = await _sender.Send(query);
-
-            return Ok(new { PrimenljiviRok = primenljiviRok });
+            var query = new GetPrimenljiviRokQuery(studentId, zadatakId, akterId, jeNastavnik, jeDorada);
+            var rezultat = await _sender.Send(query);
+            return Ok(rezultat);
         }
         catch (UnauthorizedAccessException)
         {
@@ -46,5 +43,38 @@ public class StudentRokoviController : ControllerBase
         {
             return NotFound(new { Message = ex.Message });
         }
+    }
+
+    [HttpGet("zadatci/{zadatakId:guid}/studenti/{studentId:guid}/provera-predaje")]
+    public async Task<IActionResult> ProveriPredajuRoka(
+        Guid zadatakId,
+        Guid studentId,
+        [FromQuery] DateTime vremePredaje,
+        [FromQuery] bool jeDorada = false)
+    {
+        if (!TryGetAkter(out var akterId, out var jeNastavnik))
+            return Unauthorized();
+
+        try
+        {
+            var query = new ProveriPredajuRokaQuery(studentId, zadatakId, vremePredaje, akterId, jeNastavnik, jeDorada);
+            var rezultat = await _sender.Send(query);
+            return Ok(rezultat);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (ArgumentException ex)
+        {
+            return NotFound(new { Message = ex.Message });
+        }
+    }
+
+    private bool TryGetAkter(out Guid akterId, out bool jeNastavnik)
+    {
+        jeNastavnik = User.IsInRole("Nastavnik");
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        return Guid.TryParse(userIdClaim, out akterId);
     }
 }

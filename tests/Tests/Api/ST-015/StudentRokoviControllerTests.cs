@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
 using NUnit.Framework;
+using Studium.Application.ST015.Queries;
 using Studium.Domain.ST015.Entities;
 using Studium.Domain.ST015.Repositories;
 using System;
@@ -13,6 +14,7 @@ using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Threading;
@@ -32,12 +34,14 @@ public class StudentRokoviControllerTests
     private readonly Guid _validanNastavnikId = Guid.NewGuid();
     private readonly Guid _neovlascenNastavnikId = Guid.NewGuid();
 
+    private readonly DateTime _zajednickiRok = new(2026, 11, 10, 23, 59, 0, DateTimeKind.Utc);
+
     [SetUp]
     public void SetUp()
     {
         _rokoviRepoMock = new Mock<IRokoviRepository>();
 
-        var zadatak = new Zadatak(_zadatakId, DateTime.UtcNow.AddDays(5));
+        var zadatak = new Zadatak(_zadatakId, _zajednickiRok);
         _rokoviRepoMock
             .Setup(r => r.GetZadatakAsync(_zadatakId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(zadatak);
@@ -121,13 +125,94 @@ public class StudentRokoviControllerTests
     }
 
     [Test]
-    public async Task GetPrimenljiviRok_IstiStudent_Vraca200Ok()
+    public async Task GetPrimenljiviRok_IstiStudentZaDoradu_VracaRokDorade()
     {
+        var rokDorade = new DateTime(2026, 11, 20, 23, 59, 0, DateTimeKind.Utc);
+        var studentRok = new StudentZadatakRok(_studentId, _zadatakId);
+        studentRok.PostaviRokDorade(rokDorade);
+
+        _rokoviRepoMock
+            .Setup(r => r.GetStudentRokAsync(_studentId, _zadatakId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(studentRok);
+
         var client = CreateAuthenticatedClient(_studentId, "Student");
 
-        var response = await client.GetAsync($"/api/StudentRokovi/zadatci/{_zadatakId}/studenti/{_studentId}/primenljivi-rok");
+        var response = await client.GetAsync($"/api/StudentRokovi/zadatci/{_zadatakId}/studenti/{_studentId}/primenljivi-rok?jeDorada=true");
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var dto = await response.Content.ReadFromJsonAsync<PrimenljiviRokDto>();
+        Assert.That(dto, Is.Not.Null);
+        Assert.That(dto!.PrimenljiviRedovniRok, Is.EqualTo(rokDorade));
+        Assert.That(dto.ZaDoradu, Is.True);
+    }
+
+    [Test]
+    public async Task ProveriPredajuRoka_DrugiStudent_Vraca403Forbidden()
+    {
+        var client = CreateAuthenticatedClient(_drugiStudentId, "Student");
+        var vremePredaje = Uri.EscapeDataString(_zajednickiRok.AddHours(-2).ToString("O"));
+
+        var response = await client.GetAsync(
+            $"/api/StudentRokovi/zadatci/{_zadatakId}/studenti/{_studentId}/provera-predaje?vremePredaje={vremePredaje}");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+    }
+
+    [Test]
+    public async Task ProveriPredajuRoka_BlagovremenaPredaja_VracaPrihvacenaBezKasnjenja()
+    {
+        var client = CreateAuthenticatedClient(_studentId, "Student");
+        var vremePredaje = Uri.EscapeDataString(_zajednickiRok.AddHours(-1).ToString("O"));
+
+        var response = await client.GetAsync(
+            $"/api/StudentRokovi/zadatci/{_zadatakId}/studenti/{_studentId}/provera-predaje?vremePredaje={vremePredaje}");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var dto = await response.Content.ReadFromJsonAsync<RezultatProverePredajeDto>();
+        Assert.That(dto, Is.Not.Null);
+        Assert.That(dto!.Prihvacena, Is.True);
+        Assert.That(dto.Zakasnela, Is.False);
+        Assert.That(dto.Kasnjenje, Is.EqualTo(TimeSpan.Zero));
+    }
+
+    [Test]
+    public async Task ProveriPredajuRoka_ZakasnelaPredajaKadaJeKasnjenjeDozvoljeno_PrihvataIBeleziKasnjenje()
+    {
+        var zadatakSaKasnjenjem = new Zadatak(_zadatakId, _zajednickiRok);
+        zadatakSaKasnjenjem.DozvoliZakasnelePredaje(_zajednickiRok.AddDays(3));
+
+        _rokoviRepoMock
+            .Setup(r => r.GetZadatakAsync(_zadatakId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(zadatakSaKasnjenjem);
+
+        var client = CreateAuthenticatedClient(_studentId, "Student");
+        var vremePredaje = Uri.EscapeDataString(_zajednickiRok.AddHours(12).ToString("O"));
+
+        var response = await client.GetAsync(
+            $"/api/StudentRokovi/zadatci/{_zadatakId}/studenti/{_studentId}/provera-predaje?vremePredaje={vremePredaje}");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var dto = await response.Content.ReadFromJsonAsync<RezultatProverePredajeDto>();
+        Assert.That(dto, Is.Not.Null);
+        Assert.That(dto!.Prihvacena, Is.True);
+        Assert.That(dto.Zakasnela, Is.True);
+        Assert.That(dto.Kasnjenje, Is.EqualTo(TimeSpan.FromHours(12)));
+    }
+
+    [Test]
+    public async Task ProveriPredajuRoka_ZakasnelaPredajaKadaKasnjenjeNijeDozvoljeno_OdbijaPredaju()
+    {
+        var client = CreateAuthenticatedClient(_studentId, "Student");
+        var vremePredaje = Uri.EscapeDataString(_zajednickiRok.AddMinutes(5).ToString("O"));
+
+        var response = await client.GetAsync(
+            $"/api/StudentRokovi/zadatci/{_zadatakId}/studenti/{_studentId}/provera-predaje?vremePredaje={vremePredaje}");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var dto = await response.Content.ReadFromJsonAsync<RezultatProverePredajeDto>();
+        Assert.That(dto, Is.Not.Null);
+        Assert.That(dto!.Prihvacena, Is.False);
+        Assert.That(dto.Zakasnela, Is.True);
     }
 }
 
