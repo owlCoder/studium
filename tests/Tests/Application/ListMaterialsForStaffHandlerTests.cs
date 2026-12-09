@@ -8,10 +8,14 @@ namespace Tests.Application;
 
 /// <summary>
 /// ST-009, US-08, tačka 3: lista materijala izvođenja sa stanjem objave za nastavnika.
+/// Greške se proveravaju kroz <see cref="MaterialResult{TValue}"/> (kod i poruka), bez izuzetaka (ADR-0005).
 /// </summary>
 [TestFixture]
 public sealed class ListMaterialsForStaffHandlerTests
 {
+    private const string AccessDeniedCode = "materijal.pristup_odbijen";
+    private const string AccessDeniedMessage = "Listu materijala sa stanjem objave vidi samo nastavno osoblje izvođenja.";
+
     private static readonly Guid TeacherId = Guid.NewGuid();
     private static readonly Guid OfferingId = Guid.NewGuid();
 
@@ -32,6 +36,17 @@ public sealed class ListMaterialsForStaffHandlerTests
         return material;
     }
 
+    private static void AssertDenied(MaterialResult<IReadOnlyList<StaffMaterialListItem>> result)
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(AccessDeniedCode));
+            Assert.That(result.Error.Message, Is.EqualTo(AccessDeniedMessage));
+            Assert.That(result.Value, Is.Empty);
+        });
+    }
+
     // --- Pozitivno ponašanje ---
 
     [Test]
@@ -42,11 +57,15 @@ public sealed class ListMaterialsForStaffHandlerTests
 
         var result = await CreateHandler().HandleAsync(new ListMaterialsForStaffQuery(TeacherId, OfferingId));
 
-        Assert.That(result, Is.EqualTo(new[]
+        Assert.Multiple(() =>
         {
-            new StaffMaterialListItem(draft.Id, "Nacrt predavanja", MaterialPublicationState.Draft),
-            new StaffMaterialListItem(published.Id, "Predavanje 1", MaterialPublicationState.Published)
-        }));
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Value, Is.EqualTo(new[]
+            {
+                new StaffMaterialListItem(draft.Id, "Nacrt predavanja", MaterialPublicationState.Draft),
+                new StaffMaterialListItem(published.Id, "Predavanje 1", MaterialPublicationState.Published)
+            }));
+        });
     }
 
     [Test]
@@ -58,7 +77,7 @@ public sealed class ListMaterialsForStaffHandlerTests
 
         var result = await CreateHandler().HandleAsync(new ListMaterialsForStaffQuery(TeacherId, OfferingId));
 
-        Assert.That(result, Is.EqualTo(new[]
+        Assert.That(result.Value, Is.EqualTo(new[]
         {
             new StaffMaterialListItem(withdrawn.Id, "Stara skripta", MaterialPublicationState.Withdrawn)
         }));
@@ -73,7 +92,7 @@ public sealed class ListMaterialsForStaffHandlerTests
 
         var result = await CreateHandler().HandleAsync(new ListMaterialsForStaffQuery(TeacherId, OfferingId));
 
-        Assert.That(result.Select(m => m.Name), Is.EqualTo(new[] { "Animacije", "Predavanje", "vežbe" }));
+        Assert.That(result.Value.Select(m => m.Name), Is.EqualTo(new[] { "Animacije", "Predavanje", "vežbe" }));
     }
 
     [Test]
@@ -84,17 +103,21 @@ public sealed class ListMaterialsForStaffHandlerTests
 
         var result = await CreateHandler().HandleAsync(new ListMaterialsForStaffQuery(TeacherId, OfferingId));
 
-        Assert.That(result.Select(m => m.Name), Is.EqualTo(new[] { "Naš materijal" }));
+        Assert.That(result.Value.Select(m => m.Name), Is.EqualTo(new[] { "Naš materijal" }));
     }
 
     // --- Granično ponašanje ---
 
     [Test]
-    public async Task HandleAsync_OfferingWithoutMaterials_ReturnsEmptyList()
+    public async Task HandleAsync_OfferingWithoutMaterials_ReturnsEmptyListAsSuccess()
     {
         var result = await CreateHandler().HandleAsync(new ListMaterialsForStaffQuery(TeacherId, OfferingId));
 
-        Assert.That(result, Is.Empty);
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Value, Is.Empty);
+        });
     }
 
     [Test]
@@ -112,68 +135,78 @@ public sealed class ListMaterialsForStaffHandlerTests
             Times.Once);
     }
 
+    [Test]
+    public async Task HandleAsync_CancelledRequest_ReturnsCancelledWithoutAskingStaffOrReadingMaterials()
+    {
+        var repository = new Mock<IMaterialRepository>(MockBehavior.Strict);
+        var checker = new Mock<IOfferingStaffChecker>(MockBehavior.Strict);
+        var handler = new ListMaterialsForStaffHandler(repository.Object, checker.Object);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        var result = await handler.HandleAsync(
+            new ListMaterialsForStaffQuery(TeacherId, OfferingId),
+            cancellation.Token);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo("zahtev.otkazan"));
+            Assert.That(result.Error.Message, Is.EqualTo("Zahtev je otkazan."));
+            Assert.That(result.Value, Is.Empty);
+        });
+        repository.VerifyNoOtherCalls();
+        checker.VerifyNoOtherCalls();
+    }
+
     // --- Negativno ponašanje ---
 
     [Test]
-    public void HandleAsync_UserNotStaff_IsDeniedAndMaterialsAreNotRead()
+    public async Task HandleAsync_UserNotStaff_IsDeniedAndMaterialsAreNotRead()
     {
         var repository = new Mock<IMaterialRepository>(MockBehavior.Strict);
         var handler = new ListMaterialsForStaffHandler(
             repository.Object,
             new InMemoryOfferingStaffChecker([(TeacherId, OfferingId)]));
 
-        Assert.ThrowsAsync<MaterialAccessDeniedException>(() =>
-            handler.HandleAsync(new ListMaterialsForStaffQuery(Guid.NewGuid(), OfferingId)));
+        var result = await handler.HandleAsync(new ListMaterialsForStaffQuery(Guid.NewGuid(), OfferingId));
 
+        AssertDenied(result);
         repository.VerifyNoOtherCalls();
     }
 
     [Test]
-    public void HandleAsync_StaffOfAnotherOffering_IsDenied()
+    public async Task HandleAsync_StaffOfAnotherOffering_IsDenied()
     {
+        await AddAsync("Nacrt predavanja");
         var handler = CreateHandler(new InMemoryOfferingStaffChecker([(TeacherId, Guid.NewGuid())]));
 
-        Assert.ThrowsAsync<MaterialAccessDeniedException>(() =>
-            handler.HandleAsync(new ListMaterialsForStaffQuery(TeacherId, OfferingId)));
+        var result = await handler.HandleAsync(new ListMaterialsForStaffQuery(TeacherId, OfferingId));
+
+        AssertDenied(result);
     }
 
     [Test]
-    public void HandleAsync_EmptyUser_IsDeniedWithoutAskingStaffChecker()
+    public async Task HandleAsync_EmptyUser_IsDeniedWithoutAskingStaffChecker()
     {
         var checker = new Mock<IOfferingStaffChecker>(MockBehavior.Strict);
 
-        Assert.ThrowsAsync<MaterialAccessDeniedException>(() =>
-            CreateHandler(checker.Object).HandleAsync(new ListMaterialsForStaffQuery(Guid.Empty, OfferingId)));
+        var result = await CreateHandler(checker.Object)
+            .HandleAsync(new ListMaterialsForStaffQuery(Guid.Empty, OfferingId));
 
+        AssertDenied(result);
         checker.VerifyNoOtherCalls();
     }
 
     [Test]
-    public void HandleAsync_EmptyOffering_IsDeniedWithoutAskingStaffChecker()
+    public async Task HandleAsync_EmptyOffering_IsDeniedWithoutAskingStaffChecker()
     {
         var checker = new Mock<IOfferingStaffChecker>(MockBehavior.Strict);
 
-        Assert.ThrowsAsync<MaterialAccessDeniedException>(() =>
-            CreateHandler(checker.Object).HandleAsync(new ListMaterialsForStaffQuery(TeacherId, Guid.Empty)));
+        var result = await CreateHandler(checker.Object)
+            .HandleAsync(new ListMaterialsForStaffQuery(TeacherId, Guid.Empty));
 
+        AssertDenied(result);
         checker.VerifyNoOtherCalls();
-    }
-
-    [Test]
-    public void HandleAsync_NullQuery_Throws()
-    {
-        Assert.ThrowsAsync<ArgumentNullException>(() => CreateHandler().HandleAsync(null!));
-    }
-
-    [Test]
-    public void Constructor_RejectsNullDependencies()
-    {
-        var checker = new InMemoryOfferingStaffChecker([]);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(() => new ListMaterialsForStaffHandler(null!, checker), Throws.ArgumentNullException);
-            Assert.That(() => new ListMaterialsForStaffHandler(_materials, null!), Throws.ArgumentNullException);
-        });
     }
 }
