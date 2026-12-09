@@ -79,3 +79,15 @@ Poslednje dve komande pokreću alternativne ulaze; nisu potrebne istovremeno. AP
 - [ADR šablon](docs/templates/adr.md)
 
 Materijali predmeta i detaljna projektna specifikacija predstavljaju izvor poslovnih zahteva; primeri u repozitorijumu služe isključivo za početnu organizaciju koda.
+
+### Dijagram arhitekture sistema (ST-016)
+![Arhitektura sistema ST-016](docs/DijagramArhitekture-ST-016.png)
+
+### Dijagram toka podataka (ST-016)
+![Dijagram toka podataka ST-016](docs/DijagramTokaPodataka-ST-016.png)
+
+### Ponovljivo pokretanje i demonstracija (ST-016)
+```bash
+dotnet build
+dotnet test
+dotnet run --project src/ConsoleUi
