@@ -1,4 +1,5 @@
 using Domain.Reviews;
+using Domain.Results;
 
 namespace Application.Reviews;
 
@@ -19,12 +20,10 @@ public class PublishedReviewDto
     public string AutorId { get; set; } = string.Empty;
 }
 
-/// <summary>Ishod upita: pregled je vraćen samo kada je <see cref="Access"/> Allowed i pregled je objavljen.</summary>
-public sealed record PublishedReviewResult(ReviewAccess Access, PublishedReviewDto? Review);
-
 /// <summary>
 /// ST-014: uvid u objavljen pregled. Vidi ga student vlasnik predaje i angažovano osoblje;
-/// nacrt se nikome ne prikazuje kroz ovaj upit.
+/// nacrt se nikome ne prikazuje kroz ovaj upit. Bez prava: <see cref="ReviewErrors.NotFound"/> ili
+/// <see cref="ReviewErrors.Forbidden"/>; postoji samo nacrt ili ništa: <see cref="ReviewErrors.NotPublished"/>.
 /// </summary>
 public class GetPublishedReviewHandler
 {
@@ -37,22 +36,22 @@ public class GetPublishedReviewHandler
         _access = access ?? throw new ArgumentNullException(nameof(access));
     }
 
-    public async Task<PublishedReviewResult> HandleAsync(GetPublishedReviewQuery upit, CancellationToken cancellationToken = default)
+    public async Task<Result<PublishedReviewDto>> HandleAsync(GetPublishedReviewQuery? upit, CancellationToken cancellationToken = default)
     {
         if (upit == null || upit.RadId == Guid.Empty || upit.KorisnikId == Guid.Empty)
-            return new PublishedReviewResult(ReviewAccess.NotFound, null);
+            return Result<PublishedReviewDto>.Failure(ReviewErrors.NotFound);
 
         var access = await _access.CanViewPublishedAsync(upit.KorisnikId, upit.RadId, cancellationToken);
-        if (access != ReviewAccess.Allowed)
-            return new PublishedReviewResult(access, null);
+        if (!access.IsSuccess)
+            return Result<PublishedReviewDto>.Failure(access.Error);
 
         var pregled = await _repository.GetByRadIdAsync(upit.RadId, cancellationToken);
 
         // Student ne sme da vidi nacrt, već isključivo objavljen pregled.
         if (pregled == null || pregled.State != ReviewState.Objavljen || !pregled.Outcome.HasValue)
-            return new PublishedReviewResult(ReviewAccess.Allowed, null);
+            return Result<PublishedReviewDto>.Failure(ReviewErrors.NotPublished);
 
-        return new PublishedReviewResult(ReviewAccess.Allowed, new PublishedReviewDto
+        return Result<PublishedReviewDto>.Success(new PublishedReviewDto
         {
             RadId = pregled.RadId,
             Komentar = pregled.Komentar,

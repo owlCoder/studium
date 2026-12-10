@@ -77,14 +77,6 @@ public sealed class SubmissionAccessPolicy
         return Result.Success();
     }
 
-    public async Task<bool> CanViewOverviewAsync(
-    UserContext currentUser,
-    Guid offeringId,
-    CancellationToken cancellationToken = default) =>
-    IsTeachingStaff(currentUser.Role) &&
-    await _staffAccessChecker.IsStaffAssignedToOfferingAsync(
-        currentUser.UserId, offeringId, cancellationToken);
-
     private static bool IsTeachingStaff(UserRole role) =>
         role is UserRole.Teacher or UserRole.Assistant;
 }

@@ -2,6 +2,7 @@ using Api.Home;
 using Api.Identity;
 using Application;
 using Application.Submissions;
+using Domain.Results;
 
 namespace Api.Submissions;
 
@@ -9,6 +10,7 @@ namespace Api.Submissions;
 /// ST-013 (tim 8): HTTP ulaz za pregled pristiglih radova. Pravila (važeća predaja, liste,
 /// brojači, pravo pristupa) su u <see cref="SubmissionOverviewService"/>; endpoint samo uzima
 /// identitet iz sesije, poziva servis i prevodi ishod u HTTP status.
+/// Servis vraća <see cref="Result{T}"/>; šifra greške se ovde prevodi u status:
 /// 401 bez sesije, 403 bez aktivnog angažovanja na izvođenju zadatka, 404 za nepoznat zapis.
 /// Opcioni filter <c>?filter=bez-predaje|nepregledano|pregledano</c> vraća samo jednu listu;
 /// brojači se i tada vraćaju za sve tri kategorije. Nepoznata vrednost filtera daje 400.
@@ -34,23 +36,17 @@ public static class SubmissionReviewEndpoints
                 }
 
                 var result = await service.GetTaskSubmissionReviewAsync(taskId, staffId);
-
                 if (!result.IsSuccess)
-                    return result.Error.Code == "NotFound"
-                        ? Results.NotFound()
-                        : Results.StatusCode(StatusCodes.Status403Forbidden);
+                    return ToErrorResult(result.Error);
 
                 var lists = result.Value;
-
                 if (category is not { } c)
                     return Results.Ok(ToResponse(lists));
 
                 var filtered = lists.ListFor(c);
-
-                if (!filtered.IsSuccess)
-                    return Results.BadRequest(new { error = filtered.Error.Message });
-
-                return Results.Ok(ToFilteredResponse(lists, c, filtered.Value));
+                return filtered.IsSuccess
+                    ? Results.Ok(ToFilteredResponse(lists, c, filtered.Value))
+                    : ToErrorResult(filtered.Error);
             }))
             .RequireAuthorization(HomeEndpoints.SessionOnlyPolicy);
 
@@ -61,12 +57,14 @@ public static class SubmissionReviewEndpoints
             ISubmissionOverviewService service) =>
             HandleAsync(user, async staffId =>
             {
-                var overview = await service.GetSubmissionOverviewAsync(submissionId, staffId);
-                return overview is null
-                    ? Results.NotFound()
-                    : Results.Ok(new SubmissionResponse(
-                        overview.SubmissionId, overview.TaskTitle, overview.MemberName,
-                        overview.ContentUrl, overview.SubmittedAt, overview.Status.ToString()));
+                var result = await service.GetSubmissionOverviewAsync(submissionId, staffId);
+                if (!result.IsSuccess)
+                    return ToErrorResult(result.Error);
+
+                var overview = result.Value;
+                return Results.Ok(new SubmissionResponse(
+                    overview.SubmissionId, overview.TaskTitle, overview.MemberName,
+                    overview.ContentUrl, overview.SubmittedAt, overview.Status.ToString()));
             }))
             .RequireAuthorization(HomeEndpoints.SessionOnlyPolicy);
 
@@ -79,18 +77,27 @@ public static class SubmissionReviewEndpoints
         if (!user.TryGetSessionUserId(out var staffId))
             return Results.Unauthorized();
 
-        try
-        {
-            return await action(staffId);
-        }
-        catch (UnauthorizedAccessException)
-        {
+        return await action(staffId);
+    }
+
+    /// <summary>Jedino mesto gde se šifra greške pregleda prevodi u HTTP odgovor.</summary>
+    private static IResult ToErrorResult(Error error)
+    {
+        if (error == SubmissionAccessPolicy.UnauthenticatedError)
+            return Results.Unauthorized();
+
+        if (error == SubmissionAccessPolicy.AccessDeniedError
+            || error == SubmissionAccessPolicy.StaffOnlyError
+            || error == SubmissionAccessPolicy.NotAssignedToOfferingError)
             return Results.StatusCode(StatusCodes.Status403Forbidden);
-        }
-        catch (KeyNotFoundException)
-        {
+
+        if (error == SubmissionReviewErrors.TaskNotFound || error == SubmissionReviewErrors.SubmissionNotFound)
             return Results.NotFound();
-        }
+
+        if (error == SubmissionReviewErrors.InvalidCategory)
+            return Results.BadRequest(new { error = error.Message });
+
+        return Results.StatusCode(StatusCodes.Status500InternalServerError);
     }
 
     /// <summary>Vrednosti filtera u URL-u, iste kao nazivi kategorija u specifikaciji.</summary>
@@ -134,12 +141,9 @@ public static class SubmissionReviewEndpoints
     }
 
     private static FilteredSubmissionReviewResponse ToFilteredResponse(
-    TaskSubmissionReviewLists lists,
-    SubmissionReviewCategory category,
-    IReadOnlyList<SubmissionReviewEntry> items) =>
-    new(lists.TaskId, FilterKeys[category], Counts(lists),
-        items.Select(Entry).ToList());
-        
+        TaskSubmissionReviewLists lists, SubmissionReviewCategory category, IReadOnlyList<SubmissionReviewEntry> items) =>
+        new(lists.TaskId, FilterKeys[category], Counts(lists), items.Select(Entry).ToList());
+
     private static TaskSubmissionReviewResponse ToResponse(TaskSubmissionReviewLists lists)
     {
         return new TaskSubmissionReviewResponse(

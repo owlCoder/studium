@@ -1,5 +1,6 @@
 using Application.Reviews;
 using Domain.Reviews;
+using Domain.Results;
 
 namespace Infrastructure.Reviews;
 
@@ -38,35 +39,37 @@ public class InMemoryReviewRepository : IReviewRepository
         }
     }
 
-    public Task<bool> AddAsync(PregledRada pregled, CancellationToken cancellationToken = default)
+    public Task<Result> AddAsync(PregledRada pregled, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(pregled);
+        if (pregled is null)
+            return Task.FromResult(Result.Failure(ReviewErrors.InvalidInput));
 
         lock (_lock)
         {
             // Provera i dodavanje pod istim zaključavanjem: dva istovremena čuvanja
             // ne mogu oba da naprave pregled za isti rad.
             if (!_poRadu.TryAdd(pregled.RadId, pregled))
-                return Task.FromResult(false);
+                return Task.FromResult(Result.Failure(ReviewErrors.AlreadyExists));
 
             _poId[pregled.Id] = pregled;
-            return Task.FromResult(true);
+            return Task.FromResult(Result.Success());
         }
     }
 
-    public Task UpdateAsync(PregledRada pregled, CancellationToken cancellationToken = default)
+    public Task<Result> UpdateAsync(PregledRada pregled, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(pregled);
+        if (pregled is null)
+            return Task.FromResult(Result.Failure(ReviewErrors.InvalidInput));
 
         lock (_lock)
         {
             // Menja se samo postojeći pregled; RadId pregleda je nepromenljiv.
-            if (_poId.ContainsKey(pregled.Id))
-            {
-                _poId[pregled.Id] = pregled;
-                _poRadu[pregled.RadId] = pregled;
-            }
+            if (!_poId.ContainsKey(pregled.Id))
+                return Task.FromResult(Result.Failure(ReviewErrors.NotFound));
+
+            _poId[pregled.Id] = pregled;
+            _poRadu[pregled.RadId] = pregled;
+            return Task.FromResult(Result.Success());
         }
-        return Task.CompletedTask;
     }
 }

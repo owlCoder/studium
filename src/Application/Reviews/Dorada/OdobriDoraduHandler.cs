@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Domain.Reviews;
+using Domain.Results;
 
 namespace Application.Reviews.Dorada
 {
@@ -22,27 +23,33 @@ namespace Application.Reviews.Dorada
             _zadatakReader = zadatakReader;
         }
 
-        public async Task<(bool Uspesno, PregledVerzije? Pregled, string Poruka)> HandleAsync(
-            OdobriDoraduCommand komanda,
+        /// <summary>Odobrava doradu uz novi rok; greške su u <see cref="ReviewErrors"/>.</summary>
+        public async Task<Result<PregledVerzije>> HandleAsync(
+            OdobriDoraduCommand? komanda,
             CancellationToken ct = default)
         {
+            if (komanda is null)
+                return Result<PregledVerzije>.Failure(ReviewErrors.InvalidInput);
+
             var verzija = await _doradaRepo.GetVerzijaByIdAsync(komanda.VerzijaPredajeId, ct);
             if (verzija is null)
-                return (false, null, "Verzija predaje na koju se pregled odnosi ne postoji.");
+                return Result<PregledVerzije>.Failure(ReviewErrors.VersionNotFound);
 
             // Dorada se odobrava dok je zadatak objavljen; zatvoren zadatak se prethodno ponovo otvara
             var zadatakObjavljen = await _zadatakReader.JeZadatakObjavljenAsync(verzija.ZadatakId, ct);
             if (zadatakObjavljen != true)
-                return (false, null, "Dorada se može odobriti samo dok je zadatak objavljen.");
+                return Result<PregledVerzije>.Failure(ReviewErrors.TaskNotPublished);
 
             // Dorada se otvara samo uz novi rok koji odredi nastavnik
             if (!komanda.NoviRok.HasValue || komanda.NoviRok.Value <= komanda.TrenutnoVreme)
-                return (false, null, "Za doradu je obavezno navesti novi rok u budućnosti.");
+                return Result<PregledVerzije>.Failure(ReviewErrors.NoviRokRequired);
 
-            var pregled = new PregledVerzije(Guid.NewGuid(), verzija.Id, komanda.Komentar, komanda.NoviRok.Value);
-            await _doradaRepo.AddPregledAsync(pregled, ct);
+            var pregled = PregledVerzije.KreirajDoradu(Guid.NewGuid(), verzija.Id, komanda.Komentar, komanda.NoviRok.Value);
+            if (!pregled.IsSuccess)
+                return pregled;
 
-            return (true, pregled, string.Empty);
+            await _doradaRepo.AddPregledAsync(pregled.Value, ct);
+            return pregled;
         }
     }
 }

@@ -38,9 +38,9 @@ namespace Tests.Application.Reviews
             var rez = await _odobri.HandleAsync(new OdobriDoraduCommand(v1.Id, "Doraditi zaključak", sada.AddDays(4), sada));
 
             // Assert
-            Assert.That(rez.Uspesno, Is.True);
-            Assert.That(rez.Pregled!.Ishod, Is.EqualTo("Potrebna dorada"));
-            Assert.That(rez.Pregled.NoviRok, Is.EqualTo(sada.AddDays(4)));
+            Assert.That(rez.IsSuccess, Is.True);
+            Assert.That(rez.Value!.Ishod, Is.EqualTo("Potrebna dorada"));
+            Assert.That(rez.Value.NoviRok, Is.EqualTo(sada.AddDays(4)));
         }
 
         [Test]
@@ -57,8 +57,8 @@ namespace Tests.Application.Reviews
             var rez = await _odobri.HandleAsync(new OdobriDoraduCommand(v1.Id, "Dorada", sada.AddDays(4), sada));
 
             // Assert
-            Assert.That(rez.Uspesno, Is.False);
-            Assert.That(rez.Poruka, Does.Contain("objavljen"));
+            Assert.That(rez.IsSuccess, Is.False);
+            Assert.That(rez.Error, Is.EqualTo(ReviewErrors.TaskNotPublished));
         }
 
         [Test]
@@ -75,8 +75,8 @@ namespace Tests.Application.Reviews
             var rez = await _odobri.HandleAsync(new OdobriDoraduCommand(v1.Id, "Dorada", null, sada));
 
             // Assert
-            Assert.That(rez.Uspesno, Is.False);
-            Assert.That(rez.Poruka, Does.Contain("novi rok"));
+            Assert.That(rez.IsSuccess, Is.False);
+            Assert.That(rez.Error, Is.EqualTo(ReviewErrors.NoviRokRequired));
         }
 
         [Test]
@@ -95,7 +95,7 @@ namespace Tests.Application.Reviews
             var rez = await _predaj.HandleAsync(new PredajDoraduCommand(v1.Id, studentId, "Ispravljen rad v2", sada.AddDays(1)));
 
             // Assert
-            Assert.That(rez.Uspesno, Is.True);
+            Assert.That(rez.IsSuccess, Is.True);
             var verzije = await _repo.GetVerzijeStudentaAsync(studentId, zadatakId);
             Assert.That(verzije.Count, Is.EqualTo(2));
             Assert.That(verzije[0].Sadrzaj, Is.EqualTo("Prvi rad"));          // prethodni rad sačuvan
@@ -118,11 +118,11 @@ namespace Tests.Application.Reviews
 
             // Act & Assert — drugi student
             var rezTudji = await _predaj.HandleAsync(new PredajDoraduCommand(v1.Id, Guid.NewGuid(), "Tuđa izmena", sada.AddDays(1)));
-            Assert.That(rezTudji.Uspesno, Is.False);
+            Assert.That(rezTudji.Error, Is.EqualTo(ReviewErrors.NotRevisionOwner));
 
             // Act & Assert — posle isteka novog roka
             var rezKasno = await _predaj.HandleAsync(new PredajDoraduCommand(v1.Id, studentId, "Kasna izmena", sada.AddDays(3)));
-            Assert.That(rezKasno.Uspesno, Is.False);
+            Assert.That(rezKasno.Error, Is.EqualTo(ReviewErrors.RevisionDeadlinePassed));
         }
 
         [Test]
@@ -138,7 +138,7 @@ namespace Tests.Application.Reviews
 
             // Act 1: Zatvoren zadatak odbija otvaranje dorade
             var blokirano = await _odobri.HandleAsync(new OdobriDoraduCommand(v1.Id, "Dorada", sada.AddDays(5), sada));
-            Assert.That(blokirano.Uspesno, Is.False);
+            Assert.That(blokirano.Error, Is.EqualTo(ReviewErrors.TaskNotPublished));
 
             // Act 2: Zadatak se ponovo otvara, nastavnik odobrava doradu, student predaje v2
             _repo.PostaviStatusZadatka(zadatakId, jeObjavljen: true);
@@ -146,9 +146,38 @@ namespace Tests.Application.Reviews
             var predato = await _predaj.HandleAsync(new PredajDoraduCommand(v1.Id, studentId, "Popravljen rad v2", sada.AddDays(1)));
 
             // Assert
-            Assert.That(odobreno.Uspesno && predato.Uspesno, Is.True);
+            Assert.That(odobreno.IsSuccess && predato.IsSuccess, Is.True);
             Assert.That((await _repo.GetVerzijeStudentaAsync(studentId, zadatakId)).Count, Is.EqualTo(2));
             Assert.That((await _repo.GetPregledBySubmissionIdAsync(v1.Id))!.Komentar, Is.EqualTo("Doraditi testove"));
+        }
+
+        [Test]
+        public async Task PredajDoradu_PrazanSadrzajIliNeodobrenaDorada_VracaGresku()
+        {
+            var sada = new DateTime(2026, 12, 6, 12, 0, 0, DateTimeKind.Utc);
+            var zadatakId = Guid.NewGuid();
+            var studentId = Guid.NewGuid();
+            var v1 = new VerzijaPredaje(Guid.NewGuid(), zadatakId, studentId, 1, "Prvi rad", sada.AddHours(-2));
+            _repo.PostaviStatusZadatka(zadatakId, jeObjavljen: true);
+            await _repo.AddVerzijaAsync(v1);
+
+            var prazan = await _predaj.HandleAsync(new PredajDoraduCommand(v1.Id, studentId, "   ", sada));
+            var neodobrena = await _predaj.HandleAsync(new PredajDoraduCommand(v1.Id, studentId, "Rad v2", sada));
+            var nepostojeca = await _predaj.HandleAsync(new PredajDoraduCommand(Guid.NewGuid(), studentId, "Rad v2", sada));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(prazan.Error, Is.EqualTo(ReviewErrors.EmptyRevisionContent));
+                Assert.That(neodobrena.Error, Is.EqualTo(ReviewErrors.RevisionNotApproved));
+                Assert.That(nepostojeca.Error, Is.EqualTo(ReviewErrors.VersionNotFound));
+            });
+        }
+
+        [Test]
+        public async Task NullKomanda_VracaInvalidInput_BezIzuzetka()
+        {
+            Assert.That((await _odobri.HandleAsync(null)).Error, Is.EqualTo(ReviewErrors.InvalidInput));
+            Assert.That((await _predaj.HandleAsync(null)).Error, Is.EqualTo(ReviewErrors.InvalidInput));
         }
 
         private sealed class FakeDoradaRepository : IDoradaRepository, IZadatakStatusReader
