@@ -285,7 +285,7 @@ public class SubmissionReviewCountersTests
         var result = lists.ListFor((SubmissionReviewCategory)99);
 
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.Error?.Code, Is.EqualTo("InvalidCategory"));
+        Assert.That(result.Error, Is.EqualTo(SubmissionReviewErrors.InvalidCategory));
         Assert.That(result.Value, Is.Null);
     }
 }
