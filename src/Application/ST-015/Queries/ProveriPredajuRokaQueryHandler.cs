@@ -15,8 +15,19 @@ public class ProveriPredajuRokaQueryHandler : IRequestHandler<ProveriPredajuRoka
         _repository = repository;
     }
 
-    public async Task<RezultatProverePredajeDto> Handle(ProveriPredajuRokaQuery request, CancellationToken cancellationToken)
+    public async Task<RezultatProverePredajeDto> Handle(
+        ProveriPredajuRokaQuery request,
+        CancellationToken cancellationToken)
     {
+        if (request.StudentId == Guid.Empty)
+            throw new ArgumentException("Identifikator studenta mora biti zadat.", nameof(request.StudentId));
+        if (request.ZadatakId == Guid.Empty)
+            throw new ArgumentException("Identifikator zadatka mora biti zadat.", nameof(request.ZadatakId));
+        if (request.AkterId == Guid.Empty)
+            throw new ArgumentException("Identifikator aktera mora biti zadat.", nameof(request.AkterId));
+        if (request.StvarnoVremePredaje == default)
+            throw new ArgumentException("Vreme predaje mora biti zadato.", nameof(request.StvarnoVremePredaje));
+    
         if (request.JeNastavnik)
         {
             var imaPravo = await _repository.DaLiNastavnikImaPravoNadZadatkomAsync(

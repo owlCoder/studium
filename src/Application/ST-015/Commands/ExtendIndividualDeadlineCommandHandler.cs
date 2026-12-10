@@ -8,6 +8,15 @@ public sealed class ExtendIndividualDeadlineCommandHandler(IRokoviRepository _re
 {
     public async Task Handle(ExtendIndividualDeadlineCommand request, CancellationToken ct)
     {
+        if (request.NastavnikId == Guid.Empty)
+            throw new ArgumentException("Identifikator nastavnika mora biti zadat.", nameof(request.NastavnikId));
+        if (request.StudentId == Guid.Empty)
+            throw new ArgumentException("Identifikator studenta mora biti zadat.", nameof(request.StudentId));
+        if (request.ZadatakId == Guid.Empty)
+            throw new ArgumentException("Identifikator zadatka mora biti zadat.", nameof(request.ZadatakId));
+        if (request.NoviRok == default)
+            throw new ArgumentException("Novi rok mora biti zadat.", nameof(request.NoviRok));
+
         if (!request.JeNastavnik)
             throw new UnauthorizedAccessException("Samo nastavnik može da produži pojedinačni rok.");
 
