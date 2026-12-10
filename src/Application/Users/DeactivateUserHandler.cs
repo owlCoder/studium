@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Domain.Common;
+using Domain.Users;
 
 namespace Application.Users;
 
@@ -14,11 +15,8 @@ public sealed class DeactivateUserHandler
         IUserRepository userRepository,
         AdministratorGuard administratorGuard)
     {
-        _userRepository = userRepository
-            ?? throw new ArgumentNullException(nameof(userRepository));
-
-        _administratorGuard = administratorGuard
-            ?? throw new ArgumentNullException(nameof(administratorGuard));
+        _userRepository = userRepository;
+        _administratorGuard = administratorGuard;
     }
 
     public async Task<Result> HandleAsync(
@@ -26,6 +24,11 @@ public sealed class DeactivateUserHandler
         Guid targetUserId,
         CancellationToken cancellationToken = default)
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Result.Failure(UserErrors.RequestCancelled);
+        }
+
         var authorization = await _administratorGuard.AuthorizeAdministratorAsync(
             actorId,
             cancellationToken);

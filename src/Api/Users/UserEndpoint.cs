@@ -143,6 +143,7 @@ public static class UserEndpoints
         .RequireAuthorization(HomeEndpoints.SessionOnlyPolicy);
         return app;
     }
+
     private static IResult MapDeactivationError(string error)
     {
         var (code, statusCode) = error switch
@@ -165,6 +166,9 @@ public static class UserEndpoints
             UserErrors.LastActiveAdministrator =>
                 ("LastActiveAdministrator", StatusCodes.Status409Conflict),
 
+            UserErrors.RequestCancelled =>
+                ("RequestCancelled", 499),
+
             _ =>
                 ("UnexpectedError", StatusCodes.Status500InternalServerError)
         };
@@ -181,6 +185,7 @@ public static class UserEndpoints
             },
             statusCode: statusCode);
     }
+
     private static bool IsDifferentAuthenticatedUser(HttpContext context, Guid targetUserId)
     {
         if (context.User.Identity?.IsAuthenticated == true)

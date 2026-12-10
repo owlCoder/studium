@@ -19,14 +19,22 @@ public sealed class DeactivateUserEndpointTests
 {
     private static User NewUser(
         string username,
-        UserRole role = UserRole.Student)
+        UserRole role = UserRole.Student,
+        bool activated = true)
     {
-        return new User(
+        var user = new User(
             Guid.NewGuid(),
             "Ime",
             "Prezime",
             username,
             role);
+
+        if (activated)
+        {
+            user.Activate(new DateTimeOffset(2026, 12, 10, 1, 0, 0, TimeSpan.Zero));
+        }
+
+        return user;
     }
 
     private static WebApplicationFactory<Program> CreateFactory(
@@ -208,6 +216,61 @@ public sealed class DeactivateUserEndpointTests
             Assert.That(
                 afterDeactivation.StatusCode,
                 Is.EqualTo(HttpStatusCode.Unauthorized));
+        });
+    }
+
+    [Test]
+    public async Task PutDeactivate_UnactivatedAdminSession_Returns401()
+    {
+        var unactivatedAdmin = NewUser("admin.unactivated", UserRole.Administrator, activated: false);
+        var student = NewUser("student");
+
+        using var factory = CreateFactory(unactivatedAdmin, student);
+        using var client = ClientFor(factory, unactivatedAdmin.Id);
+
+        using var response = await client.PutAsync(
+            $"/users/{student.Id}/deactivate",
+            content: null);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task PutDeactivate_EmptyTargetUserId_Returns400()
+    {
+        var admin = NewUser("admin", UserRole.Administrator);
+
+        using var factory = CreateFactory(admin);
+        using var client = ClientFor(factory, admin.Id);
+
+        using var response = await client.PutAsync(
+            $"/users/{Guid.Empty}/deactivate",
+            content: null);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+    }
+
+    [Test]
+    public async Task PutDeactivate_TwoActiveAdmins_Returns204AndRevokesTargetAdminSession()
+    {
+        var admin1 = NewUser("admin1", UserRole.Administrator);
+        var admin2 = NewUser("admin2", UserRole.Administrator);
+
+        using var factory = CreateFactory(admin1, admin2);
+        using var admin1Client = ClientFor(factory, admin1.Id);
+        using var admin2Client = ClientFor(factory, admin2.Id);
+
+        using var response = await admin1Client.PutAsync(
+            $"/users/{admin2.Id}/deactivate",
+            content: null);
+
+        using var admin2NextRequest = await admin2Client.GetAsync("/api/ja");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+            Assert.That(admin2.IsActive, Is.False);
+            Assert.That(admin2NextRequest.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
         });
     }
 }

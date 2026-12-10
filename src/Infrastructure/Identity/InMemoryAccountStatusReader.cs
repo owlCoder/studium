@@ -6,9 +6,10 @@ using Domain.Common;
 namespace Infrastructure.Identity;
 
 /// <summary>
-/// Čita status stvarnih korisničkih naloga iz IUserRepository.
-/// Za demo identitete koji ne postoje u IUserRepository zadržava
-/// postojeću memorijsku evidenciju.
+/// Čita status stvarnih korisničkih naloga iz IUserRepository; za prolazak provere sesije
+/// nalog pronađen u repozitorijumu mora biti i aktiviran kodom (IsActivated) i aktivan (IsActive).
+/// Memorijska evidencija u ovom čitaču koristi se isključivo za demo/test identitete koji
+/// ne postoje u IUserRepository.
 /// </summary>
 public sealed class InMemoryAccountStatusReader : IAccountStatusReader
 {
@@ -50,7 +51,7 @@ public sealed class InMemoryAccountStatusReader : IAccountStatusReader
 
             if (user is not null)
             {
-                return user.IsActive;
+                return user.IsActivated && user.IsActive;
             }
         }
 

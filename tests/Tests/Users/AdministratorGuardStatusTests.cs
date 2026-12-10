@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Application.Users;
 using Domain.Users;
@@ -98,5 +99,29 @@ public sealed class AdministratorGuardStatusTests
         Assert.That(
             result.Error,
             Is.EqualTo(UserErrors.ActorNotAuthorized));
+    }
+
+    [Test]
+    public async Task AuthorizeAdministratorAsync_CancelledToken_ReturnsRequestCancelled()
+    {
+        var admin = new User(
+            Guid.NewGuid(),
+            "Admin",
+            "Glavni",
+            "admin",
+            UserRole.Administrator);
+
+        var guard = new AdministratorGuard(
+            new InMemoryUserRepository(new[] { admin }));
+
+        using var cancellationTokenSource = new CancellationTokenSource();
+        cancellationTokenSource.Cancel();
+
+        var result = await guard.AuthorizeAdministratorAsync(
+            admin.Id,
+            cancellationTokenSource.Token);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(UserErrors.RequestCancelled));
     }
 }

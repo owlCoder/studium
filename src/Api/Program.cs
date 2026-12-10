@@ -438,7 +438,6 @@ if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
         app.Logger.LogError("Demo predaja nije sačuvana ({Code}). {Message}", seeded.Error.Code, seeded.Error.Message);
 }
 
-
 app.Run();
 
 

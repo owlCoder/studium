@@ -168,7 +168,7 @@ public sealed class InMemoryUserRepositoryDeactivationTests
     }
 
     [Test]
-    public void TryDeactivateAsync_CancelledOperation_ThrowsCancellationSignal()
+    public async Task TryDeactivateAsync_CancelledOperation_ReturnsRequestCancelledFailure()
     {
         var admin = NewUser("admin", UserRole.Administrator);
         var student = NewUser("student");
@@ -179,10 +179,107 @@ public sealed class InMemoryUserRepositoryDeactivationTests
         using var cancellationTokenSource = new CancellationTokenSource();
         cancellationTokenSource.Cancel();
 
-        Assert.ThrowsAsync<OperationCanceledException>(async () =>
-            await repository.TryDeactivateAsync(
-                admin.Id,
-                student.Id,
-                cancellationTokenSource.Token));
+        var result = await repository.TryDeactivateAsync(
+            admin.Id,
+            student.Id,
+            cancellationTokenSource.Token);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(UserErrors.RequestCancelled));
+            Assert.That(student.IsActive, Is.True);
+        });
+    }
+
+    [Test]
+    public async Task TryDeactivateAsync_EmptyActorId_ReturnsActorNotAuthenticated()
+    {
+        var student = NewUser("student");
+        var repository = new InMemoryUserRepository(new[] { student });
+
+        var result = await repository.TryDeactivateAsync(
+            Guid.Empty,
+            student.Id);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(UserErrors.ActorNotAuthenticated));
+        Assert.That(student.IsActive, Is.True);
+    }
+
+    [Test]
+    public async Task TryDeactivateAsync_InactiveAdministratorActor_ReturnsActorNotAuthorized()
+    {
+        var inactiveAdmin = NewUser("admin.old", UserRole.Administrator);
+        inactiveAdmin.TryDeactivate();
+        var student = NewUser("student");
+
+        var repository = new InMemoryUserRepository(
+            new[] { inactiveAdmin, student });
+
+        var result = await repository.TryDeactivateAsync(
+            inactiveAdmin.Id,
+            student.Id);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(UserErrors.ActorNotAuthorized));
+        Assert.That(student.IsActive, Is.True);
+    }
+
+    [Test]
+    public async Task TryDeactivateAsync_EmptyTargetUserId_ReturnsInvalidTargetUserId()
+    {
+        var admin = NewUser("admin", UserRole.Administrator);
+        var repository = new InMemoryUserRepository(new[] { admin });
+
+        var result = await repository.TryDeactivateAsync(
+            admin.Id,
+            Guid.Empty);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(UserErrors.InvalidTargetUserId));
+    }
+
+    [Test]
+    public async Task TryDeactivateAsync_TwoActiveAdmins_DeactivatesTargetAdmin()
+    {
+        var admin1 = NewUser("admin1", UserRole.Administrator);
+        var admin2 = NewUser("admin2", UserRole.Administrator);
+
+        var repository = new InMemoryUserRepository(
+            new[] { admin1, admin2 });
+
+        var result = await repository.TryDeactivateAsync(
+            admin1.Id,
+            admin2.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(admin1.IsActive, Is.True);
+            Assert.That(admin2.IsActive, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task TryDeactivateAsync_OnlyActiveAdminWithInactiveAdminPresent_ReturnsLastActiveAdministrator()
+    {
+        var activeAdmin = NewUser("admin.active", UserRole.Administrator);
+        var inactiveAdmin = NewUser("admin.inactive", UserRole.Administrator);
+        inactiveAdmin.TryDeactivate();
+
+        var repository = new InMemoryUserRepository(
+            new[] { activeAdmin, inactiveAdmin });
+
+        var result = await repository.TryDeactivateAsync(
+            activeAdmin.Id,
+            activeAdmin.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(UserErrors.LastActiveAdministrator));
+            Assert.That(activeAdmin.IsActive, Is.True);
+        });
     }
 }

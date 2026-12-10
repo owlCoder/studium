@@ -19,4 +19,7 @@ public static class UserErrors
 
     public const string LastActiveAdministrator =
         "Nije moguće deaktivirati poslednjeg aktivnog administratora.";
+
+    public const string RequestCancelled =
+        "Zahtev za deaktivaciju je otkazan.";
 }

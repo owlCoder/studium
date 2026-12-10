@@ -261,8 +261,9 @@ Pre deaktivacije proverava se da li akter postoji i ima administratorsku ulogu, 
 | Neispravan identifikator (`Guid.Empty`) | 400 Bad Request |
 | Ciljni nalog je već deaktiviran | 409 Conflict |
 | Pokušaj deaktivacije poslednjeg aktivnog administratora | 409 Conflict |
+| Otkazan zahtev | 499 |
 
-Odgovori sa greškom sadrže `code` i `message`. Nakon deaktivacije, pristup deaktiviranog korisnika zaštićenim endpointima odbija se već pri sledećem zahtevu, jer se status naloga proverava kroz `IUserRepository` i `InMemoryAccountStatusReader`.
+Odgovori sa greškom sadrže `code` i `message`. Nakon deaktivacije, pristup deaktiviranog korisnika zaštićenim endpointima odbija se već pri sledećem zahtevu, jer se i aktivacija kodom (`IsActivated`) i status naloga (`IsActive`) proveravaju kroz `IUserRepository` i `InMemoryAccountStatusReader`.
 
 **Gde je kod:** `src/Domain/Users` (`User.Status.cs`, `UserErrors.cs`), `src/Application/Users` (`IUserRepository.cs`, `AdministratorGuard.cs`, `DeactivateUserHandler.cs`), `src/Infrastructure/Users` (`InMemoryUserRepository.cs`), `src/Infrastructure/Identity` (`InMemoryAccountStatusReader.cs`) i `src/Api/Users` (`UserEndpoint.cs`).
 
