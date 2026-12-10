@@ -9,34 +9,30 @@ namespace Application.UnitTests.Submissions;
 public class SubmissionAccessPolicyTests
 {
     [Test]
-    public async Task CheckCanOpenSubmissionAsync_StudentOwner_ReturnsSuccess()
+    public void EnsureCanOpenSubmissionAsync_StudentOwner_AllowsAccess()
     {
         var staffCheckerMock = new Mock<IStaffAccessChecker>();
         var policy = new SubmissionAccessPolicy(staffCheckerMock.Object);
         var studentId = Guid.NewGuid();
         var user = new UserContext(studentId, UserRole.Student);
 
-        var result = await policy.CheckCanOpenSubmissionAsync(user, studentId, Guid.NewGuid());
-
-        Assert.That(result.IsSuccess, Is.True);
-        Assert.That(result.Error, Is.Null);
+        Assert.DoesNotThrowAsync(() =>
+            policy.EnsureCanOpenSubmissionAsync(user, studentId, Guid.NewGuid()));
     }
 
     [Test]
-    public async Task CheckCanOpenSubmissionAsync_StudentNotOwner_ReturnsAccessDeniedFailure()
+    public void EnsureCanOpenSubmissionAsync_StudentNotOwner_ThrowsUnauthorized()
     {
         var staffCheckerMock = new Mock<IStaffAccessChecker>();
         var policy = new SubmissionAccessPolicy(staffCheckerMock.Object);
         var user = new UserContext(Guid.NewGuid(), UserRole.Student);
 
-        var result = await policy.CheckCanOpenSubmissionAsync(user, Guid.NewGuid(), Guid.NewGuid());
-
-        Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.Error, Is.EqualTo(SubmissionAccessPolicy.AccessDeniedError));
+        Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            policy.EnsureCanOpenSubmissionAsync(user, Guid.NewGuid(), Guid.NewGuid()));
     }
 
     [Test]
-    public async Task CheckCanOpenSubmissionAsync_AssignedTeacher_ReturnsSuccess()
+    public void EnsureCanOpenSubmissionAsync_AssignedTeacher_AllowsAccess()
     {
         var staffCheckerMock = new Mock<IStaffAccessChecker>();
         var staffId = Guid.NewGuid();
@@ -48,13 +44,12 @@ public class SubmissionAccessPolicyTests
         var policy = new SubmissionAccessPolicy(staffCheckerMock.Object);
         var user = new UserContext(staffId, UserRole.Teacher);
 
-        var result = await policy.CheckCanOpenSubmissionAsync(user, Guid.NewGuid(), offeringId);
-
-        Assert.That(result.IsSuccess, Is.True);
+        Assert.DoesNotThrowAsync(() =>
+            policy.EnsureCanOpenSubmissionAsync(user, Guid.NewGuid(), offeringId));
     }
 
     [Test]
-    public async Task CheckCanOpenSubmissionAsync_UnassignedTeacher_ReturnsAccessDeniedFailure()
+    public void EnsureCanOpenSubmissionAsync_UnassignedTeacher_ThrowsUnauthorized()
     {
         var staffCheckerMock = new Mock<IStaffAccessChecker>();
         var staffId = Guid.NewGuid();
@@ -66,27 +61,23 @@ public class SubmissionAccessPolicyTests
         var policy = new SubmissionAccessPolicy(staffCheckerMock.Object);
         var user = new UserContext(staffId, UserRole.Teacher);
 
-        var result = await policy.CheckCanOpenSubmissionAsync(user, Guid.NewGuid(), offeringId);
-
-        Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.Error, Is.EqualTo(SubmissionAccessPolicy.AccessDeniedError));
+        Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            policy.EnsureCanOpenSubmissionAsync(user, Guid.NewGuid(), offeringId));
     }
 
     [Test]
-    public async Task CheckCanViewOverviewAsync_StudentRole_ReturnsStaffOnlyFailure()
+    public void EnsureCanViewOverviewAsync_StudentRole_ThrowsUnauthorized()
     {
         var staffCheckerMock = new Mock<IStaffAccessChecker>();
         var policy = new SubmissionAccessPolicy(staffCheckerMock.Object);
         var student = new UserContext(Guid.NewGuid(), UserRole.Student);
 
-        var result = await policy.CheckCanViewOverviewAsync(student, Guid.NewGuid());
-
-        Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.Error, Is.EqualTo(SubmissionAccessPolicy.StaffOnlyError));
+        Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            policy.EnsureCanViewOverviewAsync(student, Guid.NewGuid()));
     }
 
     [Test]
-    public async Task CheckCanViewOverviewAsync_AssignedAssistant_ReturnsSuccess()
+    public void EnsureCanViewOverviewAsync_AssignedAssistant_AllowsAccess()
     {
         var staffCheckerMock = new Mock<IStaffAccessChecker>();
         var assistantId = Guid.NewGuid();
@@ -98,13 +89,12 @@ public class SubmissionAccessPolicyTests
         var policy = new SubmissionAccessPolicy(staffCheckerMock.Object);
         var assistant = new UserContext(assistantId, UserRole.Assistant);
 
-        var result = await policy.CheckCanViewOverviewAsync(assistant, offeringId);
-
-        Assert.That(result.IsSuccess, Is.True);
+        Assert.DoesNotThrowAsync(() =>
+            policy.EnsureCanViewOverviewAsync(assistant, offeringId));
     }
 
     [Test]
-    public async Task CheckCanViewOverviewAsync_UnassignedTeacher_ReturnsNotAssignedFailure()
+    public void EnsureCanViewOverviewAsync_UnassignedTeacher_ThrowsUnauthorized()
     {
         var staffCheckerMock = new Mock<IStaffAccessChecker>();
         var staffId = Guid.NewGuid();
@@ -116,9 +106,7 @@ public class SubmissionAccessPolicyTests
         var policy = new SubmissionAccessPolicy(staffCheckerMock.Object);
         var teacher = new UserContext(staffId, UserRole.Teacher);
 
-        var result = await policy.CheckCanViewOverviewAsync(teacher, offeringId);
-
-        Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.Error, Is.EqualTo(SubmissionAccessPolicy.NotAssignedToOfferingError));
+        Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            policy.EnsureCanViewOverviewAsync(teacher, offeringId));
     }
 }

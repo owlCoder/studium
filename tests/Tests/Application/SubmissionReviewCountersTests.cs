@@ -264,9 +264,7 @@ public class SubmissionReviewCountersTests
             Submission(students[2], SubmissionStatus.Accepted),
         });
 
-        var result = lists.ListFor(category);
-        Assert.That(result.IsSuccess, Is.True);
-        var filtered = result.Value!;
+        var filtered = lists.ListFor(category);
 
         Assert.Multiple(() =>
         {
@@ -276,16 +274,11 @@ public class SubmissionReviewCountersTests
     }
 
     [Test]
-    public void Filter_NepoznataKategorija_VracaGresku()
+    public void Filter_NepoznataKategorija_BacaIzuzetak()
     {
         var lists = TaskSubmissionReviewClassifier.Classify(
-            TaskId, Array.Empty<MemberContract>(),
-            Array.Empty<SubmissionContract>());
+            TaskId, Array.Empty<MemberContract>(), Array.Empty<SubmissionContract>());
 
-        var result = lists.ListFor((SubmissionReviewCategory)99);
-
-        Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.Error?.Code, Is.EqualTo("InvalidCategory"));
-        Assert.That(result.Value, Is.Null);
+        Assert.Throws<ArgumentOutOfRangeException>(() => lists.ListFor((SubmissionReviewCategory)99));
     }
 }

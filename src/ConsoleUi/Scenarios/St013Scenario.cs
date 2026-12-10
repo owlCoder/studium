@@ -13,16 +13,8 @@ public static class St013Scenario
         Console.WriteLine("STUDIUM | ST-013: pregled pristiglih radova (sintetički podaci u memoriji)");
 
         var service = SubmissionReviewDemo.CreateService(SubmissionReviewDemo.CreateStore());
-        var result = await service.GetTaskSubmissionReviewAsync(
+        var lists = await service.GetTaskSubmissionReviewAsync(
             SubmissionReviewDemo.TaskId, SubmissionReviewDemo.StaffId);
-
-        if (!result.IsSuccess)
-        {
-            Console.WriteLine(result.Error.Message);
-            return;
-        }
-
-        var lists = result.Value;
         var counts = await service.GetStatusCountsForTaskAsync(
             SubmissionReviewDemo.TaskId, SubmissionReviewDemo.StaffId);
 

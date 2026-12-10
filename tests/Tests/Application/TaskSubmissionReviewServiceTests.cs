@@ -12,13 +12,9 @@ public class TaskSubmissionReviewServiceTests
     {
         var service = new MockSubmissionOverviewService();
 
-        var response = await service.GetTaskSubmissionReviewAsync(
-        service.DefaultTaskId,
-        service.DefaultMemberId);
-
-        Assert.That(response.IsSuccess, Is.True);
-
-        var result = response.Value!;
+        var result = await service.GetTaskSubmissionReviewAsync(
+            service.DefaultTaskId,
+            service.DefaultMemberId);
 
         Assert.Multiple(() =>
         {
@@ -41,20 +37,14 @@ public class TaskSubmissionReviewServiceTests
     }
 
     [Test]
-    public async Task GetTaskSubmissionReviewAsync_RejectsUnauthorizedUser()
+    public void GetTaskSubmissionReviewAsync_RejectsUnauthorizedUser()
     {
         var service = new MockSubmissionOverviewService();
 
-        var result = await service.GetTaskSubmissionReviewAsync(
-            service.DefaultTaskId,
-            Guid.NewGuid());
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.IsSuccess, Is.False);
-            Assert.That(result.Error?.Code, Is.EqualTo("Forbidden"));
-            Assert.That(result.Value, Is.Null);
-        });
+        Assert.ThrowsAsync<UnauthorizedAccessException>(
+            async () => await service.GetTaskSubmissionReviewAsync(
+                service.DefaultTaskId,
+                Guid.NewGuid()));
     }
 
 
