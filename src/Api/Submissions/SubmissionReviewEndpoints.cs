@@ -33,10 +33,24 @@ public static class SubmissionReviewEndpoints
                     category = parsed;
                 }
 
-                var lists = await service.GetTaskSubmissionReviewAsync(taskId, staffId);
-                return category is { } c
-                    ? Results.Ok(ToFilteredResponse(lists, c))
-                    : Results.Ok(ToResponse(lists));
+                var result = await service.GetTaskSubmissionReviewAsync(taskId, staffId);
+
+                if (!result.IsSuccess)
+                    return result.Error.Code == "NotFound"
+                        ? Results.NotFound()
+                        : Results.StatusCode(StatusCodes.Status403Forbidden);
+
+                var lists = result.Value;
+
+                if (category is not { } c)
+                    return Results.Ok(ToResponse(lists));
+
+                var filtered = lists.ListFor(c);
+
+                if (!filtered.IsSuccess)
+                    return Results.BadRequest(new { error = filtered.Error.Message });
+
+                return Results.Ok(ToFilteredResponse(lists, c, filtered.Value));
             }))
             .RequireAuthorization(HomeEndpoints.SessionOnlyPolicy);
 
@@ -120,9 +134,12 @@ public static class SubmissionReviewEndpoints
     }
 
     private static FilteredSubmissionReviewResponse ToFilteredResponse(
-        TaskSubmissionReviewLists lists, SubmissionReviewCategory category) =>
-        new(lists.TaskId, FilterKeys[category], Counts(lists), lists.ListFor(category).Select(Entry).ToList());
-
+    TaskSubmissionReviewLists lists,
+    SubmissionReviewCategory category,
+    IReadOnlyList<SubmissionReviewEntry> items) =>
+    new(lists.TaskId, FilterKeys[category], Counts(lists),
+        items.Select(Entry).ToList());
+        
     private static TaskSubmissionReviewResponse ToResponse(TaskSubmissionReviewLists lists)
     {
         return new TaskSubmissionReviewResponse(

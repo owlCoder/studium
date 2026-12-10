@@ -1,6 +1,7 @@
 namespace Application;
 
 using Domain;
+using Domain.Results;
 
 using Application.Submissions;
 
@@ -10,7 +11,7 @@ public interface ISubmissionOverviewService
     Task<IReadOnlyList<SubmissionOverviewDto>> GetSubmissionsForTaskAsync(Guid taskId, Guid requestingMemberId);
     Task<SubmissionStatusCountsDto> GetStatusCountsForTaskAsync(Guid taskId, Guid requestingMemberId);
 
-    Task<TaskSubmissionReviewLists> GetTaskSubmissionReviewAsync(
+    Task<Result<TaskSubmissionReviewLists>> GetTaskSubmissionReviewAsync(
     Guid taskId,
     Guid requestingMemberId);
 }

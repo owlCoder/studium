@@ -44,8 +44,12 @@ public class SubmissionOverviewServicePortsTests
         return id;
     }
 
-    private Task<TaskSubmissionReviewLists> Lists() => _service.GetTaskSubmissionReviewAsync(TaskId, StaffId);
-
+    private async Task<TaskSubmissionReviewLists> Lists()
+    {
+        var result = await _service.GetTaskSubmissionReviewAsync(TaskId, StaffId);
+        Assert.That(result.IsSuccess, Is.True);
+        return result.Value!;
+    }
     // --- Pozitivni ---
 
     [Test]
@@ -174,15 +178,22 @@ public class SubmissionOverviewServicePortsTests
     // --- Negativni ---
 
     [Test]
-    public void NepostojeciZadatak_BacaKeyNotFound()
+    public async Task NepostojeciZadatak_VracaGreskuZaPregled()
     {
         var missing = Guid.NewGuid();
 
+        var result = await _service.GetTaskSubmissionReviewAsync(missing, StaffId);
+
         Assert.Multiple(() =>
         {
-            Assert.ThrowsAsync<KeyNotFoundException>(() => _service.GetTaskSubmissionReviewAsync(missing, StaffId));
-            Assert.ThrowsAsync<KeyNotFoundException>(() => _service.GetStatusCountsForTaskAsync(missing, StaffId));
-            Assert.ThrowsAsync<KeyNotFoundException>(() => _service.GetSubmissionsForTaskAsync(missing, StaffId));
+            Assert.That(result.IsSuccess, Is.False);
+            Assert.That(result.Error?.Code, Is.EqualTo("NotFound"));
+
+            Assert.ThrowsAsync<KeyNotFoundException>(() =>
+                _service.GetStatusCountsForTaskAsync(missing, StaffId));
+
+            Assert.ThrowsAsync<KeyNotFoundException>(() =>
+                _service.GetSubmissionsForTaskAsync(missing, StaffId));
         });
     }
 
@@ -192,32 +203,45 @@ public class SubmissionOverviewServicePortsTests
         Assert.That(await _service.GetSubmissionOverviewAsync(Guid.NewGuid(), StaffId), Is.Null);
     }
 
-    [Test]
-    public void NastavnikDrugogIzvodjenja_OdbijaSeUSvimMetodama()
+        [Test]
+    public async Task NastavnikDrugogIzvodjenja_OdbijaSeUSvimMetodama()
     {
         var otherStaff = Guid.NewGuid();
         _store.AddStaff(otherStaff, Guid.NewGuid());
         var submission = Submit(AddStudent());
 
+        var result = await _service.GetTaskSubmissionReviewAsync(TaskId, otherStaff);
+
         Assert.Multiple(() =>
         {
-            Assert.ThrowsAsync<UnauthorizedAccessException>(() => _service.GetTaskSubmissionReviewAsync(TaskId, otherStaff));
-            Assert.ThrowsAsync<UnauthorizedAccessException>(() => _service.GetStatusCountsForTaskAsync(TaskId, otherStaff));
-            Assert.ThrowsAsync<UnauthorizedAccessException>(() => _service.GetSubmissionsForTaskAsync(TaskId, otherStaff));
-            Assert.ThrowsAsync<UnauthorizedAccessException>(() => _service.GetSubmissionOverviewAsync(submission, otherStaff));
+            Assert.That(result.IsSuccess, Is.False);
+            Assert.That(result.Error?.Code, Is.EqualTo("Forbidden"));
+
+            Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                _service.GetStatusCountsForTaskAsync(TaskId, otherStaff));
+
+            Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                _service.GetSubmissionsForTaskAsync(TaskId, otherStaff));
+
+            Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                _service.GetSubmissionOverviewAsync(submission, otherStaff));
         });
     }
 
     [Test]
-    public void BezPrava_PodaciOStudentimaIPredajamaSeNeCitaju()
+    public async Task BezPrava_PodaciOStudentimaIPredajamaSeNeCitaju()
     {
         var students = new Mock<IOfferingStudentReader>(MockBehavior.Strict);
         var works = new Mock<ISubmittedWorkReader>(MockBehavior.Strict);
         var statuses = new Mock<IReviewStatusReader>(MockBehavior.Strict);
+
         var service = new SubmissionOverviewService(
             _store, students.Object, works.Object, statuses.Object, _store);
 
-        Assert.ThrowsAsync<UnauthorizedAccessException>(
-            () => service.GetTaskSubmissionReviewAsync(TaskId, Guid.NewGuid()));
+        var result = await service.GetTaskSubmissionReviewAsync(
+            TaskId, Guid.NewGuid());
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error?.Code, Is.EqualTo("Forbidden"));
     }
 }
