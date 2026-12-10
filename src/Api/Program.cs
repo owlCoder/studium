@@ -195,8 +195,12 @@ builder.Services.AddScoped<CheckContentAccessHandler>();
 // tada se samo ove dve registracije porta preusmere na njihove evidencije.
 builder.Services.AddSingleton<InMemorySessionReader>();
 builder.Services.AddSingleton<ISessionReader>(sp => sp.GetRequiredService<InMemorySessionReader>());
-builder.Services.AddSingleton<InMemoryAccountStatusReader>();
-builder.Services.AddSingleton<IAccountStatusReader>(sp => sp.GetRequiredService<InMemoryAccountStatusReader>());
+builder.Services.AddSingleton<InMemoryAccountStatusReader>(sp =>
+    new InMemoryAccountStatusReader(
+        sp.GetRequiredService<IUserRepository>()));
+
+builder.Services.AddSingleton<IAccountStatusReader>(sp =>
+    sp.GetRequiredService<InMemoryAccountStatusReader>());
 builder.Services.AddScoped<ResolveSessionUserHandler>();
 
 // Integracija ST-007 i main: u aplikaciji postoje dve prijave.
@@ -433,9 +437,6 @@ if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
     if (!seeded.IsSuccess)
         app.Logger.LogError("Demo predaja nije sačuvana ({Code}). {Message}", seeded.Error.Code, seeded.Error.Message);
 }
-
-// TODO: PUT /users/{id}/deactivate se vraća tek kad postoje autentifikacija, provera administratora
-// (AdministratorGuard) i pravilo poslednjeg aktivnog administratora (Danijelov komentar na #45).
 
 app.Run();
 

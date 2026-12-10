@@ -219,7 +219,7 @@ Automatski testovi prihvatanja (`tests/Tests/Acceptance`) proveravaju ceo počet
 
 Rezultati izvršavanja i merenja: [docs/2/us-7.12-testovi-prihvatanja.md](docs/2/us-7.12-testovi-prihvatanja.md).
 
-## ST-001: Dodeljivanje uloga pri kreiranju i aktivacija naloga
+## ST-001: Korisnički nalozi
 
 **Dodeljivanje uloga i skladištenje korisničkih podataka (sprint 1).** Korisnik (`User`) ima jednu od uloga `Administrator`, `Nastavnik`, `Asistent` ili `Student` (`UserRole`), a uloga se zadaje pri kreiranju kroz `CreateUserCommand`. Podaci se validiraju u domenu, a korisničko ime se normalizuje (trim i mala slova). Čuvanje ide kroz port `IUserRepository`, a memorijska implementacija `InMemoryUserRepository` pod `lock`-om garantuje jedinstvenost ID-a i korisničkog imena. Radnje koje sme samo administrator proverava `AdministratorGuard`.
 
@@ -243,6 +243,33 @@ Rezultati izvršavanja i merenja: [docs/2/us-7.12-testovi-prihvatanja.md](docs/2
 - Kod se vraća administratoru u odgovoru, jer slanje mejlom nije deo ovog zadatka.
 - Identitet aktera dolazi iz demo prijave (`X-Demo-UserId`, samo u Development okruženju), što nije prava autentifikacija.
 - HTTP testovi za rute aktivacije nisu dodati.
+
+### Deaktivacija naloga
+
+Aktivan administrator može da deaktivira postojeći korisnički nalog preko zaštićenog endpointa `PUT /users/{userId}/deactivate`. Identitet administratora preuzima se iz prijavljene sesije (`Authorization: Bearer ...`), a ne iz tela zahteva.
+
+Pre deaktivacije proverava se da li akter postoji i ima administratorsku ulogu, kao i da li ciljni korisnik postoji i već nije deaktiviran. Deaktivacija poslednjeg aktivnog administratora nije dozvoljena. Provera broja aktivnih administratora i promena statusa izvršavaju se u okviru iste zaključane operacije u `InMemoryUserRepository`, čime se sprečava da konkurentni zahtevi deaktiviraju sve administratore.
+
+**HTTP odgovori**
+
+| Ishod | HTTP status |
+| --- | --- |
+| Uspešna deaktivacija | 204 No Content |
+| Nevažeća sesija ili neaktivan nalog aktera | 401 Unauthorized |
+| Akter nema administratorsku ulogu | 403 Forbidden |
+| Ciljni korisnik ne postoji | 404 Not Found |
+| Neispravan identifikator (`Guid.Empty`) | 400 Bad Request |
+| Ciljni nalog je već deaktiviran | 409 Conflict |
+| Pokušaj deaktivacije poslednjeg aktivnog administratora | 409 Conflict |
+| Otkazan zahtev | 499 |
+
+Odgovori sa greškom sadrže `code` i `message`. Nakon deaktivacije, pristup deaktiviranog korisnika zaštićenim endpointima odbija se već pri sledećem zahtevu, jer se i aktivacija kodom (`IsActivated`) i status naloga (`IsActive`) proveravaju kroz `IUserRepository` i `InMemoryAccountStatusReader`.
+
+**Gde je kod:** `src/Domain/Users` (`User.Status.cs`, `UserErrors.cs`), `src/Application/Users` (`IUserRepository.cs`, `AdministratorGuard.cs`, `DeactivateUserHandler.cs`), `src/Infrastructure/Users` (`InMemoryUserRepository.cs`), `src/Infrastructure/Identity` (`InMemoryAccountStatusReader.cs`) i `src/Api/Users` (`UserEndpoint.cs`).
+
+**Testiranje:** Dodati su domenski, aplikacioni, infrastrukturni i API testovi koji proveravaju uspešnu deaktivaciju, neovlašćene pokušaje, nepostojeće i već deaktivirane korisnike, zaštitu poslednjeg aktivnog administratora, konkurentne zahteve i odbijanje pristupa nakon deaktivacije. Testovi se pokreću komandom `dotnet test Solution.sln --configuration Release`.
+
+**Ograničenje:** Korisnički nalozi i njihovi statusi trenutno se čuvaju u memoriji. Deaktivacija nije trajno sačuvana nakon ponovnog pokretanja aplikacije.
 
 ## Preduslovi
 
