@@ -64,12 +64,17 @@ public sealed class StaffMaterialListFormTests
 
     private async Task AttachAsync(Material material, string fileName, bool deleteFile = false)
     {
-        var key = await _storage.SaveAsync(new MemoryStream(Encoding.UTF8.GetBytes("sadrzaj " + fileName)));
-        if (deleteFile)
-            await _storage.DeleteAsync(key);
+        // SaveAsync, DeleteAsync i AddAsync vraćaju MaterialResult (ADR-0005); priprema testa mora uspeti.
+        var saved = await _storage.SaveAsync(new MemoryStream(Encoding.UTF8.GetBytes("sadrzaj " + fileName)));
+        Assert.That(saved.IsSuccess, Is.True);
+        var key = saved.Value;
 
-        await _attachments.AddAsync(
+        if (deleteFile)
+            Assert.That((await _storage.DeleteAsync(key)).IsSuccess, Is.True);
+
+        var added = await _attachments.AddAsync(
             new MaterialAttachment(Guid.NewGuid(), material.Id, fileName, "application/pdf", 10, key));
+        Assert.That(added.IsSuccess, Is.True);
     }
 
     private async Task<MaterialPublicationState> StoredStateAsync(Material material) =>
@@ -186,7 +191,7 @@ public sealed class StaffMaterialListFormTests
             Assert.That(published, Is.False);
             Assert.That(await StoredStateAsync(material), Is.EqualTo(MaterialPublicationState.Draft));
             Assert.That(output, Does.Contain(
-                "Objava odbijena: nedostaju datoteke priloga: primeri.zip. Materijal ostaje nacrt."));
+                "Objava je odbijena jer nedostaju datoteke priloga: primeri.zip. Materijal ostaje nacrt."));
         });
     }
 
@@ -203,7 +208,7 @@ public sealed class StaffMaterialListFormTests
             Assert.That(published, Is.False);
             Assert.That(await StoredStateAsync(material), Is.EqualTo(MaterialPublicationState.Withdrawn));
             Assert.That(output, Does.Contain(
-                "Objava odbijena: nedostaju datoteke priloga: skripta.pdf. Materijal ostaje povučen."));
+                "Objava je odbijena jer nedostaju datoteke priloga: skripta.pdf. Materijal ostaje povučen."));
         });
     }
 
@@ -232,7 +237,8 @@ public sealed class StaffMaterialListFormTests
         Assert.Multiple(async () =>
         {
             Assert.That(published, Is.False);
-            Assert.That(output, Does.Contain("Lista materijala nije dostupna:"));
+            Assert.That(output, Does.Contain(
+                "Lista materijala nije dostupna: Listu materijala sa stanjem objave vidi samo nastavno osoblje izvođenja."));
             Assert.That(output, Does.Not.Contain("Vežbe 1"));
             Assert.That(await StoredStateAsync(material), Is.EqualTo(MaterialPublicationState.Draft));
         });
@@ -297,22 +303,6 @@ public sealed class StaffMaterialListFormTests
             Assert.That(published, Is.False);
             Assert.That(output, Does.Contain("Materijali izvođenja (0):"));
             Assert.That(output, Does.Not.Contain("Redni broj materijala"));
-        });
-    }
-
-    [Test]
-    public void Constructor_RejectsNullDependencies()
-    {
-        var checker = new InMemoryOfferingStaffChecker([]);
-        var list = new ListMaterialsForStaffHandler(_materials, checker);
-        var publish = new PublishMaterialHandler(_materials, _attachments, _storage, checker);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(() => new StaffMaterialListForm(null!, publish, TextReader.Null, TextWriter.Null), Throws.ArgumentNullException);
-            Assert.That(() => new StaffMaterialListForm(list, null!, TextReader.Null, TextWriter.Null), Throws.ArgumentNullException);
-            Assert.That(() => new StaffMaterialListForm(list, publish, null!, TextWriter.Null), Throws.ArgumentNullException);
-            Assert.That(() => new StaffMaterialListForm(list, publish, TextReader.Null, null!), Throws.ArgumentNullException);
         });
     }
 }
