@@ -1,5 +1,6 @@
 using Application.Submissions;
 using Domain;
+using Domain.Results;
 
 namespace Infrastructure.Submissions;
 
@@ -35,10 +36,10 @@ public sealed class InMemorySubmissionReviewStore :
     Task<SubmittedWork?> ISubmittedWorkReader.FindAsync(Guid submissionId) =>
         Task.FromResult(_works.FirstOrDefault(w => w.SubmissionId == submissionId));
 
-    public Task<IReadOnlyDictionary<Guid, SubmissionStatus>> GetStatusesAsync(
+    public Task<Result<IReadOnlyDictionary<Guid, SubmissionStatus>>> GetStatusesAsync(
         IReadOnlyCollection<Guid> submissionIds) =>
-        Task.FromResult<IReadOnlyDictionary<Guid, SubmissionStatus>>(
-            submissionIds.Distinct().Where(_statuses.ContainsKey).ToDictionary(id => id, id => _statuses[id]));
+        Task.FromResult(Result<IReadOnlyDictionary<Guid, SubmissionStatus>>.Success(
+            submissionIds.Distinct().Where(_statuses.ContainsKey).ToDictionary(id => id, id => _statuses[id])));
 
     public Task<bool> IsStaffAssignedToOfferingAsync(
         Guid staffId,

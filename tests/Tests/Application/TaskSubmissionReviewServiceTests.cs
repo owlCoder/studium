@@ -52,7 +52,7 @@ public class TaskSubmissionReviewServiceTests
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.False);
-            Assert.That(result.Error?.Code, Is.EqualTo("Forbidden"));
+            Assert.That(result.Error, Is.EqualTo(global::Application.Submissions.SubmissionAccessPolicy.AccessDeniedError));
             Assert.That(result.Value, Is.Null);
         });
     }

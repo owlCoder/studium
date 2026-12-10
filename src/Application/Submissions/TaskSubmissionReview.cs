@@ -37,22 +37,21 @@ public sealed record TaskSubmissionReviewLists(
     IReadOnlyList<SubmissionReviewEntry> Reviewed
 )
 {
-    public Result<IReadOnlyList<SubmissionReviewEntry>> ListFor(
-    SubmissionReviewCategory category) =>
-    category switch
-    {
-        SubmissionReviewCategory.WithoutSubmission =>
-            Result<IReadOnlyList<SubmissionReviewEntry>>.Success(WithoutSubmission),
-
-        SubmissionReviewCategory.Unreviewed =>
-            Result<IReadOnlyList<SubmissionReviewEntry>>.Success(Unreviewed),
-
-        SubmissionReviewCategory.Reviewed =>
-            Result<IReadOnlyList<SubmissionReviewEntry>>.Success(Reviewed),
-
-        _ => Result<IReadOnlyList<SubmissionReviewEntry>>.Failure(
-            new Error("InvalidCategory", "Nepoznata kategorija pregleda."))
-    };
+    /// <summary>
+    /// Filter pregleda: vraća tačno onu listu koja odgovara izabranoj kategoriji,
+    /// a za nepoznatu kategoriju <see cref="SubmissionReviewErrors.InvalidCategory"/>.
+    /// </summary>
+    public Result<IReadOnlyList<SubmissionReviewEntry>> ListFor(SubmissionReviewCategory category) =>
+        category switch
+        {
+            SubmissionReviewCategory.WithoutSubmission =>
+                Result<IReadOnlyList<SubmissionReviewEntry>>.Success(WithoutSubmission),
+            SubmissionReviewCategory.Unreviewed =>
+                Result<IReadOnlyList<SubmissionReviewEntry>>.Success(Unreviewed),
+            SubmissionReviewCategory.Reviewed =>
+                Result<IReadOnlyList<SubmissionReviewEntry>>.Success(Reviewed),
+            _ => Result<IReadOnlyList<SubmissionReviewEntry>>.Failure(SubmissionReviewErrors.InvalidCategory)
+        };
 }
 
 /// <summary>
