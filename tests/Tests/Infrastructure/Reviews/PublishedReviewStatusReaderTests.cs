@@ -1,6 +1,7 @@
 using Domain;
 using Application.Submissions;
 using Domain.Reviews;
+using Domain.Reviews.Services;
 using Infrastructure.Reviews;
 using Infrastructure.Submissions;
 using NUnit.Framework;
@@ -22,7 +23,7 @@ public class PublishedReviewStatusReaderTests
     public async Task ObjavljenPrihvacen_JeAccepted()
     {
         var pregled = new PregledRada(_rad, "Ok", "n1");
-        pregled.Objavi(ReviewOutcome.Prihvacen);
+        PregledRadaService.Objavi(pregled, ReviewOutcome.Prihvacen);
         var reader = new PublishedReviewStatusReader(await RepoWith(pregled));
 
         var statuses = (await reader.GetStatusesAsync(new[] { _rad })).Value!;
@@ -34,7 +35,7 @@ public class PublishedReviewStatusReaderTests
     public async Task ObjavljenaDorada_JeNeedsRevision()
     {
         var pregled = new PregledRada(_rad, "Doraditi", "n1");
-        pregled.Objavi(ReviewOutcome.PotrebnaDorada, DateTime.UtcNow.AddDays(2));
+        PregledRadaService.Objavi(pregled, ReviewOutcome.PotrebnaDorada, DateTime.UtcNow.AddDays(2));
         var reader = new PublishedReviewStatusReader(await RepoWith(pregled));
 
         var statuses = (await reader.GetStatusesAsync(new[] { _rad })).Value!;
@@ -61,7 +62,7 @@ public class PublishedReviewStatusReaderTests
         store.SetStatus(_rad, SubmissionStatus.Accepted);
         store.SetStatus(drugi, SubmissionStatus.Accepted);
         var pregled = new PregledRada(_rad, "Doraditi", "n1");
-        pregled.Objavi(ReviewOutcome.PotrebnaDorada, DateTime.UtcNow.AddDays(2));
+        PregledRadaService.Objavi(pregled, ReviewOutcome.PotrebnaDorada, DateTime.UtcNow.AddDays(2));
         var reader = new PublishedReviewStatusReader(await RepoWith(pregled), store);
 
         var statuses = (await reader.GetStatusesAsync(new[] { _rad, drugi, Guid.NewGuid() })).Value!;
@@ -75,7 +76,7 @@ public class PublishedReviewStatusReaderTests
     public async Task NepoznatIshodPregleda_VracaGreskuUmestoIzuzetka()
     {
         var pregled = new PregledRada(_rad, "Ok", "n1");
-        pregled.Objavi((ReviewOutcome)99);
+        PregledRadaService.Objavi(pregled, (ReviewOutcome)99);
         var reader = new PublishedReviewStatusReader(await RepoWith(pregled));
 
         var result = await reader.GetStatusesAsync(new[] { _rad });

@@ -1,4 +1,5 @@
 using Domain.Reviews;
+using Domain.Reviews.Services;
 using Domain.Results;
 
 namespace Application.Reviews;
@@ -41,7 +42,7 @@ public class PublishReviewHandler
 
         // Stanje i rok proverava samo domen (Objavi). Istovremena objava je mogla da prođe
         // posle provere stanja: tada je to konflikt (409), a ne neispravan rok (400).
-        var objava = pregled.Objavi(komanda.Outcome, komanda.NoviRok);
+        var objava = PregledRadaService.Objavi(pregled, komanda.Outcome, komanda.NoviRok);
         if (!objava.IsSuccess)
         {
             return pregled.State == ReviewState.Objavljen

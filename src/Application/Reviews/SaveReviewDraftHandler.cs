@@ -1,4 +1,5 @@
 using Domain.Reviews;
+using Domain.Reviews.Services;
 using Domain.Results;
 
 namespace Application.Reviews;
@@ -54,7 +55,7 @@ public class SaveReviewDraftHandler
 
         // Stanje proverava samo domen: posebna provera ovde bi ostavila prozor u kome istovremena
         // objava prođe posle provere. Ovako je objavljen pregled uvek AlreadyPublished (409).
-        var izmena = pregled.AzurirajNacrt(komanda.Komentar, autorId, komanda.Outcome);
+        var izmena = PregledRadaService.AzurirajNacrt(pregled, komanda.Komentar, autorId, komanda.Outcome);
         if (!izmena.IsSuccess)
             return izmena;
 

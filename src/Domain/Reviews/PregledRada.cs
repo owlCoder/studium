@@ -1,21 +1,25 @@
 using System;
 using System.Collections.Generic;
-using Domain.Results;
 
 namespace Domain.Reviews
 {
+    /// <summary>
+    /// ST-014: pregled konkretne predaje (RadId). Klasa samo definiše podatke; pravila izmene
+    /// (izmena nacrta, stavke komentara, objava) su u <see cref="Services.PregledRadaService"/>.
+    /// Setteri su <c>internal</c>, pa stanje može da menja samo domenski servis, ne i ostali slojevi.
+    /// </summary>
     public class PregledRada
     {
         public Guid Id { get; private set; }
         public Guid RadId { get; private set; }
-        public string Komentar { get; private set; }
-        public string AutorId { get; private set; }
-        public ReviewOutcome? Outcome { get; private set; }
-        public ReviewState State { get; private set; }
-        public DateTime? NoviRok { get; private set; }
+        public string Komentar { get; internal set; }
+        public string AutorId { get; internal set; }
+        public ReviewOutcome? Outcome { get; internal set; }
+        public ReviewState State { get; internal set; }
+        public DateTime? NoviRok { get; internal set; }
 
-        private readonly List<KomentarPregleda> _stavkeKomentara = new();
-        public IReadOnlyCollection<KomentarPregleda> StavkeKomentara => _stavkeKomentara.AsReadOnly();
+        internal List<KomentarPregleda> Stavke { get; } = new();
+        public IReadOnlyCollection<KomentarPregleda> StavkeKomentara => Stavke.AsReadOnly();
 
         public PregledRada(Guid radId, string komentar, string autorId, ReviewOutcome? outcome = null)
         {
@@ -25,51 +29,6 @@ namespace Domain.Reviews
             AutorId = autorId;
             Outcome = outcome;
             State = ReviewState.Nacrt;
-        }
-
-        /// <summary>Menja nacrt; objavljen pregled vraća <see cref="ReviewErrors.AlreadyPublished"/>.</summary>
-        public Result AzurirajNacrt(string komentar, string autorId, ReviewOutcome? outcome)
-        {
-            if (State != ReviewState.Nacrt)
-                return Result.Failure(ReviewErrors.AlreadyPublished);
-
-            Komentar = komentar;
-            AutorId = autorId;
-            Outcome = outcome;
-            return Result.Success();
-        }
-
-        public Result DodajStavkuKomentara(string? tekst, int redniBroj)
-        {
-            var stavka = KomentarPregleda.Kreiraj(tekst, redniBroj);
-            if (!stavka.IsSuccess)
-                return Result.Failure(stavka.Error);
-
-            _stavkeKomentara.Add(stavka.Value);
-            return Result.Success();
-        }
-
-        /// <summary>
-        /// Objavljuje pregled. Ako pravilo nije ispunjeno, pregled ostaje nepromenjen i vraća se greška:
-        /// <see cref="ReviewErrors.AlreadyPublished"/>, <see cref="ReviewErrors.NoviRokRequired"/> ili
-        /// <see cref="ReviewErrors.NoviRokNotAllowed"/>.
-        /// </summary>
-        public Result Objavi(ReviewOutcome outcome, DateTime? noviRok = null)
-        {
-            if (State == ReviewState.Objavljen)
-                return Result.Failure(ReviewErrors.AlreadyPublished);
-
-            if (outcome == ReviewOutcome.PotrebnaDorada && (!noviRok.HasValue || noviRok.Value <= DateTime.UtcNow))
-                return Result.Failure(ReviewErrors.NoviRokRequired);
-
-            // Novi rok postoji samo uz doradu: prihvaćen rad sa rokom bi studentu pokazao rok koji ne važi.
-            if (outcome != ReviewOutcome.PotrebnaDorada && noviRok.HasValue)
-                return Result.Failure(ReviewErrors.NoviRokNotAllowed);
-
-            Outcome = outcome;
-            NoviRok = noviRok;
-            State = ReviewState.Objavljen;
-            return Result.Success();
         }
     }
 }

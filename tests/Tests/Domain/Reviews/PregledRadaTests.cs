@@ -1,5 +1,6 @@
 using System;
 using Domain.Reviews;
+using Domain.Reviews.Services;
 using NUnit.Framework;
 
 namespace Tests.Domain.Reviews
@@ -22,7 +23,7 @@ namespace Tests.Domain.Reviews
         {
             var pregled = new PregledRada(Guid.NewGuid(), "Potrebne izmene", "nastavnik1");
 
-            var result = pregled.Objavi(ReviewOutcome.PotrebnaDorada, noviRok: null);
+            var result = PregledRadaService.Objavi(pregled, ReviewOutcome.PotrebnaDorada, noviRok: null);
 
             Assert.That(result.Error, Is.EqualTo(ReviewErrors.NoviRokRequired));
             Assert.That(pregled.State, Is.EqualTo(ReviewState.Nacrt));
@@ -33,7 +34,7 @@ namespace Tests.Domain.Reviews
         {
             var pregled = new PregledRada(Guid.NewGuid(), "Potrebne izmene", "nastavnik1");
 
-            var result = pregled.Objavi(ReviewOutcome.PotrebnaDorada, DateTime.UtcNow.AddMinutes(-1));
+            var result = PregledRadaService.Objavi(pregled, ReviewOutcome.PotrebnaDorada, DateTime.UtcNow.AddMinutes(-1));
 
             Assert.That(result.Error, Is.EqualTo(ReviewErrors.NoviRokRequired));
         }
@@ -44,7 +45,7 @@ namespace Tests.Domain.Reviews
             var pregled = new PregledRada(Guid.NewGuid(), "Potrebne izmene", "nastavnik1");
             var noviRok = DateTime.UtcNow.AddDays(5);
 
-            var result = pregled.Objavi(ReviewOutcome.PotrebnaDorada, noviRok);
+            var result = PregledRadaService.Objavi(pregled, ReviewOutcome.PotrebnaDorada, noviRok);
 
             Assert.That(result.IsSuccess, Is.True);
             Assert.That(pregled.State, Is.EqualTo(ReviewState.Objavljen));
@@ -57,7 +58,7 @@ namespace Tests.Domain.Reviews
         {
             var pregled = new PregledRada(Guid.NewGuid(), "Odličan rad", "nastavnik1");
 
-            var result = pregled.Objavi(ReviewOutcome.Prihvacen);
+            var result = PregledRadaService.Objavi(pregled, ReviewOutcome.Prihvacen);
 
             Assert.That(result.IsSuccess, Is.True);
             Assert.That(pregled.State, Is.EqualTo(ReviewState.Objavljen));
@@ -70,7 +71,7 @@ namespace Tests.Domain.Reviews
         {
             var pregled = new PregledRada(Guid.NewGuid(), "Odličan rad", "nastavnik1");
 
-            var result = pregled.Objavi(ReviewOutcome.Prihvacen, DateTime.UtcNow.AddDays(5));
+            var result = PregledRadaService.Objavi(pregled, ReviewOutcome.Prihvacen, DateTime.UtcNow.AddDays(5));
 
             Assert.That(result.Error, Is.EqualTo(ReviewErrors.NoviRokNotAllowed));
             Assert.That(pregled.State, Is.EqualTo(ReviewState.Nacrt));
@@ -81,9 +82,9 @@ namespace Tests.Domain.Reviews
         public void Objavi_DrugiPut_VracaAlreadyPublishedINeMenjaIshod()
         {
             var pregled = new PregledRada(Guid.NewGuid(), "Odličan rad", "nastavnik1");
-            pregled.Objavi(ReviewOutcome.Prihvacen);
+            PregledRadaService.Objavi(pregled, ReviewOutcome.Prihvacen);
 
-            var result = pregled.Objavi(ReviewOutcome.PotrebnaDorada, DateTime.UtcNow.AddDays(5));
+            var result = PregledRadaService.Objavi(pregled, ReviewOutcome.PotrebnaDorada, DateTime.UtcNow.AddDays(5));
 
             Assert.That(result.Error, Is.EqualTo(ReviewErrors.AlreadyPublished));
             Assert.That(pregled.Outcome, Is.EqualTo(ReviewOutcome.Prihvacen));
@@ -95,7 +96,7 @@ namespace Tests.Domain.Reviews
         {
             var pregled = new PregledRada(Guid.NewGuid(), "Stari", "nastavnik1");
 
-            var result = pregled.AzurirajNacrt("Novi", "nastavnik1", ReviewOutcome.Prihvacen);
+            var result = PregledRadaService.AzurirajNacrt(pregled, "Novi", "nastavnik1", ReviewOutcome.Prihvacen);
 
             Assert.That(result.IsSuccess, Is.True);
             Assert.That(pregled.Komentar, Is.EqualTo("Novi"));
@@ -105,9 +106,9 @@ namespace Tests.Domain.Reviews
         public void AzurirajNacrt_ObjavljenPregled_VracaAlreadyPublishedINeMenja()
         {
             var pregled = new PregledRada(Guid.NewGuid(), "Konačan", "nastavnik1");
-            pregled.Objavi(ReviewOutcome.Prihvacen);
+            PregledRadaService.Objavi(pregled, ReviewOutcome.Prihvacen);
 
-            var result = pregled.AzurirajNacrt("Kasna izmena", "nastavnik1", ReviewOutcome.Prihvacen);
+            var result = PregledRadaService.AzurirajNacrt(pregled, "Kasna izmena", "nastavnik1", ReviewOutcome.Prihvacen);
 
             Assert.That(result.Error, Is.EqualTo(ReviewErrors.AlreadyPublished));
             Assert.That(pregled.Komentar, Is.EqualTo("Konačan"));
@@ -118,8 +119,8 @@ namespace Tests.Domain.Reviews
         {
             var pregled = new PregledRada(Guid.NewGuid(), "Komentar", "nastavnik1");
 
-            var ok = pregled.DodajStavkuKomentara("Proveriti testove", 1);
-            var prazan = pregled.DodajStavkuKomentara("   ", 2);
+            var ok = PregledRadaService.DodajStavkuKomentara(pregled, "Proveriti testove", 1);
+            var prazan = PregledRadaService.DodajStavkuKomentara(pregled, "   ", 2);
 
             Assert.That(ok.IsSuccess, Is.True);
             Assert.That(prazan.Error, Is.EqualTo(ReviewErrors.EmptyComment));

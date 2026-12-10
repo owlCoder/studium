@@ -1,6 +1,7 @@
 using System;
 using NUnit.Framework;
 using Domain.Reviews;
+using Domain.Reviews.Services;
 
 public class KomentarPregledaTests
 {
@@ -8,7 +9,7 @@ public class KomentarPregledaTests
     public void Kreiraj_KomentarSaValidnimPodacima_UspesnoKreira()
     {
         // Arrange & Act
-        var result = KomentarPregleda.Kreiraj("Proveriti sintaksnu analizu", 1);
+        var result = KomentarPregledaService.Kreiraj("Proveriti sintaksnu analizu", 1);
 
         // Assert
         Assert.That(result.IsSuccess, Is.True);
@@ -23,7 +24,7 @@ public class KomentarPregledaTests
     [TestCase(null)]
     public void Kreiraj_KomentarPrazanTekst_VracaEmptyComment(string? tekst)
     {
-        var result = KomentarPregleda.Kreiraj(tekst, 1);
+        var result = KomentarPregledaService.Kreiraj(tekst, 1);
 
         Assert.That(result.IsSuccess, Is.False);
         Assert.That(result.Error, Is.EqualTo(ReviewErrors.EmptyComment));

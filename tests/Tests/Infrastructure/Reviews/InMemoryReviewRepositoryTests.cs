@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using Domain.Reviews;
+using Domain.Reviews.Services;
 using Infrastructure.Reviews;
 
 namespace Tests.Infrastructure.Reviews
@@ -31,7 +32,7 @@ namespace Tests.Infrastructure.Reviews
             var pregled = new PregledRada(radId, "Stari", "Autor1");
             await repo.AddAsync(pregled);
 
-            Assert.That(pregled.AzurirajNacrt("Novi", "Autor1", ReviewOutcome.Prihvacen).IsSuccess, Is.True);
+            Assert.That(PregledRadaService.AzurirajNacrt(pregled, "Novi", "Autor1", ReviewOutcome.Prihvacen).IsSuccess, Is.True);
             Assert.That((await repo.UpdateAsync(pregled)).IsSuccess, Is.True);
             var sacuvani = await repo.GetByRadIdAsync(radId);
 
