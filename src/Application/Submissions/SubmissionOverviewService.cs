@@ -118,13 +118,15 @@ public sealed class SubmissionOverviewService : ISubmissionOverviewService
         Guid taskId, Guid submissionOwnerId, Guid requestingMemberId, UserRole role, CancellationToken cancellationToken)
     {
         if (requestingMemberId == Guid.Empty)
-            throw new UnauthorizedAccessException("Korisnik nije prijavljen.");
+            throw new UnauthorizedAccessException(SubmissionAccessPolicy.UnauthenticatedError.Message);
 
         var task = await _tasks.FindAsync(taskId)
             ?? throw new KeyNotFoundException("Zadatak nije pronađen.");
 
         var user = new UserContext(requestingMemberId, role);
-        await _accessPolicy.EnsureCanOpenSubmissionAsync(user, submissionOwnerId, task.OfferingId, cancellationToken);
+        var access = await _accessPolicy.CheckCanOpenSubmissionAsync(user, submissionOwnerId, task.OfferingId, cancellationToken);
+        if (!access.IsSuccess)
+            throw new UnauthorizedAccessException(access.Error.Message);
 
         return task;
     }
@@ -133,13 +135,15 @@ public sealed class SubmissionOverviewService : ISubmissionOverviewService
         Guid taskId, Guid requestingMemberId, UserRole role, CancellationToken cancellationToken)
     {
         if (requestingMemberId == Guid.Empty)
-            throw new UnauthorizedAccessException("Korisnik nije prijavljen.");
+            throw new UnauthorizedAccessException(SubmissionAccessPolicy.UnauthenticatedError.Message);
 
         var task = await _tasks.FindAsync(taskId)
             ?? throw new KeyNotFoundException("Zadatak nije pronađen.");
 
         var user = new UserContext(requestingMemberId, role);
-        await _accessPolicy.EnsureCanViewOverviewAsync(user, task.OfferingId, cancellationToken);
+        var access = await _accessPolicy.CheckCanViewOverviewAsync(user, task.OfferingId, cancellationToken);
+        if (!access.IsSuccess)
+            throw new UnauthorizedAccessException(access.Error.Message);
 
         return task;
     }
