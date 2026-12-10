@@ -92,7 +92,11 @@ public class SubmissionOverviewServiceTests
     {
         var unknownTaskId = Guid.NewGuid();
 
-        var lists = await _service.GetTaskSubmissionReviewAsync(unknownTaskId, _authorizedMemberId);
+        var result = await _service.GetTaskSubmissionReviewAsync(
+            unknownTaskId, _authorizedMemberId);
+
+        Assert.That(result.IsSuccess, Is.True);
+        var lists = result.Value!;
         var counts = await _service.GetStatusCountsForTaskAsync(unknownTaskId, _authorizedMemberId);
 
         Assert.Multiple(() =>

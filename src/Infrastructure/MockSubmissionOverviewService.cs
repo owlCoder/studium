@@ -1,6 +1,7 @@
 namespace Infrastructure;
 
 using Domain;
+using Domain.Results;
 using Application;
 using Application.Submissions;
 
@@ -74,16 +75,20 @@ public class MockSubmissionOverviewService : ISubmissionOverviewService
         return Task.FromResult<IReadOnlyList<SubmissionOverviewDto>>(result);
     }
 
-    public Task<TaskSubmissionReviewLists> GetTaskSubmissionReviewAsync(
-        Guid taskId,
-        Guid requestingMemberId)
-    {
-        EnsureAuthorized(requestingMemberId);
+    public Task<Result<TaskSubmissionReviewLists>> GetTaskSubmissionReviewAsync(
+    Guid taskId,
+    Guid requestingMemberId)
+{
+    if (!_authorizedMemberIds.Contains(requestingMemberId))
+        return Task.FromResult(
+            Result<TaskSubmissionReviewLists>.Failure(
+                new Error("Forbidden", "Nemate pravo pristupa.")));
 
-        var lists = ClassifyTask(taskId);
+    var lists = ClassifyTask(taskId);
 
-        return Task.FromResult(lists);
-    }
+    return Task.FromResult(
+        Result<TaskSubmissionReviewLists>.Success(lists));
+}
     
     public Task<SubmissionStatusCountsDto> GetStatusCountsForTaskAsync(Guid taskId, Guid requestingMemberId)
     {
