@@ -8,19 +8,25 @@ public class KomentarPregledaTests
     public void Kreiraj_KomentarSaValidnimPodacima_UspesnoKreira()
     {
         // Arrange & Act
-        var komentar = new KomentarPregleda("Proveriti sintaksnu analizu", 1);
+        var result = KomentarPregleda.Kreiraj("Proveriti sintaksnu analizu", 1);
 
         // Assert
+        Assert.That(result.IsSuccess, Is.True);
+        var komentar = result.Value!;
         Assert.That(komentar.Id, Is.Not.EqualTo(Guid.Empty));
         Assert.That(komentar.Tekst, Is.EqualTo("Proveriti sintaksnu analizu"));
         Assert.That(komentar.RedniBroj, Is.EqualTo(1));
     }
 
-    [Test]
-    public void Kreiraj_KomentarPrazanTekst_BacaIzuzetak()
+    [TestCase("")]
+    [TestCase("   ")]
+    [TestCase(null)]
+    public void Kreiraj_KomentarPrazanTekst_VracaEmptyComment(string? tekst)
     {
-        // Arrange & Act & Assert
-        Assert.Throws<ArgumentException>(() => new KomentarPregleda("", 1));
-        Assert.Throws<ArgumentException>(() => new KomentarPregleda("   ", 2));
+        var result = KomentarPregleda.Kreiraj(tekst, 1);
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error, Is.EqualTo(ReviewErrors.EmptyComment));
+        Assert.That(result.Value, Is.Null);
     }
 }

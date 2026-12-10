@@ -1,8 +1,12 @@
 using Domain.Reviews;
+using Domain.Results;
 
 namespace Application.Reviews;
 
-/// <summary>ST-014: objava pregleda studentu; posle objave pregled se ne menja.</summary>
+/// <summary>
+/// ST-014: objava pregleda studentu; posle objave pregled se ne menja.
+/// Ishod je <see cref="Result"/>; greške su u <see cref="ReviewErrors"/>.
+/// </summary>
 public class PublishReviewHandler
 {
     private readonly IReviewRepository _repository;
@@ -14,40 +18,37 @@ public class PublishReviewHandler
         _access = access ?? throw new ArgumentNullException(nameof(access));
     }
 
-    public async Task<ReviewCommandResult> HandleAsync(PublishReviewCommand komanda, CancellationToken cancellationToken = default)
+    public async Task<Result> HandleAsync(PublishReviewCommand? komanda, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(komanda);
-
-        if (komanda.RadId == Guid.Empty || komanda.AutorId == Guid.Empty || !Enum.IsDefined(komanda.Outcome))
-            return ReviewCommandResult.Invalid;
+        if (komanda is null
+            || komanda.RadId == Guid.Empty
+            || komanda.AutorId == Guid.Empty
+            || !Enum.IsDefined(komanda.Outcome))
+        {
+            return Result.Failure(ReviewErrors.InvalidInput);
+        }
 
         var access = await _access.CanReviewAsync(komanda.AutorId, komanda.RadId, cancellationToken);
-        if (access != ReviewAccess.Allowed)
-            return SaveReviewDraftHandler.Map(access);
+        if (!access.IsSuccess)
+            return access;
 
         var pregled = await _repository.GetByRadIdAsync(komanda.RadId, cancellationToken);
         if (pregled == null)
-            return ReviewCommandResult.NotFound;
+            return Result.Failure(ReviewErrors.NotFound);
 
         if (pregled.AutorId != komanda.AutorId.ToString())
-            return ReviewCommandResult.Forbidden;
+            return Result.Failure(ReviewErrors.Forbidden);
 
-        // Stanje i rok proverava samo domen (Objavi); izuzetak se razvrstava po stanju posle pokušaja,
-        // pa i istovremena objava daje 409, a ne 400.
-        try
+        // Stanje i rok proverava samo domen (Objavi). Istovremena objava je mogla da prođe
+        // posle provere stanja: tada je to konflikt (409), a ne neispravan rok (400).
+        var objava = pregled.Objavi(komanda.Outcome, komanda.NoviRok);
+        if (!objava.IsSuccess)
         {
-            pregled.Objavi(komanda.Outcome, komanda.NoviRok);
-        }
-        catch (InvalidOperationException)
-        {
-            // Istovremena objava je mogla da prođe posle provere stanja: to je konflikt (409),
-            // a ne neispravan rok (400).
             return pregled.State == ReviewState.Objavljen
-                ? ReviewCommandResult.AlreadyPublished
-                : ReviewCommandResult.Invalid;
+                ? Result.Failure(ReviewErrors.AlreadyPublished)
+                : objava;
         }
 
-        await _repository.UpdateAsync(pregled, cancellationToken);
-        return ReviewCommandResult.Success;
+        return await _repository.UpdateAsync(pregled, cancellationToken);
     }
 }

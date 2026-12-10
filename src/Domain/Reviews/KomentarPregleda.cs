@@ -1,4 +1,5 @@
 using System;
+using Domain.Results;
 
 namespace Domain.Reviews
 {
@@ -8,16 +9,17 @@ namespace Domain.Reviews
         public string Tekst { get; private set; }
         public int RedniBroj { get; private set; }
 
-        public KomentarPregleda(string tekst, int redniBroj)
+        private KomentarPregleda(string tekst, int redniBroj)
         {
-            if (string.IsNullOrWhiteSpace(tekst))
-            {
-                throw new ArgumentException("Tekst komentara ne može biti prazan.", nameof(tekst));
-            }
-
             Id = Guid.NewGuid();
             Tekst = tekst;
             RedniBroj = redniBroj;
         }
+
+        /// <summary>Pravi stavku komentara; prazan tekst vraća <see cref="ReviewErrors.EmptyComment"/>.</summary>
+        public static Result<KomentarPregleda> Kreiraj(string? tekst, int redniBroj) =>
+            string.IsNullOrWhiteSpace(tekst)
+                ? Result<KomentarPregleda>.Failure(ReviewErrors.EmptyComment)
+                : Result<KomentarPregleda>.Success(new KomentarPregleda(tekst, redniBroj));
     }
 }

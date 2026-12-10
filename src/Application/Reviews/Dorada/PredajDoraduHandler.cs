@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Domain.Reviews;
+using Domain.Results;
 
 namespace Application.Reviews.Dorada
 {
@@ -23,30 +24,34 @@ namespace Application.Reviews.Dorada
             _zadatakReader = zadatakReader;
         }
 
-        public async Task<(bool Uspesno, VerzijaPredaje? NovaVerzija, string Poruka)> HandleAsync(
-            PredajDoraduCommand komanda,
+        /// <summary>Predaja dorade kao nove verzije; greške su u <see cref="ReviewErrors"/>.</summary>
+        public async Task<Result<VerzijaPredaje>> HandleAsync(
+            PredajDoraduCommand? komanda,
             CancellationToken ct = default)
         {
+            if (komanda is null)
+                return Result<VerzijaPredaje>.Failure(ReviewErrors.InvalidInput);
+
             if (string.IsNullOrWhiteSpace(komanda.NoviSadrzaj))
-                return (false, null, "Sadržaj ispravljenog rada ne može biti prazan.");
+                return Result<VerzijaPredaje>.Failure(ReviewErrors.EmptyRevisionContent);
 
             var prethodna = await _doradaRepo.GetVerzijaByIdAsync(komanda.PrethodnaVerzijaId, ct);
             if (prethodna is null)
-                return (false, null, "Prethodna verzija rada nije pronađena.");
+                return Result<VerzijaPredaje>.Failure(ReviewErrors.VersionNotFound);
 
             // Poštovanje vlasništva nad podacima
             if (prethodna.StudentId != komanda.StudentId)
-                return (false, null, "Student može predati doradu isključivo za sopstveni rad.");
+                return Result<VerzijaPredaje>.Failure(ReviewErrors.NotRevisionOwner);
 
             if (await _zadatakReader.JeZadatakObjavljenAsync(prethodna.ZadatakId, ct) != true)
-                return (false, null, "Zadatak nije objavljen i predaja dorade nije moguća.");
+                return Result<VerzijaPredaje>.Failure(ReviewErrors.TaskNotPublished);
 
             var pregled = await _doradaRepo.GetPregledBySubmissionIdAsync(prethodna.Id, ct);
             if (pregled is null || !pregled.JeObjavljen || pregled.Ishod != "Potrebna dorada" || !pregled.NoviRok.HasValue)
-                return (false, null, "Dorada nije odobrena ili pregled još nije objavljen studentu.");
+                return Result<VerzijaPredaje>.Failure(ReviewErrors.RevisionNotApproved);
 
             if (komanda.VremePredaje > pregled.NoviRok.Value)
-                return (false, null, "Novi rok za predaju dorade je istekao.");
+                return Result<VerzijaPredaje>.Failure(ReviewErrors.RevisionDeadlinePassed);
 
             // Kreira se nova verzija predaje; prethodni rad i komentar ostaju dostupni
             var sveVerzije = await _doradaRepo.GetVerzijeStudentaAsync(komanda.StudentId, prethodna.ZadatakId, ct);
@@ -62,7 +67,7 @@ namespace Application.Reviews.Dorada
                 prethodna.Id);
 
             await _doradaRepo.AddVerzijaAsync(novaVerzija, ct);
-            return (true, novaVerzija, string.Empty);
+            return Result<VerzijaPredaje>.Success(novaVerzija);
         }
     }
 }

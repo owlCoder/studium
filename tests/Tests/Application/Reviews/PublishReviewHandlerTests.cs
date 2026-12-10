@@ -1,5 +1,6 @@
 using Application.Reviews;
 using Domain.Reviews;
+using Domain.Results;
 using NUnit.Framework;
 
 namespace Tests.Application.Reviews;
@@ -16,10 +17,10 @@ public class PublishReviewHandlerTests
         {
             RadId = _w.SubmissionId, Komentar = "Nacrt", AutorId = _w.TeacherId
         });
-        Assert.That(r, Is.EqualTo(ReviewCommandResult.Success));
+        Assert.That((r).IsSuccess, Is.True);
     }
 
-    private Task<ReviewCommandResult> Objavi(Guid autor, ReviewOutcome outcome, DateTime? noviRok = null, Guid? radId = null) =>
+    private Task<Result> Objavi(Guid autor, ReviewOutcome outcome, DateTime? noviRok = null, Guid? radId = null) =>
         _w.PublishHandler().HandleAsync(new PublishReviewCommand
         {
             RadId = radId ?? _w.SubmissionId, AutorId = autor, Outcome = outcome, NoviRok = noviRok
@@ -30,7 +31,7 @@ public class PublishReviewHandlerTests
     [Test]
     public async Task Autor_ObjavljujePrihvacenBezRoka()
     {
-        Assert.That(await Objavi(_w.TeacherId, ReviewOutcome.Prihvacen), Is.EqualTo(ReviewCommandResult.Success));
+        Assert.That((await Objavi(_w.TeacherId, ReviewOutcome.Prihvacen)).IsSuccess, Is.True);
         Assert.That((await Sacuvani()).State, Is.EqualTo(ReviewState.Objavljen));
     }
 
@@ -39,7 +40,7 @@ public class PublishReviewHandlerTests
     {
         var rok = DateTime.UtcNow.AddDays(3);
 
-        Assert.That(await Objavi(_w.TeacherId, ReviewOutcome.PotrebnaDorada, rok), Is.EqualTo(ReviewCommandResult.Success));
+        Assert.That((await Objavi(_w.TeacherId, ReviewOutcome.PotrebnaDorada, rok)).IsSuccess, Is.True);
         Assert.That((await Sacuvani()).NoviRok, Is.EqualTo(rok));
     }
 
@@ -48,7 +49,7 @@ public class PublishReviewHandlerTests
     {
         var result = await Objavi(_w.TeacherId, ReviewOutcome.Prihvacen, DateTime.UtcNow.AddDays(3));
 
-        Assert.That(result, Is.EqualTo(ReviewCommandResult.Invalid));
+        Assert.That(result.Error, Is.EqualTo(ReviewErrors.NoviRokNotAllowed));
         Assert.That((await Sacuvani()).State, Is.EqualTo(ReviewState.Nacrt));
         Assert.That((await Sacuvani()).NoviRok, Is.Null);
     }
@@ -56,35 +57,36 @@ public class PublishReviewHandlerTests
     [Test]
     public async Task Dorada_BezRokaIliSaProslimRokom_Invalid()
     {
-        Assert.That(await Objavi(_w.TeacherId, ReviewOutcome.PotrebnaDorada), Is.EqualTo(ReviewCommandResult.Invalid));
-        Assert.That(await Objavi(_w.TeacherId, ReviewOutcome.PotrebnaDorada, DateTime.UtcNow.AddMinutes(-1)),
-            Is.EqualTo(ReviewCommandResult.Invalid));
+        Assert.That((await Objavi(_w.TeacherId, ReviewOutcome.PotrebnaDorada)).Error,
+            Is.EqualTo(ReviewErrors.NoviRokRequired));
+        Assert.That((await Objavi(_w.TeacherId, ReviewOutcome.PotrebnaDorada, DateTime.UtcNow.AddMinutes(-1))).Error,
+            Is.EqualTo(ReviewErrors.NoviRokRequired));
         Assert.That((await Sacuvani()).State, Is.EqualTo(ReviewState.Nacrt));
     }
 
     [Test]
     public async Task NepoznatIshod_Invalid()
     {
-        Assert.That(await Objavi(_w.TeacherId, (ReviewOutcome)99), Is.EqualTo(ReviewCommandResult.Invalid));
+        Assert.That((await Objavi(_w.TeacherId, (ReviewOutcome)99)).Error, Is.EqualTo(ReviewErrors.InvalidInput));
     }
 
     [Test]
     public async Task Student_NeMozeDaObjavi()
     {
-        Assert.That(await Objavi(_w.StudentId, ReviewOutcome.Prihvacen), Is.EqualTo(ReviewCommandResult.Forbidden));
+        Assert.That((await Objavi(_w.StudentId, ReviewOutcome.Prihvacen)).Error, Is.EqualTo(ReviewErrors.Forbidden));
         Assert.That((await Sacuvani()).State, Is.EqualTo(ReviewState.Nacrt));
     }
 
     [Test]
     public async Task NastavnikSaDrugogIzvodjenja_NeMozeDaObjavi()
     {
-        Assert.That(await Objavi(_w.OtherOfferingTeacherId, ReviewOutcome.Prihvacen), Is.EqualTo(ReviewCommandResult.Forbidden));
+        Assert.That((await Objavi(_w.OtherOfferingTeacherId, ReviewOutcome.Prihvacen)).Error, Is.EqualTo(ReviewErrors.Forbidden));
     }
 
     [Test]
     public async Task DrugiAngazovanNastavnik_NeObjavljujeTudjNacrt()
     {
-        Assert.That(await Objavi(_w.SecondTeacherId, ReviewOutcome.Prihvacen), Is.EqualTo(ReviewCommandResult.Forbidden));
+        Assert.That((await Objavi(_w.SecondTeacherId, ReviewOutcome.Prihvacen)).Error, Is.EqualTo(ReviewErrors.Forbidden));
     }
 
     [Test]
@@ -92,13 +94,19 @@ public class PublishReviewHandlerTests
     {
         var bezNacrta = _w.AddSubmission();
 
-        Assert.That(await Objavi(_w.TeacherId, ReviewOutcome.Prihvacen, radId: bezNacrta), Is.EqualTo(ReviewCommandResult.NotFound));
+        Assert.That((await Objavi(_w.TeacherId, ReviewOutcome.Prihvacen, radId: bezNacrta)).Error, Is.EqualTo(ReviewErrors.NotFound));
     }
 
     [Test]
     public async Task PrazanRadId_Invalid()
     {
-        Assert.That(await Objavi(_w.TeacherId, ReviewOutcome.Prihvacen, radId: Guid.Empty), Is.EqualTo(ReviewCommandResult.Invalid));
+        Assert.That((await Objavi(_w.TeacherId, ReviewOutcome.Prihvacen, radId: Guid.Empty)).Error, Is.EqualTo(ReviewErrors.InvalidInput));
+    }
+
+    [Test]
+    public async Task NullKomanda_InvalidInput_BezIzuzetka()
+    {
+        Assert.That((await _w.PublishHandler().HandleAsync(null)).Error, Is.EqualTo(ReviewErrors.InvalidInput));
     }
 
     [Test]
@@ -106,6 +114,6 @@ public class PublishReviewHandlerTests
     {
         await Objavi(_w.TeacherId, ReviewOutcome.Prihvacen);
 
-        Assert.That(await Objavi(_w.TeacherId, ReviewOutcome.Prihvacen), Is.EqualTo(ReviewCommandResult.AlreadyPublished));
+        Assert.That((await Objavi(_w.TeacherId, ReviewOutcome.Prihvacen)).Error, Is.EqualTo(ReviewErrors.AlreadyPublished));
     }
 }
