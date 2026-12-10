@@ -86,6 +86,55 @@ curl.exe -i "http://127.0.0.1:5098/courses/00000000-0000-0000-0000-000000000001"
 
 Prva tri odgovora su 200, a poslednji je 404 sa šifrom `CourseNotFound`. Za 400 pošalji upit duži od 100 znakova.
 
+## Aktivacija i deaktivacija predmeta (ST-003, tim 9)
+
+Administrator menja samo aktivnost kataloškog predmeta: oznaka, naziv i opis ostaju isti. Izvođenja se evidentiraju odvojeno i ove operacije ih ne dodiruju. Deaktivacija sprečava nova izvođenja (provera pri otvaranju izvođenja je deo ST-004), a aktivacija ih ponovo dozvoljava.
+
+- Endpointi (samo Administrator): POST /courses/{id}/activate i POST /courses/{id}/deactivate.
+- Deaktivacija traži eksplicitnu potvrdu u telu zahteva { "confirmed": true }. Bez nje se vraća 400 i ništa se ne menja.
+- Odgovori: 200 { id, isActive, result } (Activated / AlreadyActive, odnosno Deactivated / AlreadyInactive), 400 bez potvrde, 401 bez prijave, 403 za ulogu koja nije Administrator, 404 za nepostojeći predmet.
+- Ponovljen poziv je bezbedan: ne menja i ne čuva ništa.
+- Demo: prijava kao admin; predmeti ERS i OIB su aktivni, BP je neaktivan. Stanje je u memoriji, restart ga vraća.
+
+Gde je kod: src/Domain/Courses/Course.cs, src/Application/Courses/ActivateCourseHandler.cs, src/Application/Courses/DeactivateCourseHandler.cs, src/Application/Courses/ICourseStatusRepository.cs, src/Api/Courses/CourseEndpoints.cs. Testovi: tests/Tests/Domain/CourseActivationTests.cs, tests/Tests/Domain/CourseDeactivationTests.cs, tests/Tests/Application/ActivateCourseHandlerTests.cs, tests/Tests/Application/DeactivateCourseHandlerTests.cs.
+### Testovi
+- Domen: aktivnost se menja, a oznaka, naziv i opis ostaju isti (primer ERS).
+- Handleri: svi ishodi (uspeh, već u traženom stanju, nepostojeći predmet, bez potvrde). Kad se ništa ne menja, ništa se ne čuva.
+- Adapter: čitanje i čuvanje predmeta, vidljivost promene kroz pretragu.
+### Testovi deaktivacije predmeta
+
+Postojeći automatski testovi: 11 (4 u domenu i 7 u handleru). Označeni su kategorijama Pozitivan (6) i Negativan (5).
+
+| Test | Kategorija | Šta proverava |
+| Deactivate_MakesActiveCourseInactive | Pozitivan | Deaktivacija aktivnog predmeta ga čini neaktivnim. |
+| Deactivate_ChangesOnlyActivity_CatalogRecordStaysIntact | Pozitivan | Menja se samo aktivnost; id, oznaka, naziv i opis ostaju isti. |
+| Deactivate_ThenActivate_MakesCourseActiveAgain | Pozitivan | Posle deaktivacije predmet se može ponovo aktivirati. |
+| Deactivate_OnAlreadyInactiveCourse_KeepsItInactive | Negativan | Deaktivacija već neaktivnog predmeta ne menja ništa. |
+| HandleAsync_DeactivatesActiveCourse_AndSavesIt | Pozitivan | Handler deaktivira predmet i čuva ga tačno jednom. |
+| HandleAsync_PreservesCatalogRecord_AndTouchesNothingElse | Pozitivan | Kataloški zapis ostaje isti; handler čita i čuva samo taj predmet (primer ERS). |
+| Deactivate_ThenActivate_RestoresCourse_WithSameRecord | Pozitivan | Ceo ciklus nad memorijskim adapterom: isti zapis posle deaktivacije i aktivacije. |
+| HandleAsync_WithoutExplicitConfirmation_ChangesNothing | Negativan | Bez potvrde (Confirmed = false) ništa se ne čita, ne menja ni čuva. |
+| HandleAsync_ReturnsNotFound_WhenCourseDoesNotExist | Negativan | Nepostojeći predmet daje NotFound, bez čuvanja. |
+| HandleAsync_DoesNotSave_WhenCourseIsAlreadyInactive | Negativan | Već neaktivan predmet daje AlreadyDeactivated, bez čuvanja. |
+| HandleAsync_DoesNotSwallowRepositoryFailure | Negativan | Greška skladišta se ne guta; izuzetak ide dalje. |
+
+Fajlovi: tests/Tests/Domain/CourseDeactivationTests.cs i tests/Tests/Application/DeactivateCourseHandlerTests.cs.
+
+#### Pokretanje
+
+powershell
+dotnet test Solution.sln --filter "FullyQualifiedName~CourseDeactivationTests|FullyQualifiedName~DeactivateCourseHandlerTests" --logger "console;verbosity=detailed"
+
+Očekivano: total: 11, failed: 0, succeeded: 11.
+
+Samo pozitivni ili samo negativni scenariji:
+
+powershell
+dotnet test Solution.sln --filter "(FullyQualifiedName~CourseDeactivationTests|FullyQualifiedName~DeactivateCourseHandlerTests)&TestCategory=Pozitivan" --logger "console;verbosity=detailed"
+dotnet test Solution.sln --filter "(FullyQualifiedName~CourseDeactivationTests|FullyQualifiedName~DeactivateCourseHandlerTests)&TestCategory=Negativan" --logger "console;verbosity=detailed"
+
+Očekivano: 6 pozitivnih, odnosno 5 negativnih.
+
 ### Delimična ST-001 implementacija (Korisnički nalozi)
 
 U okviru prvog sprinta, implementiran je deo funkcionalnosti **ST-001 (Korisnički nalozi)**. Implementacija striktno prati obrazac `Command → Handler → Repository → Domain` i ne narušava arhitektonske granice između slojeva.
