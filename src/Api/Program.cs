@@ -1,4 +1,5 @@
 
+using Api;
 using Api.Users;
 using System.Security.Claims;
 using Api.Home;
@@ -329,6 +330,9 @@ builder.Services.AddScoped<ConfirmUserEmailHandler>();
 // Skladište (memorija ili JSON) i demo podaci se biraju u sekciji "TeachingSessions" (ADR-0006).
 builder.Services.AddTeachingSessionsAndAttendance(builder.Configuration);
 
+// ST-026: doprinosi (tim 1); registracije su u src/Api/ContributionServiceCollectionExtensions.cs.
+builder.Services.AddContributions();
+
 var app = builder.Build();
 
 // US-7.7: početna strana (wwwroot/index.html) i njeni statički fajlovi.
@@ -419,8 +423,13 @@ app.MapReviewEndpoints();
 // ST-031 i ST-032: endpointi za termine i prisustvo (src/Api/TeachingSessions/TeachingEndpoints.cs).
 app.MapTeachingEndpoints();
 
+
+// ST-026: endpointi za doprinose (src/Api/ContributionEndpoints.cs).
+app.MapContributionEndpoints();
+
 // ST-013 (tim 8): pregled pristiglih radova (src/Api/Submissions/SubmissionReviewEndpoints.cs).
 app.MapSubmissionReviewEndpoints();
+
 
 if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
     app.Configuration.GetValue<bool>("DemoSubmissions"))
