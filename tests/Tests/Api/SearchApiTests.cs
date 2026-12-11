@@ -158,7 +158,7 @@ public sealed class SearchApiTests
         var (_, before) = await GetAsync($"/api/search?q=kolokvijum&offeringId={DemoData.ErsId}");
 
         var enrollments = _factory.Services.GetRequiredService<IEnrollmentRepository>();
-        (await enrollments.GetByIdAsync(DemoEnrollmentId))!.Terminate();
+        (await enrollments.GetByIdAsync(DemoEnrollmentId))!.End();
         var (_, after) = await GetAsync($"/api/search?q=kolokvijum&offeringId={DemoData.ErsId}");
 
         Assert.Multiple(() =>

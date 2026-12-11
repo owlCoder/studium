@@ -7,17 +7,22 @@ namespace Tests.Application;
 [TestFixture]
 public sealed class EnrollmentConfirmationTests
 {
+    private static Enrollment NewActive() =>
+        Enrollment.Create(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            new DateTimeOffset(2026, 11, 1, 10, 0, 0, TimeSpan.Zero)).Value!;
+
     [Test]
     public void From_CopiesAllEnrollmentData()
     {
-        var enrollment = new Enrollment(
-            Guid.NewGuid(),
-            Guid.NewGuid(),
-            Guid.NewGuid(),
-            new DateTimeOffset(2026, 11, 1, 10, 0, 0, TimeSpan.Zero));
+        var enrollment = NewActive();
 
-        var confirmation = EnrollmentConfirmation.From(enrollment);
+        var result = EnrollmentConfirmation.From(enrollment);
 
+        Assert.That(result.IsSuccess, Is.True, result.Error);
+        var confirmation = result.Value!;
         Assert.Multiple(() =>
         {
             Assert.That(confirmation.EnrollmentId, Is.EqualTo(enrollment.Id));
@@ -29,10 +34,23 @@ public sealed class EnrollmentConfirmationTests
     }
 
     [Test]
-    public void From_RejectsMissingEnrollment()
+    public void From_EndedEnrollment_ShowsEndedStatus()
     {
-        Assert.That(
-            () => EnrollmentConfirmation.From(null!),
-            Throws.TypeOf<ArgumentNullException>());
+        var enrollment = NewActive();
+        enrollment.End();
+
+        var result = EnrollmentConfirmation.From(enrollment);
+
+        Assert.That(result.Value!.Status, Is.EqualTo(EnrollmentStatus.Ended));
+    }
+
+    [Test]
+    public void From_MissingEnrollment_Fails()
+    {
+        var result = EnrollmentConfirmation.From(null);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(EnrollmentErrors.MissingEnrollment));
+        Assert.That(result.Value, Is.Null);
     }
 }

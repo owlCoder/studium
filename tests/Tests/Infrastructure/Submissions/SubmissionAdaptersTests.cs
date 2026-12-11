@@ -1,5 +1,5 @@
 using Application.Submissions;
-using Domain.Entities;
+using Domain.Enrollments;
 using Domain.Submissions;
 using Infrastructure.Repositories;
 using Infrastructure.Submissions;
@@ -34,14 +34,14 @@ public class SubmissionAdaptersTests
         var endedStudent = Guid.NewGuid();
         var otherOfferingStudent = Guid.NewGuid();
 
-        var ended = new Enrollment { OfferingId = targetOffering, StudentId = endedStudent };
-        ended.Terminate();
+        var ended = Enrollment.Create(Guid.NewGuid(), endedStudent, targetOffering, DateTimeOffset.UtcNow).Value!;
+        ended.End();
 
         var repo = new EnrollmentRepository(new[]
         {
-            new Enrollment { OfferingId = targetOffering, StudentId = activeStudent },
+            Enrollment.Create(Guid.NewGuid(), activeStudent, targetOffering, DateTimeOffset.UtcNow).Value!,
             ended,
-            new Enrollment { OfferingId = Guid.NewGuid(), StudentId = otherOfferingStudent }
+            Enrollment.Create(Guid.NewGuid(), otherOfferingStudent, Guid.NewGuid(), DateTimeOffset.UtcNow).Value!
         });
 
         var adapter = new OfferingStudentReaderAdapter(repo, new InMemoryStudentNameReader());
@@ -61,8 +61,8 @@ public class SubmissionAdaptersTests
 
         var repo = new EnrollmentRepository(new[]
         {
-            new Enrollment { OfferingId = offeringId, StudentId = studentWithWork },
-            new Enrollment { OfferingId = offeringId, StudentId = studentWithoutWork }
+            Enrollment.Create(Guid.NewGuid(), studentWithWork, offeringId, DateTimeOffset.UtcNow).Value!,
+            Enrollment.Create(Guid.NewGuid(), studentWithoutWork, offeringId, DateTimeOffset.UtcNow).Value!
         });
 
         var studentAdapter = new OfferingStudentReaderAdapter(repo, new InMemoryStudentNameReader());

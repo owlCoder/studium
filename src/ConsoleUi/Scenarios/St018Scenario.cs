@@ -54,7 +54,7 @@ public static class St018Scenario
         await PrintAsync(search, new SearchContentRequest(student, "   "));
 
         Console.WriteLine("6) Studentu se prekida upis na ERS: rezultati sa ERS-a odmah nestaju.");
-        (await enrollments.GetByIdAsync(DemoEnrollmentId))?.Terminate();
+        (await enrollments.GetByIdAsync(DemoEnrollmentId))?.End();
         await PrintAsync(search, new SearchContentRequest(student, "kolokvijum"));
     }
 

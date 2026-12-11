@@ -861,3 +861,64 @@ Kod: `src/Domain/Search`, `src/Application/Search`, `src/Application/Access`, `s
 ### Dijagrami
 
 Arhitektura i tok podataka za ST-017 i ST-018: `docs/6/`.
+
+## Tim 4: ST-006 Upis studenata na predmet
+
+Nastavnik angažovan na izvođenju upisuje studenta, vidi spisak članova sa datumom upisa i statusom i prekida članstvo. Prekinuto članstvo ostaje sačuvano sa statusom `Ended`, a student više ne prolazi proveru aktivnog članstva koju koriste drugi moduli (ST-012, ST-013, ST-018). Neuspeh se vraća kao `Result`, bez izuzetaka (ADR-0006).
+
+### Pokretanje
+
+```powershell
+dotnet run --project src/ConsoleUi -- st-006   # konzolni demo: upis, spisak, prekid
+dotnet run --project src/Api                    # HTTP rute (tabela ispod)
+dotnet test Solution.sln --filter "FullyQualifiedName~Enroll|FullyQualifiedName~St006"
+```
+
+Scenario ide kroz pravi kod nad jednim memorijskim skladištem: upis Ane, odbijen ponovni upis, odbijen upis od nastavnika koji nije na izvođenju, upis Marka, spisak, prekid Aninog članstva, odbijen ponovni prekid, spisak posle prekida i provera pre predaje rada (Ana `ne`, Marko `da`). Prva linija je `STUDIUM | ST-006: upis studenata na predmet`, a odbijena su tačno tri koraka (2, 3 i 7).
+
+### Poslovna pravila
+
+- Upis, spisak i prekid sme samo nastavnik angažovan baš na tom izvođenju; provera je u Application sloju (`IOfferingAccessReader.IsTeacherOfOfferingAsync`).
+- Student, izvođenje i identifikator članstva su obavezni (`Enrollment.Create`).
+- Student može imati najviše jedno aktivno članstvo na istom izvođenju; provera i upis su jedna zaključana operacija u skladištu (`TryAddActiveEnrollmentAsync`), pa ni istovremeni zahtevi ne prave duplikat.
+- Datum upisa daje sistemski sat (`TimeProvider`), ne klijent.
+- Prekid ne briše zapis: status prelazi u `Ended` (`Enrollment.End()`); ponovni prekid se odbija.
+- Članstvo se prekida samo u izvođenju kojem pripada; inače je odgovor „nije pronađeno“.
+- Drugi moduli smatraju studenta članom samo dok je članstvo aktivno.
+
+### API
+
+| Ruta | Opis | Odgovori |
+|---|---|---|
+| `POST /api/enrollments` | upis studenta na izvođenje | 201 `{id}` · 400 · 401 · 403 · 409 (već aktivan član) |
+| `GET /api/offerings/{offeringId}/enrollments` | spisak članova: student, datum upisa, status | 200 · 401 · 403 |
+| `PATCH /api/offerings/{offeringId}/enrollments/{enrollmentId}/terminate` | prekid članstva | 204 · 401 · 403 · 404 · 409 (već prekinuto) |
+
+### Kod i testovi
+
+- Domen: `src/Domain/Enrollments` (`Enrollment`, `EnrollmentStatus`, `EnrollmentErrors`)
+- Slučajevi upotrebe: `src/Application/CourseEnrollments/EnrollStudentHandler.cs`, `src/Application/Services/EnrollmentService.cs`, `src/Application/Enrollments/EnrollmentGuard.cs`
+- Adapteri: `src/Infrastructure/CourseEnrollments/InMemoryCourseEnrollmentRepository.cs` (jedno skladište za `ICourseEnrollmentRepository`, `IEnrollmentRepository` i `IEnrollmentReader`), `src/Infrastructure/Enrollments/EnrollmentChecker.cs` (`IEnrollmentChecker` za ST-012)
+- Api: `src/Api/CourseEnrollments/EnrollmentEndpoints.cs`, `src/Api/Controllers/EnrollmentsController.cs`
+- Testovi: `tests/Tests/Domain/EnrollmentTests.cs`, `tests/Tests/Application/EnrollStudentHandlerTests.cs`, `tests/Tests/Application/EnrollStudentConcurrencyTests.cs`, `tests/Tests/Application/EnrollmentGuardTests.cs`, `tests/Tests/EnrollmentServiceTests.cs`, `tests/Tests/Infrastructure/EnrollmentCheckerTests.cs`, `tests/Tests/Infrastructure/Enrollments/InMemoryCourseEnrollmentRepositoryTests.cs`, `tests/Tests/EnrollmentsApiTests.cs`, `tests/Tests/ConsoleUi/St006ScenarioSmokeTests.cs`
+
+### Integracija sa drugim delovima
+
+| Deo | Smer | Interfejs | Status |
+| --- | --- | --- | --- |
+| ST-005 nastavnici izvođenja | ST-006 koristi | `IOfferingAccessReader` | privremeno `InMemoryOfferingAccessReader` sa demo podacima |
+| ST-012 predaja rada | ST-012 koristi ST-006 | `IEnrollmentChecker` → `EnrollmentChecker` → `EnrollmentGuard` | implementacija postoji; `SubmitWorkHandler` je još ne poziva |
+| ST-013 pregled pristiglih radova | ST-013 koristi ST-006 | `IEnrollmentRepository` (`OfferingStudentReaderAdapter`) | adapter postoji; Api još koristi njihovo demo skladište |
+| ST-017 obaveštenja | ST-017 koristi ST-006 | `IEnrollmentRepository` (`EnrollmentNotificationRecipientReader`) | adapter postoji i testiran; u Api još nije registrovan |
+| ST-018 pristup i pretraga | ST-018 koristi ST-006 | `IEnrollmentRepository` (`EnrollmentMembershipReader`) | povezano u `Program.cs` |
+
+Sva tri porta (`ICourseEnrollmentRepository`, `IEnrollmentRepository`, `IEnrollmentReader`) u `src/Api/Program.cs` pokazuju na isto skladište, pa svi moduli vide isto stanje članstva.
+
+### Ograničenja
+
+Članstva se čuvaju u memoriji i gube se kad se aplikacija zaustavi. Angažovanja nastavnika su demo podaci dok se ne poveže ST-005. Otvorena pitanja za asistenta: da li ponovni upis posle prekida pravi novi zapis, da li se čuva datum prekida i šta obuhvata pretraga članova.
+
+### Dijagrami
+
+- [Arhitektura](docs/tim4/st-006-arhitektura.png) ([izvor](docs/tim4/st-006-arhitektura.drawio))
+- [Tok podataka (DFD)](docs/tim4/st-006-dfd.png) ([izvor](docs/tim4/st-006-dfd.drawio))

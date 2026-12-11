@@ -1,5 +1,6 @@
 using Application.Interfaces;
-using Domain.CourseEnrollments;
+using Domain.Common;
+using Domain.Enrollments;
 
 namespace Application.CourseEnrollments;
 
@@ -28,24 +29,25 @@ public sealed class EnrollStudentHandler
     {
         if (command.TeacherId == Guid.Empty)
         {
-            return Result<Guid>.Fail(EnrollmentErrorCodes.NotAuthenticated);
+            return Result<Guid>.Failure(EnrollmentErrorCodes.NotAuthenticated);
         }
 
         // Ovlašćenje se proverava u aplikacionom sloju, baš za navedeno izvođenje.
         var isTeacherOfOffering = await _offeringAccess.IsTeacherOfOfferingAsync(command.TeacherId, command.CourseExecutionId);
         if (!isTeacherOfOffering)
         {
-            return Result<Guid>.Fail(EnrollmentErrorCodes.NotTeacherOfOffering);
+            return Result<Guid>.Failure(EnrollmentErrorCodes.NotTeacherOfOffering);
         }
 
-        var created = CourseEnrollment.Create(
+        var created = Enrollment.Create(
             Guid.NewGuid(),
-            command.CourseExecutionId,
             command.StudentId,
-            _time.GetUtcNow().UtcDateTime);
-        if (!created.Success)
+            command.CourseExecutionId,
+            _time.GetUtcNow());
+        if (created.IsFailure)
         {
-            return Result<Guid>.Fail(created.Error!);
+            // Poruka iz domena je za čoveka; API-ju vraćamo stabilan kod.
+            return Result<Guid>.Failure(EnrollmentErrorCodes.InvalidEnrollmentData);
         }
 
         var enrollment = created.Value!;
@@ -54,9 +56,9 @@ public sealed class EnrollStudentHandler
         var added = await _repository.TryAddActiveEnrollmentAsync(enrollment, cancellationToken);
         if (!added)
         {
-            return Result<Guid>.Fail(EnrollmentErrorCodes.AlreadyActiveEnrollment);
+            return Result<Guid>.Failure(EnrollmentErrorCodes.AlreadyActiveEnrollment);
         }
 
-        return Result<Guid>.Ok(enrollment.Id);
+        return Result<Guid>.Success(enrollment.Id);
     }
 }

@@ -1,7 +1,7 @@
 using Infrastructure.Access;
 using Infrastructure.Repositories;
 using NUnit.Framework;
-using Enrollment = Domain.Entities.Enrollment;
+using Enrollment = Domain.Enrollments.Enrollment;
 
 namespace Tests.Infrastructure;
 
@@ -23,7 +23,7 @@ public sealed class EnrollmentMembershipReaderTests
     [SetUp]
     public void SetUp()
     {
-        _enrollment = new Enrollment { OfferingId = Offering, StudentId = Student };
+        _enrollment = Enrollment.Create(Guid.NewGuid(), Student, Offering, DateTimeOffset.UtcNow).Value!;
         _repository = new EnrollmentRepository(new[] { _enrollment });
         var staff = new InMemoryOfferingAccessReader(new[] { (Teacher, Offering) });
         _reader = new EnrollmentMembershipReader(_repository, staff);
@@ -41,7 +41,7 @@ public sealed class EnrollmentMembershipReaderTests
         var before = await _reader.IsActiveStudentAsync(Student, Offering);
 
         var enrollment = await _repository.GetByIdAsync(_enrollment.Id);
-        enrollment!.Terminate();
+        enrollment!.End();
         var after = await _reader.IsActiveStudentAsync(Student, Offering);
 
         Assert.Multiple(() =>

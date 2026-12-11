@@ -43,6 +43,7 @@ using Infrastructure.Search;
 using Application.CourseEnrollments;
 using Infrastructure.CourseEnrollments;
 using Api.CourseEnrollments;
+using Infrastructure.Enrollments;
 
 using Application.Submissions;
 using Infrastructure.Submissions;
@@ -79,6 +80,12 @@ builder.Services.AddSingleton<
 builder.Services.AddSingleton<Domain.Courses.ICourseOfferingLookup>(sp =>
     sp.GetRequiredService<
         Infrastructure.Academic.InMemoryCourseOfferingRepository>());
+
+builder.Services.AddSingleton<IEnrollmentReader>(sp => sp.GetRequiredService<InMemoryCourseEnrollmentRepository>());
+
+// ST-006 → ST-012: implementacija IEnrollmentChecker nad istim repozitorijumom
+builder.Services.AddSingleton<EnrollmentGuard>();
+builder.Services.AddSingleton<IEnrollmentChecker, EnrollmentChecker>();
 
 // Iz main (ST-006): upisi i pristup izvođenju preko kontrolera.
 builder.Services.AddControllers();

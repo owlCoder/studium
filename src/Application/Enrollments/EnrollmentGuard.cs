@@ -1,3 +1,4 @@
+using Domain.Common;
 using Domain.Enrollments;
 
 namespace Application.Enrollments;
@@ -14,9 +15,9 @@ public sealed class EnrollmentGuard
 
     /// <summary>
     /// Proverava da student ima aktivno članstvo pre predaje rada.
-    /// Baca <see cref="EnrollmentEndedException"/> ako članstvo ne postoji ili je prekinuto.
+    /// Ako članstvo ne postoji ili je prekinuto, vraća neuspeh sa razlogom (ADR-0006).
     /// </summary>
-    public async Task EnsureCanSubmitWorkAsync(
+    public async Task<Result> EnsureCanSubmitWorkAsync(
         Guid courseOfferingId,
         Guid studentId,
         CancellationToken cancellationToken = default)
@@ -25,9 +26,8 @@ public sealed class EnrollmentGuard
             courseOfferingId, studentId, cancellationToken);
 
         if (active is null || !active.IsActive)
-        {
-            throw new EnrollmentEndedException(
-                "Student nema aktivno članstvo na ovom izvođenju predmeta – predaja rada nije dozvoljena.");
-        }
+            return Result.Failure(EnrollmentErrors.NoActiveEnrollment);
+
+        return Result.Success();
     }
 }

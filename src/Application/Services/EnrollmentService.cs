@@ -1,56 +1,106 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
+using Application.CourseEnrollments;
 using Application.DTOs;
 using Application.Interfaces;
+using Domain.Common;
+using Domain.Enrollments;
 
 namespace Application.Services;
 
-public enum EnrollmentOperationResult
+/// <summary>
+/// Poruke o odbijanju za spisak i prekid članstva (ST-006).
+/// Ulazni sloj ih prevodi u HTTP status; prekid već prekinutog članstva vraća
+/// <see cref="EnrollmentErrors.AlreadyEnded"/> iz domena.
+/// </summary>
+public static class EnrollmentServiceErrors
 {
-    Success,
-    NotFound,
-    Forbidden
+    public const string NotAuthenticated = "Korisnik nije autentifikovan.";
+    public const string NotTeacherOfOffering = "Nemate pravo pristupa ovom izvođenju.";
+    public const string EnrollmentNotFound = "Članstvo nije pronađeno ili ne pripada ovom izvođenju.";
 }
 
+/// <summary>
+/// Spisak i prekid članstva na izvođenju predmeta (ST-006). Ne baca izuzetke (ADR-0006).
+/// </summary>
 public class EnrollmentService
 {
     private readonly IEnrollmentRepository _repository;
+    private readonly ICourseEnrollmentRepository _enrollments;
     private readonly IOfferingAccessReader _access;
 
-    public EnrollmentService(IEnrollmentRepository repository, IOfferingAccessReader access)
+    public EnrollmentService(
+        IEnrollmentRepository repository,
+        ICourseEnrollmentRepository enrollments,
+        IOfferingAccessReader access)
     {
         _repository = repository;
+        _enrollments = enrollments;
         _access = access;
     }
 
-    /// <returns>null ako nastavnik nema pravo nad izvođenjem.</returns>
-    public async Task<List<StudentEnrollmentDto>?> SearchAsync(Guid offeringId, Guid teacherId)
+    /// <summary>
+    /// Svi članovi izvođenja (aktivni i prekinuti) sa datumom upisa i statusom.
+    /// Spisak vidi samo nastavnik tog izvođenja.
+    /// </summary>
+    public async Task<Result<IReadOnlyList<StudentEnrollmentDto>>> GetEnrollmentsAsync(Guid offeringId, Guid teacherId)
     {
-        if (!await _access.IsTeacherOfOfferingAsync(teacherId, offeringId))
+        var access = await CheckTeacherAsync(offeringId, teacherId);
+        if (access.IsFailure)
         {
-            return null;
+            return Result<IReadOnlyList<StudentEnrollmentDto>>.Failure(access.Error);
         }
 
-        return await _repository.GetEnrollmentsByOfferingAsync(offeringId);
+        var enrollments = await _enrollments.GetByOfferingAsync(offeringId);
+        IReadOnlyList<StudentEnrollmentDto> list = enrollments
+            .Select(StudentEnrollmentDto.FromEnrollment)
+            .ToList();
+
+        return Result<IReadOnlyList<StudentEnrollmentDto>>.Success(list);
     }
 
-    public async Task<EnrollmentOperationResult> TerminateAsync(Guid offeringId, Guid enrollmentId, Guid teacherId)
+    /// <summary>
+    /// Prekida aktivno članstvo; zapis ostaje sačuvan sa statusom Ended.
+    /// Već prekinuto članstvo se odbija i stanje se ne menja.
+    /// </summary>
+    public async Task<Result> TerminateAsync(Guid offeringId, Guid enrollmentId, Guid teacherId)
     {
-        if (!await _access.IsTeacherOfOfferingAsync(teacherId, offeringId))
+        var access = await CheckTeacherAsync(offeringId, teacherId);
+        if (access.IsFailure)
         {
-            return EnrollmentOperationResult.Forbidden;
+            return access;
         }
 
         var enrollment = await _repository.GetByIdAsync(enrollmentId);
-        if (enrollment == null || enrollment.OfferingId != offeringId)
+        if (enrollment == null || enrollment.CourseOfferingId != offeringId)
         {
-            return EnrollmentOperationResult.NotFound;
+            return Result.Failure(EnrollmentServiceErrors.EnrollmentNotFound);
         }
 
-        enrollment.Terminate();
-        await _repository.SaveChangesAsync();
+        var ended = enrollment.End();
+        if (ended.IsFailure)
+        {
+            return ended;
+        }
 
-        return EnrollmentOperationResult.Success;
+        await _repository.SaveChangesAsync();
+        return Result.Success();
+    }
+
+    private async Task<Result> CheckTeacherAsync(Guid offeringId, Guid teacherId)
+    {
+        if (teacherId == Guid.Empty)
+        {
+            return Result.Failure(EnrollmentServiceErrors.NotAuthenticated);
+        }
+
+        if (!await _access.IsTeacherOfOfferingAsync(teacherId, offeringId))
+        {
+            return Result.Failure(EnrollmentServiceErrors.NotTeacherOfOffering);
+        }
+
+        return Result.Success();
     }
 }

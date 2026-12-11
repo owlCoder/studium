@@ -1,3 +1,4 @@
+using Domain.Common;
 using Domain.Enrollments;
 
 namespace Application.Enrollments;
@@ -27,15 +28,19 @@ public sealed class EnrollmentConfirmation
         Status = status;
     }
 
-    public static EnrollmentConfirmation From(Enrollment enrollment)
+    /// <summary>
+    /// Pravi potvrdu iz članstva; bez članstva vraća neuspeh umesto izuzetka (ADR-0006).
+    /// </summary>
+    public static Result<EnrollmentConfirmation> From(Enrollment? enrollment)
     {
-        ArgumentNullException.ThrowIfNull(enrollment);
+        if (enrollment is null)
+            return Result<EnrollmentConfirmation>.Failure(EnrollmentErrors.MissingEnrollment);
 
-        return new EnrollmentConfirmation(
+        return Result<EnrollmentConfirmation>.Success(new EnrollmentConfirmation(
             enrollment.Id,
             enrollment.StudentId,
             enrollment.CourseOfferingId,
             enrollment.EnrolledAt,
-            enrollment.Status);
+            enrollment.Status));
     }
 }

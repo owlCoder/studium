@@ -2,6 +2,7 @@ using System;
 using System.Security.Claims;
 using System.Threading.Tasks;
 using Application.Services;
+using Domain.Enrollments;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -24,16 +25,16 @@ public class EnrollmentsController : ControllerBase
     {
         if (!TryGetTeacherId(out var teacherId))
         {
-            return Unauthorized(new { message = "Korisnik nije autentifikovan." });
+            return Unauthorized(new { message = EnrollmentServiceErrors.NotAuthenticated });
         }
 
-        var result = await _service.SearchAsync(offeringId, teacherId);
-        if (result == null)
+        var result = await _service.GetEnrollmentsAsync(offeringId, teacherId);
+        if (result.IsFailure)
         {
-            return StatusCode(403, new { message = "Nemate pravo pristupa ovom izvođenju." });
+            return ToErrorResponse(result.Error);
         }
 
-        return Ok(result);
+        return Ok(result.Value);
     }
 
     [HttpPatch("{enrollmentId}/terminate")]
@@ -41,16 +42,29 @@ public class EnrollmentsController : ControllerBase
     {
         if (!TryGetTeacherId(out var teacherId))
         {
-            return Unauthorized(new { message = "Korisnik nije autentifikovan." });
+            return Unauthorized(new { message = EnrollmentServiceErrors.NotAuthenticated });
         }
 
         var result = await _service.TerminateAsync(offeringId, enrollmentId, teacherId);
-
-        return result switch
+        if (result.IsFailure)
         {
-            EnrollmentOperationResult.Success => NoContent(),
-            EnrollmentOperationResult.Forbidden => StatusCode(403, new { message = "Nemate pravo pristupa ovom izvođenju." }),
-            _ => NotFound(new { message = "Članstvo nije pronađeno ili ne pripada ovom izvođenju." })
+            return ToErrorResponse(result.Error);
+        }
+
+        return NoContent();
+    }
+
+    private IActionResult ToErrorResponse(string error)
+    {
+        var body = new { message = error };
+
+        return error switch
+        {
+            EnrollmentServiceErrors.NotAuthenticated => Unauthorized(body),
+            EnrollmentServiceErrors.NotTeacherOfOffering => StatusCode(403, body),
+            EnrollmentServiceErrors.EnrollmentNotFound => NotFound(body),
+            EnrollmentErrors.AlreadyEnded => Conflict(body),
+            _ => BadRequest(body)
         };
     }
 

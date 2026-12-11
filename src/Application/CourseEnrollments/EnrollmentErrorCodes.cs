@@ -1,5 +1,3 @@
-using Domain.CourseEnrollments;
-
 namespace Application.CourseEnrollments;
 
 /// <summary>
@@ -9,6 +7,6 @@ public static class EnrollmentErrorCodes
 {
     public const string NotAuthenticated = "NotAuthenticated";
     public const string NotTeacherOfOffering = "NotTeacherOfOffering";
-    public const string InvalidEnrollmentData = CourseEnrollment.InvalidEnrollmentData;
+    public const string InvalidEnrollmentData = "InvalidEnrollmentData";
     public const string AlreadyActiveEnrollment = "AlreadyActiveEnrollment";
 }

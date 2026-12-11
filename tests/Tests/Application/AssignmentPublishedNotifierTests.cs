@@ -1,7 +1,7 @@
 using Application.Assignments;
 using Application.Notifications;
 using Domain.Assignments;
-using Domain.Entities;
+using Domain.Enrollments;
 using Domain.Notifications;
 using Infrastructure.Notifications;
 using Infrastructure.Repositories;
@@ -42,9 +42,9 @@ public sealed class AssignmentPublishedNotifierTests
 
     private static Enrollment Enroll(Guid studentId, bool active = true)
     {
-        var enrollment = new Enrollment { OfferingId = OfferingId, StudentId = studentId };
+        var enrollment = Enrollment.Create(Guid.NewGuid(), studentId, OfferingId, DateTimeOffset.UtcNow).Value!;
         if (!active)
-            enrollment.Terminate();
+            enrollment.End();
         return enrollment;
     }
 
