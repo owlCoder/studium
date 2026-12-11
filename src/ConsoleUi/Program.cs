@@ -1,22 +1,33 @@
 using System.Text;
+using Application.Courses;
 using ConsoleUi;
 using ConsoleUi.Scenarios;
 using Infrastructure.Dashboard;
+using Infrastructure.Demo;
+using Studium.Application.ST016.Queries;
+using Studium.Domain.ST015.Entities;
+using Studium.Domain.ST015.Repositories;
+using Studium.Domain.ST016.Enums;
+using Studium.Infrastructure.ST016.Repositories;
 
 Console.OutputEncoding = Encoding.UTF8;
 
 var first = args.Length > 0 ? args[0] : string.Empty;
 
+if (first == "st-016")
+{
+    await RunSt016DemoAsync();
+    return 0;
+}
+
 if (first == "st-031-032")
     await St031St032Scenario.RunAsync();
 else if (first == "st-009")
     await St009Scenario.RunAsync();
-// ST-017 (tim 6): dotnet run --project src/ConsoleUi -- st-017
 else if (first == "st-017")
     await St017Scenario.RunAsync();
 else if (first == "st-013")
     await St013Scenario.RunAsync();
-// ST-018 (tim 6): dotnet run --project src/ConsoleUi -- st-018
 else if (first == "st-018")
     await St018Scenario.RunAsync();
 else if (first == "st-007")
@@ -41,16 +52,12 @@ else if (first == "st-012")
 }
 else if (first == "--demo-baza")
     await PersistenceDemo.RunAsync();
-// ST-005 (tim 5, saradnici): dotnet run --project src/ConsoleUi -- --demo-st005
 else if (first == "--demo-st005")
     await St005Demo.RunAsync();
-// ST-005 (tim 5): dotnet run --project src/ConsoleUi -- st-005
 else if (first == "st-005")
     St005Scenario.Run();
-// ST-004 + ST-005 (tim 5): ceo tok pripreme predmeta: dotnet run --project src/ConsoleUi -- --tok
 else if (first == "--tok")
     await FullFlowDemo.RunAsync();
-// ST-004 (tim 5): dotnet run --project src/ConsoleUi -- --demo-st004 | --demo-godine | --sve
 else if (first is "--demo-st004" or "--demo-godine" or "--sve")
     return await RunSt004Async(first);
 else
@@ -58,8 +65,49 @@ else
 
 return 0;
 
-// US-7.6 (ST-007): registar podržanih funkcija.
-// Pokretanje: dotnet run --project src/ConsoleUi -- st-007
+static async Task RunSt016DemoAsync()
+{
+    Console.WriteLine("=== STUDIUM | Demonstracija sistema (ST-016: Kalendar predmeta) ===\n");
+
+    var courseHandler = new ListCoursesHandler(DemoData.CreateCourseReader());
+    var courses = await courseHandler.HandleAsync();
+    Console.WriteLine("--- Katalog predmeta ---");
+    foreach (var course in courses)
+        Console.WriteLine($"{course.Code} — {course.Name}");
+
+    var izvodjenjeId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+    var anaId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    var markoId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+    var nastavnikId = Guid.Parse("33333333-3333-3333-3333-333333333333");
+    var zadatakId = Guid.Parse("44444444-4444-4444-4444-444444444444");
+
+    var rokoviRepo = new DemoRokoviRepository(zadatakId, anaId);
+    var calendarRepo = new InMemoryCalendarReadRepository(rokoviRepo);
+    calendarRepo.DodajStudentaNaIzvodjenje(izvodjenjeId, anaId);
+    calendarRepo.DodajStudentaNaIzvodjenje(izvodjenjeId, markoId);
+    calendarRepo.DodajNastavnikaNaIzvodjenje(izvodjenjeId, nastavnikId);
+
+    calendarRepo.DodajZadatakNaIzvodjenje(new ZadatakNaIzvodjenju(zadatakId, izvodjenjeId, "Projektni zadatak ST-016", Objavljeno: true));
+    calendarRepo.DodajAktivnostNaIzvodjenje(new AktivnostIzvodjenja(
+        Guid.NewGuid(), izvodjenjeId, "Predavanje: Clean Architecture", new DateTime(2026, 11, 5, 10, 0, 0), VrstaAktivnosti.Predavanje, "/predavanja/1"));
+    calendarRepo.DodajAktivnostNaIzvodjenje(new AktivnostIzvodjenja(
+        Guid.NewGuid(), izvodjenjeId, "Odbrana KT2", new DateTime(2026, 12, 7, 8, 0, 0), VrstaAktivnosti.Odbrana, "/odbrane/kt2"));
+
+    var calendarHandler = new GetMonthlyCalendarQueryHandler(calendarRepo);
+
+    Console.WriteLine("\n--- Mesečni kalendar (Novembar 2026) — Student Ana (sa produženim rokom ST-015) ---");
+    foreach (var d in await calendarHandler.Handle(new GetMonthlyCalendarQuery(izvodjenjeId, anaId, 2026, 11), CancellationToken.None))
+        Console.WriteLine($"[{d.VremeRoka:dd.MM.yyyy HH:mm}] {d.Tip}: {d.Naziv} ({d.Link})");
+
+    Console.WriteLine("\n--- Mesečni kalendar (Novembar 2026) — Student Marko (zajednički rok) ---");
+    foreach (var d in await calendarHandler.Handle(new GetMonthlyCalendarQuery(izvodjenjeId, markoId, 2026, 11), CancellationToken.None))
+        Console.WriteLine($"[{d.VremeRoka:dd.MM.yyyy HH:mm}] {d.Tip}: {d.Naziv} ({d.Link})");
+
+    Console.WriteLine("\n--- Mesečni kalendar (Novembar 2026) — Nastavnik (pregled svih produženja) ---");
+    foreach (var d in await calendarHandler.Handle(new GetMonthlyCalendarQuery(izvodjenjeId, nastavnikId, 2026, 11), CancellationToken.None))
+        Console.WriteLine($"[{d.VremeRoka:dd.MM.yyyy HH:mm}] {d.Tip}: {d.Naziv} | {d.NapomenaProduzenja ?? "-"}");
+}
+
 static void PrintSupportedFeatures()
 {
     var created = SupportedFeatures.CreateRegistry();
@@ -79,19 +127,36 @@ static void PrintSupportedFeatures()
         Console.WriteLine($"Da li je '{check}' podržano? {(registry.IsActivitySupported(check) ? "da" : "ne")}");
 }
 
-// ST-004 (tim 5): demo scenariji (--demo-st004, --demo-godine, --sve).
 static async Task<int> RunSt004Async(string option)
 {
-    // ST-004 demo ne baca izuzetke: greške se prikazuju iz Result-a.
     if (option is "--demo-st004" or "--sve")
-    {
         await St004Demo.RunAsync();
-    }
 
     if (option is "--demo-godine" or "--sve")
-    {
         await AcademicYearsDemo.RunAsync();
-    }
 
     return 0;
+}
+
+file sealed class DemoRokoviRepository(Guid zadatakId, Guid studentSaProduzenjemId) : IRokoviRepository
+{
+    private readonly Zadatak _zadatak = new(zadatakId, new DateTime(2026, 11, 10, 23, 59, 0));
+
+    public Task<Zadatak?> GetZadatakAsync(Guid id, CancellationToken ct) =>
+        Task.FromResult<Zadatak?>(id == zadatakId ? _zadatak : null);
+
+    public Task<StudentZadatakRok?> GetStudentRokAsync(Guid studentId, Guid zId, CancellationToken ct)
+    {
+        if (zId != zadatakId || studentId != studentSaProduzenjemId)
+            return Task.FromResult<StudentZadatakRok?>(null);
+
+        var rok = new StudentZadatakRok(studentId, zId);
+        rok.PostaviPojedinacniRok(new DateTime(2026, 11, 15, 23, 59, 0));
+        return Task.FromResult<StudentZadatakRok?>(rok);
+    }
+
+    public Task UpdateStudentRokAsync(StudentZadatakRok studentRok, CancellationToken ct) => Task.CompletedTask;
+
+    public Task<bool> DaLiNastavnikImaPravoNadZadatkomAsync(Guid nastavnikId, Guid zId, CancellationToken ct) =>
+        Task.FromResult(true);
 }

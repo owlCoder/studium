@@ -1,4 +1,3 @@
-
 using Api.Users;
 using System.Security.Claims;
 using Api.Home;
@@ -23,6 +22,11 @@ using Application.Assignments;
 using Domain.Staff;
 using Infrastructure.Assignments;
 using Infrastructure.Demo;
+using Studium.Application.ST015.Queries;
+using Studium.Domain.ST015.Repositories;
+using Studium.Infrastructure.ST015;
+using Studium.Domain.ST016.Repositories;
+using Studium.Infrastructure.ST016.Repositories;
 using Infrastructure.Users;
 using Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication;
@@ -47,7 +51,6 @@ using Api.CourseEnrollments;
 using Application.Submissions;
 using Infrastructure.Submissions;
 using Api.Submissions;
-
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -333,6 +336,12 @@ builder.Services.AddScoped<ConfirmUserEmailHandler>();
 // Skladište (memorija ili JSON) i demo podaci se biraju u sekciji "TeachingSessions" (ADR-0006).
 builder.Services.AddTeachingSessionsAndAttendance(builder.Configuration);
 
+// Registracija repozitorijuma i MediatR-a za ST-015 i ST-016
+builder.Services.AddScoped<IRokoviRepository, FailClosedRokoviRepository>();
+builder.Services.AddScoped<ICalendarReadRepository, InMemoryCalendarReadRepository>();
+builder.Services.AddMediatR(cfg =>
+    cfg.RegisterServicesFromAssembly(typeof(GetPrimenljiviRokQuery).Assembly));
+
 var app = builder.Build();
 
 // US-7.7: početna strana (wwwroot/index.html) i njeni statički fajlovi.
@@ -348,7 +357,6 @@ if (app.Environment.IsDevelopment())
         app.Services.GetRequiredService<InMemorySessionReader>(),
         app.Services.GetRequiredService<InMemoryAccountStatusReader>());
     app.Logger.LogInformation("Demo token sesije studenta (samo Development): {DemoToken}", demoToken);
-
 
     // US-7.8: demo nastavnik i asistentkinja, da se vidi sekcija „Predajem” sa oznakom uloge.
     var sessions = app.Services.GetRequiredService<InMemorySessionReader>();
@@ -374,9 +382,7 @@ if (app.Environment.IsDevelopment())
         Environment.ExitCode = 1;
         return;
     }
-
 }
-
 
 // US-7.5: svaki zahtev prolazi proveru sesije pre endpointa.
 app.UseAuthentication();
@@ -387,10 +393,8 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 // Iz main (ST-006): kontroleri, npr. EnrollmentsController ([Authorize], prijava preko Demo šeme).
 app.MapControllers();
 
-
 // ST001 endpoint za korisnika je u src/Api/Users/UserEndpoints.cs
 app.MapUserEndpoints();
-
 
 // ST-006: endpoint za upis studenta je u src/Api/CourseEnrollments/EnrollmentEndpoints.cs.
 app.MapEnrollmentEndpoints();
@@ -405,14 +409,12 @@ app.MapGet("/demo/courses", async (
     return Results.Ok(courses);
 });
 
-
 // ST-003: endpointi pretrage i prikaza predmeta su u src/Api/Courses/CourseEndpoints.cs.
 app.MapCourseEndpoints();
 
 // ST-007: endpointi početnog pregleda (US-7.1, 7.2, 7.4, 7.5, 7.6, 7.10) su u src/Api/Home/HomeEndpoints.cs.
 app.MapHomeEndpoints();
 app.MapStudentAssignmentEndpoints();
-
 
 // ST-009: endpointi za nastavne materijale i priloge (src/Api/Materials/MaterialEndpoints.cs).
 app.MapMaterialEndpoints();
@@ -439,7 +441,6 @@ if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
 }
 
 app.Run();
-
 
 // US-7.5: omogućava HTTP testove preko WebApplicationFactory<Program>.
 public partial class Program { }
