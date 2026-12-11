@@ -60,6 +60,9 @@ builder.Services.AddSingleton<ICourseReader, InMemoryCourseStoreReader>();
 builder.Services.AddScoped<ListCoursesHandler>();
 builder.Services.AddSingleton<IUserRepository>(_ => new InMemoryUserRepository(DemoUsers.Seed()));
 builder.Services.AddScoped<AdministratorGuard>();
+builder.Services.AddSingleton<IActivationCodeRepository, InMemoryActivationCodeRepository>();
+builder.Services.AddScoped<IssueActivationCodeHandler>();
+builder.Services.AddScoped<ActivateWithCodeHandler>();
 builder.Services.AddScoped<SearchCoursesHandler>();
 builder.Services.AddScoped<GetCourseHandler>();
 // Users: status i deaktivacija (Stefan)
@@ -328,6 +331,10 @@ builder.Services.AddScoped<CreateUserHandler>();
 
 builder.Services.AddScoped<SetUserEmailHandler>();
 builder.Services.AddScoped<ConfirmUserEmailHandler>();
+// ST-001: aktivacija naloga kodom
+builder.Services.AddSingleton<IActivationCodeRepository, InMemoryActivationCodeRepository>();
+builder.Services.AddScoped<IssueActivationCodeHandler>();
+builder.Services.AddScoped<ActivateWithCodeHandler>();
 
 // ST-031 i ST-032: termini nastave i evidencija prisustva (src/Api/TeachingSessions).
 // Skladište (memorija ili JSON) i demo podaci se biraju u sekciji "TeachingSessions" (ADR-0006).
@@ -391,6 +398,7 @@ app.MapControllers();
 // ST001 endpoint za korisnika je u src/Api/Users/UserEndpoints.cs
 app.MapUserEndpoints();
 
+app.MapActivationEndpoints();
 
 // ST-006: endpoint za upis studenta je u src/Api/CourseEnrollments/EnrollmentEndpoints.cs.
 app.MapEnrollmentEndpoints();
@@ -404,6 +412,7 @@ app.MapGet("/demo/courses", async (
     var courses = await handler.HandleAsync(cancellationToken);
     return Results.Ok(courses);
 });
+app.MapActivationEndpoints();
 
 
 // ST-003: endpointi pretrage i prikaza predmeta su u src/Api/Courses/CourseEndpoints.cs.
@@ -435,7 +444,9 @@ if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
         : Domain.Results.Result.Failure(demoSubmission.Error);
 
     if (!seeded.IsSuccess)
+    {
         app.Logger.LogError("Demo predaja nije sačuvana ({Code}). {Message}", seeded.Error.Code, seeded.Error.Message);
+    }
 }
 
 app.Run();
