@@ -1,5 +1,6 @@
 using Application.Reviews;
 using Domain.Reviews;
+using Domain.Results;
 using NUnit.Framework;
 
 namespace Tests.Application.Reviews;
@@ -18,7 +19,7 @@ public class GetPublishedReviewHandlerTests
         {
             RadId = _w.SubmissionId, Komentar = komentar, AutorId = _w.TeacherId
         });
-        Assert.That(r, Is.EqualTo(ReviewCommandResult.Success));
+        Assert.That((r).IsSuccess, Is.True);
     }
 
     private async Task Objavi(ReviewOutcome outcome = ReviewOutcome.Prihvacen, DateTime? noviRok = null)
@@ -27,10 +28,10 @@ public class GetPublishedReviewHandlerTests
         {
             RadId = _w.SubmissionId, AutorId = _w.TeacherId, Outcome = outcome, NoviRok = noviRok
         });
-        Assert.That(r, Is.EqualTo(ReviewCommandResult.Success));
+        Assert.That((r).IsSuccess, Is.True);
     }
 
-    private Task<PublishedReviewResult> Uvid(Guid korisnik) =>
+    private Task<Result<PublishedReviewDto>> Uvid(Guid korisnik) =>
         _w.GetHandler().HandleAsync(new GetPublishedReviewQuery { RadId = _w.SubmissionId, KorisnikId = korisnik });
 
     [Test]
@@ -41,12 +42,11 @@ public class GetPublishedReviewHandlerTests
 
         var rezultat = await Uvid(_w.StudentId);
 
-        Assert.That(rezultat.Access, Is.EqualTo(ReviewAccess.Allowed));
-        Assert.That(rezultat.Review, Is.Not.Null);
-        Assert.That(rezultat.Review!.RadId, Is.EqualTo(_w.SubmissionId));
-        Assert.That(rezultat.Review.Komentar, Is.EqualTo("Odličan rad, sve jasno strukturirano."));
-        Assert.That(rezultat.Review.Outcome, Is.EqualTo(ReviewOutcome.Prihvacen));
-        Assert.That(rezultat.Review.NoviRok, Is.Null);
+        Assert.That(rezultat.IsSuccess, Is.True);
+        Assert.That(rezultat.Value!.RadId, Is.EqualTo(_w.SubmissionId));
+        Assert.That(rezultat.Value.Komentar, Is.EqualTo("Odličan rad, sve jasno strukturirano."));
+        Assert.That(rezultat.Value.Outcome, Is.EqualTo(ReviewOutcome.Prihvacen));
+        Assert.That(rezultat.Value.NoviRok, Is.Null);
     }
 
     [Test]
@@ -58,8 +58,8 @@ public class GetPublishedReviewHandlerTests
 
         var rezultat = await Uvid(_w.StudentId);
 
-        Assert.That(rezultat.Review!.Outcome, Is.EqualTo(ReviewOutcome.PotrebnaDorada));
-        Assert.That(rezultat.Review.NoviRok, Is.EqualTo(rok));
+        Assert.That(rezultat.Value!.Outcome, Is.EqualTo(ReviewOutcome.PotrebnaDorada));
+        Assert.That(rezultat.Value.NoviRok, Is.EqualTo(rok));
     }
 
     [Test]
@@ -68,7 +68,7 @@ public class GetPublishedReviewHandlerTests
         await SacuvajNacrt();
         await Objavi();
 
-        Assert.That((await Uvid(_w.SecondTeacherId)).Review, Is.Not.Null);
+        Assert.That((await Uvid(_w.SecondTeacherId)).IsSuccess, Is.True);
     }
 
     [Test]
@@ -78,8 +78,8 @@ public class GetPublishedReviewHandlerTests
 
         var rezultat = await Uvid(_w.StudentId);
 
-        Assert.That(rezultat.Access, Is.EqualTo(ReviewAccess.Allowed));
-        Assert.That(rezultat.Review, Is.Null);
+        Assert.That(rezultat.Error, Is.EqualTo(ReviewErrors.NotPublished));
+        Assert.That(rezultat.Value, Is.Null);
     }
 
     [Test]
@@ -87,7 +87,7 @@ public class GetPublishedReviewHandlerTests
     {
         var rezultat = await Uvid(_w.StudentId);
 
-        Assert.That(rezultat.Review, Is.Null);
+        Assert.That(rezultat.Error, Is.EqualTo(ReviewErrors.NotPublished));
     }
 
     [Test]
@@ -98,8 +98,8 @@ public class GetPublishedReviewHandlerTests
 
         var rezultat = await Uvid(Guid.NewGuid());
 
-        Assert.That(rezultat.Access, Is.EqualTo(ReviewAccess.Forbidden));
-        Assert.That(rezultat.Review, Is.Null);
+        Assert.That(rezultat.Error, Is.EqualTo(ReviewErrors.Forbidden));
+        Assert.That(rezultat.Value, Is.Null);
     }
 
     [Test]
@@ -108,7 +108,7 @@ public class GetPublishedReviewHandlerTests
         await SacuvajNacrt();
         await Objavi();
 
-        Assert.That((await Uvid(_w.OtherOfferingTeacherId)).Access, Is.EqualTo(ReviewAccess.Forbidden));
+        Assert.That((await Uvid(_w.OtherOfferingTeacherId)).Error, Is.EqualTo(ReviewErrors.Forbidden));
     }
 
     [Test]
@@ -117,6 +117,6 @@ public class GetPublishedReviewHandlerTests
         var rezultat = await _w.GetHandler().HandleAsync(
             new GetPublishedReviewQuery { RadId = Guid.NewGuid(), KorisnikId = _w.StudentId });
 
-        Assert.That(rezultat.Access, Is.EqualTo(ReviewAccess.NotFound));
+        Assert.That(rezultat.Error, Is.EqualTo(ReviewErrors.NotFound));
     }
 }

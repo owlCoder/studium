@@ -4,6 +4,7 @@ using Api.Home;
 using Api.Identity;
 using Application.Reviews;
 using Domain.Reviews;
+using Domain.Results;
 
 namespace Api.Reviews;
 
@@ -91,27 +92,40 @@ public static class ReviewEndpoints
             var result = await handler.HandleAsync(
                 new GetPublishedReviewQuery { RadId = radId, KorisnikId = userId }, cancellationToken);
 
-            return result switch
-            {
-                { Access: ReviewAccess.NotFound } => Results.NotFound(),
-                { Access: ReviewAccess.Forbidden } => Results.StatusCode(StatusCodes.Status403Forbidden),
-                { Review: null } => Results.NotFound(new { message = "Pregled rada još nije objavljen." }),
-                { Review: { } r } => Results.Ok(new PublishedReviewResponse(r.RadId, r.Komentar, r.Outcome.ToString(), r.NoviRok)),
-            };
+            if (!result.IsSuccess)
+                return ToHttp(result.Error);
+
+            var r = result.Value;
+            return Results.Ok(new PublishedReviewResponse(r.RadId, r.Komentar, r.Outcome.ToString(), r.NoviRok));
         });
 
         return app;
     }
 
-    private static IResult ToHttp(ReviewCommandResult result, string successMessage) => result switch
+    private static IResult ToHttp(Result result, string successMessage) =>
+        result.IsSuccess ? Results.Ok(new { message = successMessage }) : ToHttp(result.Error);
+
+    /// <summary>Jedino mesto gde se greška pregleda (<see cref="ReviewErrors"/>) prevodi u HTTP odgovor.</summary>
+    private static IResult ToHttp(Error error)
     {
-        ReviewCommandResult.Success => Results.Ok(new { message = successMessage }),
-        ReviewCommandResult.NotFound => Results.NotFound(new { message = "Predaja ili nacrt pregleda ne postoje." }),
-        ReviewCommandResult.Forbidden => Results.StatusCode(StatusCodes.Status403Forbidden),
-        ReviewCommandResult.AlreadyPublished => Results.Conflict(new { message = "Pregled je već objavljen i ne može se menjati." }),
-        _ => Results.BadRequest(new
-        {
-            message = "Neispravni podaci: komentar je obavezan, a novi rok u budućnosti se zadaje samo za ishod 'Potrebna dorada'."
-        }),
-    };
+        if (error == ReviewErrors.NotFound)
+            return Results.NotFound(new { message = error.Message });
+
+        if (error == ReviewErrors.NotPublished)
+            return Results.NotFound(new { message = error.Message });
+
+        if (error == ReviewErrors.Forbidden)
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+
+        if (error == ReviewErrors.AlreadyPublished || error == ReviewErrors.AlreadyExists)
+            return Results.Conflict(new { message = error.Message });
+
+        if (error == ReviewErrors.InvalidInput
+            || error == ReviewErrors.EmptyComment
+            || error == ReviewErrors.NoviRokRequired
+            || error == ReviewErrors.NoviRokNotAllowed)
+            return Results.BadRequest(new { message = error.Message });
+
+        return Results.StatusCode(StatusCodes.Status500InternalServerError);
+    }
 }

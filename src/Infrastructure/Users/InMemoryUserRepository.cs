@@ -4,6 +4,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Application.Users;
 using Domain.Users;
+using System.Linq;
+using Domain.Common;
 
 namespace Infrastructure.Users;
 
@@ -85,7 +87,76 @@ public sealed class InMemoryUserRepository : IUserRepository
         return Task.CompletedTask;
     }
 
-    
+    public Task<Result> TryDeactivateAsync(
+        Guid actorId,
+        Guid targetUserId,
+        CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromResult(
+                Result.Failure(UserErrors.RequestCancelled));
+        }
+
+        lock (_gate)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return Task.FromResult(
+                    Result.Failure(UserErrors.RequestCancelled));
+            }
+
+            // Provera aktera se namerno ponavlja unutar lock (_gate) bloka radi atomičnosti
+            // i sprečavanja race condition-a između provere u AdministratorGuard i same deaktivacije.
+            if (actorId == Guid.Empty ||
+                !_usersById.TryGetValue(actorId, out var actor))
+            {
+                return Task.FromResult(
+                    Result.Failure(UserErrors.ActorNotAuthenticated));
+            }
+
+            if (actor.Role != UserRole.Administrator || !actor.IsActive)
+            {
+                return Task.FromResult(
+                    Result.Failure(UserErrors.ActorNotAuthorized));
+            }
+
+            if (targetUserId == Guid.Empty)
+            {
+                return Task.FromResult(
+                    Result.Failure(UserErrors.InvalidTargetUserId));
+            }
+
+            if (!_usersById.TryGetValue(targetUserId, out var target))
+            {
+                return Task.FromResult(
+                    Result.Failure(UserErrors.UserNotFound));
+            }
+
+            if (target.Status == UserStatus.Inactive)
+            {
+                return Task.FromResult(
+                    Result.Failure(UserErrors.UserAlreadyInactive));
+            }
+
+            if (target.Role == UserRole.Administrator && target.IsActive)
+            {
+                var activeAdministratorCount = _usersById.Values.Count(user =>
+                    user.Role == UserRole.Administrator && user.IsActive);
+
+                if (activeAdministratorCount <= 1)
+                {
+                    return Task.FromResult(
+                        Result.Failure(UserErrors.LastActiveAdministrator));
+                }
+            }
+
+            var deactivationResult = target.TryDeactivate();
+
+            return Task.FromResult(deactivationResult);
+        }
+    }
+
     private void AddCore(User user)
     {
         if (_usersById.ContainsKey(user.Id))

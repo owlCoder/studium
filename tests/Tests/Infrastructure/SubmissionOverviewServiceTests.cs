@@ -3,6 +3,7 @@ namespace Tests.Infrastructure;
 using NUnit.Framework;
 using Domain;
 using Application;
+using global::Application.Submissions;
 using global::Infrastructure;
 
 [TestFixture]
@@ -23,27 +24,29 @@ public class SubmissionOverviewServiceTests
     }
 
     [Test]
-    public async Task GetSubmissionOverviewAsync_NonExistingId_ReturnsNull()
+    public async Task GetSubmissionOverviewAsync_NonExistingId_ReturnsSubmissionNotFound()
     {
         var nonExistingId = Guid.NewGuid();
         var result = await _service.GetSubmissionOverviewAsync(nonExistingId, _authorizedMemberId);
-        Assert.That(result, Is.Null);
+        Assert.That(result.Error, Is.EqualTo(SubmissionReviewErrors.SubmissionNotFound));
     }
 
     [Test]
-    public void GetSubmissionOverviewAsync_UnauthorizedUser_ThrowsException()
+    public async Task GetSubmissionOverviewAsync_UnauthorizedUser_ReturnsAccessDenied()
     {
-        var submissionId = Guid.NewGuid();
-        Assert.ThrowsAsync<UnauthorizedAccessException>(async () =>
+        var result = await _service.GetSubmissionOverviewAsync(Guid.NewGuid(), _unauthorizedMemberId);
+
+        Assert.Multiple(() =>
         {
-            await _service.GetSubmissionOverviewAsync(submissionId, _unauthorizedMemberId);
+            Assert.That(result.IsSuccess, Is.False);
+            Assert.That(result.Error, Is.EqualTo(SubmissionAccessPolicy.AccessDeniedError));
         });
     }
 
     [Test]
     public async Task GetStatusCountsForTaskAsync_ReturnsCounts()
     {
-        var counts = await _service.GetStatusCountsForTaskAsync(_validTaskId, _authorizedMemberId);
+        var counts = (await _service.GetStatusCountsForTaskAsync(_validTaskId, _authorizedMemberId)).Value!;
         
         Assert.Multiple(() =>
         {
@@ -55,7 +58,7 @@ public class SubmissionOverviewServiceTests
     [Test]
     public async Task GetStatusCountsForTaskAsync_BrojiStudenteBezPredaje()
     {
-        var counts = await _service.GetStatusCountsForTaskAsync(_validTaskId, _authorizedMemberId);
+        var counts = (await _service.GetStatusCountsForTaskAsync(_validTaskId, _authorizedMemberId)).Value!;
 
         Assert.Multiple(() =>
         {
@@ -69,8 +72,8 @@ public class SubmissionOverviewServiceTests
     [Test]
     public async Task GetStatusCountsForTaskAsync_TotalJednakDuziniListePredaja()
     {
-        var list = await _service.GetSubmissionsForTaskAsync(_validTaskId, _authorizedMemberId);
-        var counts = await _service.GetStatusCountsForTaskAsync(_validTaskId, _authorizedMemberId);
+        var list = (await _service.GetSubmissionsForTaskAsync(_validTaskId, _authorizedMemberId)).Value!;
+        var counts = (await _service.GetStatusCountsForTaskAsync(_validTaskId, _authorizedMemberId)).Value!;
 
         Assert.Multiple(() =>
         {
@@ -81,10 +84,15 @@ public class SubmissionOverviewServiceTests
     }
 
     [Test]
-    public void GetStatusCountsForTaskAsync_NeovlascenKorisnik_BacaIzuzetak()
+    public async Task GetStatusCountsForTaskAsync_NeovlascenKorisnik_VracaAccessDenied()
     {
-        Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            _service.GetStatusCountsForTaskAsync(_validTaskId, _unauthorizedMemberId));
+        var result = await _service.GetStatusCountsForTaskAsync(_validTaskId, _unauthorizedMemberId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.False);
+            Assert.That(result.Error, Is.EqualTo(SubmissionAccessPolicy.AccessDeniedError));
+        });
     }
 
     [Test]
@@ -92,8 +100,12 @@ public class SubmissionOverviewServiceTests
     {
         var unknownTaskId = Guid.NewGuid();
 
-        var lists = await _service.GetTaskSubmissionReviewAsync(unknownTaskId, _authorizedMemberId);
-        var counts = await _service.GetStatusCountsForTaskAsync(unknownTaskId, _authorizedMemberId);
+        var result = await _service.GetTaskSubmissionReviewAsync(
+            unknownTaskId, _authorizedMemberId);
+
+        Assert.That(result.IsSuccess, Is.True);
+        var lists = result.Value!;
+        var counts = (await _service.GetStatusCountsForTaskAsync(unknownTaskId, _authorizedMemberId)).Value!;
 
         Assert.Multiple(() =>
         {

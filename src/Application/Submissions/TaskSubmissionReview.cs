@@ -1,6 +1,7 @@
 namespace Application.Submissions;
 
 using Domain;
+using Domain.Results;
 
 /// <summary>
 /// ST-013: kategorije pregleda pristiglih radova za izabrani zadatak.
@@ -36,14 +37,20 @@ public sealed record TaskSubmissionReviewLists(
     IReadOnlyList<SubmissionReviewEntry> Reviewed
 )
 {
-    /// <summary>Filter pregleda: vraća tačno onu listu koja odgovara izabranoj kategoriji.</summary>
-    public IReadOnlyList<SubmissionReviewEntry> ListFor(SubmissionReviewCategory category) =>
+    /// <summary>
+    /// Filter pregleda: vraća tačno onu listu koja odgovara izabranoj kategoriji,
+    /// a za nepoznatu kategoriju <see cref="SubmissionReviewErrors.InvalidCategory"/>.
+    /// </summary>
+    public Result<IReadOnlyList<SubmissionReviewEntry>> ListFor(SubmissionReviewCategory category) =>
         category switch
         {
-            SubmissionReviewCategory.WithoutSubmission => WithoutSubmission,
-            SubmissionReviewCategory.Unreviewed => Unreviewed,
-            SubmissionReviewCategory.Reviewed => Reviewed,
-            _ => throw new ArgumentOutOfRangeException(nameof(category), category, "Nepoznata kategorija pregleda.")
+            SubmissionReviewCategory.WithoutSubmission =>
+                Result<IReadOnlyList<SubmissionReviewEntry>>.Success(WithoutSubmission),
+            SubmissionReviewCategory.Unreviewed =>
+                Result<IReadOnlyList<SubmissionReviewEntry>>.Success(Unreviewed),
+            SubmissionReviewCategory.Reviewed =>
+                Result<IReadOnlyList<SubmissionReviewEntry>>.Success(Reviewed),
+            _ => Result<IReadOnlyList<SubmissionReviewEntry>>.Failure(SubmissionReviewErrors.InvalidCategory)
         };
 }
 

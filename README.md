@@ -87,6 +87,56 @@ curl.exe -i "http://127.0.0.1:5098/courses/00000000-0000-0000-0000-000000000001"
 Prva tri odgovora su 200, a poslednji je 404 sa Å¡ifrom `CourseNotFound`. Za 400 poÅ¡alji upit duÅ¾i od 100 znakova.
 
 ### DelimiÄna ST-001 implementacija (KorisniÄki nalozi)
+## Aktivacija i deaktivacija predmeta (ST-003, tim 9)
+
+Administrator menja samo aktivnost kataloškog predmeta: oznaka, naziv i opis ostaju isti. Izvođenja se evidentiraju odvojeno i ove operacije ih ne dodiruju. Deaktivacija sprečava nova izvođenja (provera pri otvaranju izvođenja je deo ST-004), a aktivacija ih ponovo dozvoljava.
+
+- Endpointi (samo Administrator): POST /courses/{id}/activate i POST /courses/{id}/deactivate.
+- Deaktivacija traži eksplicitnu potvrdu u telu zahteva { "confirmed": true }. Bez nje se vraća 400 i ništa se ne menja.
+- Odgovori: 200 { id, isActive, result } (Activated / AlreadyActive, odnosno Deactivated / AlreadyInactive), 400 bez potvrde, 401 bez prijave, 403 za ulogu koja nije Administrator, 404 za nepostojeći predmet.
+- Ponovljen poziv je bezbedan: ne menja i ne čuva ništa.
+- Demo: prijava kao admin; predmeti ERS i OIB su aktivni, BP je neaktivan. Stanje je u memoriji, restart ga vraća.
+
+Gde je kod: src/Domain/Courses/Course.cs, src/Application/Courses/ActivateCourseHandler.cs, src/Application/Courses/DeactivateCourseHandler.cs, src/Application/Courses/ICourseStatusRepository.cs, src/Api/Courses/CourseEndpoints.cs. Testovi: tests/Tests/Domain/CourseActivationTests.cs, tests/Tests/Domain/CourseDeactivationTests.cs, tests/Tests/Application/ActivateCourseHandlerTests.cs, tests/Tests/Application/DeactivateCourseHandlerTests.cs.
+### Testovi
+- Domen: aktivnost se menja, a oznaka, naziv i opis ostaju isti (primer ERS).
+- Handleri: svi ishodi (uspeh, već u traženom stanju, nepostojeći predmet, bez potvrde). Kad se ništa ne menja, ništa se ne čuva.
+- Adapter: čitanje i čuvanje predmeta, vidljivost promene kroz pretragu.
+### Testovi deaktivacije predmeta
+
+Postojeći automatski testovi: 11 (4 u domenu i 7 u handleru). Označeni su kategorijama Pozitivan (6) i Negativan (5).
+
+| Test | Kategorija | Šta proverava |
+| Deactivate_MakesActiveCourseInactive | Pozitivan | Deaktivacija aktivnog predmeta ga čini neaktivnim. |
+| Deactivate_ChangesOnlyActivity_CatalogRecordStaysIntact | Pozitivan | Menja se samo aktivnost; id, oznaka, naziv i opis ostaju isti. |
+| Deactivate_ThenActivate_MakesCourseActiveAgain | Pozitivan | Posle deaktivacije predmet se može ponovo aktivirati. |
+| Deactivate_OnAlreadyInactiveCourse_KeepsItInactive | Negativan | Deaktivacija već neaktivnog predmeta ne menja ništa. |
+| HandleAsync_DeactivatesActiveCourse_AndSavesIt | Pozitivan | Handler deaktivira predmet i čuva ga tačno jednom. |
+| HandleAsync_PreservesCatalogRecord_AndTouchesNothingElse | Pozitivan | Kataloški zapis ostaje isti; handler čita i čuva samo taj predmet (primer ERS). |
+| Deactivate_ThenActivate_RestoresCourse_WithSameRecord | Pozitivan | Ceo ciklus nad memorijskim adapterom: isti zapis posle deaktivacije i aktivacije. |
+| HandleAsync_WithoutExplicitConfirmation_ChangesNothing | Negativan | Bez potvrde (Confirmed = false) ništa se ne čita, ne menja ni čuva. |
+| HandleAsync_ReturnsNotFound_WhenCourseDoesNotExist | Negativan | Nepostojeći predmet daje NotFound, bez čuvanja. |
+| HandleAsync_DoesNotSave_WhenCourseIsAlreadyInactive | Negativan | Već neaktivan predmet daje AlreadyDeactivated, bez čuvanja. |
+| HandleAsync_DoesNotSwallowRepositoryFailure | Negativan | Greška skladišta se ne guta; izuzetak ide dalje. |
+
+Fajlovi: tests/Tests/Domain/CourseDeactivationTests.cs i tests/Tests/Application/DeactivateCourseHandlerTests.cs.
+
+#### Pokretanje
+
+powershell
+dotnet test Solution.sln --filter "FullyQualifiedName~CourseDeactivationTests|FullyQualifiedName~DeactivateCourseHandlerTests" --logger "console;verbosity=detailed"
+
+Očekivano: total: 11, failed: 0, succeeded: 11.
+
+Samo pozitivni ili samo negativni scenariji:
+
+powershell
+dotnet test Solution.sln --filter "(FullyQualifiedName~CourseDeactivationTests|FullyQualifiedName~DeactivateCourseHandlerTests)&TestCategory=Pozitivan" --logger "console;verbosity=detailed"
+dotnet test Solution.sln --filter "(FullyQualifiedName~CourseDeactivationTests|FullyQualifiedName~DeactivateCourseHandlerTests)&TestCategory=Negativan" --logger "console;verbosity=detailed"
+
+Očekivano: 6 pozitivnih, odnosno 5 negativnih.
+
+### Delimična ST-001 implementacija (Korisnički nalozi)
 
 U okviru prvog sprinta, implementiran je deo funkcionalnosti **ST-001 (KorisniÄki nalozi)**. Implementacija striktno prati obrazac `Command â†’ Handler â†’ Repository â†’ Domain` i ne naruÅ¡ava arhitektonske granice izmeÄ‘u slojeva.
 
@@ -219,7 +269,7 @@ Automatski testovi prihvatanja (`tests/Tests/Acceptance`) proveravaju ceo poÄ
 
 Rezultati izvrÅ¡avanja i merenja: [docs/2/us-7.12-testovi-prihvatanja.md](docs/2/us-7.12-testovi-prihvatanja.md).
 
-## ST-001: Dodeljivanje uloga pri kreiranju i aktivacija naloga
+## ST-001: Korisnički nalozi
 
 **Dodeljivanje uloga i skladiÅ¡tenje korisniÄkih podataka (sprint 1).** Korisnik (`User`) ima jednu od uloga `Administrator`, `Nastavnik`, `Asistent` ili `Student` (`UserRole`), a uloga se zadaje pri kreiranju kroz `CreateUserCommand`. Podaci se validiraju u domenu, a korisniÄko ime se normalizuje (trim i mala slova). ÄŒuvanje ide kroz port `IUserRepository`, a memorijska implementacija `InMemoryUserRepository` pod `lock`-om garantuje jedinstvenost ID-a i korisniÄkog imena. Radnje koje sme samo administrator proverava `AdministratorGuard`.
 
@@ -266,6 +316,32 @@ Implementirana je domenska i aplikaciona logika za hijerarhiju primenljivih roko
 - **Testovi:** Pokreću se komandom `dotnet test Solution.sln` (unit testovi za `GetPrimenljiviRokQueryHandler` i `ProveriPredajuRokaQueryHandler`, kao i HTTP integracioni testovi za `StudentRokoviController`).
 
 **Trenutni status integracije:** Upiti, kontroler i testovi su kompletni; trajna perzistencija u `Infrastructure` sloju (zamena `FailClosedRokoviRepository`) i nastavničke komande za izmenu rokova dopunjuju se u okviru iste grane `tim10---ST-015`.
+### Deaktivacija naloga
+
+Aktivan administrator može da deaktivira postojeći korisnički nalog preko zaštićenog endpointa `PUT /users/{userId}/deactivate`. Identitet administratora preuzima se iz prijavljene sesije (`Authorization: Bearer ...`), a ne iz tela zahteva.
+
+Pre deaktivacije proverava se da li akter postoji i ima administratorsku ulogu, kao i da li ciljni korisnik postoji i već nije deaktiviran. Deaktivacija poslednjeg aktivnog administratora nije dozvoljena. Provera broja aktivnih administratora i promena statusa izvršavaju se u okviru iste zaključane operacije u `InMemoryUserRepository`, čime se sprečava da konkurentni zahtevi deaktiviraju sve administratore.
+
+**HTTP odgovori**
+
+| Ishod | HTTP status |
+| --- | --- |
+| Uspešna deaktivacija | 204 No Content |
+| Nevažeća sesija ili neaktivan nalog aktera | 401 Unauthorized |
+| Akter nema administratorsku ulogu | 403 Forbidden |
+| Ciljni korisnik ne postoji | 404 Not Found |
+| Neispravan identifikator (`Guid.Empty`) | 400 Bad Request |
+| Ciljni nalog je već deaktiviran | 409 Conflict |
+| Pokušaj deaktivacije poslednjeg aktivnog administratora | 409 Conflict |
+| Otkazan zahtev | 499 |
+
+Odgovori sa greškom sadrže `code` i `message`. Nakon deaktivacije, pristup deaktiviranog korisnika zaštićenim endpointima odbija se već pri sledećem zahtevu, jer se i aktivacija kodom (`IsActivated`) i status naloga (`IsActive`) proveravaju kroz `IUserRepository` i `InMemoryAccountStatusReader`.
+
+**Gde je kod:** `src/Domain/Users` (`User.Status.cs`, `UserErrors.cs`), `src/Application/Users` (`IUserRepository.cs`, `AdministratorGuard.cs`, `DeactivateUserHandler.cs`), `src/Infrastructure/Users` (`InMemoryUserRepository.cs`), `src/Infrastructure/Identity` (`InMemoryAccountStatusReader.cs`) i `src/Api/Users` (`UserEndpoint.cs`).
+
+**Testiranje:** Dodati su domenski, aplikacioni, infrastrukturni i API testovi koji proveravaju uspešnu deaktivaciju, neovlašćene pokušaje, nepostojeće i već deaktivirane korisnike, zaštitu poslednjeg aktivnog administratora, konkurentne zahteve i odbijanje pristupa nakon deaktivacije. Testovi se pokreću komandom `dotnet test Solution.sln --configuration Release`.
+
+**Ograničenje:** Korisnički nalozi i njihovi statusi trenutno se čuvaju u memoriji. Deaktivacija nije trajno sačuvana nakon ponovnog pokretanja aplikacije.
 
 ## Preduslovi
 
