@@ -16,45 +16,40 @@ public sealed class MaterialDetailsView
 
     public MaterialDetailsView(GetMaterialDetailsHandler handler, TextWriter output)
     {
-        ArgumentNullException.ThrowIfNull(handler);
-        ArgumentNullException.ThrowIfNull(output);
-
         _handler = handler;
         _output = output;
     }
 
     /// <summary>
-    /// Ispisuje detalje materijala i vraća ih, ili vraća <c>null</c> ako materijal nije dostupan.
+    /// Ispisuje detalje materijala i vraća ih. Ako materijal nije dostupan, ispisuje razlog i vraća
+    /// neuspeh iz <see cref="GetMaterialDetailsHandler"/> (vrednost su prazni detalji).
     /// </summary>
-    public async Task<MaterialDetails?> ShowAsync(
+    public async Task<MaterialResult<MaterialDetails>> ShowAsync(
         Guid requestingUserId,
         Guid materialId,
         CancellationToken cancellationToken = default)
     {
-        GetMaterialDetailsResult result;
-        try
+        var result = await _handler.HandleAsync(
+            new GetMaterialDetailsQuery(requestingUserId, materialId),
+            cancellationToken);
+
+        if (result.IsFailure)
         {
-            result = await _handler.HandleAsync(
-                new GetMaterialDetailsQuery(requestingUserId, materialId),
-                cancellationToken);
-        }
-        catch (MaterialAccessDeniedException ex)
-        {
-            _output.WriteLine($"Materijal nije dostupan: {ex.Message}");
-            return null;
+            _output.WriteLine($"Materijal nije dostupan: {DescribeFailure(result.Error)}");
+            return result;
         }
 
-        if (result.Outcome != GetMaterialDetailsOutcome.Found || result.Details is null)
-        {
-            _output.WriteLine("Materijal nije dostupan: ne postoji ili nije objavljen.");
-            return null;
-        }
-
-        WriteNameAndDescription(result.Details);
-        WriteLinks(result.Details.Links);
-        WriteAttachments(result.Details.Attachments);
-        return result.Details;
+        WriteNameAndDescription(result.Value);
+        WriteLinks(result.Value.Links);
+        WriteAttachments(result.Value.Attachments);
+        return result;
     }
+
+    // Nepostojeći i neobjavljen materijal daju isti tekst, pa student ne saznaje da nacrt postoji.
+    private static string DescribeFailure(MaterialError error) =>
+        error.Code == "materijal.nije_pronadjen"
+            ? "ne postoji ili nije objavljen."
+            : error.Message;
 
     private void WriteNameAndDescription(MaterialDetails details)
     {

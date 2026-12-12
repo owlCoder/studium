@@ -28,7 +28,8 @@ public sealed class AttachmentDownloadView
 
     /// <summary>
     /// Preuzima prilog i vraća putanju sačuvane datoteke. Ako prilog nije dostupan, vraća neuspeh
-    /// sa kodom iz <see cref="DownloadMaterialAttachmentHandler"/> i praznom putanjom.
+    /// sa kodom iz <see cref="DownloadMaterialAttachmentHandler"/>,
+    /// a ako čuvanje na disk ne uspe, neuspeh iz <see cref="AttachmentFileSaver"/>. Putanja je tada prazna.
     /// </summary>
     public async Task<MaterialResult<string>> DownloadAsync(
         Guid requestingUserId,
@@ -51,13 +52,19 @@ public sealed class AttachmentDownloadView
         }
 
         var attachment = result.Value.Attachment;
-        string savedPath;
+        MaterialResult<string> saved;
         await using (result.Value.Content)
-            savedPath = await _saver.SaveAsync(attachment.OriginalFileName, result.Value.Content, cancellationToken);
+            saved = await _saver.SaveAsync(attachment.OriginalFileName, result.Value.Content, cancellationToken);
+
+        if (saved.IsFailure)
+        {
+            _output.WriteLine($"Preuzimanje nije uspelo: {saved.Error.Message}");
+            return saved;
+        }
 
         _output.WriteLine(
             $"Preuzeto: {attachment.OriginalFileName} ({attachment.ContentType}, {FileSizeFormatter.Format(attachment.SizeInBytes)})");
-        _output.WriteLine($"Sačuvano u: {savedPath}");
-        return MaterialResult<string>.Success(savedPath);
+        _output.WriteLine($"Sačuvano u: {saved.Value}");
+        return saved;
     }
 }

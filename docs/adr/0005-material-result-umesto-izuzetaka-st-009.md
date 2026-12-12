@@ -47,8 +47,8 @@ Kod je string oblika `oblast.razlog`. Pozivalac odlučuje na osnovu koda, a kori
 
 | Kod | Značenje | HTTP |
 | --- | --- | --- |
-| `materijal.nije_pronadjen` | materijal ne postoji | 404 |
-| `materijal.pristup_odbijen` | korisnik nije nastavno osoblje izvođenja (US-10: nije aktivan student izvođenja) | 403 |
+| `materijal.nije_pronadjen` | materijal ne postoji (US-11, US-12: ili za studenta nije objavljen) | 404 |
+| `materijal.pristup_odbijen` | korisnik nije nastavno osoblje izvođenja (US-10, US-11: nije aktivan student izvođenja) | 403 |
 | `materijal.validacija` | neispravni podaci materijala | 400 |
 | `materijal.nije_nacrt` | US-08, objava materijala koji je već objavljen (nacrt i povučen materijal smeju da se objave, US-09) | otvoreno pitanje (400/409) |
 | `materijal.nedostaju_datoteke` | US-08, objava odbijena jer nekom prilogu nedostaje sačuvana datoteka; poruka navodi nazive tih priloga | otvoreno pitanje (400/409) |
@@ -59,7 +59,7 @@ Kod je string oblika `oblast.razlog`. Pozivalac odlučuje na osnovu koda, a kori
 | `prilog.prevelik` | US-05, prevelika datoteka (ranije `AttachmentRejectionReason.TooLarge`) | 400 |
 | `prilog.duplikat` | prilog sa istim id već postoji | 400 |
 | `prilog.sadrzaj_nedostaje` | US-11/US-12, zapis priloga postoji, ali datoteke nema u skladištu | 404 |
-| `prilog.cuvanje_neuspesno` | greška skladišta | rezultat po datoteci (US-06) |
+| `prilog.cuvanje_neuspesno` | greška skladišta; US-11, konzola: preuzeti prilog nije sačuvan na disku | rezultat po datoteci (US-06) |
 | `veza.validacija` | neispravna spoljna veza (US-03) | 400 |
 | `veza.duplikat` | veza sa istim id već postoji | 400 |
 | `veza.nije_pronadjena` | US-07, veza ne postoji, već je uklonjena ili pripada drugom materijalu | 404 |
@@ -136,6 +136,8 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - (US-05) `AttachmentRejectedException` je obrisan; enum `AttachmentRejectionReason` je bez izmena premešten u svoj fajl (`AttachmentRejectionReason.cs`, isti namespace);
   - (US-05) `UploadAttachmentsForm.CheckAgainstPolicy` (privatna provera na klijentu) vraća `MaterialResult` umesto `string?` sa `null` za ispravnu datoteku (kodovi `prilog.tip_nije_dozvoljen` i `prilog.prevelik`, iste poruke kao na serveru); ispis forme se ne menja;
   - (US-11, US-12, 7mariJa, drugi deo) `DownloadMaterialAttachmentHandler.HandleAsync` vraća `Task<MaterialResult<DownloadedAttachment>>` (kod neuspeha prazan prilog i `Stream.Null`); enum `DownloadMaterialAttachmentOutcome` i record `DownloadMaterialAttachmentResult` su uklonjeni; kodovi `zahtev.otkazan`, `materijal.nije_pronadjen`, `materijal.pristup_odbijen`, `prilog.nije_pronadjen` i novi `prilog.sadrzaj_nedostaje`; otkazan zahtev se proverava prvi; uklonjene su provere `ThrowIfNull` u handleru i u `AttachmentDownloadView`; `AttachmentDownloadView.DownloadAsync` vraća `Task<MaterialResult<string>>` umesto putanje ili `null`; prikaz i GET `/materials/{id}/attachments/{attachmentId}` (preko `ToHttp`, umesto `ExecuteAsync`) proveravaju `IsFailure`, uz iste tekstove i HTTP statuse kao ranije. `IAttachmentFileStorage.OpenReadAsync` namerno nije menjan;
+  - (US-11, maartaa131, drugi deo) `GetMaterialDetailsHandler.HandleAsync` vraća `Task<MaterialResult<MaterialDetails>>` (kod neuspeha prazni detalji); `GetMaterialDetailsOutcome` i `GetMaterialDetailsResult` su uklonjeni; kodovi `zahtev.otkazan`, `materijal.nije_pronadjen` (materijal ne postoji ili nije objavljen, uz istu poruku) i `materijal.pristup_odbijen`, bez novih kodova; otkazan zahtev se proverava prvi; uklonjene su provere `ThrowIfNull`; `GetMaterialDetailsQuery`, `MaterialDetails`, `MaterialDetailsLink` i `MaterialDetailsAttachment` su klase umesto `record` tipova; `MaterialDetailsView.ShowAsync` vraća `Task<MaterialResult<MaterialDetails>>` umesto detalja ili `null`, uz iste tekstove kao ranije;
+  - (US-11, maartaa131, drugi deo) `AttachmentFileSaver.SaveAsync` vraća `Task<MaterialResult<string>>` (putanja; kod neuspeha prazan string) sa kodovima `zahtev.otkazan`, `konfiguracija.neispravna` (direktorijum nije zadat; ranije `ArgumentException` iz konstruktora) i `prilog.cuvanje_neuspesno`; klasa je granica prema disku, pa se `IOException`, `UnauthorizedAccessException` i `OperationCanceledException` hvataju u njoj, a poruka ne sadrži tekst izuzetka ni putanju; `AttachmentDownloadView` grešku čuvanja ispisuje kao „Preuzimanje nije uspelo: …” (ranije je izuzetak prolazio dalje); `FileSizeFormatter.Format` za negativnu veličinu vraća „nepoznata veličina” umesto izuzetka;
   - HTTP ponašanje endpointa se ne menja (isti statusi, isti ključevi i tekstovi poruka).
 - **Uticaj na čuvanje i migraciju podataka:** nema.
 - **Testovi koji proveravaju odluku:**
@@ -157,6 +159,7 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - `tests/Tests/ConsoleUi/CreateMaterialFormTests.cs` (prolazi bez izmena, osim obrisanog testa `ThrowIfNull` čuvara)
   - `tests/Tests/Api/MaterialEndpointsApiTests.cs` i `tests/Tests/ConsoleUi/UploadAttachmentsFormTests.cs` (prolaze bez izmena, što potvrđuje da je ponašanje spolja isto)
   - `tests/Tests/Application/AttachmentUploadPolicyTests.cs` (provere izuzetaka zamenjene proverom koda i poruke iz `Create`; dodati testovi fallback-a i opšte poruke `DescribeRejection`; testovi konstruktora uklonjeni jer je konstruktor privatan, a isto ponašanje pokrivaju testovi `Create`)
+  - `tests/Tests/Application/GetMaterialDetailsHandlerTests.cs`, `tests/Tests/ConsoleUi/MaterialDetailsViewTests.cs`, `tests/Tests/ConsoleUi/AttachmentFileSaverTests.cs`, `tests/Tests/ConsoleUi/AttachmentDownloadViewTests.cs` i `tests/Tests/ConsoleUi/FileSizeFormatterTests.cs` (US-11; provere izuzetaka i `null` zamenjene proverom koda, dodati testovi otkazivanja i greške čuvanja)
 
 ## Razmotrene alternative
 

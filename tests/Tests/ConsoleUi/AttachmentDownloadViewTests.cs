@@ -191,4 +191,24 @@ public sealed class AttachmentDownloadViewTests
             Assert.That(Directory.Exists(_downloads), Is.False);
         });
     }
+
+    [Test]
+    public async Task DownloadAsync_SavingFails_PrintsReasonAndReturnsFailure()
+    {
+        var material = await AddMaterialAsync(published: true);
+        var attachment = await AddAttachmentAsync(material.Id, "skripta.pdf");
+        // Na mestu direktorijuma za preuzimanje već postoji datoteka, pa čuvanje ne može da uspe.
+        Directory.CreateDirectory(Path.GetDirectoryName(_downloads)!);
+        await File.WriteAllTextAsync(_downloads, "postojeca");
+
+        var (result, output) = await DownloadAsync(Student, material.Id, attachment.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error.Code, Is.EqualTo("prilog.cuvanje_neuspesno"));
+            Assert.That(result.Value, Is.Empty);
+            Assert.That(output, Is.EqualTo(
+                "Preuzimanje nije uspelo: Prilog nije sačuvan na disku." + Environment.NewLine));
+        });
+    }
 }

@@ -7,6 +7,7 @@ namespace ConsoleUi.Materials;
 /// (npr. <c>7 B</c>, <c>2 KB</c>, <c>1.5 MB</c>), gde je 1 KB = 1024 B i 1 MB = 1024 KB.
 /// Pravilo je isto kao u listi priloga za nastavnika (<see cref="UploadAttachmentsForm"/>),
 /// da nastavnik i student vide istu veličinu istog priloga.
+/// Negativna veličina nije ispravan podatak i prikazuje se kao <c>nepoznata veličina</c>, bez izuzetka.
 /// </summary>
 public static class FileSizeFormatter
 {
@@ -16,7 +17,7 @@ public static class FileSizeFormatter
     public static string Format(long sizeInBytes)
     {
         if (sizeInBytes < 0)
-            throw new ArgumentOutOfRangeException(nameof(sizeInBytes), "Veličina datoteke ne može biti negativna.");
+            return "nepoznata veličina";
 
         if (sizeInBytes >= Megabyte)
             return WithOneDecimal(sizeInBytes, Megabyte) + " MB";
