@@ -87,7 +87,7 @@ public sealed class MaterialOtherOfferingAccessApiTests
         material.Publish();
         await materials.AddAsync(material);
 
-        var key = await storage.SaveAsync(new MemoryStream(FileBytes));
+        var key = (await storage.SaveAsync(new MemoryStream(FileBytes))).Value;
         var attachment = new MaterialAttachment(
             Guid.NewGuid(), material.Id, fileName, "application/pdf", FileBytes.Length, key);
         await attachments.AddAsync(attachment);

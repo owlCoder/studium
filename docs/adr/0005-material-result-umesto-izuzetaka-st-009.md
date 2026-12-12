@@ -58,6 +58,7 @@ Kod je string oblika `oblast.razlog`. Pozivalac odlučuje na osnovu koda, a kori
 | `prilog.tip_nije_dozvoljen` | US-05, nedozvoljen tip (ranije `AttachmentRejectionReason.UnsupportedType`) | 400 |
 | `prilog.prevelik` | US-05, prevelika datoteka (ranije `AttachmentRejectionReason.TooLarge`) | 400 |
 | `prilog.duplikat` | prilog sa istim id već postoji | 400 |
+| `prilog.sadrzaj_nedostaje` | US-11/US-12, zapis priloga postoji, ali datoteke nema u skladištu | 404 |
 | `prilog.cuvanje_neuspesno` | greška skladišta | rezultat po datoteci (US-06) |
 | `veza.validacija` | neispravna spoljna veza (US-03) | 400 |
 | `veza.duplikat` | veza sa istim id već postoji | 400 |
@@ -134,6 +135,7 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - (US-05) `AttachmentUploadPolicy.DescribeRejection` za nepoznat razlog vraća opštu poruku „Datoteka '<naziv>' nije priložena.” umesto izuzetka;
   - (US-05) `AttachmentRejectedException` je obrisan; enum `AttachmentRejectionReason` je bez izmena premešten u svoj fajl (`AttachmentRejectionReason.cs`, isti namespace);
   - (US-05) `UploadAttachmentsForm.CheckAgainstPolicy` (privatna provera na klijentu) vraća `MaterialResult` umesto `string?` sa `null` za ispravnu datoteku (kodovi `prilog.tip_nije_dozvoljen` i `prilog.prevelik`, iste poruke kao na serveru); ispis forme se ne menja;
+  - (US-11, US-12, 7mariJa, drugi deo) `DownloadMaterialAttachmentHandler.HandleAsync` vraća `Task<MaterialResult<DownloadedAttachment>>` (kod neuspeha prazan prilog i `Stream.Null`); enum `DownloadMaterialAttachmentOutcome` i record `DownloadMaterialAttachmentResult` su uklonjeni; kodovi `zahtev.otkazan`, `materijal.nije_pronadjen`, `materijal.pristup_odbijen`, `prilog.nije_pronadjen` i novi `prilog.sadrzaj_nedostaje`; otkazan zahtev se proverava prvi; uklonjene su provere `ThrowIfNull` u handleru i u `AttachmentDownloadView`; `AttachmentDownloadView.DownloadAsync` vraća `Task<MaterialResult<string>>` umesto putanje ili `null`; prikaz i GET `/materials/{id}/attachments/{attachmentId}` (preko `ToHttp`, umesto `ExecuteAsync`) proveravaju `IsFailure`, uz iste tekstove i HTTP statuse kao ranije. `IAttachmentFileStorage.OpenReadAsync` namerno nije menjan;
   - HTTP ponašanje endpointa se ne menja (isti statusi, isti ključevi i tekstovi poruka).
 - **Uticaj na čuvanje i migraciju podataka:** nema.
 - **Testovi koji proveravaju odluku:**
