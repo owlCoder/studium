@@ -167,21 +167,18 @@ public static class MaterialEndpoints
         if (!TryGetUserId(httpContext, out var userId))
             return Results.Unauthorized();
 
-        return await ExecuteAsync(validationKey: null, async () =>
-        {
-            var result = await handler.HandleAsync(
-                new DownloadMaterialAttachmentCommand(userId, materialId, attachmentId),
-                cancellationToken);
+        var result = await handler.HandleAsync(
+            new DownloadMaterialAttachmentCommand(userId, materialId, attachmentId),
+            cancellationToken);
 
-            if (result.Outcome != DownloadMaterialAttachmentOutcome.Found)
-                return Results.NotFound();
+        if (result.IsFailure)
+            return ToHttp(result.Error, validationKey: "request");
 
-            // Results.File zatvara tok po slanju odgovora.
-            return Results.File(
-                result.Content!,
-                result.Attachment!.ContentType,
-                result.Attachment.OriginalFileName);
-        });
+        // Results.File zatvara tok po slanju odgovora.
+        return Results.File(
+            result.Value.Content,
+            result.Value.Attachment.ContentType,
+            result.Value.Attachment.OriginalFileName);
     }
 
     /// <summary>
@@ -196,8 +193,8 @@ public static class MaterialEndpoints
 
     /// <summary>
     /// Prevodi grešku slučaja upotrebe ST-009 (<see cref="MaterialError"/>) u HTTP odgovor
-    /// prema kodu greške: <c>materijal.nije_pronadjen</c>, <c>prilog.nije_pronadjen</c>
-    /// i <c>veza.nije_pronadjena</c> → 404,
+    /// prema kodu greške: <c>materijal.nije_pronadjen</c>, <c>prilog.nije_pronadjen</c>,
+    /// <c>prilog.sadrzaj_nedostaje</c> i <c>veza.nije_pronadjena</c> → 404,
     /// <c>materijal.pristup_odbijen</c> → 403 sa porukom, svaki drugi kod → 400 sa porukom
     /// pod ključem <paramref name="validationKey"/>.
     /// </summary>
@@ -205,7 +202,7 @@ public static class MaterialEndpoints
     private static IResult ToHttp(MaterialError error, string validationKey) =>
         error.Code switch
         {
-            "materijal.nije_pronadjen" or "prilog.nije_pronadjen" or "veza.nije_pronadjena" => Results.NotFound(),
+            "materijal.nije_pronadjen" or "prilog.nije_pronadjen" or "prilog.sadrzaj_nedostaje" or "veza.nije_pronadjena" => Results.NotFound(),
             "materijal.pristup_odbijen" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status403Forbidden),
             _ => ValidationProblem(validationKey, error.Message),
         };

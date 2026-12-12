@@ -12,31 +12,10 @@ public sealed record DownloadMaterialAttachmentCommand(
     Guid AttachmentId);
 
 /// <summary>
-/// Ishod preuzimanja priloga.
+/// Preuzet prilog: zapis priloga i otvoren sadržaj datoteke; pozivalac zatvara tok.
+/// Kod neuspeha rezultat nosi prazan prilog i <see cref="Stream.Null"/>.
 /// </summary>
-public enum DownloadMaterialAttachmentOutcome
-{
-    /// <summary>Pristup je dozvoljen i sadržaj je otvoren.</summary>
-    Found,
-
-    /// <summary>Materijal ne postoji.</summary>
-    MaterialNotFound,
-
-    /// <summary>Prilog ne postoji ili pripada drugom materijalu.</summary>
-    AttachmentNotFound,
-
-    /// <summary>Zapis priloga postoji, ali sadržaj datoteke nije u skladištu.</summary>
-    ContentMissing
-}
-
-/// <summary>
-/// Rezultat preuzimanja. <see cref="Attachment"/> i <see cref="Content"/> su zadati
-/// samo za <see cref="DownloadMaterialAttachmentOutcome.Found"/>; pozivalac zatvara tok.
-/// </summary>
-public sealed record DownloadMaterialAttachmentResult(
-    DownloadMaterialAttachmentOutcome Outcome,
-    MaterialAttachment? Attachment = null,
-    Stream? Content = null);
+public sealed record DownloadedAttachment(MaterialAttachment Attachment, Stream Content);
 
 /// <summary>
 /// Slučaj upotrebe: preuzimanje priloga materijala (ST-009, priča „Zaštita pristupa
@@ -46,13 +25,16 @@ public sealed record DownloadMaterialAttachmentResult(
 /// tog izvođenja (ST-006). Provera se radi pri svakom pozivu, bez pamćenja ranijeg ishoda,
 /// pa prekinuto članstvo odmah zatvara pristup.
 /// Tačka 2: student preuzima samo iz objavljenog materijala. Za nacrt i povučen materijal
-/// student dobija isti ishod kao za nepostojeći materijal (<see cref="DownloadMaterialAttachmentOutcome.MaterialNotFound"/>),
+/// student dobija isti ishod kao za nepostojeći materijal (<c>materijal.nije_pronadjen</c>),
 /// pa ni direktnom adresom ne saznaje da takav materijal postoji. Osoblje izvođenja
 /// pristupa u svakom stanju.
 /// Redosled: materijal mora postojati → pravo nad izvođenjem materijala → za studenta
 /// materijal mora biti objavljen → prilog mora postojati i pripadati tom materijalu →
 /// otvara se sadržaj. Prilog se traži tek posle provere prava, pa korisnik bez prava
 /// ne može da sazna koji prilozi postoje.
+/// Greške se vraćaju kroz <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005):
+/// <c>zahtev.otkazan</c>, <c>materijal.nije_pronadjen</c>, <c>materijal.pristup_odbijen</c>,
+/// <c>prilog.nije_pronadjen</c>, <c>prilog.sadrzaj_nedostaje</c>.
 /// </summary>
 public sealed class DownloadMaterialAttachmentHandler
 {
@@ -69,12 +51,6 @@ public sealed class DownloadMaterialAttachmentHandler
         IOfferingStaffChecker staffChecker,
         IMembershipReader memberships)
     {
-        ArgumentNullException.ThrowIfNull(materials);
-        ArgumentNullException.ThrowIfNull(attachments);
-        ArgumentNullException.ThrowIfNull(storage);
-        ArgumentNullException.ThrowIfNull(staffChecker);
-        ArgumentNullException.ThrowIfNull(memberships);
-
         _materials = materials;
         _attachments = attachments;
         _storage = storage;
@@ -82,40 +58,48 @@ public sealed class DownloadMaterialAttachmentHandler
         _memberships = memberships;
     }
 
-    /// <exception cref="MaterialAccessDeniedException">
-    /// Korisnik nije zadat, niti je osoblje, niti aktivan student izvođenja materijala.
-    /// </exception>
-    public async Task<DownloadMaterialAttachmentResult> HandleAsync(
+    public async Task<MaterialResult<DownloadedAttachment>> HandleAsync(
         DownloadMaterialAttachmentCommand command,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(command);
+        // Otkazivanje se proverava prvo, pre čitanja materijala i prava.
+        if (cancellationToken.IsCancellationRequested)
+            return Failure("zahtev.otkazan", "Zahtev je otkazan.");
 
         var material = await _materials.GetByIdAsync(command.MaterialId, cancellationToken);
         if (material is null)
-            return new(DownloadMaterialAttachmentOutcome.MaterialNotFound);
+            return Failure("materijal.nije_pronadjen", "Materijal ne postoji.");
 
         var access = await GetAccessAsync(command.RequestingUserId, material, cancellationToken);
         if (access == MaterialAccess.None)
         {
-            throw new MaterialAccessDeniedException(
+            return Failure(
+                "materijal.pristup_odbijen",
                 "Prilog mogu preuzeti samo nastavno osoblje i upisani studenti izvođenja materijala.");
         }
 
         // Tačka 2: nacrt i povučen materijal su za studenta kao da ne postoje.
         if (access == MaterialAccess.Student && !material.PublicationState.IsVisibleToStudents())
-            return new(DownloadMaterialAttachmentOutcome.MaterialNotFound);
+            return Failure("materijal.nije_pronadjen", "Materijal ne postoji.");
 
-        var attachment = await _attachments.GetByIdAsync(command.AttachmentId, cancellationToken);
-        if (attachment is null || attachment.MaterialId != material.Id)
-            return new(DownloadMaterialAttachmentOutcome.AttachmentNotFound);
+        var found = await _attachments.GetByIdAsync(command.AttachmentId, cancellationToken);
+        if (found.IsFailure)
+            return Failure(found.Error.Code, found.Error.Message);
+
+        // Prilog drugog materijala se prijavljuje isto kao nepostojeći, da se ne otkrije da postoji.
+        var attachment = found.Value;
+        if (attachment.MaterialId != material.Id)
+            return Failure("prilog.nije_pronadjen", "Prilog ne postoji.");
 
         var content = await _storage.OpenReadAsync(attachment.StorageKey, cancellationToken);
         if (content is null)
-            return new(DownloadMaterialAttachmentOutcome.ContentMissing);
+            return Failure("prilog.sadrzaj_nedostaje", "Sadržaj priloga ne postoji u skladištu.");
 
-        return new(DownloadMaterialAttachmentOutcome.Found, attachment, content);
+        return MaterialResult<DownloadedAttachment>.Success(new(attachment, content));
     }
+
+    private static MaterialResult<DownloadedAttachment> Failure(string code, string message) =>
+        MaterialResult<DownloadedAttachment>.Failure(code, message, new(new MaterialAttachment(), Stream.Null));
 
     private async Task<MaterialAccess> GetAccessAsync(
         Guid userId,
