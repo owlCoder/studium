@@ -1,3 +1,5 @@
+using Application.Materials;
+
 namespace ConsoleUi.Materials;
 
 /// <summary>
@@ -6,6 +8,7 @@ namespace ConsoleUi.Materials;
 /// putanja se odbacuje (datoteka ne može da izađe iz direktorijuma), a znakovi koji nisu
 /// dozvoljeni u imenu datoteke menjaju se sa <c>_</c>. Postojeća datoteka se nikad ne prepisuje:
 /// novi prilog dobija ime <c>naziv (2).ext</c>, <c>naziv (3).ext</c>…, kao u pregledačima.
+/// Greške se vraćaju kroz <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005).
 /// </summary>
 public sealed class AttachmentFileSaver
 {
@@ -22,43 +25,75 @@ public sealed class AttachmentFileSaver
 
     public AttachmentFileSaver(string targetDirectory)
     {
-        if (string.IsNullOrWhiteSpace(targetDirectory))
-            throw new ArgumentException("Direktorijum za preuzimanje je obavezan.", nameof(targetDirectory));
-
-        _targetDirectory = Path.GetFullPath(targetDirectory);
+        _targetDirectory = targetDirectory;
     }
 
     /// <summary>
     /// Upisuje sadržaj i vraća punu putanju sačuvane datoteke.
+    /// Neuspeh (vrednost je prazna putanja): <c>zahtev.otkazan</c>,
+    /// <c>konfiguracija.neispravna</c> (direktorijum nije zadat) i
+    /// <c>prilog.cuvanje_neuspesno</c> (greška diska ili prekinuto čitanje sadržaja).
     /// Ako upis ne uspe, ne ostaje delimično zapisana datoteka.
     /// </summary>
-    public async Task<string> SaveAsync(
+    public async Task<MaterialResult<string>> SaveAsync(
         string originalFileName,
         Stream content,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(content);
+        if (cancellationToken.IsCancellationRequested)
+            return Cancelled();
 
-        Directory.CreateDirectory(_targetDirectory);
-        var path = FirstFreePath(ToSafeFileName(originalFileName));
+        if (string.IsNullOrWhiteSpace(_targetDirectory))
+            return Failure("konfiguracija.neispravna", "Direktorijum za preuzimanje je obavezan.");
 
-        // CreateNew: ako datoteka sa tim imenom u međuvremenu nastane, upis se odbija umesto da je prepiše.
-        var target = new FileStream(
-            path, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 81920, useAsync: true);
+        // Putanja datoteke koju je napravio ovaj poziv; prazna dok datoteka ne nastane.
+        // Posle greške se briše samo ona, nikad tuđa datoteka.
+        var createdPath = string.Empty;
+
+        // Granica prema disku i toku sadržaja: .NET greške prijavljuje izuzecima, pa se ovde
+        // hvataju i odmah pretvaraju u MaterialResult (isto kao LocalDiskAttachmentFileStorage).
         try
         {
-            await using (target)
+            var directory = Path.GetFullPath(_targetDirectory);
+            Directory.CreateDirectory(directory);
+            var path = FirstFreePath(directory, ToSafeFileName(originalFileName));
+
+            // CreateNew: ako datoteka sa tim imenom u međuvremenu nastane, upis se odbija umesto da je prepiše.
+            await using (var target = new FileStream(
+                path, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 81920, useAsync: true))
+            {
+                createdPath = path;
                 await content.CopyToAsync(target, cancellationToken);
+            }
         }
-        catch
+        catch (OperationCanceledException)
         {
-            // Briše se samo datoteka koju je ovaj poziv napravio, nikad tuđa.
-            TryDelete(path);
-            throw;
+            TryDelete(createdPath);
+            return Cancelled();
+        }
+        catch (IOException)
+        {
+            TryDelete(createdPath);
+            return SaveFailed();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            TryDelete(createdPath);
+            return SaveFailed();
         }
 
-        return path;
+        return MaterialResult<string>.Success(createdPath);
     }
+
+    private static MaterialResult<string> Cancelled() =>
+        Failure("zahtev.otkazan", "Zahtev je otkazan.");
+
+    // Poruka ne sadrži tekst izuzetka, jer bi on mogao da otkrije putanje na disku.
+    private static MaterialResult<string> SaveFailed() =>
+        Failure("prilog.cuvanje_neuspesno", "Prilog nije sačuvan na disku.");
+
+    private static MaterialResult<string> Failure(string code, string message) =>
+        MaterialResult<string>.Failure(code, message, string.Empty);
 
     /// <summary>
     /// Svodi izvorni naziv na ime datoteke bez putanje i bez nedozvoljenih znakova.
@@ -80,14 +115,14 @@ public sealed class AttachmentFileSaver
         return safe.Length == 0 ? FallbackFileName : safe;
     }
 
-    private string FirstFreePath(string fileName)
+    private static string FirstFreePath(string directory, string fileName)
     {
-        var path = Path.Combine(_targetDirectory, fileName);
+        var path = Path.Combine(directory, fileName);
         var name = Path.GetFileNameWithoutExtension(fileName);
         var extension = Path.GetExtension(fileName);
 
         for (var copy = 2; File.Exists(path); copy++)
-            path = Path.Combine(_targetDirectory, $"{name} ({copy}){extension}");
+            path = Path.Combine(directory, $"{name} ({copy}){extension}");
 
         return path;
     }
@@ -101,7 +136,7 @@ public sealed class AttachmentFileSaver
         }
         catch (IOException)
         {
-            // Čišćenje nije uspelo; izvorna greška se i dalje prosleđuje pozivaocu.
+            // Čišćenje nije uspelo; pozivalac i dalje dobija izvornu grešku upisa.
         }
         catch (UnauthorizedAccessException)
         {

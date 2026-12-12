@@ -1,4 +1,5 @@
 using System.Text;
+using Application.Materials;
 using ConsoleUi.Materials;
 using NUnit.Framework;
 
@@ -29,12 +30,30 @@ public sealed class AttachmentFileSaverTests
 
     private static MemoryStream Content(string text) => new(Encoding.UTF8.GetBytes(text));
 
+    /// <summary>Putanja uspešno sačuvane datoteke.</summary>
+    private static string PathOf(MaterialResult<string> result)
+    {
+        Assert.That(result.IsSuccess, Is.True, result.Error.Message);
+        return result.Value;
+    }
+
+    private static void AssertFailure(MaterialResult<string> result, string code, string message)
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(code));
+            Assert.That(result.Error.Message, Is.EqualTo(message));
+            Assert.That(result.Value, Is.Empty);
+        });
+    }
+
     // Pozitivno ponašanje
 
     [Test]
     public async Task SaveAsync_SavesContentUnderOriginalName()
     {
-        var path = await new AttachmentFileSaver(_downloads).SaveAsync("skripta.pdf", Content("sadrzaj"));
+        var path = PathOf(await new AttachmentFileSaver(_downloads).SaveAsync("skripta.pdf", Content("sadrzaj")));
 
         Assert.Multiple(() =>
         {
@@ -46,7 +65,7 @@ public sealed class AttachmentFileSaverTests
     [Test]
     public async Task SaveAsync_KeepsSpacesAndSerbianLetters()
     {
-        var path = await new AttachmentFileSaver(_downloads).SaveAsync("Vežbe 1 – čas.pdf", Content("x"));
+        var path = PathOf(await new AttachmentFileSaver(_downloads).SaveAsync("Vežbe 1 – čas.pdf", Content("x")));
 
         Assert.That(Path.GetFileName(path), Is.EqualTo("Vežbe 1 – čas.pdf"));
     }
@@ -56,7 +75,7 @@ public sealed class AttachmentFileSaverTests
     {
         Assert.That(Directory.Exists(_downloads), Is.False);
 
-        await new AttachmentFileSaver(_downloads).SaveAsync("a.txt", Content("x"));
+        PathOf(await new AttachmentFileSaver(_downloads).SaveAsync("a.txt", Content("x")));
 
         Assert.That(Directory.Exists(_downloads), Is.True);
     }
@@ -68,9 +87,9 @@ public sealed class AttachmentFileSaverTests
     {
         var saver = new AttachmentFileSaver(_downloads);
 
-        var first = await saver.SaveAsync("skripta.pdf", Content("prva"));
-        var second = await saver.SaveAsync("skripta.pdf", Content("druga"));
-        var third = await saver.SaveAsync("skripta.pdf", Content("treca"));
+        var first = PathOf(await saver.SaveAsync("skripta.pdf", Content("prva")));
+        var second = PathOf(await saver.SaveAsync("skripta.pdf", Content("druga")));
+        var third = PathOf(await saver.SaveAsync("skripta.pdf", Content("treca")));
 
         Assert.Multiple(() =>
         {
@@ -87,7 +106,7 @@ public sealed class AttachmentFileSaverTests
     [TestCase("folder/podfolder/skripta.pdf", "skripta.pdf")]
     public async Task SaveAsync_NameWithPath_IsSavedInsideTargetDirectory(string originalName, string expectedName)
     {
-        var path = await new AttachmentFileSaver(_downloads).SaveAsync(originalName, Content("x"));
+        var path = PathOf(await new AttachmentFileSaver(_downloads).SaveAsync(originalName, Content("x")));
 
         Assert.Multiple(() =>
         {
@@ -111,26 +130,80 @@ public sealed class AttachmentFileSaverTests
     // Negativno ponašanje
 
     [Test]
-    public void SaveAsync_ContentFailsWhileReading_NoPartialFileIsLeft()
+    public async Task SaveAsync_ContentFailsWhileReading_NoPartialFileIsLeft()
     {
         var saver = new AttachmentFileSaver(_downloads);
 
-        Assert.ThrowsAsync<IOException>(() => saver.SaveAsync("skripta.pdf", new FailingStream()));
+        var result = await saver.SaveAsync("skripta.pdf", new FailingStream());
 
+        AssertFailure(result, "prilog.cuvanje_neuspesno", "Prilog nije sačuvan na disku.");
+        Assert.That(Directory.GetFiles(_downloads), Is.Empty);
+    }
+
+    [Test]
+    public async Task SaveAsync_TargetDirectoryCannotBeCreated_ReturnsSaveFailedAndKeepsExistingFile()
+    {
+        // Na mestu direktorijuma već postoji datoteka, pa direktorijum ne može da nastane.
+        Directory.CreateDirectory(_root);
+        await File.WriteAllTextAsync(_downloads, "postojeca");
+
+        var result = await new AttachmentFileSaver(_downloads).SaveAsync("a.pdf", Content("x"));
+
+        AssertFailure(result, "prilog.cuvanje_neuspesno", "Prilog nije sačuvan na disku.");
+        Assert.That(File.ReadAllText(_downloads), Is.EqualTo("postojeca"));
+    }
+
+    [Test]
+    public async Task SaveAsync_CanceledBeforeSaving_NothingIsCreated()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var result = await new AttachmentFileSaver(_downloads).SaveAsync("a.pdf", Content("x"), cts.Token);
+
+        AssertFailure(result, "zahtev.otkazan", "Zahtev je otkazan.");
+        Assert.That(Directory.Exists(_downloads), Is.False);
+    }
+
+    [Test]
+    public async Task SaveAsync_CanceledWhileCopying_NoPartialFileIsLeft()
+    {
+        using var cts = new CancellationTokenSource();
+
+        var result = await new AttachmentFileSaver(_downloads)
+            .SaveAsync("a.pdf", new CancelingStream(cts), cts.Token);
+
+        AssertFailure(result, "zahtev.otkazan", "Zahtev je otkazan.");
         Assert.That(Directory.GetFiles(_downloads), Is.Empty);
     }
 
     [TestCase("")]
     [TestCase("   ")]
-    public void Constructor_BlankDirectory_Throws(string directory)
+    public async Task SaveAsync_BlankDirectory_ReturnsInvalidConfiguration(string directory)
     {
-        Assert.Throws<ArgumentException>(() => new AttachmentFileSaver(directory));
+        var result = await new AttachmentFileSaver(directory).SaveAsync("a.pdf", Content("x"));
+
+        AssertFailure(result, "konfiguracija.neispravna", "Direktorijum za preuzimanje je obavezan.");
     }
 
-    [Test]
-    public void SaveAsync_NullContent_Throws()
+    /// <summary>Tok koji posle prvog dela sadržaja otkaže zahtev.</summary>
+    private sealed class CancelingStream : MemoryStream
     {
-        Assert.ThrowsAsync<ArgumentNullException>(() => new AttachmentFileSaver(_downloads).SaveAsync("a.pdf", null!));
+        private readonly CancellationTokenSource _cts;
+        private bool _first = true;
+
+        public CancelingStream(CancellationTokenSource cts) : base(new byte[1024]) => _cts = cts;
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (!_first)
+                _cts.Cancel();
+            _first = false;
+            return base.ReadAsync(buffer[..Math.Min(buffer.Length, 10)], cancellationToken);
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
     }
 
     /// <summary>Tok koji pukne posle prvog dela sadržaja (prekinut prenos).</summary>
