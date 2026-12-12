@@ -387,6 +387,14 @@ Za proveru grešaka probaj da potvrdiš prazan naziv ili da posle važećeg roka
 
 Scenario koristi demo prijavu i memorijsko čuvanje. Nacrti se gube kad se API zaustavi. [Dijagrami arhitekture i toka podataka za US-01](docs/tim14/st-011-us-01-kt2.md)
 
+## ST-019 scenario (izbor grupa za prikaz sadržaja)
+
+```bash
+dotnet run --project src/ConsoleUi -- --st-019
+```
+
+Interaktivni demo nad sintetičkim grupama u memoriji: unose se redni brojevi grupa (npr. `1, 3`), a `SelectContentGroupsService` vraća izabrane grupe bez duplikata. Unos se čita samo uz `--st-019`; podrazumevani start i `st-031-032` ne čekaju unos, što proverava `tests/Tests/ConsoleUi/ConsoleCliSmokeTests.cs`. Nije kompletan ST-019: nema trajnog čuvanja, stvarnih grupa izvođenja ni provere ovlašćenja.
+
 ## Kako nastaviti
 
 1. Pročitati [specifikaciju i mapiranje zahteva](docs/requirements/README.md) i odabrati dodeljeni zahtev ST-xxx.
