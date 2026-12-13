@@ -142,6 +142,7 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - (US-09, Seciii, drugi deo) `WithdrawMaterialHandler.HandleAsync` vraća `Task<MaterialResult<Unit>>`; enum `WithdrawMaterialOutcome` je uklonjen; kodovi `zahtev.otkazan`, `materijal.nije_pronadjen`, `materijal.pristup_odbijen` i novi `materijal.nije_objavljen` (ista poruka kao ranije: „Povući se može samo objavljen materijal.”), uz greške repozitorijuma iz `UpdateAsync`, koje se više ne ignorišu; otkazan zahtev se proverava prvi, jer `IOfferingStaffChecker` za otkazan zahtev vraća `false`, pa bi se inače prijavio kao odbijen pristup (isto kao US-01, US-03, US-07); redosled ostalih provera je isti (materijal → pravo → stanje); uklonjene su provere `ThrowIfNull` u handleru i u `WithdrawMaterialForm`;
   - (US-09) provera stanja preseljena je iz `Material.Withdraw` u handler: `Withdraw` više ne baca `InvalidOperationException`, već samo menja stanje (isto kao `Publish`, US-08);
   - (US-09) `WithdrawMaterialForm` umesto `catch` i enuma proverava `IsSuccess` i `Error.Code`; ispisani tekstovi i povratna vrednost `RunAsync` su isti kao ranije, a `St009Scenario` nije menjan;
+  - (nikolah712, treći deo) novi `GetMaterialForStaffHandler` vraća `Task<MaterialResult<StaffMaterialDetails>>` (kod neuspeha prazni podaci): naziv, opis, stanje, vreme izmene, veze i priloge materijala za nastavno osoblje. Kodovi `zahtev.otkazan`, `materijal.nije_pronadjen` i `materijal.pristup_odbijen`, bez novih kodova. Po uzoru na referentni projekat, konzolne forme treba da ga koriste umesto direktnog čitanja repozitorijuma, koje je prikazivalo podatke pre provere prava; forme prelaze na njega u narednom koraku;
   - HTTP ponašanje endpointa se ne menja (isti statusi, isti ključevi i tekstovi poruka).
 - **Uticaj na čuvanje i migraciju podataka:** nema.
 - **Testovi koji proveravaju odluku:**
@@ -164,6 +165,7 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - `tests/Tests/ConsoleUi/CreateMaterialFormTests.cs` (prolazi bez izmena, osim obrisanog testa `ThrowIfNull` čuvara)
   - `tests/Tests/Api/MaterialEndpointsApiTests.cs` i `tests/Tests/ConsoleUi/UploadAttachmentsFormTests.cs` (prolaze bez izmena, što potvrđuje da je ponašanje spolja isto)
   - `tests/Tests/Application/AttachmentUploadPolicyTests.cs` (provere izuzetaka zamenjene proverom koda i poruke iz `Create`; dodati testovi fallback-a i opšte poruke `DescribeRejection`; testovi konstruktora uklonjeni jer je konstruktor privatan, a isto ponašanje pokrivaju testovi `Create`)
+  - `tests/Tests/Application/GetMaterialForStaffHandlerTests.cs` (podaci materijala za nastavno osoblje; korisnik bez prava ne dobija nijedan podatak)
   - `tests/Tests/Application/GetMaterialDetailsHandlerTests.cs`, `tests/Tests/ConsoleUi/MaterialDetailsViewTests.cs`, `tests/Tests/ConsoleUi/AttachmentFileSaverTests.cs`, `tests/Tests/ConsoleUi/AttachmentDownloadViewTests.cs` i `tests/Tests/ConsoleUi/FileSizeFormatterTests.cs` (US-11; provere izuzetaka i `null` zamenjene proverom koda, dodati testovi otkazivanja i greške čuvanja)
 
 ## Razmotrene alternative
