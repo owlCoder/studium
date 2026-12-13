@@ -57,7 +57,7 @@ public static class St009Scenario
 
         // Sintetički nastavnik je angažovan na izvođenju demonstracionog materijala.
         var editForm = new EditMaterialDetailsForm(
-            materials,
+            getMaterialForStaff,
             new UpdateMaterialDetailsHandler(
                 materials,
                 new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)]),
