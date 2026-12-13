@@ -34,9 +34,6 @@ public sealed class StudentMaterialListView
 
     public StudentMaterialListView(ListPublishedMaterialsForStudentHandler handler, TextWriter output)
     {
-        ArgumentNullException.ThrowIfNull(handler);
-        ArgumentNullException.ThrowIfNull(output);
-
         _handler = handler;
         _output = output;
     }

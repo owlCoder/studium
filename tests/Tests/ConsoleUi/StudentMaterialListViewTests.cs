@@ -177,20 +177,6 @@ public sealed class StudentMaterialListViewTests
         });
     }
 
-    [Test]
-    public void Constructor_RejectsMissingDependencies()
-    {
-        var handler = new ListPublishedMaterialsForStudentHandler(
-            _materials,
-            new InMemoryMembershipReader([]));
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(() => new StudentMaterialListView(null!, _output), Throws.ArgumentNullException);
-            Assert.That(() => new StudentMaterialListView(handler, null!), Throws.ArgumentNullException);
-        });
-    }
-
     // Granično ponašanje: kratak opis
 
     [Test]
