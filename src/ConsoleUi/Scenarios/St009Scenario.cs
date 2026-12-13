@@ -45,6 +45,16 @@ public static class St009Scenario
         await createForm.RunAsync(demoTeacherId, demoOfferingId);
         Console.WriteLine();
 
+        // Forme ne čitaju repozitorijume, nego podatke materijala dobijaju kroz ovaj upit,
+        // koji prvo proverava pravo nastavnog osoblja (ADR-0005).
+        var attachments = new InMemoryMaterialAttachmentRepository();
+        var externalLinks = new InMemoryMaterialExternalLinkRepository();
+        var getMaterialForStaff = new GetMaterialForStaffHandler(
+            materials,
+            externalLinks,
+            attachments,
+            new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)]));
+
         // Sintetički nastavnik je angažovan na izvođenju demonstracionog materijala.
         var editForm = new EditMaterialDetailsForm(
             materials,
@@ -61,7 +71,6 @@ public static class St009Scenario
         // demonstraciju. Prilozi se čuvaju u privremenom direktorijumu, a podaci o njima u memoriji.
         // Pravila tipa i veličine su ista kao u src/Api/appsettings.json (ADR-0002).
         Console.WriteLine();
-        var attachments = new InMemoryMaterialAttachmentRepository();
         var attachmentStorage = new LocalDiskAttachmentFileStorage(
             Path.Combine(Path.GetTempPath(), "studium-consoleui-attachments"));
         var attachmentPolicy = AttachmentUploadPolicy.Create(
@@ -74,7 +83,7 @@ public static class St009Scenario
                 new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)]),
                 attachmentPolicy,
                 new AttachFileToMaterialHandler(materials, attachments, attachmentStorage, attachmentPolicy)),
-            attachments,
+            getMaterialForStaff,
             attachmentPolicy,
             Console.In,
             Console.Out);
@@ -83,7 +92,6 @@ public static class St009Scenario
         // ST-009, US-03: unos spoljne veze u demonstracioni materijal i prikaz liste veza.
         // Veze se čuvaju samo u memoriji; sintetički nastavnik je angažovan na izvođenju materijala.
         Console.WriteLine();
-        var externalLinks = new InMemoryMaterialExternalLinkRepository();
         var addLinkHandler = new AddMaterialExternalLinkHandler(
             materials,
             externalLinks,
@@ -106,9 +114,7 @@ public static class St009Scenario
         Console.WriteLine();
         var removeStaffChecker = new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)]);
         var removeSourceForm = new RemoveMaterialSourceForm(
-            materials,
-            attachments,
-            externalLinks,
+            getMaterialForStaff,
             new RemoveMaterialAttachmentHandler(materials, attachments, attachmentStorage, removeStaffChecker),
             new RemoveMaterialExternalLinkHandler(materials, externalLinks, removeStaffChecker),
             Console.In,

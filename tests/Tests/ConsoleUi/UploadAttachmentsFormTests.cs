@@ -60,18 +60,22 @@ public sealed class UploadAttachmentsFormTests
         Guid? userId = null,
         Guid? materialId = null,
         IAttachmentFileStorage? storage = null,
-        AttachmentUploadPolicy? policy = null)
+        AttachmentUploadPolicy? policy = null,
+        IOfferingStaffChecker? readStaff = null)
     {
         storage ??= new LocalDiskAttachmentFileStorage(_storageDir);
         policy ??= Policy;
+        var staff = new InMemoryOfferingStaffChecker([(TeacherId, _material.CourseOfferingId)]);
         var handler = new UploadMaterialAttachmentsHandler(
             _materials,
             _attachments,
-            new InMemoryOfferingStaffChecker([(TeacherId, _material.CourseOfferingId)]),
+            staff,
             policy,
             new AttachFileToMaterialHandler(_materials, _attachments, storage, policy));
+        var getMaterial = new GetMaterialForStaffHandler(
+            _materials, new InMemoryMaterialExternalLinkRepository(), _attachments, readStaff ?? staff);
         var output = new StringWriter();
-        var form = new UploadAttachmentsForm(handler, _attachments, policy, new StringReader(userInput), output);
+        var form = new UploadAttachmentsForm(handler, getMaterial, policy, new StringReader(userInput), output);
 
         var results = await form.RunAsync(userId ?? TeacherId, materialId ?? _material.Id);
         return (results, output.ToString());
@@ -315,6 +319,23 @@ public sealed class UploadAttachmentsFormTests
         Assert.That(output, Does.Contain("Datoteke nisu poslate: Samo nastavno osoblje"));
         Assert.That(output, Does.Not.Contain("postojeci.pdf"));
         Assert.That(await _attachments.ListByMaterialAsync(_material.Id), Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public async Task RunAsync_AttachmentListUnavailable_UploadIsStillReportedAsSaved()
+    {
+        var path = CreateSourceFile("a.pdf", "x");
+
+        // Pravo je izgubljeno između slanja i čitanja liste.
+        var (results, output) = await RunFormAsync($"{path}\n\n", readStaff: new InMemoryOfferingStaffChecker());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(results!.Single().Saved, Is.True);
+            Assert.That(output, Does.Contain(
+                "Lista priloga nije prikazana: Podatke materijala vidi samo nastavno osoblje izvođenja."));
+            Assert.That(output, Does.Not.Contain("Prilozi materijala ("));
+        });
     }
 
     [Test]

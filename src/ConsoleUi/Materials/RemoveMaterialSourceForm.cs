@@ -1,5 +1,4 @@
 using Application.Materials;
-using Domain.Materials;
 
 namespace ConsoleUi.Materials;
 
@@ -8,32 +7,28 @@ namespace ConsoleUi.Materials;
 /// Prikazuje numerisanu listu priloga i veza; nastavnik bira broj, a forma traži izričitu potvrdu.
 /// Podrazumevani odgovor je „ne“, pa prazan unos, kraj ulaza ili bilo šta osim „d“/„da“ otkazuje
 /// uklanjanje bez promene (isti obrazac kao <see cref="WithdrawMaterialForm"/>).
+/// Podatke čita samo preko <see cref="GetMaterialForStaffHandler"/>, pa korisnik koji nije nastavno
+/// osoblje izvođenja ne vidi ni naziv materijala, ni priloge, ni veze.
 /// Ovo je prezentacija, ne bezbednosna kontrola: pravo uklanjanja (nastavno osoblje izvođenja,
 /// ST-005) i pripadnost priloga ili veze materijalu proveravaju
 /// <see cref="RemoveMaterialAttachmentHandler"/> i <see cref="RemoveMaterialExternalLinkHandler"/>.
 /// </summary>
 public sealed class RemoveMaterialSourceForm
 {
-    private readonly IMaterialRepository _materials;
-    private readonly IMaterialAttachmentRepository _attachments;
-    private readonly IMaterialExternalLinkRepository _links;
+    private readonly GetMaterialForStaffHandler _getMaterial;
     private readonly RemoveMaterialAttachmentHandler _removeAttachment;
     private readonly RemoveMaterialExternalLinkHandler _removeLink;
     private readonly TextReader _input;
     private readonly TextWriter _output;
 
     public RemoveMaterialSourceForm(
-        IMaterialRepository materials,
-        IMaterialAttachmentRepository attachments,
-        IMaterialExternalLinkRepository links,
+        GetMaterialForStaffHandler getMaterial,
         RemoveMaterialAttachmentHandler removeAttachment,
         RemoveMaterialExternalLinkHandler removeLink,
         TextReader input,
         TextWriter output)
     {
-        _materials = materials;
-        _attachments = attachments;
-        _links = links;
+        _getMaterial = getMaterial;
         _removeAttachment = removeAttachment;
         _removeLink = removeLink;
         _input = input;
@@ -48,16 +43,17 @@ public sealed class RemoveMaterialSourceForm
         Guid materialId,
         CancellationToken cancellationToken = default)
     {
-        var material = await _materials.GetByIdAsync(materialId, cancellationToken);
-        if (material is null)
+        var query = new GetMaterialForStaffQuery(requestingUserId, materialId);
+        var material = await _getMaterial.HandleAsync(query, cancellationToken);
+        if (material.IsFailure)
         {
-            _output.WriteLine("Materijal nije pronađen.");
+            _output.WriteLine(DescribeLoadFailure(material.Error));
             return false;
         }
 
-        _output.WriteLine($"Uklanjanje priloga i veza: {material.Name}");
+        _output.WriteLine($"Uklanjanje priloga i veza: {material.Value.Name}");
 
-        var sources = await LoadSourcesAsync(materialId, cancellationToken);
+        var sources = SourcesOf(material.Value);
         if (sources.Count == 0)
         {
             _output.WriteLine("Materijal nema priloga ni spoljnih veza.");
@@ -93,16 +89,33 @@ public sealed class RemoveMaterialSourceForm
         var removed = result.IsSuccess;
         if (removed)
         {
-            var remaining = await LoadSourcesAsync(materialId, cancellationToken);
             _output.WriteLine();
-            if (remaining.Count == 0)
-                _output.WriteLine("Materijal više nema priloga ni spoljnih veza.");
-            else
-                WriteSources(remaining);
+            WriteRemaining(await _getMaterial.HandleAsync(query, cancellationToken));
         }
 
         return removed;
     }
+
+    // Uklanjanje je već uspelo, pa greška čitanja ne menja ishod, nego se samo prijavljuje.
+    private void WriteRemaining(MaterialResult<StaffMaterialDetails> material)
+    {
+        if (material.IsFailure)
+        {
+            _output.WriteLine($"Preostali prilozi i veze nisu prikazani: {material.Error.Message}");
+            return;
+        }
+
+        var remaining = SourcesOf(material.Value);
+        if (remaining.Count == 0)
+            _output.WriteLine("Materijal više nema priloga ni spoljnih veza.");
+        else
+            WriteSources(remaining);
+    }
+
+    private static string DescribeLoadFailure(MaterialError error) =>
+        error.Code == "materijal.nije_pronadjen"
+            ? "Materijal nije pronađen."
+            : $"Ništa nije uklonjeno: {error.Message}";
 
     // Prevod koda greške u tekst forme (ADR-0005); tekstovi su isti kao pre prelaska na MaterialResult.
     private static string DescribeFailure(MaterialError error, Source source) =>
@@ -113,21 +126,11 @@ public sealed class RemoveMaterialSourceForm
             _ => $"Ništa nije uklonjeno: {error.Message}",
         };
 
-    // Prvo prilozi, pa veze; obe grupe azbučno, da bi brojevi bili stabilni za isti sadržaj.
-    private async Task<IReadOnlyList<Source>> LoadSourcesAsync(Guid materialId, CancellationToken cancellationToken)
-    {
-        var attachments = (await _attachments.ListByMaterialAsync(materialId, cancellationToken))
-            .OrderBy(a => a.OriginalFileName, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(a => a.Id)
-            .Select(a => Source.ForAttachment(a));
-
-        var links = (await _links.ListByMaterialAsync(materialId, cancellationToken))
-            .OrderBy(l => l.Url.AbsoluteUri, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(l => l.Id)
-            .Select(l => Source.ForLink(l));
-
-        return attachments.Concat(links).ToArray();
-    }
+    // Prvo prilozi, pa veze; obe grupe upit vraća azbučno, pa su brojevi stabilni za isti sadržaj.
+    private static IReadOnlyList<Source> SourcesOf(StaffMaterialDetails material) =>
+        material.Attachments.Select(Source.ForAttachment)
+            .Concat(material.Links.Select(Source.ForLink))
+            .ToArray();
 
     private void WriteSources(IReadOnlyList<Source> sources)
     {
@@ -166,7 +169,7 @@ public sealed class RemoveMaterialSourceForm
         string RemovedMessage,
         string NotFoundMessage)
     {
-        public static Source ForAttachment(MaterialAttachment attachment) => new(
+        public static Source ForAttachment(MaterialDetailsAttachment attachment) => new(
             attachment.Id,
             IsAttachment: true,
             attachment.OriginalFileName,
@@ -176,13 +179,13 @@ public sealed class RemoveMaterialSourceForm
             $"Prilog '{attachment.OriginalFileName}' je uklonjen.",
             $"Prilog '{attachment.OriginalFileName}' više ne postoji; možda je već uklonjen.");
 
-        public static Source ForLink(MaterialExternalLink link) => new(
+        public static Source ForLink(MaterialDetailsLink link) => new(
             link.Id,
             IsAttachment: false,
-            link.Url.AbsoluteUri,
-            $"[veza] {link.Url.AbsoluteUri}",
-            $"Ukloniti vezu '{link.Url.AbsoluteUri}'?",
-            $"Veza '{link.Url.AbsoluteUri}' je uklonjena.",
-            $"Veza '{link.Url.AbsoluteUri}' više ne postoji; možda je već uklonjena.");
+            link.Url,
+            $"[veza] {link.Url}",
+            $"Ukloniti vezu '{link.Url}'?",
+            $"Veza '{link.Url}' je uklonjena.",
+            $"Veza '{link.Url}' više ne postoji; možda je već uklonjena.");
     }
 }

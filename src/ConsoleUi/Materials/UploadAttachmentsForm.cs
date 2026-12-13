@@ -10,6 +10,7 @@ namespace ConsoleUi.Materials;
 /// ih ne zadovoljava odbija već pri unosu (US-05, provera na klijentu).
 /// Provera na klijentu nije bezbednosna kontrola: pravo pristupa (ST-005), tip i veličinu
 /// (US-05) i rezultat po datoteci (US-06) i dalje određuje <see cref="UploadMaterialAttachmentsHandler"/>.
+/// Listu priloga čita preko <see cref="GetMaterialForStaffHandler"/>, a ne direktno iz repozitorijuma.
 /// </summary>
 public sealed class UploadAttachmentsForm
 {
@@ -31,20 +32,20 @@ public sealed class UploadAttachmentsForm
     private const string DefaultContentType = "application/octet-stream";
 
     private readonly UploadMaterialAttachmentsHandler _handler;
-    private readonly IMaterialAttachmentRepository _attachments;
+    private readonly GetMaterialForStaffHandler _getMaterial;
     private readonly AttachmentUploadPolicy _policy;
     private readonly TextReader _input;
     private readonly TextWriter _output;
 
     public UploadAttachmentsForm(
         UploadMaterialAttachmentsHandler handler,
-        IMaterialAttachmentRepository attachments,
+        GetMaterialForStaffHandler getMaterial,
         AttachmentUploadPolicy policy,
         TextReader input,
         TextWriter output)
     {
         _handler = handler;
-        _attachments = attachments;
+        _getMaterial = getMaterial;
         _policy = policy;
         _input = input;
         _output = output;
@@ -130,21 +131,30 @@ public sealed class UploadAttachmentsForm
             var status = fileResult.Saved ? "sačuvano" : "nije sačuvano";
             _output.WriteLine($" [{status}] {fileResult.Message}");
         }
-        await WriteAttachmentListAsync(materialId, cancellationToken);
+        await WriteAttachmentListAsync(requestingUserId, materialId, cancellationToken);
         return result.Value;
     }
 
-    // Lista se prikazuje samo nakon što je slučaj upotrebe proverio pravo pristupa materijalu.
-    private async Task WriteAttachmentListAsync(Guid materialId, CancellationToken cancellationToken)
+    // Pravo pristupa proverava upit. Datoteke su već poslate, pa greška čitanja ne menja rezultat slanja.
+    private async Task WriteAttachmentListAsync(
+        Guid requestingUserId,
+        Guid materialId,
+        CancellationToken cancellationToken)
     {
-        var attachments = (await _attachments.ListByMaterialAsync(materialId, cancellationToken))
-            .OrderBy(a => a.OriginalFileName, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+        var material = await _getMaterial.HandleAsync(
+            new GetMaterialForStaffQuery(requestingUserId, materialId), cancellationToken);
 
         _output.WriteLine();
-        _output.WriteLine($"Prilozi materijala ({attachments.Length}):");
+        if (material.IsFailure)
+        {
+            _output.WriteLine($"Lista priloga nije prikazana: {material.Error.Message}");
+            return;
+        }
 
-        if (attachments.Length == 0)
+        var attachments = material.Value.Attachments;
+        _output.WriteLine($"Prilozi materijala ({attachments.Count}):");
+
+        if (attachments.Count == 0)
         {
             _output.WriteLine("  (nema priloga)");
             return;
