@@ -16,6 +16,8 @@ using Domain.Dashboard;
 using Infrastructure.Dashboard;
 using Application.Engagements;
 using Application.Enrollments;
+using Application.Announcements;
+using Infrastructure.Announcements;
 using Application.Identity;
 using Application.Access;
 using Application.Search;
@@ -190,6 +192,10 @@ builder.Services.AddScoped<GetHomeOverviewHandler>();
 // US-7.10: veze ka svakom otvorenom zadatku i provera ovlašćenja pri otvaranju veze
 builder.Services.AddSingleton<IOpenTaskLinkReader, OpenTaskLinkReader>();
 builder.Services.AddScoped<CheckContentAccessHandler>();
+
+// US-8.1: tabela obaveštenja, trajno u JSON fajlu (putanja u appsettings.json).
+var announcementsFile = builder.Configuration["Announcements:JsonFilePath"] is string configuredPath ? configuredPath : "App_Data/st-008/obavestenja.json";
+builder.Services.AddSingleton<IAnnouncementRepository>(_ => new JsonAnnouncementRepository(announcementsFile, AnnouncementDemoData.Create()));
 
 // US-7.5: identitet iz sesije. Privremeni memorijski adapteri dok se ne integrišu ST-001 i ST-002;
 // tada se samo ove dve registracije porta preusmere na njihove evidencije.
