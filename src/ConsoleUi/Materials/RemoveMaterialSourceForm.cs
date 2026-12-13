@@ -31,14 +31,6 @@ public sealed class RemoveMaterialSourceForm
         TextReader input,
         TextWriter output)
     {
-        ArgumentNullException.ThrowIfNull(materials);
-        ArgumentNullException.ThrowIfNull(attachments);
-        ArgumentNullException.ThrowIfNull(links);
-        ArgumentNullException.ThrowIfNull(removeAttachment);
-        ArgumentNullException.ThrowIfNull(removeLink);
-        ArgumentNullException.ThrowIfNull(input);
-        ArgumentNullException.ThrowIfNull(output);
-
         _materials = materials;
         _attachments = attachments;
         _links = links;

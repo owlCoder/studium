@@ -73,6 +73,22 @@ public sealed class RemoveMaterialAttachmentHandlerTests
         Assert.That(result.Error.Code, Is.EqualTo(expectedCode));
     }
 
+    // Otkazivanje
+
+    [Test]
+    public async Task HandleAsync_CancelledRequest_ReturnsCancelledAndKeepsAttachment()
+    {
+        var attachment = await AddAttachmentAsync(_material.Id);
+
+        var result = await CreateHandler().HandleAsync(
+            new RemoveMaterialAttachmentCommand(TeacherId, _material.Id, attachment.Id),
+            new CancellationToken(canceled: true));
+
+        AssertFailure(result, "zahtev.otkazan");
+        Assert.That((await _attachments.GetByIdAsync(attachment.Id)).IsSuccess, Is.True);
+        Assert.That(await ContentExistsAsync(attachment), Is.True);
+    }
+
     // Pozitivno ponašanje
 
     [Test]

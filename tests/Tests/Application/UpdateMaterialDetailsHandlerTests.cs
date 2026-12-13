@@ -262,6 +262,22 @@ public sealed class UpdateMaterialDetailsHandlerTests
         });
     }
 
+    // Stvarna provera osoblja vraća false za otkazan zahtev, pa handler mora pre nje da prijavi otkazivanje.
+    [Test]
+    public async Task HandleAsync_CancelledRequestWithRealStaffChecker_ReturnsCancelledAndSavesNothing()
+    {
+        var (repository, material) = await RepositoryWithAsync();
+        var handler = CreateHandler(
+            repository, staffChecker: new InMemoryOfferingStaffChecker([(TeacherId, material.CourseOfferingId)]));
+
+        var result = await handler.HandleAsync(
+            new UpdateMaterialDetailsCommand(TeacherId, material.Id, "Novo", null),
+            new CancellationToken(canceled: true));
+
+        Assert.That(result.Error.Code, Is.EqualTo("zahtev.otkazan"));
+        AssertUnchanged(await repository.GetByIdAsync(material.Id));
+    }
+
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;

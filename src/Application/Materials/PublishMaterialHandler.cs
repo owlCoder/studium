@@ -45,6 +45,9 @@ public sealed class PublishMaterialHandler
         PublishMaterialCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (cancellationToken.IsCancellationRequested)
+            return Failure("zahtev.otkazan", "Zahtev je otkazan.");
+
         var material = await _materials.GetByIdAsync(command.MaterialId, cancellationToken);
         if (material is null)
             return Failure("materijal.nije_pronadjen", "Materijal nije pronađen.");

@@ -463,6 +463,22 @@ public sealed class PublishMaterialHandlerTests
         AssertFailure(result, "zahtev.otkazan", "Zahtev je otkazan.");
     }
 
+    [Test]
+    public async Task HandleAsync_CancelledRequest_ReturnsCancelledNotAccessDenied()
+    {
+        var material = Draft();
+        var repository = RepositoryWith(material);
+        var handler = CreateHandler(repository.Object, StaffOnOffering());
+
+        var result = await handler.HandleAsync(
+            new PublishMaterialCommand(TeacherId, material.Id),
+            new CancellationToken(canceled: true));
+
+        AssertFailure(result, "zahtev.otkazan", "Zahtev je otkazan.");
+        Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
+        VerifyNothingSaved(repository);
+    }
+
     private sealed class TrackingStream : MemoryStream
     {
         public bool IsDisposed { get; private set; }

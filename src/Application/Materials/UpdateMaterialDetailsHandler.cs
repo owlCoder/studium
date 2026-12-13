@@ -33,6 +33,9 @@ public sealed class UpdateMaterialDetailsHandler
         UpdateMaterialDetailsCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (cancellationToken.IsCancellationRequested)
+            return Failure("zahtev.otkazan", "Zahtev je otkazan.");
+
         var material = await _repository.GetByIdAsync(command.MaterialId, cancellationToken);
         if (material is null)
             return Failure("materijal.nije_pronadjen", "Materijal nije pronađen.");

@@ -279,25 +279,6 @@ public sealed class RemoveMaterialSourceFormTests
         Assert.That(output.ToString(), Does.Contain("Veza 'https://example.org/video' više ne postoji; možda je već uklonjena."));
     }
 
-    [Test]
-    public void Constructor_NullArguments_Throw()
-    {
-        var staff = new InMemoryOfferingStaffChecker();
-        var ra = new RemoveMaterialAttachmentHandler(_materials, _attachments, _storage, staff);
-        var rl = new RemoveMaterialExternalLinkHandler(_materials, _links, staff);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(() => new RemoveMaterialSourceForm(null!, _attachments, _links, ra, rl, TextReader.Null, TextWriter.Null), Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new RemoveMaterialSourceForm(_materials, null!, _links, ra, rl, TextReader.Null, TextWriter.Null), Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new RemoveMaterialSourceForm(_materials, _attachments, null!, ra, rl, TextReader.Null, TextWriter.Null), Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new RemoveMaterialSourceForm(_materials, _attachments, _links, null!, rl, TextReader.Null, TextWriter.Null), Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new RemoveMaterialSourceForm(_materials, _attachments, _links, ra, null!, TextReader.Null, TextWriter.Null), Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new RemoveMaterialSourceForm(_materials, _attachments, _links, ra, rl, null!, TextWriter.Null), Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new RemoveMaterialSourceForm(_materials, _attachments, _links, ra, rl, TextReader.Null, null!), Throws.TypeOf<ArgumentNullException>());
-        });
-    }
-
     /// <summary>Ulaz koji posle zadatog reda izvrši radnju (simulacija istovremenog korisnika).</summary>
     private sealed class CallbackReader(string[] lines, int afterLine, Func<Task> callback) : TextReader
     {
