@@ -28,18 +28,25 @@ public sealed class WithdrawMaterialFormTests
     }
 
     private async Task<(bool Withdrawn, string Output)> RunFormAsync(
-        string? userInput, Guid? materialId = null, Guid? userId = null)
+        string? userInput,
+        Guid? materialId = null,
+        Guid? userId = null,
+        CancellationToken cancellationToken = default)
     {
         var output = new StringWriter();
+        var staffChecker = new InMemoryOfferingStaffChecker([(TeacherId, _material.CourseOfferingId)]);
         var form = new WithdrawMaterialForm(
-            _repository,
-            new WithdrawMaterialHandler(
+            new GetMaterialForStaffHandler(
                 _repository,
-                new InMemoryOfferingStaffChecker([(TeacherId, _material.CourseOfferingId)])),
+                new InMemoryMaterialExternalLinkRepository(),
+                new InMemoryMaterialAttachmentRepository(),
+                staffChecker),
+            new WithdrawMaterialHandler(_repository, staffChecker),
             new StringReader(userInput ?? string.Empty),
             output);
 
-        var withdrawn = await form.RunAsync(userId ?? TeacherId, materialId ?? _material.Id);
+        var withdrawn = await form.RunAsync(
+            userId ?? TeacherId, materialId ?? _material.Id, cancellationToken);
         return (withdrawn, output.ToString());
     }
 
@@ -126,8 +133,53 @@ public sealed class WithdrawMaterialFormTests
         {
             Assert.That(withdrawn, Is.False);
             Assert.That(state, Is.EqualTo(MaterialPublicationState.Published));
-            Assert.That(output, Does.StartWith("Povlačenje materijala")
-                .And.Contain("Materijal nije povučen: Samo nastavno osoblje izvođenja može povući materijal."));
+            Assert.That(output.Trim(), Is.EqualTo(
+                "Materijal nije povučen: Podatke materijala vidi samo nastavno osoblje izvođenja."));
+        });
+    }
+
+    // Korisnik bez prava ne sme da sazna ni naziv ni stanje, bez obzira na stanje materijala.
+    [TestCase(MaterialPublicationState.Draft, "nacrt")]
+    [TestCase(MaterialPublicationState.Published, "objavljen")]
+    [TestCase(MaterialPublicationState.Withdrawn, "povučen")]
+    public async Task RunAsync_UserNotStaff_DoesNotSeeNameOrState(
+        MaterialPublicationState state, string displayedState)
+    {
+        var material = new Material(Guid.NewGuid(), _material.CourseOfferingId, "Tajni naziv", "Opis");
+        if (state != MaterialPublicationState.Draft)
+            material.Publish();
+        if (state == MaterialPublicationState.Withdrawn)
+            material.Withdraw();
+        await _repository.AddAsync(material);
+
+        var (withdrawn, output) = await RunFormAsync(
+            "d" + Environment.NewLine, materialId: material.Id, userId: OtherUserId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(withdrawn, Is.False);
+            Assert.That(output, Does.Not.Contain("Tajni naziv"));
+            Assert.That(output, Does.Not.Contain("Stanje:"));
+            Assert.That(output, Does.Not.Contain($": {displayedState}"));
+            Assert.That(output, Does.Not.Contain("(d/N)"));
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_CancelledRequest_ReportsErrorWithoutNameOrState()
+    {
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        var (withdrawn, output) = await RunFormAsync(
+            "d" + Environment.NewLine, cancellationToken: cancellation.Token);
+
+        var state = await StoredStateAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(withdrawn, Is.False);
+            Assert.That(state, Is.EqualTo(MaterialPublicationState.Published));
+            Assert.That(output.Trim(), Is.EqualTo("Materijal nije povučen: Zahtev je otkazan."));
         });
     }
 
@@ -139,7 +191,7 @@ public sealed class WithdrawMaterialFormTests
         Assert.Multiple(() =>
         {
             Assert.That(withdrawn, Is.False);
-            Assert.That(output, Does.Contain("Materijal nije pronađen."));
+            Assert.That(output.Trim(), Is.EqualTo("Materijal nije pronađen."));
             Assert.That(output, Does.Not.Contain("(d/N)"));
         });
     }

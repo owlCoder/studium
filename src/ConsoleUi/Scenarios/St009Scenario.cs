@@ -163,7 +163,7 @@ public static class St009Scenario
         // student ga više ne vidi u listi. Sintetički nastavnik je angažovan na izvođenju materijala.
         Console.WriteLine();
         var withdrawForm = new WithdrawMaterialForm(
-            materials,
+            getMaterialForStaff,
             new WithdrawMaterialHandler(
                 materials,
                 new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)])),
