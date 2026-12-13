@@ -39,10 +39,11 @@ public sealed class StudentMaterialListView
     }
 
     /// <summary>
-    /// Ispisuje listu materijala izvođenja i vraća prikazane stavke,
-    /// ili vraća <c>null</c> ako korisnik nema pravo da vidi listu.
+    /// Ispisuje listu materijala izvođenja i vraća prikazane stavke (prazna lista je uspeh).
+    /// Neuspeh: ispisuje razlog i prosleđuje grešku handlera, <c>zahtev.otkazan</c> ili
+    /// <c>materijal.pristup_odbijen</c> (vrednost je prazna lista).
     /// </summary>
-    public async Task<IReadOnlyList<StudentMaterialListItem>?> ShowAsync(
+    public async Task<MaterialResult<IReadOnlyList<StudentMaterialListItem>>> ShowAsync(
         Guid requestingUserId,
         Guid courseOfferingId,
         CancellationToken cancellationToken = default)
@@ -54,7 +55,7 @@ public sealed class StudentMaterialListView
         if (result.IsFailure)
         {
             _output.WriteLine($"Lista materijala nije dostupna: {result.Error.Message}");
-            return null;
+            return result;
         }
 
         var materials = result.Value;
@@ -63,7 +64,7 @@ public sealed class StudentMaterialListView
         if (materials.Count == 0)
         {
             _output.WriteLine(EmptyStateMessage);
-            return materials;
+            return result;
         }
 
         foreach (var material in materials)
@@ -75,7 +76,7 @@ public sealed class StudentMaterialListView
                 _output.WriteLine($"    {shortDescription}");
         }
 
-        return materials;
+        return result;
     }
 
     /// <summary>
