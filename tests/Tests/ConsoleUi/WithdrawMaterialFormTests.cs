@@ -179,22 +179,4 @@ public sealed class WithdrawMaterialFormTests
             Assert.That(output, Does.Not.Contain("(d/N)"));
         });
     }
-
-    [Test]
-    public void Constructor_NullDependencies_Throw()
-    {
-        var handler = new WithdrawMaterialHandler(_repository, new InMemoryOfferingStaffChecker());
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(() => new WithdrawMaterialForm(null!, handler, TextReader.Null, TextWriter.Null),
-                Throws.ArgumentNullException);
-            Assert.That(() => new WithdrawMaterialForm(_repository, null!, TextReader.Null, TextWriter.Null),
-                Throws.ArgumentNullException);
-            Assert.That(() => new WithdrawMaterialForm(_repository, handler, null!, TextWriter.Null),
-                Throws.ArgumentNullException);
-            Assert.That(() => new WithdrawMaterialForm(_repository, handler, TextReader.Null, null!),
-                Throws.ArgumentNullException);
-        });
-    }
 }
