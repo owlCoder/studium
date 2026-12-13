@@ -9,7 +9,6 @@ namespace Domain.Materials;
 /// Po ADR-0005 model ne prijavljuje greške izuzecima: Domain ne sme da zavisi od Application,
 /// pa ne može da vrati <c>MaterialResult</c>. Zato pravila proveravaju handleri
 /// (Application) pre nego što pozovu model, a model samo dodeljuje i menja stanje.
-/// IZUZETAK do refaktorisanja drugog dela ST-009: <see cref="Withdraw"/> (US-09) još baca izuzetak.
 /// </summary>
 public sealed class Material
 {
@@ -72,17 +71,10 @@ public sealed class Material
     public void Publish() => PublicationState = MaterialPublicationState.Published;
 
     /// <summary>
-    /// Povlačenje materijala (ST-009, US-09): prelaz iz objavljen u povučen.
+    /// Povlačenje materijala (ST-009, US-09): stanje postaje povučen.
     /// Materijal se ne briše — naziv, opis, prilozi i veze ostaju sačuvani.
-    /// Povući se može samo objavljen materijal; za svako drugo stanje baca se
-    /// <see cref="InvalidOperationException"/> i stanje se ne menja.
-    /// Provera prava je odgovornost slučaja upotrebe.
+    /// Da je materijal objavljen, kao i pravo korisnika, proverava <c>WithdrawMaterialHandler</c>
+    /// pre poziva (kod greške <c>materijal.nije_objavljen</c>).
     /// </summary>
-    public void Withdraw()
-    {
-        if (PublicationState != MaterialPublicationState.Published)
-            throw new InvalidOperationException("Povući se može samo objavljen materijal.");
-
-        PublicationState = MaterialPublicationState.Withdrawn;
-    }
+    public void Withdraw() => PublicationState = MaterialPublicationState.Withdrawn;
 }

@@ -5,6 +5,7 @@ namespace Tests.Domain;
 
 /// <summary>
 /// ST-009, US-09 (tačka 1): promena stanja materijala iz objavljen u povučen.
+/// Po ADR-0005 model ne proverava stanje; to radi slučaj upotrebe.
 /// </summary>
 [TestFixture]
 public sealed class MaterialWithdrawTests
@@ -49,28 +50,9 @@ public sealed class MaterialWithdrawTests
         });
     }
 
-    // Negativno ponašanje
-
-    [Test]
-    public void Withdraw_Draft_IsRejectedAndStateStaysDraft()
-    {
-        var material = Draft();
-
-        Assert.That(() => material.Withdraw(), Throws.TypeOf<InvalidOperationException>());
-        Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
-    }
-
-    // Granično ponašanje
-
-    [Test]
-    public void Withdraw_AlreadyWithdrawn_IsRejectedAndStateStaysWithdrawn()
-    {
-        var material = Published();
-        material.Withdraw();
-
-        Assert.That(() => material.Withdraw(), Throws.TypeOf<InvalidOperationException>());
-        Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Withdrawn));
-    }
+    // Pravilo „povući se može samo objavljen materijal” proverava WithdrawMaterialHandler
+    // (materijal.nije_objavljen, ADR-0005), pa su testovi za nacrt i već povučen materijal
+    // u WithdrawMaterialHandlerTests. Model samo menja stanje.
 
     // US-09, tačka 2: povučen materijal se može ponovo objaviti.
 
@@ -112,14 +94,5 @@ public sealed class MaterialWithdrawTests
             material.Publish();
             Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
         }
-    }
-
-    [Test]
-    public void Publish_AlreadyPublished_IsStillRejected()
-    {
-        var material = Published();
-
-        Assert.That(() => material.Publish(), Throws.TypeOf<InvalidOperationException>());
-        Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
     }
 }

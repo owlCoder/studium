@@ -9,6 +9,8 @@ namespace ConsoleUi.Materials;
 /// pa prazan unos, kraj ulaza ili bilo šta osim „d“/„da“ otkazuje povlačenje bez promene stanja.
 /// Ovo je prezentacija, ne bezbednosna kontrola: pravo povlačenja (nastavno osoblje izvođenja,
 /// ST-005) i dozvoljeno stanje proverava <see cref="WithdrawMaterialHandler"/>.
+/// Ishod handlera se čita iz <see cref="MaterialResult{TValue}"/> (<c>IsFailure</c> i
+/// <c>Error.Code</c>), bez <c>try/catch</c> (ADR-0005); ispisani tekstovi su isti kao ranije.
 /// </summary>
 public sealed class WithdrawMaterialForm
 {
@@ -23,11 +25,6 @@ public sealed class WithdrawMaterialForm
         TextReader input,
         TextWriter output)
     {
-        ArgumentNullException.ThrowIfNull(repository);
-        ArgumentNullException.ThrowIfNull(handler);
-        ArgumentNullException.ThrowIfNull(input);
-        ArgumentNullException.ThrowIfNull(output);
-
         _repository = repository;
         _handler = handler;
         _input = input;
@@ -68,31 +65,24 @@ public sealed class WithdrawMaterialForm
             return false;
         }
 
-        WithdrawMaterialOutcome outcome;
-        try
+        var result = await _handler.HandleAsync(
+            new WithdrawMaterialCommand(requestingUserId, materialId),
+            cancellationToken);
+
+        if (result.IsSuccess)
         {
-            outcome = await _handler.HandleAsync(
-                new WithdrawMaterialCommand(requestingUserId, materialId),
-                cancellationToken);
-        }
-        catch (MaterialAccessDeniedException ex)
-        {
-            _output.WriteLine($"Materijal nije povučen: {ex.Message}");
-            return false;
+            _output.WriteLine("Materijal je povučen. Studenti ga više ne vide.");
+            return true;
         }
 
-        switch (outcome)
+        _output.WriteLine(result.Error.Code switch
         {
-            case WithdrawMaterialOutcome.Withdrawn:
-                _output.WriteLine("Materijal je povučen. Studenti ga više ne vide.");
-                return true;
-            case WithdrawMaterialOutcome.NotPublished:
-                _output.WriteLine("Materijal nije povučen: povući se može samo objavljen materijal.");
-                return false;
-            default:
-                _output.WriteLine("Materijal nije pronađen.");
-                return false;
-        }
+            "materijal.nije_pronadjen" => "Materijal nije pronađen.",
+            "materijal.nije_objavljen" => "Materijal nije povučen: povući se može samo objavljen materijal.",
+            // materijal.pristup_odbijen (isti tekst kao ranije), zahtev.otkazan i greške repozitorijuma.
+            _ => $"Materijal nije povučen: {result.Error.Message}"
+        });
+        return false;
     }
 
     private static bool IsConfirmed(string? answer) =>
