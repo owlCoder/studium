@@ -213,6 +213,7 @@ public sealed class RemoveMaterialSourceFormTests
         Assert.That(removed, Is.False);
         Assert.That(output, Does.Contain("Ništa nije uklonjeno: Samo nastavno osoblje izvođenja može uklanjati priloge materijala."));
         Assert.That((await _attachments.GetByIdAsync(attachment.Id)).IsSuccess, Is.True);
+        Assert.That(Directory.GetFiles(_root), Has.Length.EqualTo(1));
     }
 
     [Test]
@@ -225,7 +226,6 @@ public sealed class RemoveMaterialSourceFormTests
         Assert.That(removed, Is.False);
         Assert.That(output, Does.Contain("Ništa nije uklonjeno: Samo nastavno osoblje izvođenja može uklanjati spoljne veze materijala."));
         Assert.That(await _links.GetByIdAsync(link.Id), Is.Not.Null);
-        Assert.That(Directory.GetFiles(_root), Has.Length.EqualTo(1));
     }
 
     [Test]
