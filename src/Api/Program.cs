@@ -341,6 +341,9 @@ builder.Services.AddTeachingSessionsAndAttendance(builder.Configuration);
 
 var app = builder.Build();
 
+// US-8.1: migracija na startu – ako JSON fajl obaveštenja ne postoji, pravi se sa početnim podacima.
+app.Services.GetRequiredService<IAnnouncementRepository>();
+
 // US-7.7: početna strana (wwwroot/index.html) i njeni statički fajlovi.
 // Stranica ne sadrži podatke; kartice dobija tek preko zaštićenog GET /pocetna.
 app.UseDefaultFiles();
