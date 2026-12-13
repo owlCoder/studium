@@ -126,8 +126,9 @@ public sealed class UploadMaterialAttachmentsHandler
     }
 
     // Granica prema ulazu (npr. multipart deo HTTP zahteva): otvaranje sadržaja prijavljuje
-    // grešku izuzetkom, koji se ovde odmah pretvara u MaterialResult. Tekst izuzetka se ne
-    // prikazuje korisniku.
+    // grešku izuzetkom (IOException ili UnauthorizedAccessException, isto kao u
+    // LocalDiskAttachmentFileStorage), koji se ovde odmah pretvara u MaterialResult.
+    // Tekst izuzetka se ne prikazuje korisniku.
     private static MaterialResult<Stream> OpenContent(UploadedFile file)
     {
         try
@@ -136,10 +137,17 @@ public sealed class UploadMaterialAttachmentsHandler
         }
         catch (IOException)
         {
-            return MaterialResult<Stream>.Failure(
-                "prilog.cuvanje_neuspesno", "Sadržaj priloga nije dostupan.", Stream.Null);
+            return ContentUnavailable();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return ContentUnavailable();
         }
     }
+
+    private static MaterialResult<Stream> ContentUnavailable() =>
+        MaterialResult<Stream>.Failure(
+            "prilog.cuvanje_neuspesno", "Sadržaj priloga nije dostupan.", Stream.Null);
 
     // Provera pre čuvanja bilo koje datoteke, da odbijena datoteka ne ostavi ostale delimično sačuvane.
     // Poruke prate format dokumentovan u ADR-0002.
