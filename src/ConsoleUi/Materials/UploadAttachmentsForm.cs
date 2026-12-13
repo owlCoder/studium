@@ -43,12 +43,6 @@ public sealed class UploadAttachmentsForm
         TextReader input,
         TextWriter output)
     {
-        ArgumentNullException.ThrowIfNull(handler);
-        ArgumentNullException.ThrowIfNull(attachments);
-        ArgumentNullException.ThrowIfNull(policy);
-        ArgumentNullException.ThrowIfNull(input);
-        ArgumentNullException.ThrowIfNull(output);
-
         _handler = handler;
         _attachments = attachments;
         _policy = policy;
@@ -96,10 +90,10 @@ public sealed class UploadAttachmentsForm
 
             // US-05, provera na klijentu: odbijena datoteka se ne dodaje u izbor,
             // a poruka je ista kao kada je odbije server.
-            var rejection = CheckAgainstPolicy(path);
-            if (rejection is not null)
+            var check = CheckAgainstPolicy(path);
+            if (check.IsFailure)
             {
-                _output.WriteLine(rejection);
+                _output.WriteLine(check.Error.Message);
                 continue;
             }
 
@@ -120,45 +114,24 @@ public sealed class UploadAttachmentsForm
                 () => File.OpenRead(p)))
             .ToArray();
 
-        IReadOnlyList<AttachmentUploadResult>? results;
-        try
-        {
-            results = await _handler.HandleAsync(
-                new UploadMaterialAttachmentsCommand(requestingUserId, materialId, files),
-                cancellationToken);
-        }
-        catch (MaterialAccessDeniedException ex)
-        {
-            _output.WriteLine($"Datoteke nisu poslate: {ex.Message}");
-            return null;
-        }
-        catch (AttachmentRejectedException ex)
-        {
-            _output.WriteLine($"Datoteke nisu poslate. {ex.Message}");
-            return null;
-        }
-        catch (ArgumentException ex)
-        {
-            _output.WriteLine($"Datoteke nisu poslate: {MessageWithoutParameter(ex)}");
-            return null;
-        }
+        var result = await _handler.HandleAsync(
+            new UploadMaterialAttachmentsCommand(requestingUserId, materialId, files), cancellationToken);
 
-        if (results is null)
+        if(result.IsFailure)
         {
-            _output.WriteLine("Datoteke nisu poslate: materijal ne postoji.");
+            _output.WriteLine(DescribeFailure(result.Error));
             return null;
         }
 
         _output.WriteLine();
         _output.WriteLine("Rezultat otpremanja:");
-        foreach (var result in results)
+        foreach (var fileResult in result.Value)
         {
-            var status = result.Saved ? "sačuvano" : "nije sačuvano";
-            _output.WriteLine($"  [{status}] {result.Message}");
+            var status = fileResult.Saved ? "sačuvano" : "nije sačuvano";
+            _output.WriteLine($" [{status}] {fileResult.Message}");
         }
-
         await WriteAttachmentListAsync(materialId, cancellationToken);
-        return results;
+        return result.Value;
     }
 
     // Lista se prikazuje samo nakon što je slučaj upotrebe proverio pravo pristupa materijalu.
@@ -184,17 +157,23 @@ public sealed class UploadAttachmentsForm
         }
     }
 
-    private string? CheckAgainstPolicy(string path)
+    // US-05, provera na klijentu: isti kodovi i poruke kao kada datoteku odbije server
+    // (AttachFileToMaterialHandler), pa korisnik uvek dobija istu poruku.
+    private MaterialResult CheckAgainstPolicy(string path)
     {
         var fileName = Path.GetFileName(path);
 
         if (!_policy.IsAllowedFileName(fileName))
-            return _policy.DescribeRejection(AttachmentRejectionReason.UnsupportedType, fileName);
+            return MaterialResult.Failure(
+                "prilog.tip_nije_dozvoljen",
+                _policy.DescribeRejection(AttachmentRejectionReason.UnsupportedType, fileName));
 
         if (!_policy.IsWithinMaxSize(new FileInfo(path).Length))
-            return _policy.DescribeRejection(AttachmentRejectionReason.TooLarge, fileName);
+            return MaterialResult.Failure(
+                "prilog.prevelik",
+                _policy.DescribeRejection(AttachmentRejectionReason.TooLarge, fileName));
 
-        return null;
+        return MaterialResult.Success();
     }
 
     // Putanja kopirana iz Windows Explorer-a ("Copy as path") stiže pod navodnicima.
@@ -209,10 +188,13 @@ public sealed class UploadAttachmentsForm
     private static string ContentTypeFor(string path) =>
         ContentTypes.TryGetValue(Path.GetExtension(path), out var type) ? type : DefaultContentType;
 
-    private static string MessageWithoutParameter(ArgumentException ex) =>
-        ex.ParamName is null
-            ? ex.Message
-            : ex.Message.Replace($" (Parameter '{ex.ParamName}')", string.Empty);
+    // Prevodi grešku celog zahteva u poruku za konzolu; tekstovi su isti kao pre prelaska na MaterialResult.
+    private static string DescribeFailure(MaterialError error) =>
+        error.Code switch {
+            "materijal.nije_pronadjen" => "Datoteke nisu poslate: materijal ne postoji.",
+            "prilog.tip_nije_dozvoljen" or "prilog.prevelik" => $"Datoteke nisu poslate. {error.Message}",
+            _ => $"Datoteke nisu poslate: {error.Message}",
+        };
 
     private static string FormatSize(long bytes)
     {

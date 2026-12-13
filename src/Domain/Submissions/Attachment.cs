@@ -1,26 +1,32 @@
+using Domain.Results;
+
 namespace Domain.Submissions;
 
 /// <summary>
-/// Prilog uz predaju individualnog rada (ST-012).
-/// Za sada se čuvaju samo podaci o fajlu (naziv, tip, veličina), ne sam fajl.
+/// Metapodaci priloga uz predaju individualnog rada (ST-012).
 /// </summary>
-public class Attachment
+public sealed class Attachment
 {
     public string FileName { get; }
     public string FileType { get; }
     public long Size { get; }
 
-    public Attachment(string fileName, string fileType, long size)
+    private Attachment(string fileName, string fileType, long size)
+    {
+        FileName = fileName;
+        FileType = fileType;
+        Size = size;
+    }
+
+    public static Result<Attachment> Create(string? fileName, string? fileType, long size)
     {
         if (string.IsNullOrWhiteSpace(fileName))
-            throw new ArgumentException("Naziv priloga je obavezan.", nameof(fileName));
+            return Result<Attachment>.Failure(new("MissingAttachmentName", "Naziv priloga je obavezan."));
         if (string.IsNullOrWhiteSpace(fileType))
-            throw new ArgumentException("Tip priloga je obavezan.", nameof(fileType));
+            return Result<Attachment>.Failure(new("MissingAttachmentType", "Tip priloga je obavezan."));
         if (size <= 0)
-            throw new ArgumentException("Prilog ne može biti prazan.", nameof(size));
+            return Result<Attachment>.Failure(new("InvalidAttachmentSize", "Prilog ne može biti prazan."));
 
-        FileName = fileName.Trim();
-        FileType = fileType.Trim();
-        Size = size;
+        return Result<Attachment>.Success(new Attachment(fileName.Trim(), fileType.Trim(), size));
     }
 }

@@ -1,3 +1,5 @@
+using Domain.Results;
+
 namespace Domain.Assignments;
 
 public sealed class Assignment
@@ -26,22 +28,31 @@ public sealed class Assignment
         Deadline = deadline;
     }
 
-    public static Assignment CreateDraft(
+    public static Result<Assignment> CreateDraft(
         Guid id,
         Guid courseOfferingId,
-        string title,
+        string? title,
         string? description,
         string? instructions,
         DateTimeOffset? deadline)
     {
         if (id == Guid.Empty)
-            throw new ArgumentException("Identifikator zadatka je obavezan.", nameof(id));
-        if (courseOfferingId == Guid.Empty)
-            throw new ArgumentException("Izvođenje predmeta je obavezno.", nameof(courseOfferingId));
-        if (string.IsNullOrWhiteSpace(title))
-            throw new ArgumentException("Naziv zadatka je obavezan.", nameof(title));
+            return Result<Assignment>.Failure(new("InvalidAssignmentId", "Identifikator zadatka je obavezan."));
 
-        return new Assignment(id, courseOfferingId, title, description, instructions, deadline);
+        var validation = ValidateDraftDetails(courseOfferingId, title);
+        return validation.IsSuccess
+            ? Result<Assignment>.Success(new Assignment(id, courseOfferingId, title!, description, instructions, deadline))
+            : Result<Assignment>.Failure(validation.Error);
+    }
+
+    public static Result ValidateDraftDetails(Guid courseOfferingId, string? title)
+    {
+        if (courseOfferingId == Guid.Empty)
+            return Result.Failure(new("InvalidCourseOfferingId", "Izvođenje predmeta je obavezno."));
+        if (string.IsNullOrWhiteSpace(title))
+            return Result.Failure(new("MissingAssignmentTitle", "Naziv zadatka je obavezan."));
+
+        return Result.Success();
     }
 
     public IReadOnlyList<string> GetMissingPublicationFields()

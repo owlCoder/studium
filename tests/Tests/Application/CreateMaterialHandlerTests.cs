@@ -6,6 +6,8 @@ using Infrastructure.Materials;
 
 namespace Tests.Application;
 
+// Refaktor bez izuzetaka (ADR-0005): umesto Assert.ThrowsAsync proverava se IsFailure i kod greške.
+// Provere "ništa nije sačuvano" (Times.Never) su ostale, jer su one suština ovih testova.
 [TestFixture]
 public sealed class CreateMaterialHandlerTests
 {
@@ -15,17 +17,30 @@ public sealed class CreateMaterialHandlerTests
     private static InMemoryOfferingStaffChecker StaffOnOffering() =>
         new([(TeacherId, OfferingId)]);
 
+    // Moq bez Setup-a za AddAsync vraća null umesto MaterialResult, pa handler ne bi mogao
+    // da proveri IsFailure. Zato mock repozitorijuma uvek dobija uspešan upis.
+    private static Mock<IMaterialRepository> RepositoryMock()
+    {
+        var repository = new Mock<IMaterialRepository>();
+        repository
+            .Setup(x => x.AddAsync(It.IsAny<Material>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<Unit>.Success(new Unit()));
+        return repository;
+    }
+
     // --- Kreiranje i validacija (tačka 2) ---
 
     [Test]
     public async Task HandleAsync_CreatesDraftMaterialOnOffering()
     {
-        var repository = new Mock<IMaterialRepository>();
+        var repository = RepositoryMock();
         var handler = new CreateMaterialHandler(repository.Object, StaffOnOffering());
 
-        var id = await handler.HandleAsync(
+        var result = await handler.HandleAsync(
             new CreateMaterialCommand(TeacherId, OfferingId, " Predavanje 1 ", "Uvod"));
 
+        Assert.That(result.IsSuccess, Is.True);
+        var id = result.Value;
         Assert.That(id, Is.Not.EqualTo(Guid.Empty));
         repository.Verify(x => x.AddAsync(
             It.Is<Material>(m =>
@@ -43,26 +58,45 @@ public sealed class CreateMaterialHandlerTests
         var repository = new InMemoryMaterialRepository();
         var handler = new CreateMaterialHandler(repository, StaffOnOffering());
 
-        var id = await handler.HandleAsync(
+        var result = await handler.HandleAsync(
             new CreateMaterialCommand(TeacherId, OfferingId, "Predavanje 1", null));
 
-        var saved = await repository.GetByIdAsync(id);
+        Assert.That(result.IsSuccess, Is.True);
+        var saved = await repository.GetByIdAsync(result.Value);
         Assert.That(saved, Is.Not.Null);
         Assert.That(saved!.Description, Is.Empty);
     }
 
+    // Granični slučaj: najkraći dozvoljen naziv.
+    [Test]
+    public async Task HandleAsync_AcceptsSingleCharacterName()
+    {
+        var repository = new InMemoryMaterialRepository();
+        var handler = new CreateMaterialHandler(repository, StaffOnOffering());
+
+        var result = await handler.HandleAsync(new CreateMaterialCommand(TeacherId, OfferingId, "A", null));
+
+        Assert.That(result.IsSuccess, Is.True);
+        var saved = await repository.GetByIdAsync(result.Value);
+        Assert.That(saved!.Name, Is.EqualTo("A"));
+    }
+
+    // Ranije Material_Constructor_RejectsBlankName: pravilo je prešlo iz Material u handler.
     [TestCase("")]
     [TestCase("   ")]
     [TestCase(null)]
-    public void HandleAsync_RejectsBlankNameAndSavesNothing(string? name)
+    public async Task HandleAsync_RejectsBlankNameAndSavesNothing(string? name)
     {
-        var repository = new Mock<IMaterialRepository>();
+        var repository = RepositoryMock();
         var handler = new CreateMaterialHandler(repository.Object, StaffOnOffering());
 
-        Assert.ThrowsAsync<ArgumentException>(async () =>
-            await handler.HandleAsync(
-                new CreateMaterialCommand(TeacherId, OfferingId, name!, "Opis")));
+        var result = await handler.HandleAsync(
+            new CreateMaterialCommand(TeacherId, OfferingId, name!, "Opis"));
 
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo("materijal.validacija"));
+        Assert.That(result.Error.Message, Is.EqualTo("Naziv materijala je obavezan."));
+        Assert.That(result.Value, Is.EqualTo(Guid.Empty));
         repository.Verify(x => x.AddAsync(
             It.IsAny<Material>(),
             It.IsAny<CancellationToken>()), Times.Never);
@@ -77,53 +111,48 @@ public sealed class CreateMaterialHandlerTests
         var first = await handler.HandleAsync(new CreateMaterialCommand(TeacherId, OfferingId, "Vezbe", null));
         var second = await handler.HandleAsync(new CreateMaterialCommand(TeacherId, OfferingId, "Vezbe", null));
 
-        Assert.That(first, Is.Not.EqualTo(second));
+        Assert.That(first.IsSuccess, Is.True);
+        Assert.That(second.IsSuccess, Is.True);
+        Assert.That(first.Value, Is.Not.EqualTo(second.Value));
     }
 
-    // --- Provera nastavnog osoblja izvođenja, ST-005 (tačka 3) ---
-
+    // Greška nižeg sloja (repozitorijuma) se ne gubi, nego stiže do pozivaoca sa istim kodom.
     [Test]
-    public void HandleAsync_RejectsUserWhoIsNotStaffAndSavesNothing()
+    public async Task HandleAsync_PassesRepositoryFailureUpward()
     {
         var repository = new Mock<IMaterialRepository>();
+        repository
+            .Setup(x => x.AddAsync(It.IsAny<Material>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<Unit>.Failure("materijal.duplikat", "Materijal već postoji.", new Unit()));
         var handler = new CreateMaterialHandler(repository.Object, StaffOnOffering());
 
-        Assert.ThrowsAsync<MaterialAccessDeniedException>(async () =>
-            await handler.HandleAsync(
-                new CreateMaterialCommand(Guid.NewGuid(), OfferingId, "Predavanje 1", null)));
+        var result = await handler.HandleAsync(
+            new CreateMaterialCommand(TeacherId, OfferingId, "Predavanje 1", null));
 
-        repository.Verify(x => x.AddAsync(
-            It.IsAny<Material>(),
-            It.IsAny<CancellationToken>()), Times.Never);
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo("materijal.duplikat"));
+        Assert.That(result.Error.Message, Is.EqualTo("Materijal već postoji."));
+        Assert.That(result.Value, Is.EqualTo(Guid.Empty));
     }
 
+    // Otkazan zahtev: korisnik dobija zahtev.otkazan (ne pogrešno "pristup odbijen"),
+    // provera osoblja se ne poziva i ništa se ne upisuje (i bez izuzetka).
     [Test]
-    public void HandleAsync_RejectsStaffOfAnotherOfferingAndSavesNothing()
+    public async Task HandleAsync_CanceledRequestSavesNothing()
     {
-        var repository = new Mock<IMaterialRepository>();
-        var handler = new CreateMaterialHandler(repository.Object, StaffOnOffering());
-        var otherOffering = Guid.NewGuid();
-
-        Assert.ThrowsAsync<MaterialAccessDeniedException>(async () =>
-            await handler.HandleAsync(
-                new CreateMaterialCommand(TeacherId, otherOffering, "Predavanje 1", null)));
-
-        repository.Verify(x => x.AddAsync(
-            It.IsAny<Material>(),
-            It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Test]
-    public void HandleAsync_RejectsMissingUserWithoutAskingStaffChecker()
-    {
-        var repository = new Mock<IMaterialRepository>();
+        var repository = RepositoryMock();
         var checker = new Mock<IOfferingStaffChecker>();
         var handler = new CreateMaterialHandler(repository.Object, checker.Object);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
 
-        Assert.ThrowsAsync<MaterialAccessDeniedException>(async () =>
-            await handler.HandleAsync(
-                new CreateMaterialCommand(Guid.Empty, OfferingId, "Predavanje 1", null)));
+        var result = await handler.HandleAsync(
+            new CreateMaterialCommand(TeacherId, OfferingId, "Predavanje 1", null), cts.Token);
 
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo("zahtev.otkazan"));
+        Assert.That(result.Error.Message, Is.EqualTo("Zahtev je otkazan."));
+        Assert.That(result.Value, Is.EqualTo(Guid.Empty));
         checker.Verify(x => x.IsStaffOnOfferingAsync(
             It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         repository.Verify(x => x.AddAsync(
@@ -131,53 +160,108 @@ public sealed class CreateMaterialHandlerTests
             It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    // --- Provera nastavnog osoblja izvođenja, ST-005 (tačka 3) ---
+
     [Test]
-    public void HandleAsync_RejectsEmptyOfferingAndSavesNothing()
+    public async Task HandleAsync_RejectsUserWhoIsNotStaffAndSavesNothing()
     {
-        var repository = new Mock<IMaterialRepository>();
+        var repository = RepositoryMock();
         var handler = new CreateMaterialHandler(repository.Object, StaffOnOffering());
 
-        Assert.ThrowsAsync<MaterialAccessDeniedException>(async () =>
-            await handler.HandleAsync(
-                new CreateMaterialCommand(TeacherId, Guid.Empty, "Predavanje 1", null)));
+        var result = await handler.HandleAsync(
+            new CreateMaterialCommand(Guid.NewGuid(), OfferingId, "Predavanje 1", null));
 
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
+        Assert.That(result.Error.Message, Is.EqualTo("Samo nastavno osoblje izvođenja može kreirati materijal."));
         repository.Verify(x => x.AddAsync(
             It.IsAny<Material>(),
             It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]
-    public void HandleAsync_ChecksAccessBeforeValidatingName()
+    public async Task HandleAsync_RejectsStaffOfAnotherOfferingAndSavesNothing()
     {
-        var repository = new Mock<IMaterialRepository>();
+        var repository = RepositoryMock();
+        var handler = new CreateMaterialHandler(repository.Object, StaffOnOffering());
+        var otherOffering = Guid.NewGuid();
+
+        var result = await handler.HandleAsync(
+            new CreateMaterialCommand(TeacherId, otherOffering, "Predavanje 1", null));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
+        repository.Verify(x => x.AddAsync(
+            It.IsAny<Material>(),
+            It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
+    public async Task HandleAsync_RejectsMissingUserWithoutAskingStaffChecker()
+    {
+        var repository = RepositoryMock();
+        var checker = new Mock<IOfferingStaffChecker>();
+        var handler = new CreateMaterialHandler(repository.Object, checker.Object);
+
+        var result = await handler.HandleAsync(
+            new CreateMaterialCommand(Guid.Empty, OfferingId, "Predavanje 1", null));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
+        checker.Verify(x => x.IsStaffOnOfferingAsync(
+            It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        repository.Verify(x => x.AddAsync(
+            It.IsAny<Material>(),
+            It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    // Ranije Material_Constructor_RejectsEmptyCourseOffering: prazno izvođenje se odbija
+    // već na proveri pristupa, pre validacije.
+    [Test]
+    public async Task HandleAsync_RejectsEmptyOfferingAndSavesNothing()
+    {
+        var repository = RepositoryMock();
+        var handler = new CreateMaterialHandler(repository.Object, StaffOnOffering());
+
+        var result = await handler.HandleAsync(
+            new CreateMaterialCommand(TeacherId, Guid.Empty, "Predavanje 1", null));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
+        repository.Verify(x => x.AddAsync(
+            It.IsAny<Material>(),
+            It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
+    public async Task HandleAsync_ChecksAccessBeforeValidatingName()
+    {
+        var repository = RepositoryMock();
         var handler = new CreateMaterialHandler(repository.Object, StaffOnOffering());
 
         // Korisnik van osoblja dobija odbijanje pristupa, ne grešku validacije.
-        Assert.ThrowsAsync<MaterialAccessDeniedException>(async () =>
-            await handler.HandleAsync(
-                new CreateMaterialCommand(Guid.NewGuid(), OfferingId, "   ", null)));
+        var result = await handler.HandleAsync(
+            new CreateMaterialCommand(Guid.NewGuid(), OfferingId, "   ", null));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
     }
 
     [Test]
     public async Task HandleAsync_AsksStaffCheckerForRequestingUserAndOffering()
     {
-        var repository = new Mock<IMaterialRepository>();
+        var repository = RepositoryMock();
         var checker = new Mock<IOfferingStaffChecker>();
         checker.Setup(x => x.IsStaffOnOfferingAsync(TeacherId, OfferingId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         var handler = new CreateMaterialHandler(repository.Object, checker.Object);
 
-        await handler.HandleAsync(new CreateMaterialCommand(TeacherId, OfferingId, "Predavanje 1", null));
+        var result = await handler.HandleAsync(new CreateMaterialCommand(TeacherId, OfferingId, "Predavanje 1", null));
 
+        Assert.That(result.IsSuccess, Is.True);
         checker.Verify(x => x.IsStaffOnOfferingAsync(
             TeacherId, OfferingId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
-    [Test]
-    public void Constructor_RejectsMissingStaffChecker()
-    {
-        Assert.That(
-            () => new CreateMaterialHandler(new InMemoryMaterialRepository(), null!),
-            Throws.TypeOf<ArgumentNullException>());
-    }
+    // Constructor_RejectsMissingStaffChecker je obrisan zajedno sa ThrowIfNull čuvarima (ADR-0005).
 }

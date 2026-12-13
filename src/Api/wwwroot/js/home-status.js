@@ -19,7 +19,7 @@ const STATUS_CLASS = "home-status";
 
 export function renderHomeStatus(status, state, { message, onRetry, doc = globalThis.document } = {}) {
     if (!Object.values(HomeState).includes(state)) {
-        throw new TypeError(`Nepoznato stanje početnog pregleda: "${state}".`);
+        return false;
     }
 
     status.setAttribute("data-state", state);
@@ -28,7 +28,7 @@ export function renderHomeStatus(status, state, { message, onRetry, doc = global
     if (state === HomeState.READY) {
         status.replaceChildren();
         status.hidden = true;
-        return;
+        return true;
     }
 
     const text = doc.createElement("span");
@@ -49,4 +49,5 @@ export function renderHomeStatus(status, state, { message, onRetry, doc = global
 
     status.replaceChildren(...children);
     status.hidden = false;
+    return true;
 }

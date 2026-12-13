@@ -8,25 +8,16 @@ namespace Application.Materials;
 public sealed record PublishMaterialCommand(Guid RequestingUserId, Guid MaterialId);
 
 /// <summary>
-/// Ishod objave materijala (ST-009, US-08).
-/// </summary>
-public enum PublishMaterialOutcome
-{
-    /// <summary>Materijal je prešao iz nacrta u objavljen.</summary>
-    Published,
-
-    /// <summary>Materijal ne postoji.</summary>
-    MaterialNotFound,
-
-    /// <summary>Materijal nije nacrt (već je objavljen ili povučen); stanje se ne menja.</summary>
-    NotDraft
-}
-
-/// <summary>
 /// Slučaj upotrebe: nastavnik objavljuje materijal (ST-009, US-08, tačka 1).
 /// Redosled: materijal mora postojati → korisnik mora pripadati nastavnom osoblju
 /// izvođenja materijala (ST-005) → materijal mora biti nacrt → stanje postaje objavljen.
 /// Stanje materijala se otkriva tek posle provere prava.
+/// Greške se vraćaju kroz <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005):
+/// <c>materijal.nije_pronadjen</c>, <c>materijal.pristup_odbijen</c>, <c>materijal.nije_nacrt</c>
+/// i greške repozitorijuma (npr. <c>zahtev.otkazan</c>). Ranije je to bio enum
+/// <c>PublishMaterialOutcome</c> uz izuzetak za zabranu pristupa.
+/// Provera stanja je ranije bila i u <c>Material.Publish</c>; Domain ne sme da zavisi od
+/// Application, pa je ovde jedina.
 /// NAPOMENA: odbijanje objave kada prilogu nedostaje datoteka je tačka 2 US-08.
 /// </summary>
 public sealed class PublishMaterialHandler
@@ -36,25 +27,17 @@ public sealed class PublishMaterialHandler
 
     public PublishMaterialHandler(IMaterialRepository materials, IOfferingStaffChecker staffChecker)
     {
-        ArgumentNullException.ThrowIfNull(materials);
-        ArgumentNullException.ThrowIfNull(staffChecker);
-
         _materials = materials;
         _staffChecker = staffChecker;
     }
 
-    /// <exception cref="MaterialAccessDeniedException">
-    /// Korisnik nije zadat ili ne pripada nastavnom osoblju izvođenja materijala.
-    /// </exception>
-    public async Task<PublishMaterialOutcome> HandleAsync(
+    public async Task<MaterialResult<Unit>> HandleAsync(
         PublishMaterialCommand command,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(command);
-
         var material = await _materials.GetByIdAsync(command.MaterialId, cancellationToken);
         if (material is null)
-            return PublishMaterialOutcome.MaterialNotFound;
+            return Failure("materijal.nije_pronadjen", "Materijal nije pronađen.");
 
         var isStaff = command.RequestingUserId != Guid.Empty
             && await _staffChecker.IsStaffOnOfferingAsync(
@@ -63,17 +46,20 @@ public sealed class PublishMaterialHandler
                 cancellationToken);
 
         if (!isStaff)
-        {
-            throw new MaterialAccessDeniedException(
-                "Samo nastavno osoblje izvođenja može objaviti materijal.");
-        }
+            return Failure("materijal.pristup_odbijen", "Samo nastavno osoblje izvođenja može objaviti materijal.");
 
         if (material.PublicationState != MaterialPublicationState.Draft)
-            return PublishMaterialOutcome.NotDraft;
+            return Failure("materijal.nije_nacrt", "Objaviti se može samo materijal u stanju nacrta.");
 
         material.Publish();
-        await _materials.UpdateAsync(material, cancellationToken);
 
-        return PublishMaterialOutcome.Published;
+        var saved = await _materials.UpdateAsync(material, cancellationToken);
+        if (saved.IsFailure)
+            return Failure(saved.Error.Code, saved.Error.Message);
+
+        return MaterialResult<Unit>.Success(new Unit());
     }
+
+    private static MaterialResult<Unit> Failure(string code, string message) =>
+        MaterialResult<Unit>.Failure(code, message, new Unit());
 }

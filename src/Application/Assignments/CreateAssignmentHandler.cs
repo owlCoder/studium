@@ -1,50 +1,48 @@
+using Domain.Results;
 
 namespace Application.Assignments;
 
 public sealed class CreateAssignmentHandler
 {
-    private readonly IAssignmentCreationAccess _access;
-    private readonly IAssignmentDraftWriter _draftWriter;
+    private static readonly Error CreationCanceled =
+        new("AssignmentCreationCanceled", "Kreiranje zadatka je otkazano.");
 
-    public CreateAssignmentHandler(
-        IAssignmentCreationAccess access,
-        IAssignmentDraftWriter draftWriter)
+    private readonly IAssignmentCreationAccess? _access;
+    private readonly IAssignmentDraftWriter? _draftWriter;
+
+    public CreateAssignmentHandler(IAssignmentCreationAccess? access, IAssignmentDraftWriter? draftWriter)
     {
-        _access = access ??
-            throw new ArgumentNullException(nameof(access));
-
-        _draftWriter = draftWriter ??
-            throw new ArgumentNullException(nameof(draftWriter));
+        _access = access;
+        _draftWriter = draftWriter;
     }
 
-    public async Task<Guid> HandleAsync(
-        CreateAssignmentCommand command,
+    public async Task<Result<Guid>> HandleAsync(
+        CreateAssignmentCommand? command,
         CancellationToken cancellationToken = default)
     {
-        // Provera osnovnih ulaznih podataka.
-        CreateAssignmentValidator.Validate(command);
+        var validation = CreateAssignmentValidator.Validate(command);
+        if (!validation.IsSuccess)
+            return Result<Guid>.Failure(validation.Error);
 
-        // Provera da li korisnik sme da kreira zadatak.
-        bool allowed = await _access.CanCreateAsync(
-            command.CourseOfferingId,
-            cancellationToken);
+        if (_access is null || _draftWriter is null)
+            return Result<Guid>.Failure(new("AssignmentCreationUnavailable",
+                "Kreiranje zadatka trenutno nije dostupno."));
+
+        if (cancellationToken.IsCancellationRequested)
+            return Result<Guid>.Failure(CreationCanceled);
+
+        var allowed = await _access.CanCreateAsync(command!.CourseOfferingId, cancellationToken);
+        if (cancellationToken.IsCancellationRequested)
+            return Result<Guid>.Failure(CreationCanceled);
 
         if (!allowed)
-        {
-            throw new UnauthorizedAccessException(
-                "Korisnik nema pravo da kreira zadatak " +
-                "za izabrano izvodjenje predmeta.");
-        }
+            return Result<Guid>.Failure(new("AssignmentCreationForbidden",
+                "Nemate pravo da kreirate zadatak za ovo izvođenje."));
 
-        // Generisanje identifikatora novog zadatka.
-        Guid assignmentId = Guid.NewGuid();
-
-        // Prosledjivanje podataka modulu za cuvanje nacrta.
-        await _draftWriter.SaveAsync(
-            assignmentId,
-            command,
-            cancellationToken);
-
-        return assignmentId;
+        var assignmentId = Guid.NewGuid();
+        var saved = await _draftWriter.SaveAsync(assignmentId, command, cancellationToken);
+        return saved.IsSuccess
+            ? Result<Guid>.Success(assignmentId)
+            : Result<Guid>.Failure(saved.Error);
     }
 }

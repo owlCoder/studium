@@ -32,8 +32,9 @@ public sealed class LocalDiskAttachmentFileStorageTests
         var storage = new LocalDiskAttachmentFileStorage(_root);
         var bytes = Encoding.UTF8.GetBytes("Predavanje 1 - uvod");
 
-        var key = await storage.SaveAsync(new MemoryStream(bytes));
-        await using var stream = await storage.OpenReadAsync(key);
+        var saved = await storage.SaveAsync(new MemoryStream(bytes));
+        Assert.That(saved.IsSuccess, Is.True);
+        await using var stream = await storage.OpenReadAsync(saved.Value);
 
         Assert.That(stream, Is.Not.Null);
         using var copy = new MemoryStream();
@@ -49,7 +50,8 @@ public sealed class LocalDiskAttachmentFileStorageTests
         var first = await storage.SaveAsync(new MemoryStream(new byte[] { 1, 2, 3 }));
         var second = await storage.SaveAsync(new MemoryStream(new byte[] { 1, 2, 3 }));
 
-        Assert.That(first, Is.Not.EqualTo(second));
+        Assert.That(first.IsSuccess && second.IsSuccess, Is.True);
+        Assert.That(first.Value, Is.Not.EqualTo(second.Value));
         Assert.That(Directory.GetFiles(_root), Has.Length.EqualTo(2));
     }
 
@@ -68,8 +70,8 @@ public sealed class LocalDiskAttachmentFileStorageTests
     {
         var storage = new LocalDiskAttachmentFileStorage(_root);
 
-        var key = await storage.SaveAsync(new MemoryStream());
-        await using var stream = await storage.OpenReadAsync(key);
+        var saved = await storage.SaveAsync(new MemoryStream());
+        await using var stream = await storage.OpenReadAsync(saved.Value);
 
         Assert.That(stream, Is.Not.Null);
         Assert.That(stream!.Length, Is.EqualTo(0));
@@ -81,8 +83,8 @@ public sealed class LocalDiskAttachmentFileStorageTests
         var storage = new LocalDiskAttachmentFileStorage(_root);
         var source = new MemoryStream(new byte[] { 9, 8, 7, 6 }) { Position = 2 };
 
-        var key = await storage.SaveAsync(source);
-        await using var stream = await storage.OpenReadAsync(key);
+        var saved = await storage.SaveAsync(source);
+        await using var stream = await storage.OpenReadAsync(saved.Value);
 
         Assert.That(stream!.Length, Is.EqualTo(2));
     }
@@ -100,37 +102,67 @@ public sealed class LocalDiskAttachmentFileStorageTests
     }
 
     [Test]
-    public void SaveAsync_NullStream_Throws()
+    public async Task SaveAsync_WhenReadingSourceFails_ReturnsFailureAndLeavesNoFileBehind()
     {
         var storage = new LocalDiskAttachmentFileStorage(_root);
 
-        Assert.That(
-            () => storage.SaveAsync(null!),
-            Throws.TypeOf<ArgumentNullException>());
+        var saved = await storage.SaveAsync(new FailingStream(bytesBeforeFailure: 10));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved.IsFailure, Is.True);
+            Assert.That(saved.Error.Code, Is.EqualTo("prilog.cuvanje_neuspesno"));
+            Assert.That(saved.Value, Is.Empty);
+            Assert.That(Directory.GetFiles(_root), Is.Empty);
+        });
     }
 
     [Test]
-    public void SaveAsync_WhenReadingSourceFails_LeavesNoFileBehind()
+    public async Task SaveAsync_FailureMessage_DoesNotRevealDiskPathOrExceptionText()
     {
         var storage = new LocalDiskAttachmentFileStorage(_root);
 
-        Assert.That(
-            () => storage.SaveAsync(new FailingStream(bytesBeforeFailure: 10)),
-            Throws.TypeOf<IOException>());
-        Assert.That(Directory.GetFiles(_root), Is.Empty);
+        var saved = await storage.SaveAsync(new FailingStream(bytesBeforeFailure: 10));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved.Error.Message, Is.EqualTo("Sadržaj priloga nije sačuvan."));
+            Assert.That(saved.Error.Message, Does.Not.Contain(_root));
+            Assert.That(saved.Error.Message, Does.Not.Contain("Simuliran"));
+        });
     }
 
     [Test]
-    public void SaveAsync_WhenCancelled_ThrowsAndLeavesNoFileBehind()
+    public async Task SaveAsync_WhenCancelledBeforeStart_ReturnsCancelledAndLeavesNoFileBehind()
     {
         var storage = new LocalDiskAttachmentFileStorage(_root);
         using var source = new CancellationTokenSource();
         source.Cancel();
 
-        Assert.That(
-            () => storage.SaveAsync(new MemoryStream(new byte[] { 1 }), source.Token),
-            Throws.InstanceOf<OperationCanceledException>());
-        Assert.That(Directory.GetFiles(_root), Is.Empty);
+        var saved = await storage.SaveAsync(new MemoryStream(new byte[] { 1 }), source.Token);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved.IsFailure, Is.True);
+            Assert.That(saved.Error.Code, Is.EqualTo("zahtev.otkazan"));
+            Assert.That(Directory.GetFiles(_root), Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task SaveAsync_WhenCancelledWhileCopying_ReturnsCancelledAndLeavesNoFileBehind()
+    {
+        var storage = new LocalDiskAttachmentFileStorage(_root);
+        using var source = new CancellationTokenSource();
+
+        var saved = await storage.SaveAsync(new CancelOnFirstReadStream(source), source.Token);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved.IsFailure, Is.True);
+            Assert.That(saved.Error.Code, Is.EqualTo("zahtev.otkazan"));
+            Assert.That(Directory.GetFiles(_root), Is.Empty);
+        });
     }
 
     [Test]
@@ -173,6 +205,21 @@ public sealed class LocalDiskAttachmentFileStorageTests
         finally
         {
             File.Delete(outsidePath);
+        }
+    }
+
+    /// <summary>Tok koji pri prvom čitanju otkaže zahtev i vrati deo sadržaja.</summary>
+    private sealed class CancelOnFirstReadStream : MemoryStream
+    {
+        private readonly CancellationTokenSource _source;
+
+        public CancelOnFirstReadStream(CancellationTokenSource source) : base(new byte[256 * 1024]) =>
+            _source = source;
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            _source.Cancel();
+            return base.ReadAsync(buffer, CancellationToken.None);
         }
     }
 

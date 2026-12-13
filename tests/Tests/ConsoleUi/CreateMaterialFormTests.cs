@@ -136,21 +136,8 @@ public sealed class CreateMaterialFormTests
         Assert.That((await _repository.GetByIdAsync(id!.Value))!.Name, Is.EqualTo("A"));
     }
 
-    [Test]
-    public void Constructor_RejectsMissingDependencies()
-    {
-        var handler = new CreateMaterialHandler(_repository, new InMemoryOfferingStaffChecker());
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(() => new CreateMaterialForm(null!, TextReader.Null, TextWriter.Null),
-                Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new CreateMaterialForm(handler, null!, TextWriter.Null),
-                Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new CreateMaterialForm(handler, TextReader.Null, null!),
-                Throws.TypeOf<ArgumentNullException>());
-        });
-    }
+    // Constructor_RejectsMissingDependencies je obrisan zajedno sa ThrowIfNull čuvarima (ADR-0005).
+    // Ostali testovi forme su ostali bez izmena: to pokazuje da korisnik vidi iste poruke kao ranije.
 
     private static int CountOccurrences(string text, string value)
     {

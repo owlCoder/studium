@@ -1,7 +1,7 @@
 export function formatLocalDateTime(value) {
     const date = value instanceof Date ? value : new Date(value);
     if (value === null || value === undefined || value === "" || Number.isNaN(date.getTime())) {
-        throw new TypeError("Datum nije ispravan.");
+        return "";
     }
 
     const day = pad(date.getDate());

@@ -15,8 +15,5 @@ namespace Application.Activities;
 /// </summary>
 public interface IIndividualDeadlineReader
 {
-    Task<IReadOnlyList<IndividualDeadline>> ListIndividualDeadlinesAsync(
-        Guid studentId,
-        Guid offeringId,
-        CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<IndividualDeadline>> ListIndividualDeadlinesAsync(Guid studentId, Guid offeringId, CancellationToken cancellationToken = default);
 }

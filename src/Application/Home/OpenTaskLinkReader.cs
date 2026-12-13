@@ -21,12 +21,12 @@ public sealed class OpenTaskLinkReader : IOpenTaskLinkReader
         FeatureRegistry registry,
         TimeProvider time)
     {
-        _activities = activities ?? throw new ArgumentNullException(nameof(activities));
-        _submissions = submissions ?? throw new ArgumentNullException(nameof(submissions));
-        _individualDeadlines = individualDeadlines ?? throw new ArgumentNullException(nameof(individualDeadlines));
-        _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+        _activities = activities;
+        _submissions = submissions;
+        _individualDeadlines = individualDeadlines;
+        _registry = registry;
         _rule = new OpenActivityRule(registry);
-        _time = time ?? throw new ArgumentNullException(nameof(time));
+        _time = time;
     }
 
     public async Task<IReadOnlyList<OpenTaskLinkDto>> ListForStudentAsync(
@@ -34,13 +34,10 @@ public sealed class OpenTaskLinkReader : IOpenTaskLinkReader
         Guid offeringId,
         CancellationToken cancellationToken = default)
     {
-        if (studentId == Guid.Empty)
+        // Bez studenta ili izvođenja nema veza: prazna lista, bez izuzetka.
+        if (studentId == Guid.Empty || offeringId == Guid.Empty)
         {
-            throw new ArgumentException("Student mora biti zadat.", nameof(studentId));
-        }
-        if (offeringId == Guid.Empty)
-        {
-            throw new ArgumentException("Izvođenje mora biti zadato.", nameof(offeringId));
+            return Array.Empty<OpenTaskLinkDto>();
         }
 
         var activities = await _activities.ListForOfferingAsync(offeringId, cancellationToken);
@@ -56,8 +53,8 @@ public sealed class OpenTaskLinkReader : IOpenTaskLinkReader
                 continue;
             }
 
-            var href = _registry.TryBuildLink(activity.ActivityType, offeringId, activity.Id);
-            if (href is null)
+            var href = _registry.BuildLink(activity.ActivityType, offeringId, activity.Id);
+            if (!href.IsSuccess)
             {
                 continue;
             }
@@ -66,7 +63,7 @@ public sealed class OpenTaskLinkReader : IOpenTaskLinkReader
                 activity.Id,
                 activity.ActivityType,
                 OpenActivityRule.EffectiveDeadline(activity, studentId, deadlines),
-                href));
+                href.Value!));
         }
 
        

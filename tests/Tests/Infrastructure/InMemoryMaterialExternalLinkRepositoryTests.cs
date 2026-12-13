@@ -107,17 +107,30 @@ public sealed class InMemoryMaterialExternalLinkRepositoryTests
         await repository.AddAsync(original);
         var duplicate = new MaterialExternalLink(original.Id, materialId, "https://example.org/duplikat");
 
-        Assert.That(() => repository.AddAsync(duplicate), Throws.InvalidOperationException);
+        var result = await repository.AddAsync(duplicate);
+
         var saved = await repository.GetByIdAsync(original.Id);
-        Assert.That(saved!.Url.AbsoluteUri, Is.EqualTo("https://example.org/original"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo("veza.duplikat"));
+            Assert.That(result.Error.Message, Does.Contain(original.Id.ToString()));
+            Assert.That(saved!.Url.AbsoluteUri, Is.EqualTo("https://example.org/original"));
+        });
     }
 
     [Test]
-    public void AddAsync_RejectsNullLink()
+    public async Task AddAsync_NewLink_ReturnsSuccess()
     {
         var repository = new InMemoryMaterialExternalLinkRepository();
 
-        Assert.That(() => repository.AddAsync(null!), Throws.ArgumentNullException);
+        var result = await repository.AddAsync(CreateLink(Guid.NewGuid()));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Error.Code, Is.Empty);
+        });
     }
 
     [Test]
@@ -137,17 +150,21 @@ public sealed class InMemoryMaterialExternalLinkRepositoryTests
     }
 
     [Test]
-    public void AddAsync_CanceledTokenDoesNotSave()
+    public async Task AddAsync_CanceledTokenDoesNotSave()
     {
         var repository = new InMemoryMaterialExternalLinkRepository();
         var materialId = Guid.NewGuid();
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        Assert.That(
-            () => repository.AddAsync(CreateLink(materialId), cts.Token),
-            Throws.InstanceOf<OperationCanceledException>());
-        Assert.That(repository.ListByMaterialAsync(materialId).Result, Is.Empty);
+        var result = await repository.AddAsync(CreateLink(materialId), cts.Token);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo("zahtev.otkazan"));
+            Assert.That(await repository.ListByMaterialAsync(materialId), Is.Empty);
+        });
     }
 
     // Granično ponašanje

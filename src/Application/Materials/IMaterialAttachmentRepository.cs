@@ -9,7 +9,7 @@ namespace Application.Materials;
 /// </summary>
 public interface IMaterialAttachmentRepository
 {
-    Task AddAsync(
+    Task<MaterialResult<Unit>> AddAsync(
         MaterialAttachment attachment,
         CancellationToken cancellationToken = default);
 
@@ -18,18 +18,18 @@ public interface IMaterialAttachmentRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Vraća prilog ili <c>null</c> ako ne postoji (ST-009, US-07).
+    /// Vraća prilog ili neuspeh sa kodom <c>prilog.nije_pronadjen</c> ako ne postoji (ST-009, US-07).
     /// </summary>
-    Task<MaterialAttachment?> GetByIdAsync(
+    Task<MaterialResult<MaterialAttachment>> GetByIdAsync(
         Guid id,
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Uklanja zapis priloga (ST-009, US-07). Vraća <c>true</c> ako je zapis uklonjen,
-    /// a <c>false</c> ako ga nije bilo (npr. već ga je uklonio drugi zahtev).
+    /// Uklanja zapis priloga (ST-009, US-07). Vraća uspeh ako je zapis uklonjen,
+    /// a neuspeh sa kodom <c>prilog.nije_pronadjen</c> ako ga nije bilo (npr. već ga je uklonio drugi zahtev).
     /// Sadržaj datoteke u <see cref="IAttachmentFileStorage"/> se ovde ne briše.
     /// </summary>
-    Task<bool> RemoveAsync(
+    Task<MaterialResult<Unit>> RemoveAsync(
         Guid id,
         CancellationToken cancellationToken = default);
 }

@@ -1,0 +1,91 @@
+// Dijagram arhitekture ST-031 + ST-032, stanje posle sprinta 4 (decembar 2026).
+// Crta se Graphviz-om, rasporedom neato (pozicije su zadate): neato -Tpng -o slika.png ovaj.dot
+digraph ARH {
+  graph [bgcolor="#FAFBFD", fontname="Segoe UI", splines=curved, pad=0.3, outputorder=nodesfirst, overlap=true,
+         labelloc=t, fontsize=26, fontcolor="#12284a",
+         label="STUDIUM | ST-031 + ST-032 — dijagram arhitekture (stanje posle sprinta 4)"];
+  node  [fontname="Segoe UI", fontsize=12, fontcolor="#12284a", penwidth=1.6, pin=true];
+  edge  [fontname="Segoe UI", fontsize=10, fontcolor="#33475f", color="#5d7189", arrowsize=0.8, penwidth=1.3];
+
+  // Okviri slojeva
+  BU [shape=box, style="rounded,filled", fillcolor="#f2f8ff", color="#bcd6ee", width=4.4, height=5.0, pos="6.4,6.9!",
+      label="ULAZNI ADAPTERI", labelloc=t, fontsize=13, fontcolor="#1d5a82"];
+  BA [shape=box, style="rounded,filled", fillcolor="#f2fbf7", color="#b4dccd", width=13.4, height=6.2, pos="17.6,7.0!",
+      label="APPLICATION | slučajevi upotrebe i portovi", labelloc=t, fontsize=13, fontcolor="#1d5a4a"];
+  BD [shape=box, style="rounded,filled", fillcolor="#fffbee", color="#ead9a0", width=16.6, height=3.4, pos="16.4,1.75!",
+      label="DOMAIN | pravila i model", labelloc=t, fontsize=13, fontcolor="#7a5c12"];
+  BI [shape=box, style="rounded,filled", fillcolor="#f7f3fc", color="#d2c6e6", width=6.2, height=10.0, pos="29.6,5.6!",
+      label="INFRASTRUCTURE | adapteri", labelloc=t, fontsize=13, fontcolor="#6a407f"];
+
+  // Korisnici
+  node [shape=ellipse, style=filled, fillcolor="#dff0ff", color="#8fb9dd", width=3.0, height=1.0];
+  KOR [pos="1.6,6.9!", label="Korisnici\n(nastavnik / asistent\n/ student)"];
+
+  // Ulazni adapteri
+  node [shape=box, style="rounded,filled", fillcolor="#dff0ff", color="#a9cdea", width=3.9, height=1.9];
+  API [pos="6.4,7.85!", label="Api — HTTP, 6 endpointa\nprijava sesijom: inače 401\nsamo osoblje izvođenja: inače 403\nporuke 400 / 404 / 409 / 415\nkvar skladišta: 503"];
+  node [height=1.2];
+  CON [pos="6.4,5.55!", label="ConsoleUi\nKT1 scenario\n(dotnet run ... -- st-031-032)"];
+
+  // Slučajevi upotrebe (handleri)
+  node [fillcolor="#d7f4ea", color="#9bd3bf", width=4.9, height=1.5];
+  UC1 [pos="13.4,8.5!", label="ST-031  Termini nastave\nCreateSession • MarkSessionHeld\nCancelSession • SearchSessions"];
+  UC2 [pos="13.4,5.7!", label="ST-032  Evidencija prisustva\nRecordAttendance • ListEligibleStudents\nGetAttendanceSheet → AttendanceSheet\n(podobnih / unetih / neevidentiranih)"];
+
+  // Portovi
+  node [fillcolor="#ffffff", width=4.6, height=2.9];
+  PORT [pos="20.9,7.1!", label="PORTOVI / INTERFEJSI\n\nISessionRepository\nIAttendanceRepository\nIEligibilityProvider  (ADR-0005)\nICourseOfferingReader\nITeachingStaffAccess"];
+
+  // Domen
+  node [fillcolor="#ffefc4", color="#e0c47a", width=4.6, height=1.5];
+  DS [pos="10.9,2.25!", label="TeachingSession\nvrsta • izvođenje • grupa ili celo izvođenje\npočetak • kraj • lokacija\nSessionState: Planiran / Odrzan / Otkazan"];
+  DA [pos="16.4,2.25!", label="SessionAttendance → AttendanceRecord\ntermin • student • stanje • napomena • izvršilac\nAttendanceState: Neevidentirano /\nPrisutan / Odsutan"];
+  DE [pos="21.9,2.25!", label="GroupMembership • MembershipPeriod [od, do)\nEligibilityRule\nko je bio u ciljnoj grupi\nu trenutku početka termina"];
+  node [width=15.6, height=0.75, fillcolor="#fff6dc"];
+  DI [pos="16.4,0.65!", label="Invarijante: kraj posle početka • otkazan se ne može održati, održan se ne može otkazati • jedan zapis po studentu i terminu\nponovljen unos menja isti zapis • bez zapisa je Neevidentirano, ne Odsutan • podobnost u vreme termina"];
+
+  // Infrastruktura
+  node [fillcolor="#efe6fb", color="#cdbbe6", width=5.0, height=1.1];
+  IJ [pos="29.6,9.4!", label="JsonSessionRepository\nJsonAttendanceRepository\n(okruženje Development, ADR-0006)"];
+  IM [pos="29.6,6.75!", label="InMemorySessionRepository\nInMemoryAttendanceRepository\n(testovi i ConsoleUi)"];
+  IZ [pos="29.6,5.0!", label="Zamene za druge module:\nInMemoryEligibilityProvider\nInMemoryCourseOfferingReader\n+ TeachingDemoData (demo podaci)"];
+  IT [pos="29.6,2.4!", label="StaffOfferingsTeachingAccess\nnastavnik ili asistent sa aktivnim\nangažovanjem na izvođenju"];
+  node [shape=cylinder, width=4.2, height=1.0];
+  IS [pos="29.6,8.05!", label="App_Data/st-031-032\ntermini.json • prisustvo.json"];
+
+  // Spoljni moduli
+  node [shape=box, style="rounded,filled", fillcolor="#eaf6ef", color="#8fcfae", width=3.8, height=1.3];
+  EX7 [pos="35.4,2.4!", label="ST-007, US-7.2\nangažovanja na izvođenju\n(IStaffOfferingsReader)"];
+  node [style="rounded,filled,dashed", fillcolor="#f4f6f8", color="#9aa8b6"];
+  EXO [pos="35.4,5.0!", label="ST-005 / ST-006 / ST-019\nizvođenja, upis, grupe\n(još nisu povezani;\nissue #107, #108)"];
+
+  // Veze
+  KOR -> API [label="zahtev / odgovor"];
+  API -> UC1;
+  API -> UC2;
+  CON -> UC1 [style=dashed];
+  CON -> UC2 [style=dashed];
+  UC1 -> PORT [label="pozivi"];
+  UC2 -> PORT [label="pozivi"];
+  UC1 -> DS;
+  UC2 -> DA;
+  UC2 -> DE;
+  DS -> DI [style=dotted, arrowhead=none];
+  DA -> DI [style=dotted, arrowhead=none];
+  DE -> DI [style=dotted, arrowhead=none];
+
+  edge [style=dashed, color="#8b5fb0", fontcolor="#6a407f"];
+  PORT -> IJ [label="implementira"];
+  PORT -> IM;
+  PORT -> IZ;
+  PORT -> IT;
+
+  edge [style=solid, color="#5d7189", fontcolor="#33475f"];
+  IJ -> IS [label="čita / upisuje"];
+  IT -> EX7 [label="čita", color="#2f8a63"];
+  IZ -> EXO [label="zamena dok ne isporuče", style=dashed, color="#9aa8b6"];
+
+  // Koren kompozicije
+  node [shape=note, style=filled, fillcolor="#ffffff", color="#9aa8b6", width=4.4, height=0.95, fontsize=11];
+  KK [pos="4.0,2.0!", label="Koren kompozicije (Api):\nTeachingServiceCollectionExtensions\nbira memoriju ili JSON i demo podatke"];
+}

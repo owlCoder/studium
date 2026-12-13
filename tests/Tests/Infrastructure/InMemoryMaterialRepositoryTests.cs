@@ -4,21 +4,70 @@ using Infrastructure.Materials;
 
 namespace Tests.Infrastructure;
 
+/// <summary>
+/// Memorijski repozitorijum materijala (ST-009): greške se vraćaju kao MaterialResult (ADR-0005).
+/// </summary>
 [TestFixture]
 public sealed class InMemoryMaterialRepositoryTests
 {
+    // --- Dodavanje ---
+
     [Test]
     public async Task AddAsync_ThenGetByIdAsync_ReturnsSameDraftMaterial()
     {
         var repository = new InMemoryMaterialRepository();
         var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", "Opis");
 
-        await repository.AddAsync(material);
+        var added = await repository.AddAsync(material);
         var loaded = await repository.GetByIdAsync(material.Id);
 
-        Assert.That(loaded, Is.SameAs(material));
-        Assert.That(loaded!.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
+        Assert.Multiple(() =>
+        {
+            Assert.That(added.IsSuccess, Is.True);
+            Assert.That(loaded, Is.SameAs(material));
+            Assert.That(loaded!.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
+        });
     }
+
+    [Test]
+    public async Task AddAsync_DuplicateId_ReturnsDuplicateErrorAndKeepsOriginal()
+    {
+        var repository = new InMemoryMaterialRepository();
+        var id = Guid.NewGuid();
+        var original = new Material(id, Guid.NewGuid(), "Original", null);
+        var duplicate = new Material(id, Guid.NewGuid(), "Duplikat", null);
+        await repository.AddAsync(original);
+
+        var result = await repository.AddAsync(duplicate);
+        var stored = await repository.GetByIdAsync(id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo("materijal.duplikat"));
+            Assert.That(result.Error.Message, Is.EqualTo($"Materijal sa identifikatorom '{id}' već postoji."));
+            Assert.That(stored!.Name, Is.EqualTo("Original"));
+        });
+    }
+
+    [Test]
+    public async Task AddAsync_CancelledRequest_ReturnsCancelledAndSavesNothing()
+    {
+        var repository = new InMemoryMaterialRepository();
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", null);
+
+        var result = await repository.AddAsync(material, new CancellationToken(canceled: true));
+        var stored = await repository.GetByIdAsync(material.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo("zahtev.otkazan"));
+            Assert.That(stored, Is.Null);
+        });
+    }
+
+    // --- Čitanje ---
 
     [Test]
     public async Task GetByIdAsync_ReturnsNullForUnknownId()
@@ -30,33 +79,7 @@ public sealed class InMemoryMaterialRepositoryTests
         Assert.That(loaded, Is.Null);
     }
 
-    [Test]
-    public async Task AddAsync_RejectsDuplicateIdAndKeepsOriginal()
-    {
-        var repository = new InMemoryMaterialRepository();
-        var id = Guid.NewGuid();
-        var original = new Material(id, Guid.NewGuid(), "Original", null);
-        var duplicate = new Material(id, Guid.NewGuid(), "Duplikat", null);
-
-        await repository.AddAsync(original);
-
-        Assert.That(
-            async () => await repository.AddAsync(duplicate),
-            Throws.TypeOf<InvalidOperationException>());
-        Assert.That((await repository.GetByIdAsync(id))!.Name, Is.EqualTo("Original"));
-    }
-
-    [Test]
-    public void AddAsync_RejectsNull()
-    {
-        var repository = new InMemoryMaterialRepository();
-
-        Assert.That(
-            async () => await repository.AddAsync(null!),
-            Throws.TypeOf<ArgumentNullException>());
-    }
-
-    // ST-009, US-02: čuvanje izmena
+    // --- ST-009, US-02: čuvanje izmena ---
 
     [Test]
     public async Task UpdateAsync_StoresChangesOfExistingMaterial()
@@ -66,31 +89,50 @@ public sealed class InMemoryMaterialRepositoryTests
         await repository.AddAsync(material);
 
         material.UpdateDetails("Novo", "Novi opis", DateTimeOffset.UtcNow);
-        await repository.UpdateAsync(material);
-
+        var result = await repository.UpdateAsync(material);
         var loaded = await repository.GetByIdAsync(material.Id);
-        Assert.That(loaded!.Name, Is.EqualTo("Novo"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(loaded!.Name, Is.EqualTo("Novo"));
+        });
     }
 
     [Test]
-    public async Task UpdateAsync_RejectsUnknownMaterialAndDoesNotAddIt()
+    public async Task UpdateAsync_UnknownMaterial_ReturnsNotFoundAndDoesNotAddIt()
     {
         var repository = new InMemoryMaterialRepository();
         var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", null);
 
-        Assert.That(
-            async () => await repository.UpdateAsync(material),
-            Throws.TypeOf<InvalidOperationException>());
-        Assert.That(await repository.GetByIdAsync(material.Id), Is.Null);
+        var result = await repository.UpdateAsync(material);
+        var stored = await repository.GetByIdAsync(material.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo("materijal.nije_pronadjen"));
+            Assert.That(result.Error.Message, Is.EqualTo($"Materijal sa identifikatorom '{material.Id}' ne postoji."));
+            Assert.That(stored, Is.Null);
+        });
     }
 
     [Test]
-    public void UpdateAsync_RejectsNull()
+    public async Task UpdateAsync_CancelledRequest_ReturnsCancelledAndKeepsStoredMaterial()
     {
         var repository = new InMemoryMaterialRepository();
+        var id = Guid.NewGuid();
+        await repository.AddAsync(new Material(id, Guid.NewGuid(), "Staro", null));
+        var changed = new Material(id, Guid.NewGuid(), "Novo", null);
 
-        Assert.That(
-            async () => await repository.UpdateAsync(null!),
-            Throws.TypeOf<ArgumentNullException>());
+        var result = await repository.UpdateAsync(changed, new CancellationToken(canceled: true));
+        var stored = await repository.GetByIdAsync(id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo("zahtev.otkazan"));
+            Assert.That(stored!.Name, Is.EqualTo("Staro"));
+        });
     }
 }

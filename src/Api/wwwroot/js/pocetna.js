@@ -13,7 +13,7 @@ const homePage = createHomePage({
     updated: document.getElementById("home-updated"),
     fetchOverview: token => fetchHomeOverview(token),
     tokenStore: {
-        get: () => sessionStorage.getItem(TOKEN_KEY),
+        get: () => sessionStorage.getItem(TOKEN_KEY) ?? "",
         clear: () => sessionStorage.removeItem(TOKEN_KEY)
     }
 });
