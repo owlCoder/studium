@@ -65,7 +65,8 @@ Kod je string oblika `oblast.razlog`. Pozivalac odlučuje na osnovu koda, a kori
 | `veza.duplikat` | veza sa istim id već postoji | 400 |
 | `veza.nije_pronadjena` | US-07, veza ne postoji, već je uklonjena ili pripada drugom materijalu | 404 |
 | `veza.nije_uneta` | US-03, konzola: korisnik je pritisnuo Enter bez adrese | — (samo konzola) |
-| `unos.prekinut` | US-03, konzola: kraj ulaza pre unosa veze | — (samo konzola) |
+| `izbor.nije_unet` | US-07, konzola: korisnik je pritisnuo Enter bez izbora priloga ili veze | — (samo konzola) |
+| `unos.prekinut` | US-03, US-07, konzola: kraj ulaza pre unosa veze ili izbora stavke | — (samo konzola) |
 | `konfiguracija.neispravna` | neispravna podešavanja | greška pri pokretanju |
 | `zahtev.otkazan` | `CancellationToken` je otkazan | otvoreno pitanje (trenutno 400) |
 
@@ -144,6 +145,7 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - (US-09) `WithdrawMaterialForm` umesto `catch` i enuma proverava `IsSuccess` i `Error.Code`; ispisani tekstovi i povratna vrednost `RunAsync` su isti kao ranije, a `St009Scenario` nije menjan;
   - (nikolah712, treći deo) novi `GetMaterialForStaffHandler` vraća `Task<MaterialResult<StaffMaterialDetails>>` (kod neuspeha prazni podaci): naziv, opis, stanje, vreme izmene, veze i priloge materijala za nastavno osoblje. Kodovi `zahtev.otkazan`, `materijal.nije_pronadjen` i `materijal.pristup_odbijen`, bez novih kodova. Po uzoru na referentni projekat, konzolne forme treba da ga koriste umesto direktnog čitanja repozitorijuma, koje je prikazivalo podatke pre provere prava; forme prelaze na njega u narednom koraku;
   - (US-04, US-07, nikolah712, treći deo) `UploadAttachmentsForm` i `RemoveMaterialSourceForm` podatke čitaju kroz `GetMaterialForStaffHandler`, a ne kroz repozitorijume. `RemoveMaterialSourceForm` zato korisniku koji nije nastavno osoblje više ne prikazuje naziv materijala, priloge i veze, nego odmah ispisuje odbijanje („Ništa nije uklonjeno: Podatke materijala vidi samo nastavno osoblje izvođenja.”); ostali tekstovi su isti. Ako lista posle uspešnog slanja ili uklanjanja ne može da se pročita, ishod ostaje uspešan, a greška čitanja se ispisuje;
+  - (US-07, nikolah712, treći deo) `RemoveMaterialSourceForm.ReadSelection` (privatna) vraća `MaterialResult<Source>` umesto `Source?` sa `null`; kodovi `izbor.nije_unet` (novi, samo konzola) i `unos.prekinut`; ispis forme se ne menja;
   - HTTP ponašanje endpointa se ne menja (isti statusi, isti ključevi i tekstovi poruka).
 - **Uticaj na čuvanje i migraciju podataka:** nema.
 - **Testovi koji proveravaju odluku:**

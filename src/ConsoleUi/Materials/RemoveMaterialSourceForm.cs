@@ -62,13 +62,14 @@ public sealed class RemoveMaterialSourceForm
 
         WriteSources(sources);
 
-        var selected = ReadSelection(sources);
-        if (selected is null)
+        var selection = ReadSelection(sources);
+        if (selection.IsFailure)
         {
-            _output.WriteLine("Ništa nije izabrano. Ništa nije uklonjeno.");
+            _output.WriteLine($"{selection.Error.Message} Ništa nije uklonjeno.");
             return false;
         }
 
+        var selected = selection.Value;
         _output.Write(selected.ConfirmationQuestion + " (d/N): ");
         if (!IsConfirmed(_input.ReadLine()))
         {
@@ -139,23 +140,30 @@ public sealed class RemoveMaterialSourceForm
             _output.WriteLine($"  {i + 1}. {sources[i].Description}");
     }
 
-    // Ponavlja pitanje dok broj nije ispravan; prazan unos ili kraj ulaza znače da ništa nije izabrano.
-    private Source? ReadSelection(IReadOnlyList<Source> sources)
+    // Ponavlja pitanje dok broj nije ispravan. Prazan unos (izbor.nije_unet) i kraj ulaza (unos.prekinut)
+    // imaju različit kod, ali istu poruku, jer za korisnika oba znače da ništa nije izabrano.
+    private MaterialResult<Source> ReadSelection(IReadOnlyList<Source> sources)
     {
         while (true)
         {
             _output.Write($"Broj za uklanjanje (1–{sources.Count}, Enter = ništa): ");
             var line = _input.ReadLine();
 
+            if (line is null)
+                return NothingSelected("unos.prekinut");
+
             if (string.IsNullOrWhiteSpace(line))
-                return null;
+                return NothingSelected("izbor.nije_unet");
 
             if (int.TryParse(line.Trim(), out var number) && number >= 1 && number <= sources.Count)
-                return sources[number - 1];
+                return MaterialResult<Source>.Success(sources[number - 1]);
 
             _output.WriteLine($"Unesite broj od 1 do {sources.Count}.");
         }
     }
+
+    private static MaterialResult<Source> NothingSelected(string code) =>
+        MaterialResult<Source>.Failure(code, "Ništa nije izabrano.", Source.Empty);
 
     private static bool IsConfirmed(string? answer) =>
         answer?.Trim().ToLowerInvariant() is "d" or "da";
@@ -169,6 +177,10 @@ public sealed class RemoveMaterialSourceForm
         string RemovedMessage,
         string NotFoundMessage)
     {
+        // Prazna stavka koju rezultat nosi kod neuspeha (ADR-0005).
+        public static readonly Source Empty = new(
+            Guid.Empty, IsAttachment: false, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
+
         public static Source ForAttachment(MaterialDetailsAttachment attachment) => new(
             attachment.Id,
             IsAttachment: true,
