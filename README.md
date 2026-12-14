@@ -504,6 +504,7 @@ U Visual Studio-u: desni klik na `ConsoleUi` → *Properties* → *Debug* → *C
 | ST-003 katalog predmeta | ST-004 koristi | `ICourseReader` (postojanje i `IsActive` predmeta) | povezano |
 | ST-003 katalog predmeta | ST-003 koristi ST-004 | `ICourseOfferingLookup` (ima li aktivnih izvođenja) | povezano |
 | ST-006 upis studenata | ST-006 koristi ST-004 | `IOfferingStateReader` (stanje izvođenja) | povezano |
+| ST-007 početni pregled | ST-007 koristi ST-004 | `IOfferingStatusReader` (stanje i arhiviranost više izvođenja) | ugovor spreman, čeka povezivanje u ST-007 |
 | ST-005 nastavnici | ST-005 koristi ST-004 | `CourseOffering.Id` | u toku |
 
 ### Ograničenja
@@ -536,7 +537,14 @@ Prvi put upisuje godinu 2026/2027 i izvođenje, drugi put ih čita iz fajla `dat
 | --- | --- | --- |
 | `ICourseOfferingLookup.HasActiveOfferings(courseId)` | ST-003 | da li predmet ima izvođenje u stanju Aktivno |
 | `IOfferingStateReader.GetStateAsync(offeringId)` | ST-006 | stanje izvođenja ili `null` ako ne postoji |
+| `IOfferingStatusReader.ListStatusesAsync(offeringIds)` | ST-007 | za svako postojeće izvođenje: stanje i da li je arhivirano; nepostojeća se preskaču, nikad `null` |
 | `CourseOffering.Id` | ST-005, ST-006 | identifikator izvođenja |
+
+**`IOfferingStatusReader` (za ST-007).** Vraća `OfferingStatus(OfferingId, State, IsArchived)`. Stanje (U pripremi, Aktivno, Završeno) i arhiviranost su odvojeni, kao u ST-004 i ST-091, pa pregled može da sakrije arhivirana izvođenja, a da i dalje prikaže završena. Implementacije: `InMemoryCourseOfferingRepository` (registrovana u `Program.cs`) i `SqliteCourseOfferingRepository`. Bez izuzetaka i bez `null` vrednosti.
+
+Testovi ugovora:
+
+    dotnet test Solution.sln --filter "FullyQualifiedName~OfferingStatusReaderTests"
 
 ### Dokumenti
 
