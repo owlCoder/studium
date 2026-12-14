@@ -27,6 +27,11 @@ public sealed class ListStaffHandler
         ListStaffQuery query,
         CancellationToken cancellationToken = default)
     {
+        if (query is null)
+        {
+            return Result<IReadOnlyList<StaffMemberDto>>.Failure("Zahtev nije zadat.");
+        }
+
         if (query.ActorId == Guid.Empty || query.OfferingId == Guid.Empty)
         {
             return Result<IReadOnlyList<StaffMemberDto>>.Failure("Izvršilac i izvođenje moraju biti zadati.");

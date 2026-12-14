@@ -20,6 +20,28 @@ public sealed class SessionAttendance
         _sessionId = sessionId;
     }
 
+    /// <summary>
+    /// Vraća evidenciju iz sačuvanih zapisa (npr. iz JSON skladišta), sa istim
+    /// identifikatorima zapisa. Odbija zapis drugog termina i dva zapisa za istog studenta.
+    /// </summary>
+    public static SessionAttendance Restore(Guid sessionId, IEnumerable<AttendanceRecord> records)
+    {
+        ArgumentNullException.ThrowIfNull(records);
+        var attendance = new SessionAttendance(sessionId);
+
+        foreach (var record in records)
+        {
+            if (record.SessionId != sessionId)
+                throw new ArgumentException(
+                    "Zapis pripada drugom terminu.", nameof(records));
+            if (!attendance._records.TryAdd(record.StudentId, record))
+                throw new ArgumentException(
+                    "Za istog studenta postoje dva zapisa.", nameof(records));
+        }
+
+        return attendance;
+    }
+
     public Guid SessionId => _sessionId;
 
     public IReadOnlyList<AttendanceRecord> Records

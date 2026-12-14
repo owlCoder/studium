@@ -29,6 +29,11 @@ public sealed class RemoveCollaboratorHandler
         RemoveCollaboratorCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (command is null)
+        {
+            return Result.Failure("Zahtev nije zadat.");
+        }
+
         if (command.ActorId == Guid.Empty || command.OfferingId == Guid.Empty || command.UserId == Guid.Empty)
         {
             return Result.Failure("Izvršilac, izvođenje i korisnik moraju biti zadati.");

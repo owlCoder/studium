@@ -11,30 +11,26 @@ public sealed class CreateUserHandler
 
     public CreateUserHandler(IUserRepository userRepository)
     {
-        _userRepository = userRepository;
+        _userRepository = userRepository ?? throw new ArgumentNullException(nameof(userRepository));
     }
 
     public async Task<User> HandleAsync(CreateUserCommand command, CancellationToken cancellationToken = default)
     {
-        var normalizedUsername = command.Username.Trim().ToLowerInvariant();
-        var existingUser = await _userRepository.GetByUsernameAsync(normalizedUsername, cancellationToken);
-
-        if (existingUser != null)
-        {
-            throw new InvalidOperationException($"Unos {command.Username} se odbija kao duplikat naloga.");
-        }
+        ArgumentNullException.ThrowIfNull(command);
 
         var user = new User(
             Guid.NewGuid(),
             command.FirstName,
             command.LastName,
             command.Username,
-            command.Role
+            command.Role,
+            command.Email
         );
 
-        if (!string.IsNullOrWhiteSpace(command.Email))
+        var existingUser = await _userRepository.GetByUsernameAsync(user.Username, cancellationToken);
+        if (existingUser != null)
         {
-            user.UpdateEmail(command.Email);
+            throw new InvalidOperationException($"Unos {command.Username} se odbija kao duplikat naloga.");
         }
 
         await _userRepository.AddAsync(user, cancellationToken);

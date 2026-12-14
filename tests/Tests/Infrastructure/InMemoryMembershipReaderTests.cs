@@ -79,8 +79,30 @@ public sealed class InMemoryMembershipReaderTests
     }
 
     [Test]
-    public void UserContext_RejectsEmptyUser()
+    public async Task Reader_WithoutData_NobodyIsMember()
     {
-        Assert.That(() => new UserContext(Guid.Empty, UserRole.Student), Throws.TypeOf<ArgumentException>());
+        var reader = new InMemoryMembershipReader(null);
+
+        var isStudent = await reader.IsActiveStudentAsync(Guid.NewGuid(), Offering);
+        var isStaff = await reader.IsEngagedStaffAsync(Guid.NewGuid(), Offering);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(isStudent, Is.False);
+            Assert.That(isStaff, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task Reader_SkipsNullRecords()
+    {
+        var student = Guid.NewGuid();
+        var reader = new InMemoryMembershipReader(new OfferingMembership?[]
+        {
+            null,
+            new OfferingMembership(student, Offering, MembershipKind.Student, IsActive: true)
+        });
+
+        Assert.That(await reader.IsActiveStudentAsync(student, Offering), Is.True);
     }
 }

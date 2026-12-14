@@ -30,6 +30,11 @@ public sealed class AddCollaboratorHandler
         AddCollaboratorCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (command is null)
+        {
+            return Result<StaffMemberDto>.Failure("Zahtev nije zadat.");
+        }
+
         if (command.ActorId == Guid.Empty || command.OfferingId == Guid.Empty || command.UserId == Guid.Empty)
         {
             return Result<StaffMemberDto>.Failure("Izvršilac, izvođenje i korisnik moraju biti zadati.");

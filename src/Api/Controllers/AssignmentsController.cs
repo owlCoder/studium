@@ -11,9 +11,49 @@ public sealed class AssignmentsController : ControllerBase
 {
     private readonly CreateAssignmentHandler _handler;
 
-    public AssignmentsController(CreateAssignmentHandler handler)
+    private readonly AssignmentDraftHandler _drafts;
+
+    public AssignmentsController(CreateAssignmentHandler handler, AssignmentDraftHandler drafts)
     {
         _handler = handler;
+        _drafts = drafts;
+    }
+
+    [HttpGet("{assignmentId:guid}/draft")]
+    public async Task<IActionResult> GetDraft(Guid offeringId, Guid assignmentId, CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        var result = await _drafts.GetAsync(offeringId, assignmentId, cancellationToken);
+        return DraftResponse(result);
+    }
+
+    [HttpPut("{assignmentId:guid}/draft")]
+    public async Task<IActionResult> UpdateDraft(Guid offeringId, Guid assignmentId,
+        UpdateAssignmentDraftCommand command, CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        var result = await _drafts.UpdateAsync(offeringId, assignmentId, command, cancellationToken);
+        return DraftResponse(result);
+    }
+
+    private IActionResult DraftResponse(Domain.Results.Result<AssignmentDraftDetails> result)
+    {
+        if (result.IsSuccess)
+        {
+            var draft = result.Value;
+            return Ok(new { draft.Id, draft.CourseOfferingId, draft.Title, draft.Description,
+                draft.Instructions, draft.Deadline, status = draft.Status.ToString() });
+        }
+
+        var body = new { message = result.Error.Message };
+        return result.Error.Code switch
+        {
+            "AssignmentDraftNotFound" => NotFound(body),
+            "MissingCommand" or "MissingAssignmentTitle" => BadRequest(body),
+            "AssignmentDraftConflict" => Conflict(body),
+            "AssignmentDraftCanceled" => StatusCode(499),
+            _ => StatusCode(StatusCodes.Status500InternalServerError)
+        };
     }
 
     [HttpPost]

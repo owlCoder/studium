@@ -82,6 +82,7 @@ public sealed class CreateUserHandlerTests
 
         // Act & Assert
         var ex = Assert.ThrowsAsync<InvalidOperationException>(async () => await handler.HandleAsync(command));
+        Assert.That(ex, Is.Not.Null);
         Assert.That(ex.Message, Does.Contain("duplikat").IgnoreCase);
 
         // Proveravamo da AddAsync NIJE pozvan jer je bacio grešku pre toga
