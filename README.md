@@ -276,6 +276,12 @@ Automatski testovi prihvatanja (`tests/Tests/Acceptance`) proveravaju ceo počet
 
 Rezultati izvršavanja i merenja: [docs/2/us-7.12-testovi-prihvatanja.md](docs/2/us-7.12-testovi-prihvatanja.md).
 
+
+### Model obaveštenja i trajno čuvanje (ST-008, US-8.1 tim 2)
+
+Obaveštenje na predmetu (`Announcement`) ima naslov, tekst, autora, izvođenje, stanje i vremena `created_at`, `published_at` i `updated_at`. Stanje je samo Nacrt, Objavljeno ili Povučeno, nacrt nema vreme objave, a nijedno vreme nije pre nastanka. Obaveštenja se čuvaju trajno u JSON fajlu `src/Api/App_Data/st-008/obavestenja.json` (putanja u `appsettings.json`, folder je u `.gitignore`). Pri pokretanju Api-ja, ako fajla nema, migracija pravi fajl verzije 1 sa početnim testnim podacima za ERS 2026/27. Ostale priče ST-008 koriste samo port `IAnnouncementRepository`: upis i izmena vraćaju `Result`, a nepostojeće obaveštenje je prazan objekat (`Id == Guid.Empty`), bez izuzetaka i `null` vrednosti. Kod: `src/Domain/Announcements`, `src/Application/Announcements`, `src/Infrastructure/Announcements`, `src/Infrastructure/Demo/AnnouncementDemoData.cs`. Testovi: `tests/Tests/Domain/Announcements`, `tests/Tests/Infrastructure/Announcements`, `tests/Tests/Architecture/StudentOfferingsConventionsTests.cs`. Detalji: [docs/2/us-8.1-model-obavestenja.md](docs/2/us-8.1-model-obavestenja.md), odluka: [ADR-0008](docs/adr/0008-st-008-obavestenja-json.md).
+
+
 ## ST-001: Korisnički nalozi
 
 **Dodeljivanje uloga i skladištenje korisničkih podataka (sprint 1).** Korisnik (`User`) ima jednu od uloga `Administrator`, `Nastavnik`, `Asistent` ili `Student` (`UserRole`), a uloga se zadaje pri kreiranju kroz `CreateUserCommand`. Podaci se validiraju u domenu, a korisničko ime se normalizuje (trim i mala slova). Čuvanje ide kroz port `IUserRepository`, a memorijska implementacija `InMemoryUserRepository` pod `lock`-om garantuje jedinstvenost ID-a i korisničkog imena. Radnje koje sme samo administrator proverava `AdministratorGuard`.
