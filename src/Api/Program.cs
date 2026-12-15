@@ -197,6 +197,9 @@ builder.Services.AddScoped<CheckContentAccessHandler>();
 var announcementsFile = builder.Configuration["Announcements:JsonFilePath"] is string configuredPath ? configuredPath : "App_Data/st-008/obavestenja.json";
 builder.Services.AddSingleton<IAnnouncementRepository>(_ => new JsonAnnouncementRepository(announcementsFile, AnnouncementDemoData.Create()));
 
+// US-8.6: objavljena obaveštenja za studenta.
+builder.Services.AddScoped<ListStudentAnnouncementsHandler>();
+
 // US-7.5: identitet iz sesije. Privremeni memorijski adapteri dok se ne integrišu ST-001 i ST-002;
 // tada se samo ove dve registracije porta preusmere na njihove evidencije.
 builder.Services.AddSingleton<InMemorySessionReader>();
