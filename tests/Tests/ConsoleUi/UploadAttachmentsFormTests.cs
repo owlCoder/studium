@@ -55,13 +55,14 @@ public sealed class UploadAttachmentsFormTests
         return path;
     }
 
-    private async Task<(IReadOnlyList<AttachmentUploadResult>? Results, string Output)> RunFormAsync(
+    private async Task<(MaterialResult<IReadOnlyList<AttachmentUploadResult>> Results, string Output)> RunFormAsync(
         string userInput,
         Guid? userId = null,
         Guid? materialId = null,
         IAttachmentFileStorage? storage = null,
         AttachmentUploadPolicy? policy = null,
-        IOfferingStaffChecker? readStaff = null)
+        IOfferingStaffChecker? readStaff = null,
+        string? deletedBeforeSending = null)
     {
         storage ??= new LocalDiskAttachmentFileStorage(_storageDir);
         policy ??= Policy;
@@ -75,10 +76,20 @@ public sealed class UploadAttachmentsFormTests
         var getMaterial = new GetMaterialForStaffHandler(
             _materials, new InMemoryMaterialExternalLinkRepository(), _attachments, readStaff ?? staff);
         var output = new StringWriter();
-        var form = new UploadAttachmentsForm(handler, getMaterial, policy, new StringReader(userInput), output);
+        var form = new UploadAttachmentsForm(
+            handler, getMaterial, policy, new DeletingAtEndOfSelectionReader(userInput, deletedBeforeSending), output);
 
         var results = await form.RunAsync(userId ?? TeacherId, materialId ?? _material.Id);
         return (results, output.ToString());
+    }
+
+    private static void AssertNothingSent(
+        MaterialResult<IReadOnlyList<AttachmentUploadResult>> results,
+        string code)
+    {
+        Assert.That(results.IsFailure, Is.True);
+        Assert.That(results.Error.Code, Is.EqualTo(code));
+        Assert.That(results.Value, Is.Empty);
     }
 
     // Pozitivno ponašanje
@@ -90,8 +101,8 @@ public sealed class UploadAttachmentsFormTests
 
         var (results, output) = await RunFormAsync($"{path}\n\n");
 
-        Assert.That(results, Has.Count.EqualTo(1));
-        Assert.That(results![0].Saved, Is.True);
+        Assert.That(results.Value, Has.Count.EqualTo(1));
+        Assert.That(results.Value[0].Saved, Is.True);
         var stored = await _attachments.ListByMaterialAsync(_material.Id);
         Assert.Multiple(() =>
         {
@@ -112,8 +123,8 @@ public sealed class UploadAttachmentsFormTests
 
         var (results, output) = await RunFormAsync($"{b}\n{a}\n\n");
 
-        Assert.That(results!.Select(r => r.OriginalFileName), Is.EqualTo(new[] { "b-vezbe.docx", "a-uvod.txt" }));
-        Assert.That(results!.All(r => r.Saved), Is.True);
+        Assert.That(results.Value.Select(r => r.OriginalFileName), Is.EqualTo(new[] { "b-vezbe.docx", "a-uvod.txt" }));
+        Assert.That(results.Value.All(r => r.Saved), Is.True);
         Assert.That(output, Does.Contain("Prilozi materijala (2):"));
         Assert.That(output.IndexOf("- a-uvod.txt", StringComparison.Ordinal),
             Is.LessThan(output.IndexOf("- b-vezbe.docx", StringComparison.Ordinal)));
@@ -129,7 +140,7 @@ public sealed class UploadAttachmentsFormTests
 
         var (results, output) = await RunFormAsync($"{pdf}\n{zip}\n\n");
 
-        Assert.That(results!.Select(r => r.Saved), Is.EqualTo(new[] { true, true }));
+        Assert.That(results.Value.Select(r => r.Saved), Is.EqualTo(new[] { true, true }));
         Assert.Multiple(() =>
         {
             Assert.That(output, Does.Contain("Prilozi materijala (2):"));
@@ -157,8 +168,8 @@ public sealed class UploadAttachmentsFormTests
 
         var (results, _) = await RunFormAsync($"\"{path}\"\n\n");
 
-        Assert.That(results!.Single().Saved, Is.True);
-        Assert.That(results!.Single().OriginalFileName, Is.EqualTo("sa razmakom.pdf"));
+        Assert.That(results.Value.Single().Saved, Is.True);
+        Assert.That(results.Value.Single().OriginalFileName, Is.EqualTo("sa razmakom.pdf"));
     }
 
     [Test]
@@ -170,7 +181,7 @@ public sealed class UploadAttachmentsFormTests
         var (results, output) = await RunFormAsync($"{missing}\n{path}\n\n");
 
         Assert.That(output, Does.Contain($"Datoteka '{missing}' ne postoji."));
-        Assert.That(results!.Select(r => r.OriginalFileName), Is.EqualTo(new[] { "postoji.pdf" }));
+        Assert.That(results.Value.Select(r => r.OriginalFileName), Is.EqualTo(new[] { "postoji.pdf" }));
     }
 
     // Granično ponašanje
@@ -201,7 +212,7 @@ public sealed class UploadAttachmentsFormTests
     {
         var (results, output) = await RunFormAsync("\n");
 
-        Assert.That(results, Is.Null);
+        AssertNothingSent(results, "prilog.validacija");
         Assert.That(output, Does.Contain("Nije izabrana nijedna datoteka. Ništa nije poslato."));
         Assert.That(await _attachments.ListByMaterialAsync(_material.Id), Is.Empty);
     }
@@ -213,7 +224,7 @@ public sealed class UploadAttachmentsFormTests
 
         var (results, output) = await RunFormAsync($"{path}\n");
 
-        Assert.That(results, Is.Null);
+        AssertNothingSent(results, "unos.prekinut");
         Assert.That(output, Does.Contain("Unos je prekinut. Nijedna datoteka nije poslata."));
         Assert.That(await _attachments.ListByMaterialAsync(_material.Id), Is.Empty);
     }
@@ -233,7 +244,7 @@ public sealed class UploadAttachmentsFormTests
         var stored = await _attachments.ListByMaterialAsync(_material.Id);
         Assert.Multiple(() =>
         {
-            Assert.That(results!.Select(r => r.OriginalFileName), Is.EqualTo(new[] { "dobra.pdf" }));
+            Assert.That(results.Value.Select(r => r.OriginalFileName), Is.EqualTo(new[] { "dobra.pdf" }));
             Assert.That(output, Does.Contain(
                 "Datoteka 'program.exe' nije priložena: tip datoteke nije dozvoljen. " +
                 "Dozvoljeni tipovi: .docx, .jpeg, .jpg, .pdf, .png, .pptx, .txt, .xlsx, .zip."));
@@ -271,7 +282,7 @@ public sealed class UploadAttachmentsFormTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(results, Is.Null);
+            AssertNothingSent(results, "prilog.validacija");
             Assert.That(output, Does.Contain("Datoteka 'velika.pdf' nije priložena: veća je od dozvoljenih 1 KB."));
             Assert.That(output, Does.Contain("Nije izabrana nijedna datoteka. Ništa nije poslato."));
         });
@@ -286,7 +297,7 @@ public sealed class UploadAttachmentsFormTests
 
         var (results, _) = await RunFormAsync($"{atLimit}\n\n", policy: small);
 
-        Assert.That(results!.Single().Saved, Is.True);
+        Assert.That(results.Value.Single().Saved, Is.True);
     }
 
     [Test]
@@ -300,7 +311,7 @@ public sealed class UploadAttachmentsFormTests
         var stored = await _attachments.ListByMaterialAsync(_material.Id);
         Assert.Multiple(() =>
         {
-            Assert.That(results, Is.Null);
+            AssertNothingSent(results, "prilog.validacija");
             Assert.That(output, Does.Contain("Nije izabrana nijedna datoteka. Ništa nije poslato."));
             Assert.That(stored, Is.Empty);
         });
@@ -315,7 +326,7 @@ public sealed class UploadAttachmentsFormTests
 
         var (results, output) = await RunFormAsync($"{path}\n\n", userId: OtherUserId);
 
-        Assert.That(results, Is.Null);
+        AssertNothingSent(results, "materijal.pristup_odbijen");
         Assert.That(output, Does.Contain("Datoteke nisu poslate: Samo nastavno osoblje"));
         Assert.That(output, Does.Not.Contain("postojeci.pdf"));
         Assert.That(await _attachments.ListByMaterialAsync(_material.Id), Has.Count.EqualTo(1));
@@ -331,7 +342,7 @@ public sealed class UploadAttachmentsFormTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(results!.Single().Saved, Is.True);
+            Assert.That(results.Value.Single().Saved, Is.True);
             Assert.That(output, Does.Contain(
                 "Lista priloga nije prikazana: Podatke materijala vidi samo nastavno osoblje izvođenja."));
             Assert.That(output, Does.Not.Contain("Prilozi materijala ("));
@@ -345,7 +356,7 @@ public sealed class UploadAttachmentsFormTests
 
         var (results, output) = await RunFormAsync($"{path}\n\n", materialId: Guid.NewGuid());
 
-        Assert.That(results, Is.Null);
+        AssertNothingSent(results, "materijal.nije_pronadjen");
         Assert.That(output, Does.Contain("Datoteke nisu poslate: materijal ne postoji."));
     }
 
@@ -364,7 +375,7 @@ public sealed class UploadAttachmentsFormTests
 
         var (results, output) = await RunFormAsync($"{first}\n{second}\n\n", storage: storage.Object);
 
-        Assert.That(results!.Select(r => r.Saved), Is.EqualTo(new[] { true, false }));
+        Assert.That(results.Value.Select(r => r.Saved), Is.EqualTo(new[] { true, false }));
         Assert.Multiple(() =>
         {
             Assert.That(output, Does.Contain("[sačuvano] Datoteka 'prva.pdf' je sačuvana."));
@@ -372,5 +383,63 @@ public sealed class UploadAttachmentsFormTests
             Assert.That(output, Does.Contain("Prilozi materijala (1):"));
             Assert.That(output, Does.Not.Contain("- druga.pdf"));
         });
+    }
+
+    // Datoteka koja nestane između izbora i slanja ne obara formu: izostavlja se uz poruku,
+    // a ostale izabrane datoteke se šalju.
+    [Test]
+    public async Task RunAsync_FileDisappearsBeforeSending_IsReportedAndOtherFilesAreSent()
+    {
+        var gone = CreateSourceFile("nestala.pdf", "x");
+        var kept = CreateSourceFile("ostala.pdf", "y");
+
+        var (results, output) = await RunFormAsync($"{gone}\n{kept}\n\n", deletedBeforeSending: gone);
+
+        var stored = await _attachments.ListByMaterialAsync(_material.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(results.IsSuccess, Is.True, results.Error.Message);
+            Assert.That(results.Value.Select(r => r.OriginalFileName), Is.EqualTo(new[] { "ostala.pdf" }));
+            Assert.That(output, Does.Contain($"Datoteka '{gone}' ne postoji."));
+            Assert.That(stored.Select(a => a.OriginalFileName), Is.EqualTo(new[] { "ostala.pdf" }));
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_OnlySelectedFileDisappearsBeforeSending_NothingIsSent()
+    {
+        var gone = CreateSourceFile("nestala.pdf", "x");
+        var storage = new Mock<IAttachmentFileStorage>(MockBehavior.Strict);
+
+        var (results, output) = await RunFormAsync(
+            $"{gone}\n\n", storage: storage.Object, deletedBeforeSending: gone);
+
+        AssertNothingSent(results, "prilog.validacija");
+        Assert.Multiple(() =>
+        {
+            Assert.That(output, Does.Contain($"Datoteka '{gone}' ne postoji."));
+            Assert.That(output, Does.Contain("Nije izabrana nijedna datoteka. Ništa nije poslato."));
+        });
+        storage.VerifyNoOtherCalls();
+    }
+
+    /// <summary>
+    /// Ulaz forme koji, kada korisnik pritisne Enter na praznom redu (kraj izbora), obriše
+    /// zadatu datoteku, kao da je nestala posle izbora, a pre slanja.
+    /// </summary>
+    private sealed class DeletingAtEndOfSelectionReader : StringReader
+    {
+        private readonly string? _deletedPath;
+
+        public DeletingAtEndOfSelectionReader(string input, string? deletedPath)
+            : base(input) => _deletedPath = deletedPath;
+
+        public override string? ReadLine()
+        {
+            var line = base.ReadLine();
+            if (line is { Length: 0 } && _deletedPath is not null)
+                File.Delete(_deletedPath);
+            return line;
+        }
     }
 }
