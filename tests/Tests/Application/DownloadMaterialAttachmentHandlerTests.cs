@@ -344,6 +344,25 @@ public sealed class DownloadMaterialAttachmentHandlerTests
     }
 
     [Test]
+    public async Task HandleAsync_StorageCannotReadContent_PassesStorageErrorOn()
+    {
+        var storage = new Mock<IAttachmentFileStorage>();
+        storage
+            .Setup(s => s.OpenReadAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<Stream>.Failure(
+                "prilog.citanje_neuspesno", "Sadržaj priloga nije pročitan.", Stream.Null));
+
+        var result = await CreateHandler(storage: storage.Object).HandleAsync(Command(StudentId));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error.Code, Is.EqualTo("prilog.citanje_neuspesno"));
+            Assert.That(result.Error.Message, Is.EqualTo("Sadržaj priloga nije pročitan."));
+            Assert.That(result.Value.Content, Is.SameAs(Stream.Null));
+        });
+    }
+
+    [Test]
     public async Task HandleAsync_CancelledRequest_ReturnsCancelledWithoutAskingPorts()
     {
         var attachments = new Mock<IMaterialAttachmentRepository>(MockBehavior.Strict);
@@ -373,8 +392,11 @@ public sealed class DownloadMaterialAttachmentHandlerTests
             return MaterialResult<string>.Success(key);
         }
 
-        public Task<Stream?> OpenReadAsync(string storageKey, CancellationToken cancellationToken = default) =>
-            Task.FromResult<Stream?>(_files.TryGetValue(storageKey, out var bytes) ? new MemoryStream(bytes) : null);
+        public Task<MaterialResult<Stream>> OpenReadAsync(string storageKey, CancellationToken cancellationToken = default) =>
+            Task.FromResult(_files.TryGetValue(storageKey, out var bytes)
+                ? MaterialResult<Stream>.Success(new MemoryStream(bytes))
+                : MaterialResult<Stream>.Failure(
+                    "prilog.sadrzaj_nedostaje", "Sadržaj priloga ne postoji u skladištu.", Stream.Null));
 
         public Task<MaterialResult<bool>> DeleteAsync(string storageKey, CancellationToken cancellationToken = default) =>
             Task.FromResult(MaterialResult<bool>.Success(_files.TryRemove(storageKey, out _)));

@@ -20,7 +20,9 @@ public sealed record PublishMaterialCommand(Guid RequestingUserId, Guid Material
 /// Greške se vraćaju kroz <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005):
 /// <c>materijal.nije_pronadjen</c>, <c>materijal.pristup_odbijen</c>, <c>materijal.nije_nacrt</c>
 /// (materijal je već objavljen), <c>materijal.nedostaju_datoteke</c> (poruka navodi izvorne
-/// nazive priloga bez datoteke) i greške repozitorijuma (npr. <c>zahtev.otkazan</c>).
+/// nazive priloga bez datoteke) i greške repozitorijuma i skladišta (npr. <c>zahtev.otkazan</c>,
+/// <c>prilog.citanje_neuspesno</c>). Kao datoteka koja nedostaje računa se samo
+/// <c>prilog.sadrzaj_nedostaje</c>; ostale greške skladišta zaustavljaju objavu i prosleđuju se.
 /// </summary>
 public sealed class PublishMaterialHandler
 {
@@ -65,7 +67,11 @@ public sealed class PublishMaterialHandler
         if (material.PublicationState == MaterialPublicationState.Published)
             return Failure("materijal.nije_nacrt", "Objaviti se može samo nacrt ili povučen materijal.");
 
-        var missing = await FindAttachmentsWithoutFileAsync(material.Id, cancellationToken);
+        var found = await FindAttachmentsWithoutFileAsync(material.Id, cancellationToken);
+        if (found.IsFailure)
+            return Failure(found.Error.Code, found.Error.Message);
+
+        var missing = found.Value;
         if (missing.Count > 0)
         {
             return Failure(
@@ -82,7 +88,7 @@ public sealed class PublishMaterialHandler
         return MaterialResult<Unit>.Success(new Unit());
     }
 
-    private async Task<IReadOnlyList<string>> FindAttachmentsWithoutFileAsync(
+    private async Task<MaterialResult<IReadOnlyList<string>>> FindAttachmentsWithoutFileAsync(
         Guid materialId,
         CancellationToken cancellationToken)
     {
@@ -91,13 +97,24 @@ public sealed class PublishMaterialHandler
 
         foreach (var attachment in attachments)
         {
-            // Postojanje se proverava otvaranjem za čitanje; sadržaj se odmah zatvara.
-            await using var content = await _fileStorage.OpenReadAsync(attachment.StorageKey, cancellationToken);
-            if (content is null)
-                missing.Add(attachment.OriginalFileName);
+            // Postojanje se proverava otvaranjem za čitanje; sadržaj se odmah zatvara
+            // (kod neuspeha je to Stream.Null).
+            var opened = await _fileStorage.OpenReadAsync(attachment.StorageKey, cancellationToken);
+            await using var content = opened.Value;
+
+            if (opened.IsSuccess)
+                continue;
+
+            if (opened.Error.Code != "prilog.sadrzaj_nedostaje")
+            {
+                return MaterialResult<IReadOnlyList<string>>.Failure(
+                    opened.Error.Code, opened.Error.Message, Array.Empty<string>());
+            }
+
+            missing.Add(attachment.OriginalFileName);
         }
 
-        return missing;
+        return MaterialResult<IReadOnlyList<string>>.Success(missing);
     }
 
     private static MaterialResult<Unit> Failure(string code, string message) =>
