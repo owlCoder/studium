@@ -38,7 +38,7 @@ public sealed class FilterSupportedActivitiesHandler
             items.Add(new DashboardActivityItemDto(
                 activity.ActivityType.Trim().ToLowerInvariant(),
                 activity.Title,
-                link.Value!));
+                link.Value is string url ? url : string.Empty));
         }
 
         var counts = items

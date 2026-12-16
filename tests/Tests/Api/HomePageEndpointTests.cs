@@ -18,9 +18,9 @@ namespace Tests.Api;
 [TestFixture]
 public sealed class HomePageEndpointTests
 {
-    private WebApplicationFactory<Program> _factory = null!;
-    private InMemorySessionReader _sessions = null!;
-    private InMemoryAccountStatusReader _accounts = null!;
+    private WebApplicationFactory<Program> _factory = new();
+    private InMemorySessionReader _sessions = new();
+    private InMemoryAccountStatusReader _accounts = new();
 
     [SetUp]
     public void SetUp()
@@ -48,7 +48,7 @@ public sealed class HomePageEndpointTests
         Assert.Multiple(() =>
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("text/html"));
+            Assert.That($"{response.Content.Headers.ContentType}", Does.StartWith("text/html"));
             Assert.That(html, Does.Contain("id=\"pocetna\""));
             Assert.That(html, Does.Contain("js/pocetna.js"));
             Assert.That(html, Does.Not.Contain("Elementi razvoja softvera"));
@@ -69,7 +69,7 @@ public sealed class HomePageEndpointTests
         Assert.Multiple(() =>
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That(response.Content.Headers.ContentType?.MediaType, Does.Contain(expectedMediaType));
+            Assert.That($"{response.Content.Headers.ContentType}", Does.Contain(expectedMediaType));
         });
     }
 
@@ -187,10 +187,22 @@ public sealed class HomePageEndpointTests
             .EnumerateArray()
             .Select(item => new CardData(
                 item.GetProperty("offeringId").GetGuid(),
-                item.GetProperty("courseName").GetString()!,
-                item.GetProperty("academicYear").GetString()!))
+                item.GetProperty("courseName").ToString(),
+                item.GetProperty("academicYear").ToString()))
             .ToArray();
     }
 
-    private sealed record CardData(Guid OfferingId, string CourseName, string AcademicYear);
+    private sealed class CardData
+    {
+        public CardData(Guid offeringId, string courseName, string academicYear)
+        {
+            OfferingId = offeringId;
+            CourseName = courseName;
+            AcademicYear = academicYear;
+        }
+
+        public Guid OfferingId { get; }
+        public string CourseName { get; }
+        public string AcademicYear { get; }
+    }
 }

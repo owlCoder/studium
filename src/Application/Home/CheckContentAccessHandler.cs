@@ -46,7 +46,7 @@ public sealed class CheckContentAccessHandler
             return NoOffering(offerings.Error);
         }
 
-        var mine = offerings.Value!;
+        var mine = offerings.Value is MyOfferingsDto value ? value : new MyOfferingsDto();
         var teaching = mine.Teaching.FirstOrDefault(row => row.OfferingId == offeringId);
         if (teaching is not null)
         {
@@ -88,7 +88,7 @@ public sealed class CheckContentAccessHandler
             return NoAssignment(HomeErrorCodes.ContentNotFound);
         }
 
-        var isStaff = offering.Value!.Role.Length > 0;
+        var isStaff = offering.Value is OfferingAccessDto access && access.Role.Length > 0;
         if (isStaff)
         {
             return Result<AssignmentAccessDto>.Success(
@@ -129,7 +129,7 @@ public sealed class CheckContentAccessHandler
             return NoArea(offering.Error);
         }
 
-        var found = offering.Value!;
+        var found = offering.Value is OfferingAccessDto access ? access : new OfferingAccessDto();
         return Result<AreaAccessDto>.Success(new AreaAccessDto(
             found.OfferingId,
             found.CourseName,

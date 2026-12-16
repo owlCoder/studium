@@ -49,12 +49,12 @@ public sealed class StudentOfferingsConventionsTests
 
     private static string FindRepositoryRoot()
     {
-        var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Solution.sln")))
+        var directory = TestContext.CurrentContext.TestDirectory;
+        while (!File.Exists(Path.Combine(directory, "Solution.sln")) && Path.GetDirectoryName(directory) is string parent)
         {
-            directory = directory.Parent;
+            directory = parent;
         }
 
-        return directory?.FullName ?? TestContext.CurrentContext.TestDirectory;
+        return directory;
     }
 }

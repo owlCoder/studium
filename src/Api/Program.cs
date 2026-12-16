@@ -162,7 +162,7 @@ if (!featureRegistry.IsSuccess)
     Environment.ExitCode = 1;
     return;
 }
-builder.Services.AddSingleton(featureRegistry.Value!);
+builder.Services.AddSingleton(featureRegistry.Value is FeatureRegistry registry ? registry : new FeatureRegistry(Array.Empty<SupportedActivityType>()));
 builder.Services.AddScoped<FilterSupportedActivitiesHandler>();
 // US-7.1: izvođenja na koja je student upisan
 builder.Services.AddSingleton<IStudentOfferingsReader>(_ => DemoData.CreateStudentOfferingsReader());
