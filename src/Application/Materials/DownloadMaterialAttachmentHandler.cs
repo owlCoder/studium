@@ -34,7 +34,8 @@ public sealed record DownloadedAttachment(MaterialAttachment Attachment, Stream 
 /// ne može da sazna koji prilozi postoje.
 /// Greške se vraćaju kroz <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005):
 /// <c>zahtev.otkazan</c>, <c>materijal.nije_pronadjen</c>, <c>materijal.pristup_odbijen</c>,
-/// <c>prilog.nije_pronadjen</c>, <c>prilog.sadrzaj_nedostaje</c>.
+/// <c>prilog.nije_pronadjen</c>, <c>prilog.sadrzaj_nedostaje</c> i <c>prilog.citanje_neuspesno</c>
+/// (greške skladišta se prosleđuju).
 /// </summary>
 public sealed class DownloadMaterialAttachmentHandler
 {
@@ -92,10 +93,10 @@ public sealed class DownloadMaterialAttachmentHandler
             return Failure("prilog.nije_pronadjen", "Prilog ne postoji.");
 
         var content = await _storage.OpenReadAsync(attachment.StorageKey, cancellationToken);
-        if (content is null)
-            return Failure("prilog.sadrzaj_nedostaje", "Sadržaj priloga ne postoji u skladištu.");
+        if (content.IsFailure)
+            return Failure(content.Error.Code, content.Error.Message);
 
-        return MaterialResult<DownloadedAttachment>.Success(new(attachment, content));
+        return MaterialResult<DownloadedAttachment>.Success(new(attachment, content.Value));
     }
 
     private static MaterialResult<DownloadedAttachment> Failure(string code, string message) =>

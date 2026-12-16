@@ -62,8 +62,9 @@ public sealed class RemoveMaterialAttachmentHandlerTests
 
     private async Task<bool> ContentExistsAsync(MaterialAttachment attachment)
     {
-        await using var stream = await _storage.OpenReadAsync(attachment.StorageKey);
-        return stream is not null;
+        var opened = await _storage.OpenReadAsync(attachment.StorageKey);
+        await using var stream = opened.Value;
+        return opened.IsSuccess;
     }
 
     // Neuspeh sa očekivanim kodom; poruka se proverava posebno tamo gde je bitna.
