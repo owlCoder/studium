@@ -53,6 +53,23 @@ public sealed class StudentMaterialListViewTests
     private string[] Lines() =>
         _output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
 
+    private const string DeniedMessage =
+        "Listu materijala mogu da vide samo studenti upisani na izvođenje predmeta.";
+
+    private static void AssertFailure(
+        MaterialResult<IReadOnlyList<StudentMaterialListItem>> result,
+        string code,
+        string message)
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(code));
+            Assert.That(result.Error.Message, Is.EqualTo(message));
+            Assert.That(result.Value, Is.Empty);
+        });
+    }
+
     // Pozitivno ponašanje
 
     [Test]
@@ -65,7 +82,8 @@ public sealed class StudentMaterialListViewTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(shown, Has.Count.EqualTo(2));
+            Assert.That(shown.IsSuccess, Is.True);
+            Assert.That(shown.Value.Select(m => m.Name), Is.EqualTo(new[] { "Predavanje 1", "Vežbe 1" }));
             Assert.That(Lines(), Is.EqualTo(new[]
             {
                 "Materijali predmeta (2):",
@@ -125,7 +143,7 @@ public sealed class StudentMaterialListViewTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(shown, Is.Null);
+            AssertFailure(shown, "materijal.pristup_odbijen", DeniedMessage);
             Assert.That(_output.ToString(), Does.StartWith("Lista materijala nije dostupna:"));
             Assert.That(_output.ToString(), Does.Not.Contain("Predavanje 1"));
         });
@@ -140,7 +158,7 @@ public sealed class StudentMaterialListViewTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(shown, Is.Null);
+            AssertFailure(shown, "materijal.pristup_odbijen", DeniedMessage);
             Assert.That(_output.ToString(), Does.StartWith("Lista materijala nije dostupna:"));
         });
     }
@@ -152,7 +170,7 @@ public sealed class StudentMaterialListViewTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(shown, Is.Null);
+            AssertFailure(shown, "materijal.pristup_odbijen", DeniedMessage);
             Assert.That(
                 _output.ToString().TrimEnd(),
                 Is.EqualTo("Lista materijala nije dostupna: Listu materijala mogu da vide samo studenti upisani na izvođenje predmeta."));
@@ -170,7 +188,7 @@ public sealed class StudentMaterialListViewTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(shown, Is.Null);
+            AssertFailure(shown, "zahtev.otkazan", "Zahtev je otkazan.");
             Assert.That(_output.ToString(), Does.StartWith("Lista materijala nije dostupna: Zahtev je otkazan."));
             Assert.That(_output.ToString(), Does.Not.Contain(StudentMaterialListView.EmptyStateMessage));
             Assert.That(_output.ToString(), Does.Not.Contain("Predavanje 1"));
@@ -255,7 +273,8 @@ public sealed class StudentMaterialListViewTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(shown, Is.Empty);
+            Assert.That(shown.IsSuccess, Is.True);
+            Assert.That(shown.Value, Is.Empty);
             Assert.That(Lines(), Is.EqualTo(new[]
             {
                 "Materijali predmeta (0):",
@@ -274,7 +293,8 @@ public sealed class StudentMaterialListViewTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(shown, Is.Empty);
+            Assert.That(shown.IsSuccess, Is.True);
+            Assert.That(shown.Value, Is.Empty);
             Assert.That(Lines(), Is.EqualTo(new[]
             {
                 "Materijali predmeta (0):",
@@ -333,7 +353,7 @@ public sealed class StudentMaterialListViewTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(shown, Is.Null);
+            AssertFailure(shown, "materijal.pristup_odbijen", DeniedMessage);
             Assert.That(_output.ToString(), Does.StartWith("Lista materijala nije dostupna:"));
             Assert.That(_output.ToString(), Does.Not.Contain(StudentMaterialListView.EmptyStateMessage));
             Assert.That(_output.ToString(), Does.Not.Contain("Materijali predmeta"));
