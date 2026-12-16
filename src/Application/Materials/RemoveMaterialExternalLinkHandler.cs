@@ -46,9 +46,14 @@ public sealed class RemoveMaterialExternalLinkHandler
         if (cancellationToken.IsCancellationRequested)
             return Failure("zahtev.otkazan", "Zahtev je otkazan.");
 
-        var material = await _materials.GetByIdAsync(command.MaterialId, cancellationToken);
-        if (material is null)
+        var foundMaterial = await _materials.GetByIdAsync(command.MaterialId, cancellationToken);
+        if (foundMaterial.IsFailure && foundMaterial.Error.Code != "materijal.nije_pronadjen")
+            return Failure(foundMaterial.Error.Code, foundMaterial.Error.Message);
+
+        if (foundMaterial.IsFailure)
             return Failure("materijal.nije_pronadjen", "Materijal ne postoji.");
+
+        var material = foundMaterial.Value;
 
         var isStaff = command.RequestingUserId != Guid.Empty
             && await _staffChecker.IsStaffOnOfferingAsync(
@@ -60,9 +65,14 @@ public sealed class RemoveMaterialExternalLinkHandler
             return Failure("materijal.pristup_odbijen", "Samo nastavno osoblje izvođenja može uklanjati spoljne veze materijala.");
 
         // Veza drugog materijala se prijavljuje isto kao nepostojeća, da se ne otkrije da postoji.
-        var link = await _links.GetByIdAsync(command.LinkId, cancellationToken);
-        if (link is null || link.MaterialId != material.Id)
+        var foundLink = await _links.GetByIdAsync(command.LinkId, cancellationToken);
+        if (foundLink.IsFailure && foundLink.Error.Code != "veza.nije_pronadjena")
+            return Failure(foundLink.Error.Code, foundLink.Error.Message);
+
+        if (foundLink.IsFailure || foundLink.Value.MaterialId != material.Id)
             return LinkNotFound();
+
+        var link = foundLink.Value;
 
         // Istovremeni zahtev je mogao da ukloni istu vezu između čitanja i uklanjanja.
         var removed = await _links.RemoveAsync(link.Id, cancellationToken);

@@ -134,9 +134,14 @@ public sealed class GetMaterialDetailsHandler
         if (cancellationToken.IsCancellationRequested)
             return Failure("zahtev.otkazan", "Zahtev je otkazan.");
 
-        var material = await _materials.GetByIdAsync(query.MaterialId, cancellationToken);
-        if (material is null)
+        var foundMaterial = await _materials.GetByIdAsync(query.MaterialId, cancellationToken);
+        if (foundMaterial.IsFailure && foundMaterial.Error.Code != "materijal.nije_pronadjen")
+            return Failure(foundMaterial.Error.Code, foundMaterial.Error.Message);
+
+        if (foundMaterial.IsFailure)
             return NotFound();
+
+        var material = foundMaterial.Value;
 
         var isActiveStudent = query.RequestingUserId != Guid.Empty
             && await _memberships.IsActiveStudentAsync(

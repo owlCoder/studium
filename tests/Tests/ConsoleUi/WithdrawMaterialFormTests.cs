@@ -51,7 +51,7 @@ public sealed class WithdrawMaterialFormTests
     }
 
     private async Task<MaterialPublicationState> StoredStateAsync() =>
-        (await _repository.GetByIdAsync(_material.Id))!.PublicationState;
+        (await _repository.GetByIdAsync(_material.Id)).Value.PublicationState;
 
     // Pozitivno ponašanje
 
@@ -206,11 +206,11 @@ public sealed class WithdrawMaterialFormTests
 
         var (withdrawn, output) = await RunFormAsync("d" + Environment.NewLine, materialId: draft.Id);
 
-        var stored = await _repository.GetByIdAsync(draft.Id);
+        var stored = (await _repository.GetByIdAsync(draft.Id)).Value;
         Assert.Multiple(() =>
         {
             Assert.That(withdrawn, Is.False);
-            Assert.That(stored!.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
+            Assert.That(stored.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
             Assert.That(output, Does.Contain("Stanje: nacrt"));
             Assert.That(output, Does.Contain("Povući se može samo objavljen materijal."));
             Assert.That(output, Does.Not.Contain("(d/N)"));

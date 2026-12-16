@@ -63,8 +63,8 @@ public sealed class CreateMaterialHandlerTests
 
         Assert.That(result.IsSuccess, Is.True);
         var saved = await repository.GetByIdAsync(result.Value);
-        Assert.That(saved, Is.Not.Null);
-        Assert.That(saved!.Description, Is.Empty);
+        Assert.That(saved.IsSuccess, Is.True);
+        Assert.That(saved.Value.Description, Is.Empty);
     }
 
     // Granični slučaj: najkraći dozvoljen naziv.
@@ -77,8 +77,8 @@ public sealed class CreateMaterialHandlerTests
         var result = await handler.HandleAsync(new CreateMaterialCommand(TeacherId, OfferingId, "A", null));
 
         Assert.That(result.IsSuccess, Is.True);
-        var saved = await repository.GetByIdAsync(result.Value);
-        Assert.That(saved!.Name, Is.EqualTo("A"));
+        var saved = (await repository.GetByIdAsync(result.Value)).Value;
+        Assert.That(saved.Name, Is.EqualTo("A"));
     }
 
     // Ranije Material_Constructor_RejectsBlankName: pravilo je prešlo iz Material u handler.

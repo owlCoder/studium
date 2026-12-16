@@ -309,7 +309,7 @@ public sealed class MaterialEndpointsApiTests
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         var links = _factory.Services.GetRequiredService<IMaterialExternalLinkRepository>();
-        Assert.That(await links.GetByIdAsync(linkId), Is.Not.Null);
+        Assert.That((await links.GetByIdAsync(linkId)).IsSuccess, Is.True);
     }
 
     [Test]

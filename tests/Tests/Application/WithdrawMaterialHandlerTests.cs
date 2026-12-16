@@ -39,7 +39,7 @@ public sealed class WithdrawMaterialHandlerTests
         var repository = new Mock<IMaterialRepository>();
         repository
             .Setup(x => x.GetByIdAsync(material.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(material);
+            .ReturnsAsync(MaterialResult<Material>.Success(material));
         repository
             .Setup(x => x.UpdateAsync(It.IsAny<Material>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(MaterialResult<Unit>.Success(new Unit()));
@@ -94,12 +94,12 @@ public sealed class WithdrawMaterialHandlerTests
 
         var result = await handler.HandleAsync(new WithdrawMaterialCommand(TeacherId, material.Id));
 
-        var saved = await repository.GetByIdAsync(material.Id);
+        var saved = (await repository.GetByIdAsync(material.Id)).Value;
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
-            Assert.That(saved, Is.Not.Null);
-            Assert.That(saved!.PublicationState, Is.EqualTo(MaterialPublicationState.Withdrawn));
+            Assert.That(saved.Id, Is.EqualTo(material.Id));
+            Assert.That(saved.PublicationState, Is.EqualTo(MaterialPublicationState.Withdrawn));
             Assert.That(saved.Name, Is.EqualTo("Predavanje 1"));
         });
     }
@@ -116,8 +116,8 @@ public sealed class WithdrawMaterialHandlerTests
 
         await handler.HandleAsync(new WithdrawMaterialCommand(TeacherId, target.Id));
 
-        var otherSaved = await repository.GetByIdAsync(other.Id);
-        Assert.That(otherSaved!.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
+        var otherSaved = (await repository.GetByIdAsync(other.Id)).Value;
+        Assert.That(otherSaved.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
     }
 
     // Negativno ponašanje: pristup
@@ -126,6 +126,9 @@ public sealed class WithdrawMaterialHandlerTests
     public async Task HandleAsync_UnknownMaterial_ReturnsNotFoundAndSavesNothing()
     {
         var repository = new Mock<IMaterialRepository>();
+        repository
+            .Setup(x => x.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<Material>.Failure("materijal.nije_pronadjen", "Materijal ne postoji.", new Material()));
         var handler = new WithdrawMaterialHandler(repository.Object, StaffOnOffering());
 
         var result = await handler.HandleAsync(new WithdrawMaterialCommand(TeacherId, Guid.NewGuid()));

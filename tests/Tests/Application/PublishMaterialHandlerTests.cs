@@ -57,7 +57,7 @@ public sealed class PublishMaterialHandlerTests
         var repository = new Mock<IMaterialRepository>();
         repository
             .Setup(x => x.GetByIdAsync(material.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(material);
+            .ReturnsAsync(MaterialResult<Material>.Success(material));
         repository
             .Setup(x => x.UpdateAsync(It.IsAny<Material>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(MaterialResult<Unit>.Success(new Unit()));
@@ -109,9 +109,9 @@ public sealed class PublishMaterialHandlerTests
         var handler = CreateHandler(repository, StaffOnOffering());
 
         await handler.HandleAsync(new PublishMaterialCommand(TeacherId, material.Id));
-        var saved = await repository.GetByIdAsync(material.Id);
+        var saved = (await repository.GetByIdAsync(material.Id)).Value;
 
-        Assert.That(saved!.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
+        Assert.That(saved.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
     }
 
     [Test]
@@ -125,15 +125,18 @@ public sealed class PublishMaterialHandlerTests
         var handler = CreateHandler(repository, StaffOnOffering());
 
         await handler.HandleAsync(new PublishMaterialCommand(TeacherId, target.Id));
-        var savedOther = await repository.GetByIdAsync(other.Id);
+        var savedOther = (await repository.GetByIdAsync(other.Id)).Value;
 
-        Assert.That(savedOther!.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
+        Assert.That(savedOther.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
     }
 
     [Test]
     public async Task HandleAsync_UnknownMaterialReturnsNotFoundWithoutAskingStaffChecker()
     {
         var repository = new Mock<IMaterialRepository>();
+        repository
+            .Setup(x => x.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<Material>.Failure("materijal.nije_pronadjen", "Materijal ne postoji.", new Material()));
         var checker = new Mock<IOfferingStaffChecker>();
         var handler = CreateHandler(repository.Object, checker.Object);
 
@@ -270,11 +273,11 @@ public sealed class PublishMaterialHandlerTests
 
         var result = await handler.HandleAsync(new PublishMaterialCommand(TeacherId, material.Id));
 
-        var saved = await materials.GetByIdAsync(material.Id);
+        var saved = (await materials.GetByIdAsync(material.Id)).Value;
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
-            Assert.That(saved!.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
+            Assert.That(saved.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
         });
     }
 
@@ -307,13 +310,13 @@ public sealed class PublishMaterialHandlerTests
 
         var result = await handler.HandleAsync(new PublishMaterialCommand(TeacherId, material.Id));
 
-        var saved = await materials.GetByIdAsync(material.Id);
+        var saved = (await materials.GetByIdAsync(material.Id)).Value;
         Assert.Multiple(() =>
         {
             Assert.That(result.Error.Code, Is.EqualTo(MissingFilesCode));
             Assert.That(result.Error.Message, Does.Contain("primeri.zip"));
             Assert.That(result.Error.Message, Does.Not.Contain("skripta.pdf"));
-            Assert.That(saved!.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
+            Assert.That(saved.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
         });
     }
 
@@ -503,6 +506,22 @@ public sealed class PublishMaterialHandlerTests
 
         AssertFailure(result, "zahtev.otkazan", "Zahtev je otkazan.");
         Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
+        VerifyNothingSaved(repository);
+    }
+
+    [Test]
+    public async Task HandleAsync_RepositoryReadFails_ReturnsRepositoryErrorNotNotFound()
+    {
+        var repository = new Mock<IMaterialRepository>();
+        repository
+            .Setup(x => x.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<Material>.Failure("zahtev.otkazan", "Zahtev je otkazan.", new Material()));
+        var checker = new Mock<IOfferingStaffChecker>(MockBehavior.Strict);
+        var handler = CreateHandler(repository.Object, checker.Object);
+
+        var result = await handler.HandleAsync(new PublishMaterialCommand(TeacherId, Guid.NewGuid()));
+
+        AssertFailure(result, "zahtev.otkazan", "Zahtev je otkazan.");
         VerifyNothingSaved(repository);
     }
 

@@ -132,7 +132,7 @@ public sealed class RemoveMaterialSourceFormTests
             Assert.That(output, Does.Contain("Veza 'https://example.org/video' je uklonjena."));
             Assert.That(output, Does.Contain("Prilozi i veze (1):"));
         });
-        Assert.That(await _links.GetByIdAsync(link.Id), Is.Null);
+        Assert.That((await _links.GetByIdAsync(link.Id)).Error.Code, Is.EqualTo("veza.nije_pronadjena"));
         Assert.That((await _attachments.GetByIdAsync(attachment.Id)).IsSuccess, Is.True);
     }
 
@@ -146,7 +146,7 @@ public sealed class RemoveMaterialSourceFormTests
         var (removed, _) = await RunFormAsync($"1\n{answer}\n");
 
         Assert.That(removed, Is.True);
-        Assert.That(await _links.GetByIdAsync(link.Id), Is.Null);
+        Assert.That((await _links.GetByIdAsync(link.Id)).Error.Code, Is.EqualTo("veza.nije_pronadjena"));
     }
 
     // Granično ponašanje: podrazumevano „ne“
@@ -178,7 +178,7 @@ public sealed class RemoveMaterialSourceFormTests
 
         Assert.That(removed, Is.False);
         Assert.That(output, Does.Contain("Ništa nije izabrano. Ništa nije uklonjeno."));
-        Assert.That(await _links.GetByIdAsync(link.Id), Is.Not.Null);
+        Assert.That((await _links.GetByIdAsync(link.Id)).IsSuccess, Is.True);
     }
 
     [TestCase("0")]
@@ -194,7 +194,7 @@ public sealed class RemoveMaterialSourceFormTests
 
         Assert.That(output, Does.Contain("Unesite broj od 1 do 2."));
         Assert.That(removed, Is.True);
-        Assert.That(await _links.GetByIdAsync(link.Id), Is.Null);
+        Assert.That((await _links.GetByIdAsync(link.Id)).Error.Code, Is.EqualTo("veza.nije_pronadjena"));
     }
 
     [Test]
@@ -224,7 +224,7 @@ public sealed class RemoveMaterialSourceFormTests
             Assert.That(output.Trim(), Is.EqualTo("Ništa nije uklonjeno: Podatke materijala vidi samo nastavno osoblje izvođenja."));
         });
         Assert.That((await _attachments.GetByIdAsync(attachment.Id)).IsSuccess, Is.True);
-        Assert.That(await _links.GetByIdAsync(link.Id), Is.Not.Null);
+        Assert.That((await _links.GetByIdAsync(link.Id)).IsSuccess, Is.True);
         Assert.That(Directory.GetFiles(_root), Has.Length.EqualTo(1));
     }
 

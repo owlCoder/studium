@@ -117,12 +117,12 @@ public sealed class EditMaterialDetailsFormTests
 
         var (saved, output) = await RunFormAsync("Novi naziv\n\n", userId: OtherUserId, readStaff: readStaff);
 
-        var stored = await _repository.GetByIdAsync(_material.Id);
+        var stored = (await _repository.GetByIdAsync(_material.Id)).Value;
         Assert.Multiple(() =>
         {
             Assert.That(saved, Is.False);
             Assert.That(output, Does.Contain("Izmena nije sačuvana: Samo nastavno osoblje izvođenja može menjati materijal."));
-            Assert.That(stored!.Name, Is.EqualTo("Predavanje 1"));
+            Assert.That(stored.Name, Is.EqualTo("Predavanje 1"));
             Assert.That(stored.LastModifiedAt, Is.Null);
         });
     }

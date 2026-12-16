@@ -43,10 +43,10 @@ public sealed class CreateMaterialFormTests
         var (result, output) = await RunFormAsync(" Predavanje 1 \n Uvod u predmet \n");
 
         Assert.That(result.IsSuccess, Is.True);
-        var saved = await _repository.GetByIdAsync(result.Value);
+        var saved = (await _repository.GetByIdAsync(result.Value)).Value;
         Assert.Multiple(() =>
         {
-            Assert.That(saved!.Name, Is.EqualTo("Predavanje 1"));
+            Assert.That(saved.Name, Is.EqualTo("Predavanje 1"));
             Assert.That(saved.Description, Is.EqualTo("Uvod u predmet"));
             Assert.That(saved.CourseOfferingId, Is.EqualTo(OfferingId));
             Assert.That(saved.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
@@ -60,10 +60,10 @@ public sealed class CreateMaterialFormTests
     {
         var (result, output) = await RunFormAsync("Predavanje 1\n\n");
 
-        var saved = await _repository.GetByIdAsync(result.Value);
+        var saved = (await _repository.GetByIdAsync(result.Value)).Value;
         Assert.Multiple(() =>
         {
-            Assert.That(saved!.Description, Is.Empty);
+            Assert.That(saved.Description, Is.Empty);
             Assert.That(output, Does.Contain("Opis: (bez opisa)"));
         });
     }
@@ -74,7 +74,7 @@ public sealed class CreateMaterialFormTests
         var (result, _) = await RunFormAsync("Predavanje 1\n");
 
         Assert.That(result.IsSuccess, Is.True);
-        Assert.That((await _repository.GetByIdAsync(result.Value))!.Description, Is.Empty);
+        Assert.That((await _repository.GetByIdAsync(result.Value)).Value.Description, Is.Empty);
     }
 
     [TestCase("\n")]
@@ -133,7 +133,7 @@ public sealed class CreateMaterialFormTests
     {
         var (result, _) = await RunFormAsync("A\n\n");
 
-        Assert.That((await _repository.GetByIdAsync(result.Value))!.Name, Is.EqualTo("A"));
+        Assert.That((await _repository.GetByIdAsync(result.Value)).Value.Name, Is.EqualTo("A"));
     }
 
     // Constructor_RejectsMissingDependencies je obrisan zajedno sa ThrowIfNull čuvarima (ADR-0005).

@@ -147,8 +147,8 @@ public sealed class ListPublishedMaterialsForStudentHandlerTests
 
         Assert.Multiple(async () =>
         {
-            Assert.That((await _materials.GetByIdAsync(draft.Id))!.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
-            Assert.That((await _materials.GetByIdAsync(published.Id))!.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
+            Assert.That((await _materials.GetByIdAsync(draft.Id)).Value.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
+            Assert.That((await _materials.GetByIdAsync(published.Id)).Value.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
         });
     }
 
@@ -280,7 +280,7 @@ public sealed class ListPublishedMaterialsForStudentHandlerTests
     }
 
     [Test]
-    public async Task HandleAsync_RepositoryReturnsForeignOrNullEntries_TheyAreIgnored()
+    public async Task HandleAsync_RepositoryReturnsForeignEntries_TheyAreIgnored()
     {
         var own = new Material(Guid.NewGuid(), OfferingId, "Svoj", null);
         own.Publish();
@@ -290,7 +290,7 @@ public sealed class ListPublishedMaterialsForStudentHandlerTests
         var repository = new Mock<IMaterialRepository>();
         repository
             .Setup(r => r.ListByOfferingAsync(OfferingId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new[] { own, foreign, null! });
+            .ReturnsAsync(MaterialResult<IReadOnlyList<Material>>.Success(new[] { own, foreign }));
         var handler = new ListPublishedMaterialsForStudentHandler(repository.Object, Memberships());
 
         var result = await handler.HandleAsync(new ListPublishedMaterialsForStudentQuery(StudentId, OfferingId));

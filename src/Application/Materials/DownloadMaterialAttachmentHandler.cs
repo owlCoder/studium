@@ -67,9 +67,14 @@ public sealed class DownloadMaterialAttachmentHandler
         if (cancellationToken.IsCancellationRequested)
             return Failure("zahtev.otkazan", "Zahtev je otkazan.");
 
-        var material = await _materials.GetByIdAsync(command.MaterialId, cancellationToken);
-        if (material is null)
+        var foundMaterial = await _materials.GetByIdAsync(command.MaterialId, cancellationToken);
+        if (foundMaterial.IsFailure && foundMaterial.Error.Code != "materijal.nije_pronadjen")
+            return Failure(foundMaterial.Error.Code, foundMaterial.Error.Message);
+
+        if (foundMaterial.IsFailure)
             return Failure("materijal.nije_pronadjen", "Materijal ne postoji.");
+
+        var material = foundMaterial.Value;
 
         var access = await GetAccessAsync(command.RequestingUserId, material, cancellationToken);
         if (access == MaterialAccess.None)

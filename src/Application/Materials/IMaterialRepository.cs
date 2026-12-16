@@ -18,12 +18,10 @@ public interface IMaterialRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Vraća materijal ili <c>null</c> ako ne postoji.
-    /// Namerno ostaje <c>Material?</c>: „nije pronađen” nije izuzetak,
-    /// a postojeći pozivaoci proveravaju <c>is null</c>, pa bi prelazak na rezultat
-    /// tiho pokvario njihove provere.
+    /// Vraća materijal. Neuspeh (vrednost je prazan materijal): <c>materijal.nije_pronadjen</c>
+    /// ako materijal ne postoji, <c>zahtev.otkazan</c> ako je zahtev otkazan.
     /// </summary>
-    Task<Material?> GetByIdAsync(
+    Task<MaterialResult<Material>> GetByIdAsync(
         Guid id,
         CancellationToken cancellationToken = default);
 
@@ -39,8 +37,9 @@ public interface IMaterialRepository
     /// <summary>
     /// Vraća sve materijale jednog izvođenja predmeta, u svim stanjima objave (ST-009, US-10).
     /// Filtriranje po stanju i proveru prava radi slučaj upotrebe. Redosled nije zagarantovan.
+    /// Neuspeh (vrednost je prazna lista): <c>zahtev.otkazan</c> ako je zahtev otkazan.
     /// </summary>
-    Task<IReadOnlyList<Material>> ListByOfferingAsync(
+    Task<MaterialResult<IReadOnlyList<Material>>> ListByOfferingAsync(
         Guid courseOfferingId,
         CancellationToken cancellationToken = default);
 }

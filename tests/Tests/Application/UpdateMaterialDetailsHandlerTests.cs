@@ -45,11 +45,11 @@ public sealed class UpdateMaterialDetailsHandlerTests
         return (repository, material);
     }
 
-    private static void AssertUnchanged(Material? stored)
+    private static void AssertUnchanged(Material stored)
     {
         Assert.Multiple(() =>
         {
-            Assert.That(stored!.Name, Is.EqualTo("Staro"));
+            Assert.That(stored.Name, Is.EqualTo("Staro"));
             Assert.That(stored.Description, Is.EqualTo("Stari opis"));
             Assert.That(stored.LastModifiedAt, Is.Null);
         });
@@ -65,12 +65,12 @@ public sealed class UpdateMaterialDetailsHandlerTests
 
         var result = await handler.HandleAsync(
             new UpdateMaterialDetailsCommand(TeacherId, material.Id, " Novo ", "Novi opis"));
-        var stored = await repository.GetByIdAsync(material.Id);
+        var stored = (await repository.GetByIdAsync(material.Id)).Value;
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
-            Assert.That(stored!.Name, Is.EqualTo("Novo"));
+            Assert.That(stored.Name, Is.EqualTo("Novo"));
             Assert.That(stored.Description, Is.EqualTo("Novi opis"));
         });
     }
@@ -82,9 +82,9 @@ public sealed class UpdateMaterialDetailsHandlerTests
         var handler = CreateHandler(repository);
 
         await handler.HandleAsync(new UpdateMaterialDetailsCommand(TeacherId, material.Id, "Novo", null));
-        var stored = await repository.GetByIdAsync(material.Id);
+        var stored = (await repository.GetByIdAsync(material.Id)).Value;
 
-        Assert.That(stored!.LastModifiedAt, Is.EqualTo(Now));
+        Assert.That(stored.LastModifiedAt, Is.EqualTo(Now));
     }
 
     [Test]
@@ -98,11 +98,11 @@ public sealed class UpdateMaterialDetailsHandlerTests
         var handler = CreateHandler(repository);
 
         await handler.HandleAsync(new UpdateMaterialDetailsCommand(TeacherId, target.Id, "Izmenjen", null));
-        var storedOther = await repository.GetByIdAsync(other.Id);
+        var storedOther = (await repository.GetByIdAsync(other.Id)).Value;
 
         Assert.Multiple(() =>
         {
-            Assert.That(storedOther!.Name, Is.EqualTo("Drugi"));
+            Assert.That(storedOther.Name, Is.EqualTo("Drugi"));
             Assert.That(storedOther.LastModifiedAt, Is.Null);
         });
     }
@@ -143,7 +143,7 @@ public sealed class UpdateMaterialDetailsHandlerTests
             Assert.That(result.Error.Code, Is.EqualTo("materijal.validacija"));
             Assert.That(result.Error.Message, Is.EqualTo("Naziv materijala je obavezan."));
         });
-        AssertUnchanged(await repository.GetByIdAsync(material.Id));
+        AssertUnchanged((await repository.GetByIdAsync(material.Id)).Value);
     }
 
     [Test]
@@ -161,7 +161,7 @@ public sealed class UpdateMaterialDetailsHandlerTests
             Assert.That(result.Error.Code, Is.EqualTo("materijal.validacija"));
             Assert.That(result.Error.Message, Is.EqualTo("Vreme izmene mora biti zadato."));
         });
-        AssertUnchanged(await repository.GetByIdAsync(material.Id));
+        AssertUnchanged((await repository.GetByIdAsync(material.Id)).Value);
     }
 
     // --- Negativno: provera nastavnog osoblja izvođenja (ST-005) ---
@@ -176,12 +176,12 @@ public sealed class UpdateMaterialDetailsHandlerTests
 
         var result = await handler.HandleAsync(
             new UpdateMaterialDetailsCommand(TeacherId, material.Id, "Novo", null));
-        var stored = await repository.GetByIdAsync(material.Id);
+        var stored = (await repository.GetByIdAsync(material.Id)).Value;
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
-            Assert.That(stored!.Name, Is.EqualTo("Novo"));
+            Assert.That(stored.Name, Is.EqualTo("Novo"));
         });
     }
 
@@ -200,7 +200,7 @@ public sealed class UpdateMaterialDetailsHandlerTests
             Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
             Assert.That(result.Error.Message, Is.EqualTo("Samo nastavno osoblje izvođenja može menjati materijal."));
         });
-        AssertUnchanged(await repository.GetByIdAsync(material.Id));
+        AssertUnchanged((await repository.GetByIdAsync(material.Id)).Value);
     }
 
     [Test]
@@ -215,7 +215,7 @@ public sealed class UpdateMaterialDetailsHandlerTests
             new UpdateMaterialDetailsCommand(TeacherId, material.Id, "Novo", null));
 
         Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
-        AssertUnchanged(await repository.GetByIdAsync(material.Id));
+        AssertUnchanged((await repository.GetByIdAsync(material.Id)).Value);
     }
 
     [Test]
@@ -275,7 +275,7 @@ public sealed class UpdateMaterialDetailsHandlerTests
             new CancellationToken(canceled: true));
 
         Assert.That(result.Error.Code, Is.EqualTo("zahtev.otkazan"));
-        AssertUnchanged(await repository.GetByIdAsync(material.Id));
+        AssertUnchanged((await repository.GetByIdAsync(material.Id)).Value);
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider

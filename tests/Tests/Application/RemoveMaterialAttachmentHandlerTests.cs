@@ -179,7 +179,7 @@ public sealed class RemoveMaterialAttachmentHandlerTests
         await CreateHandler().HandleAsync(
             new RemoveMaterialAttachmentCommand(TeacherId, _material.Id, attachment.Id));
 
-        Assert.That(await _materials.GetByIdAsync(_material.Id), Is.Not.Null);
+        Assert.That((await _materials.GetByIdAsync(_material.Id)).IsSuccess, Is.True);
         Assert.That(await _attachments.ListByMaterialAsync(_material.Id), Is.Empty);
     }
 

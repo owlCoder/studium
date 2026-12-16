@@ -387,7 +387,7 @@ public sealed class StudentMaterialListViewTests
 
         await CreateView().ShowAsync(StudentId, OfferingId);
 
-        var stored = await _materials.GetByIdAsync(draft.Id);
-        Assert.That(stored!.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
+        var stored = (await _materials.GetByIdAsync(draft.Id)).Value;
+        Assert.That(stored.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
     }
 }

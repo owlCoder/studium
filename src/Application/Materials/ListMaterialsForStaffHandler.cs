@@ -51,8 +51,6 @@ public sealed class ListMaterialsForStaffHandler
         CancellationToken cancellationToken = default)
     {
         // Otkazan zahtev se proverava prvi, da se ne prijavi kao odbijen pristup (isto kao US-10).
-        // ListByOfferingAsync zadržava potpis i ne prijavljuje otkazivanje (dogovor US-08 i US-10,
-        // isto kao ListByMaterialAsync u ADR-0005), pa otkazivanje proverava handler.
         if (cancellationToken.IsCancellationRequested)
             return Failure("zahtev.otkazan", "Zahtev je otkazan.");
 
@@ -70,9 +68,11 @@ public sealed class ListMaterialsForStaffHandler
                 "Listu materijala sa stanjem objave vidi samo nastavno osoblje izvođenja.");
         }
 
-        var materials = await _materials.ListByOfferingAsync(query.CourseOfferingId, cancellationToken);
+        var listed = await _materials.ListByOfferingAsync(query.CourseOfferingId, cancellationToken);
+        if (listed.IsFailure)
+            return Failure(listed.Error.Code, listed.Error.Message);
 
-        IReadOnlyList<StaffMaterialListItem> items = materials
+        IReadOnlyList<StaffMaterialListItem> items = listed.Value
             .Where(m => m.CourseOfferingId == query.CourseOfferingId)
             .OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(m => m.Id)

@@ -50,9 +50,14 @@ public sealed class PublishMaterialHandler
         if (cancellationToken.IsCancellationRequested)
             return Failure("zahtev.otkazan", "Zahtev je otkazan.");
 
-        var material = await _materials.GetByIdAsync(command.MaterialId, cancellationToken);
-        if (material is null)
+        var foundMaterial = await _materials.GetByIdAsync(command.MaterialId, cancellationToken);
+        if (foundMaterial.IsFailure && foundMaterial.Error.Code != "materijal.nije_pronadjen")
+            return Failure(foundMaterial.Error.Code, foundMaterial.Error.Message);
+
+        if (foundMaterial.IsFailure)
             return Failure("materijal.nije_pronadjen", "Materijal nije pronađen.");
+
+        var material = foundMaterial.Value;
 
         var isStaff = command.RequestingUserId != Guid.Empty
             && await _staffChecker.IsStaffOnOfferingAsync(

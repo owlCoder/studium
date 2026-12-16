@@ -93,11 +93,11 @@ public sealed class WithdrawnMaterialRepublishTests
 
         var result = await PublishHandler().HandleAsync(new PublishMaterialCommand(TeacherId, _material.Id));
 
-        var saved = await _materials.GetByIdAsync(_material.Id);
+        var saved = (await _materials.GetByIdAsync(_material.Id)).Value;
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
-            Assert.That(saved!.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
+            Assert.That(saved.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
         });
     }
 
@@ -139,7 +139,7 @@ public sealed class WithdrawnMaterialRepublishTests
         var attachment = await AddAttachmentAsync("skripta.pdf", withFile: true);
         await PublishAndWithdrawAsync();
 
-        var offeringMaterials = await _materials.ListByOfferingAsync(OfferingId);
+        var offeringMaterials = (await _materials.ListByOfferingAsync(OfferingId)).Value;
         var attachments = await _attachments.ListByMaterialAsync(_material.Id);
 
         Assert.Multiple(() =>
@@ -160,11 +160,11 @@ public sealed class WithdrawnMaterialRepublishTests
         var updated = await handler.HandleAsync(
             new UpdateMaterialDetailsCommand(TeacherId, _material.Id, "Predavanje 1 (ispravljeno)", "Novi opis"));
 
-        var saved = await _materials.GetByIdAsync(_material.Id);
+        var saved = (await _materials.GetByIdAsync(_material.Id)).Value;
         Assert.Multiple(() =>
         {
             Assert.That(updated.IsSuccess, Is.True);
-            Assert.That(saved!.Name, Is.EqualTo("Predavanje 1 (ispravljeno)"));
+            Assert.That(saved.Name, Is.EqualTo("Predavanje 1 (ispravljeno)"));
             Assert.That(saved.PublicationState, Is.EqualTo(MaterialPublicationState.Withdrawn));
         });
     }
@@ -179,13 +179,13 @@ public sealed class WithdrawnMaterialRepublishTests
 
         var result = await PublishHandler().HandleAsync(new PublishMaterialCommand(TeacherId, _material.Id));
 
-        var saved = await _materials.GetByIdAsync(_material.Id);
+        var saved = (await _materials.GetByIdAsync(_material.Id)).Value;
         Assert.Multiple(() =>
         {
             Assert.That(result.IsFailure, Is.True);
             Assert.That(result.Error.Code, Is.EqualTo("materijal.nedostaju_datoteke"));
             Assert.That(result.Error.Message, Does.Contain("nestala.pdf"));
-            Assert.That(saved!.PublicationState, Is.EqualTo(MaterialPublicationState.Withdrawn));
+            Assert.That(saved.PublicationState, Is.EqualTo(MaterialPublicationState.Withdrawn));
         });
     }
 
@@ -196,12 +196,12 @@ public sealed class WithdrawnMaterialRepublishTests
 
         var result = await PublishHandler().HandleAsync(new PublishMaterialCommand(OtherUserId, _material.Id));
 
-        var saved = await _materials.GetByIdAsync(_material.Id);
+        var saved = (await _materials.GetByIdAsync(_material.Id)).Value;
         Assert.Multiple(() =>
         {
             Assert.That(result.IsFailure, Is.True);
             Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
-            Assert.That(saved!.PublicationState, Is.EqualTo(MaterialPublicationState.Withdrawn));
+            Assert.That(saved.PublicationState, Is.EqualTo(MaterialPublicationState.Withdrawn));
         });
     }
 

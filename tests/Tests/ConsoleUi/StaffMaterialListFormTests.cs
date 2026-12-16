@@ -78,7 +78,7 @@ public sealed class StaffMaterialListFormTests
     }
 
     private async Task<MaterialPublicationState> StoredStateAsync(Material material) =>
-        (await _materials.GetByIdAsync(material.Id))!.PublicationState;
+        (await _materials.GetByIdAsync(material.Id)).Value.PublicationState;
 
     // --- Oznaka stanja i dugme u listi ---
 

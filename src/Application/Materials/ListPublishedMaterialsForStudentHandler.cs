@@ -53,7 +53,6 @@ public sealed class ListPublishedMaterialsForStudentHandler
         CancellationToken cancellationToken = default)
     {
         // Otkazan zahtev se proverava prvi, da se ne prijavi kao odbijen pristup (isto kao US-03).
-        // Tako ni ListByOfferingAsync, koji za otkazan zahtev još baca izuzetak, ne dobija otkazan zahtev.
         if (cancellationToken.IsCancellationRequested)
             return Failure("zahtev.otkazan", "Zahtev je otkazan.");
 
@@ -71,11 +70,12 @@ public sealed class ListPublishedMaterialsForStudentHandler
                 "Listu materijala mogu da vide samo studenti upisani na izvođenje predmeta.");
         }
 
-        var materials = await _materials.ListByOfferingAsync(query.CourseOfferingId, cancellationToken);
+        var listed = await _materials.ListByOfferingAsync(query.CourseOfferingId, cancellationToken);
+        if (listed.IsFailure)
+            return Failure(listed.Error.Code, listed.Error.Message);
 
-        IReadOnlyList<StudentMaterialListItem> visible = materials
-            .Where(m => m is not null
-                && m.CourseOfferingId == query.CourseOfferingId
+        IReadOnlyList<StudentMaterialListItem> visible = listed.Value
+            .Where(m => m.CourseOfferingId == query.CourseOfferingId
                 && m.PublicationState.IsVisibleToStudents())
             .OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(m => m.Id)

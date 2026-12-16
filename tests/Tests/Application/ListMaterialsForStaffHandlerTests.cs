@@ -176,6 +176,28 @@ public sealed class ListMaterialsForStaffHandlerTests
     }
 
     [Test]
+    public async Task HandleAsync_RepositoryListFails_ReturnsRepositoryErrorWithEmptyList()
+    {
+        var repository = new Mock<IMaterialRepository>(MockBehavior.Strict);
+        repository
+            .Setup(r => r.ListByOfferingAsync(OfferingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<IReadOnlyList<Material>>.Failure(
+                "zahtev.otkazan", "Zahtev je otkazan.", Array.Empty<Material>()));
+        var handler = new ListMaterialsForStaffHandler(
+            repository.Object,
+            new InMemoryOfferingStaffChecker([(TeacherId, OfferingId)]));
+
+        var result = await handler.HandleAsync(new ListMaterialsForStaffQuery(TeacherId, OfferingId));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo("zahtev.otkazan"));
+            Assert.That(result.Value, Is.Empty);
+        });
+    }
+
+    [Test]
     public async Task HandleAsync_StaffOfAnotherOffering_IsDenied()
     {
         await AddAsync("Nacrt predavanja");
