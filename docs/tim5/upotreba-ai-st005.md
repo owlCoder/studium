@@ -1,9 +1,12 @@
 # Upotreba alata vještačke inteligencije – ST-005 odgovorni nastavnik (Magdalena Popović, tim 5)
 
 ## Alat
+ChatGPT (OpenAI) je napravio prve verzije dijagrama arhitekture i toka podataka (KT1 i KT2). Nove verzije sa
+dodjelom i zamjenom napravio je Claude, zajedno sa `.drawio` izvorima, i sačuvao ih u `docs/tim5`. Pregledala sam ih prije commita.
+
 Claude (Anthropic), korišćen kao asistent u razgovoru tokom cijelog rada na ST-005: za KT1, KT2 i sprint
 „Dovršavanje funkcionalnosti“ (8.12. – 21.12.2026.). U posljednjem sprintu imao je pristup lokalnom repozitorijumu
-za čitanje i provjeru. Izmjene sam unosila i commitovala sama u Visual Studiju.
+za čitanje i provjeru. Ostale izmjene sam unosila i commitovala sama u Visual Studiju.
 
 ## Za šta je AI korišćen
 

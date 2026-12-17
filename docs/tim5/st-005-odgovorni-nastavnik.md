@@ -95,8 +95,8 @@ Svi testovi projekta, 17.12.2026.: 2065 uspješnih, 0 neuspješnih.
 
 ## Dijagrami
 
-- [Dijagram arhitekture](st-005-dijagram-arhitekture.jpeg)
-- [Dijagram toka podataka (DFD)](st-005-dijagram-toka-podataka.jpeg)
+- [Dijagram arhitekture](st-005-arhitektura.png) ([izvor](st-005-arhitektura.drawio))
+- [Dijagram toka podataka (DFD)](st-005-tok-podataka.png) ([izvor](st-005-tok-podataka.drawio))
 
 ## Zavisnosti od drugih dijelova
 - ST-001: korisnički nalozi (aktivan nalog odgovarajuće uloge)
