@@ -1,6 +1,7 @@
 namespace Application.Submissions;
 
 using Domain;
+using Domain.Results;
 
 /// <summary>Zadatak i izvođenje kome pripada, koliko je potrebno za pregled (ST-013).</summary>
 public sealed record ReviewTask(Guid TaskId, Guid OfferingId, string Title);
@@ -36,9 +37,11 @@ public interface ISubmittedWorkReader
 /// <summary>
 /// Čita stanje pregleda po konkretnoj predaji (ST-014).
 /// Predaja koje nema u rezultatu smatra se nepregledanom.
+/// Stanje koje adapter ne ume da prevede vraća se kao greška
+/// (<see cref="SubmissionReviewErrors.UnknownReviewOutcome"/>), a ne kao izuzetak.
 /// </summary>
 public interface IReviewStatusReader
 {
-    Task<IReadOnlyDictionary<Guid, SubmissionStatus>> GetStatusesAsync(
+    Task<Result<IReadOnlyDictionary<Guid, SubmissionStatus>>> GetStatusesAsync(
         IReadOnlyCollection<Guid> submissionIds);
 }

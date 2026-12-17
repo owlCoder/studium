@@ -86,6 +86,55 @@ curl.exe -i "http://127.0.0.1:5098/courses/00000000-0000-0000-0000-000000000001"
 
 Prva tri odgovora su 200, a poslednji je 404 sa šifrom `CourseNotFound`. Za 400 pošalji upit duži od 100 znakova.
 
+## Aktivacija i deaktivacija predmeta (ST-003, tim 9)
+
+Administrator menja samo aktivnost kataloškog predmeta: oznaka, naziv i opis ostaju isti. Izvođenja se evidentiraju odvojeno i ove operacije ih ne dodiruju. Deaktivacija sprečava nova izvođenja (provera pri otvaranju izvođenja je deo ST-004), a aktivacija ih ponovo dozvoljava.
+
+- Endpointi (samo Administrator): POST /courses/{id}/activate i POST /courses/{id}/deactivate.
+- Deaktivacija traži eksplicitnu potvrdu u telu zahteva { "confirmed": true }. Bez nje se vraća 400 i ništa se ne menja.
+- Odgovori: 200 { id, isActive, result } (Activated / AlreadyActive, odnosno Deactivated / AlreadyInactive), 400 bez potvrde, 401 bez prijave, 403 za ulogu koja nije Administrator, 404 za nepostojeći predmet.
+- Ponovljen poziv je bezbedan: ne menja i ne čuva ništa.
+- Demo: prijava kao admin; predmeti ERS i OIB su aktivni, BP je neaktivan. Stanje je u memoriji, restart ga vraća.
+
+Gde je kod: src/Domain/Courses/Course.cs, src/Application/Courses/ActivateCourseHandler.cs, src/Application/Courses/DeactivateCourseHandler.cs, src/Application/Courses/ICourseStatusRepository.cs, src/Api/Courses/CourseEndpoints.cs. Testovi: tests/Tests/Domain/CourseActivationTests.cs, tests/Tests/Domain/CourseDeactivationTests.cs, tests/Tests/Application/ActivateCourseHandlerTests.cs, tests/Tests/Application/DeactivateCourseHandlerTests.cs.
+### Testovi
+- Domen: aktivnost se menja, a oznaka, naziv i opis ostaju isti (primer ERS).
+- Handleri: svi ishodi (uspeh, već u traženom stanju, nepostojeći predmet, bez potvrde). Kad se ništa ne menja, ništa se ne čuva.
+- Adapter: čitanje i čuvanje predmeta, vidljivost promene kroz pretragu.
+### Testovi deaktivacije predmeta
+
+Postojeći automatski testovi: 11 (4 u domenu i 7 u handleru). Označeni su kategorijama Pozitivan (6) i Negativan (5).
+
+| Test | Kategorija | Šta proverava |
+| Deactivate_MakesActiveCourseInactive | Pozitivan | Deaktivacija aktivnog predmeta ga čini neaktivnim. |
+| Deactivate_ChangesOnlyActivity_CatalogRecordStaysIntact | Pozitivan | Menja se samo aktivnost; id, oznaka, naziv i opis ostaju isti. |
+| Deactivate_ThenActivate_MakesCourseActiveAgain | Pozitivan | Posle deaktivacije predmet se može ponovo aktivirati. |
+| Deactivate_OnAlreadyInactiveCourse_KeepsItInactive | Negativan | Deaktivacija već neaktivnog predmeta ne menja ništa. |
+| HandleAsync_DeactivatesActiveCourse_AndSavesIt | Pozitivan | Handler deaktivira predmet i čuva ga tačno jednom. |
+| HandleAsync_PreservesCatalogRecord_AndTouchesNothingElse | Pozitivan | Kataloški zapis ostaje isti; handler čita i čuva samo taj predmet (primer ERS). |
+| Deactivate_ThenActivate_RestoresCourse_WithSameRecord | Pozitivan | Ceo ciklus nad memorijskim adapterom: isti zapis posle deaktivacije i aktivacije. |
+| HandleAsync_WithoutExplicitConfirmation_ChangesNothing | Negativan | Bez potvrde (Confirmed = false) ništa se ne čita, ne menja ni čuva. |
+| HandleAsync_ReturnsNotFound_WhenCourseDoesNotExist | Negativan | Nepostojeći predmet daje NotFound, bez čuvanja. |
+| HandleAsync_DoesNotSave_WhenCourseIsAlreadyInactive | Negativan | Već neaktivan predmet daje AlreadyDeactivated, bez čuvanja. |
+| HandleAsync_DoesNotSwallowRepositoryFailure | Negativan | Greška skladišta se ne guta; izuzetak ide dalje. |
+
+Fajlovi: tests/Tests/Domain/CourseDeactivationTests.cs i tests/Tests/Application/DeactivateCourseHandlerTests.cs.
+
+#### Pokretanje
+
+powershell
+dotnet test Solution.sln --filter "FullyQualifiedName~CourseDeactivationTests|FullyQualifiedName~DeactivateCourseHandlerTests" --logger "console;verbosity=detailed"
+
+Očekivano: total: 11, failed: 0, succeeded: 11.
+
+Samo pozitivni ili samo negativni scenariji:
+
+powershell
+dotnet test Solution.sln --filter "(FullyQualifiedName~CourseDeactivationTests|FullyQualifiedName~DeactivateCourseHandlerTests)&TestCategory=Pozitivan" --logger "console;verbosity=detailed"
+dotnet test Solution.sln --filter "(FullyQualifiedName~CourseDeactivationTests|FullyQualifiedName~DeactivateCourseHandlerTests)&TestCategory=Negativan" --logger "console;verbosity=detailed"
+
+Očekivano: 6 pozitivnih, odnosno 5 negativnih.
+
 ### Delimična ST-001 implementacija (Korisnički nalozi)
 
 U okviru prvog sprinta, implementiran je deo funkcionalnosti **ST-001 (Korisnički nalozi)**. Implementacija striktno prati obrazac `Command → Handler → Repository → Domain` i ne narušava arhitektonske granice između slojeva.
@@ -179,9 +228,17 @@ API testovi proveravaju ispravnost mapiranja grešaka postojećih GET operacija 
 
 Prijavljeni student dobija listu izvođenja na koja je aktivno upisan (naziv predmeta i akademska godina) preko zaštićenog `GET /api/student/izvodjenja`. ID studenta se uzima isključivo iz sesije (US-7.5), nikad iz zahtjeva. Prekinuto članstvo se ne briše, već dobija status `Terminated` i ne prikazuje se, pa istorija ostaje sačuvana. Isto izvođenje se vraća samo jednom, sortirano po akademskoj godini pa po nazivu. Očekivani neuspjeh se ne prijavljuje izuzetkom ni `null` vrijednošću: slučaj upotrebe vraća `Result` sa kodom (`StudentRequired` → 401, `RequestCancelled` → 499). Kod: `src/Domain/Offerings`, `src/Domain/Enrollments`, `src/Domain/Common`, `src/Application/Enrollments`, `src/Infrastructure/Enrollments`. Testovi: `tests/Tests/Domain/Enrollments`, `tests/Tests/Domain/Common`, `tests/Tests/Application/Enrollments`, `tests/Tests/Infrastructure/Enrollments`, `tests/Tests/Architecture/StudentOfferingsConventionsTests.cs`.
 
+### Angažovanja nastavnog osoblja (ST-007, US-7.2 tim 2)
+
+Prijavljeni korisnik dobija dve liste preko zaštićenog `GET /api/moja-izvodjenja`: „Predajem” (izvođenja na kojima je aktivno angažovan, sa ulogom) i „Upisan sam” (izvođenja iz US-7.1). ID korisnika se uzima isključivo iz sesije (US-7.5). Ako korisnik ima više uloga na istom izvođenju, prikazuje se najviša (odgovorni nastavnik, pa nastavnik, pa asistent), a izvođenje na kom predaje ne ponavlja se u „Upisan sam”. Uklonjen saradnik se ne briše: domenski servis `TeachingAssignmentService` zapisuje ko ga je i kada uklonio, i to izvođenje mu se više ne vraća. Očekivani neuspeh se ne prijavljuje izuzetkom ni `null` vrednošću: slučaj upotrebe vraća `Result` sa kodom (`UserRequired` → 401, `RequestCancelled` → 499), a US-7.4 i US-7.10 zavise od interfejsa `IMyOfferingsQuery`. Kod: `src/Domain/Staff`, `src/Application/Engagements`, `src/Infrastructure/Engagements`. Testovi: `tests/Tests/Domain/Staff`, `tests/Tests/Application/Engagements`, `tests/Tests/Infrastructure/Engagements`, `tests/Tests/Architecture/MyOfferingsConventionsTests.cs`. Detalji i dijagram toka: [docs/2/us-7.2-7.8-angazovanja-i-uloge.md](docs/2/us-7.2-7.8-angazovanja-i-uloge.md).
+
 ### Početna strana sa karticama predmeta (ST-007, US-7.7 tim 2)
 
 `GET /` otvara početnu stranu (`src/Api/wwwroot`). Student posle unosa tokena sesije vidi kartice svojih predmeta (naziv i akademska godina) iz zaštićenog `GET /pocetna`. U Development okruženju API pri pokretanju ispisuje demo token studenta. Detalji, dijagram toka i testovi: [docs/2/us-7.7-kartice-izvodjenja.md](docs/2/us-7.7-kartice-izvodjenja.md), odluka: [ADR-0004](docs/adr/0004-web-prikaz-pocetne-strane.md).
+
+### Prikaz izvođenja za nastavno osoblje (ST-007, US-7.8 tim 2)
+
+Početna strana je podeljena na sekcije „Predajem” i „Upisan sam”; sekcija bez izvođenja se ne prikazuje. Na kartici u sekciji „Predajem” piše uloga korisnika („Odgovorni nastavnik”, „Nastavnik”, „Asistent”), a studentske kartice nemaju oznaku. Nepoznata uloga daje prazan tekst, a neispravan odgovor servera prazne sekcije, bez izuzetka. U Development okruženju API ispisuje i demo token nastavnika i asistentkinje. Kod: `src/Application/Home/RoleLabels.cs`, `src/Api/wwwroot/js/home-sections.js`, oznaka u `offering-card.js`, demo sesije u `src/Infrastructure/Demo/DemoSession.cs`. Testovi: `tests/Tests/Application/Home/StaffRoleLabelTests.cs`, `tests/Tests/Infrastructure/Demo/DemoStaffSessionTests.cs`, `tests/Web/home-sections.test.mjs`, `tests/Web/offering-card-role.test.mjs`.
 
 ### Otvorene aktivnosti i bedž (ST-007, US-7.3 i US-7.9 tim 2)
 
@@ -219,7 +276,7 @@ Automatski testovi prihvatanja (`tests/Tests/Acceptance`) proveravaju ceo počet
 
 Rezultati izvršavanja i merenja: [docs/2/us-7.12-testovi-prihvatanja.md](docs/2/us-7.12-testovi-prihvatanja.md).
 
-## ST-001: Dodeljivanje uloga pri kreiranju i aktivacija naloga
+## ST-001: Korisnički nalozi
 
 **Dodeljivanje uloga i skladištenje korisničkih podataka (sprint 1).** Korisnik (`User`) ima jednu od uloga `Administrator`, `Nastavnik`, `Asistent` ili `Student` (`UserRole`), a uloga se zadaje pri kreiranju kroz `CreateUserCommand`. Podaci se validiraju u domenu, a korisničko ime se normalizuje (trim i mala slova). Čuvanje ide kroz port `IUserRepository`, a memorijska implementacija `InMemoryUserRepository` pod `lock`-om garantuje jedinstvenost ID-a i korisničkog imena. Radnje koje sme samo administrator proverava `AdministratorGuard`.
 
@@ -243,6 +300,33 @@ Rezultati izvršavanja i merenja: [docs/2/us-7.12-testovi-prihvatanja.md](docs/2
 - Kod se vraća administratoru u odgovoru, jer slanje mejlom nije deo ovog zadatka.
 - Identitet aktera dolazi iz demo prijave (`X-Demo-UserId`, samo u Development okruženju), što nije prava autentifikacija.
 - HTTP testovi za rute aktivacije nisu dodati.
+
+### Deaktivacija naloga
+
+Aktivan administrator može da deaktivira postojeći korisnički nalog preko zaštićenog endpointa `PUT /users/{userId}/deactivate`. Identitet administratora preuzima se iz prijavljene sesije (`Authorization: Bearer ...`), a ne iz tela zahteva.
+
+Pre deaktivacije proverava se da li akter postoji i ima administratorsku ulogu, kao i da li ciljni korisnik postoji i već nije deaktiviran. Deaktivacija poslednjeg aktivnog administratora nije dozvoljena. Provera broja aktivnih administratora i promena statusa izvršavaju se u okviru iste zaključane operacije u `InMemoryUserRepository`, čime se sprečava da konkurentni zahtevi deaktiviraju sve administratore.
+
+**HTTP odgovori**
+
+| Ishod | HTTP status |
+| --- | --- |
+| Uspešna deaktivacija | 204 No Content |
+| Nevažeća sesija ili neaktivan nalog aktera | 401 Unauthorized |
+| Akter nema administratorsku ulogu | 403 Forbidden |
+| Ciljni korisnik ne postoji | 404 Not Found |
+| Neispravan identifikator (`Guid.Empty`) | 400 Bad Request |
+| Ciljni nalog je već deaktiviran | 409 Conflict |
+| Pokušaj deaktivacije poslednjeg aktivnog administratora | 409 Conflict |
+| Otkazan zahtev | 499 |
+
+Odgovori sa greškom sadrže `code` i `message`. Nakon deaktivacije, pristup deaktiviranog korisnika zaštićenim endpointima odbija se već pri sledećem zahtevu, jer se i aktivacija kodom (`IsActivated`) i status naloga (`IsActive`) proveravaju kroz `IUserRepository` i `InMemoryAccountStatusReader`.
+
+**Gde je kod:** `src/Domain/Users` (`User.Status.cs`, `UserErrors.cs`), `src/Application/Users` (`IUserRepository.cs`, `AdministratorGuard.cs`, `DeactivateUserHandler.cs`), `src/Infrastructure/Users` (`InMemoryUserRepository.cs`), `src/Infrastructure/Identity` (`InMemoryAccountStatusReader.cs`) i `src/Api/Users` (`UserEndpoint.cs`).
+
+**Testiranje:** Dodati su domenski, aplikacioni, infrastrukturni i API testovi koji proveravaju uspešnu deaktivaciju, neovlašćene pokušaje, nepostojeće i već deaktivirane korisnike, zaštitu poslednjeg aktivnog administratora, konkurentne zahteve i odbijanje pristupa nakon deaktivacije. Testovi se pokreću komandom `dotnet test Solution.sln --configuration Release`.
+
+**Ograničenje:** Korisnički nalozi i njihovi statusi trenutno se čuvaju u memoriji. Deaktivacija nije trajno sačuvana nakon ponovnog pokretanja aplikacije.
 
 ## Preduslovi
 
@@ -758,3 +842,30 @@ Pokretanje API servera za ručnu proveru ruta (`/users`, `/users/{userId}/email`
 ```powershell
 dotnet run --project src\Api\Api.csproj --configuration Release
 ```
+
+## Tim 6: ST-017 Obaveštenja i ST-018 Pretraga sadržaja
+
+### Pokretanje
+
+```bash
+dotnet run --project src/ConsoleUi -- st-017   # obaveštenja: objava zadatka, pregled rada, promena roka, otvaranje
+dotnet run --project src/ConsoleUi -- st-018   # pretraga: student i nastavnik pretražuju isti katalog
+dotnet run --project src/Api                    # API, korisnik se bira zaglavljem X-Demo-UserId
+dotnet test
+```
+
+### ST-017: Obaveštenja (US-01 – US-08)
+
+Student dobija obaveštenje kada se na predmetu na koji je aktivno upisan objavi zadatak (US-04) ili promeni rok zadatka (US-02); autor rada dobija obaveštenje kada mu je pregled objavljen (US-03). Svako obaveštenje ima ključ događaja, pa isti događaj ne pravi duplikat za istog primaoca. Korisnik vidi samo svoja obaveštenja, najnovija prva (`GET /api/notifications`), može da ih označi kao pročitana (`POST /api/notifications/{id}/read`) i da otvori izvor (`POST /api/notifications/{id}/open`). Pri otvaranju se proverava trenutno stanje: ako je sadržaj povučen ili korisnik više nema pristup predmetu, vraća se razlog umesto izvora. Očekivani neuspeh se ne prijavljuje izuzetkom: koriste se `Result`, `true`/`false`, broj kreiranih obaveštenja i ishod sa razlogom.
+
+Kod: `src/Domain/Notifications`, `src/Application/Notifications`, `src/Infrastructure/Notifications`, `src/Api/Controllers/NotificationsController.cs`. Testovi: `tests/Tests/Domain/NotificationTests.cs`, `tests/Tests/Application/*Notif*Tests.cs`, `tests/Tests/Infrastructure/InMemoryNotificationRepositoryTests.cs`, `tests/Tests/Api/NotificationsApiTests.cs`, `tests/Tests/Api/OpenNotificationApiTests.cs`.
+
+### ST-018: Pretraga sadržaja (US-09 – US-16)
+
+Jedna pretraga (`GET /api/search?q=…&offeringId=…&types=…`) prolazi kroz izvođenja, materijale, zadatke i obaveštenja; svaki izvor implementira isti port `ISearchableContentSource`, a `SearchContentHandler` spaja rezultate. Student vidi samo sadržaj izvođenja na koja je upisan i samo objavljene zadatke; nastavnik vidi i svoje nacrte (`ContentAccessPolicy`, članstvo iz upisa preko `EnrollmentMembershipReader`, uloga preko `IUserRoleReader`; nepoznat korisnik se tretira kao student). Prazan upit ili nepoznata vrsta sadržaja vraća poruku o grešci (`SearchQuery.TryCreate`), bez izuzetka.
+
+Kod: `src/Domain/Search`, `src/Application/Search`, `src/Application/Access`, `src/Infrastructure/Search`, `src/Infrastructure/Access`, `src/Api/Controllers/SearchController.cs`. Testovi: `tests/Tests/Domain/SearchQueryTests.cs`, `tests/Tests/Application/ContentAccessPolicy*Tests.cs`, `tests/Tests/Application/SearchContentHandlerTests.cs`, `tests/Tests/Infrastructure/*SearchSource*Tests.cs`, `tests/Tests/Api/SearchApiTests.cs`.
+
+### Dijagrami
+
+Arhitektura i tok podataka za ST-017 i ST-018: `docs/6/`.

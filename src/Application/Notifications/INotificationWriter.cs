@@ -15,6 +15,7 @@ public interface INotificationWriter
 
     /// <summary>
     /// Čuva izmenjeno stanje postojećeg obaveštenja, npr. Pročitano (ST-017, US-4).
+    /// Vraća false ako obaveštenje ne postoji u skladištu; tada se ništa ne menja.
     /// </summary>
-    Task SaveAsync(Notification notification, CancellationToken cancellationToken = default);
+    Task<bool> SaveAsync(Notification notification, CancellationToken cancellationToken = default);
 }

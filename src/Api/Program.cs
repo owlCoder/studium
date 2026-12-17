@@ -196,8 +196,12 @@ builder.Services.AddScoped<CheckContentAccessHandler>();
 // tada se samo ove dve registracije porta preusmere na njihove evidencije.
 builder.Services.AddSingleton<InMemorySessionReader>();
 builder.Services.AddSingleton<ISessionReader>(sp => sp.GetRequiredService<InMemorySessionReader>());
-builder.Services.AddSingleton<InMemoryAccountStatusReader>();
-builder.Services.AddSingleton<IAccountStatusReader>(sp => sp.GetRequiredService<InMemoryAccountStatusReader>());
+builder.Services.AddSingleton<InMemoryAccountStatusReader>(sp =>
+    new InMemoryAccountStatusReader(
+        sp.GetRequiredService<IUserRepository>()));
+
+builder.Services.AddSingleton<IAccountStatusReader>(sp =>
+    sp.GetRequiredService<InMemoryAccountStatusReader>());
 builder.Services.AddScoped<ResolveSessionUserHandler>();
 
 // Integracija ST-007 i main: u aplikaciji postoje dve prijave.
@@ -230,6 +234,21 @@ builder.Services.AddAuthorization(options =>
         .AddAuthenticationSchemes(SessionAuthenticationHandler.SchemeName)
         .RequireAuthenticatedUser());
 });
+
+// ST-017 (tim 6): obaveštenja u memoriji do uvođenja baze; jedno skladište za čitanje i pisanje.
+builder.Services.AddSingleton<Infrastructure.Notifications.InMemoryNotificationRepository>();
+builder.Services.AddSingleton<Application.Notifications.INotificationReader>(sp =>
+    sp.GetRequiredService<Infrastructure.Notifications.InMemoryNotificationRepository>());
+builder.Services.AddSingleton<Application.Notifications.INotificationWriter>(sp =>
+    sp.GetRequiredService<Infrastructure.Notifications.InMemoryNotificationRepository>());
+builder.Services.AddScoped<Application.Notifications.ListMyNotificationsHandler>();
+builder.Services.AddScoped<Application.Notifications.MarkNotificationReadHandler>();
+// ST-017 KT2 (US-07, US-08): otvaranje obaveštenja i razlog kad izvor nije dostupan.
+// Stanje izvora je u memoriji dok se ne poveže sa materijalima i zadacima (ST-009, ST-011).
+builder.Services.AddSingleton<Infrastructure.Notifications.InMemorySourceStateReader>();
+builder.Services.AddSingleton<Application.Notifications.ISourceStateReader>(sp =>
+    sp.GetRequiredService<Infrastructure.Notifications.InMemorySourceStateReader>());
+builder.Services.AddScoped<Application.Notifications.OpenNotificationHandler>();
 
 // ST-009: memorijsko skladište materijala do odluke o bazi (ADR).
 builder.Services.AddSingleton<IMaterialRepository, InMemoryMaterialRepository>();
@@ -434,9 +453,6 @@ if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
     if (!seeded.IsSuccess)
         app.Logger.LogError("Demo predaja nije sačuvana ({Code}). {Message}", seeded.Error.Code, seeded.Error.Message);
 }
-
-// TODO: PUT /users/{id}/deactivate se vraća tek kad postoje autentifikacija, provera administratora
-// (AdministratorGuard) i pravilo poslednjeg aktivnog administratora (Danijelov komentar na #45).
 
 app.Run();
 

@@ -1,22 +1,16 @@
 using Application.Submissions;
+using Domain.Reviews;
+using Domain.Results;
 
 namespace Application.Reviews;
-
-/// <summary>Ishod provere pristupa pregledu konkretne predaje.</summary>
-public enum ReviewAccess
-{
-    Allowed,
-    /// <summary>Predaja ili njen zadatak ne postoje.</summary>
-    NotFound,
-    /// <summary>Predaja postoji, ali prijavljeni korisnik nema pravo nad njom.</summary>
-    Forbidden
-}
 
 /// <summary>
 /// ST-014: ko sme da piše i čita pregled predaje. Pregled (<c>RadId</c>) se odnosi na konkretnu
 /// predaju; iz predaje se čita zadatak, a iz zadatka izvođenje. Pisati i objaviti pregled sme samo
 /// nastavno osoblje angažovano na tom izvođenju (isto pravilo kao uvid u predaje, ST-013).
 /// Objavljen pregled vidi i student vlasnik predaje. Identitet je uvek korisnik iz sesije.
+/// Odbijanje se vraća kao <see cref="ReviewErrors.NotFound"/> (predaja ili zadatak ne postoje)
+/// ili <see cref="ReviewErrors.Forbidden"/> (predaja postoji, ali korisnik nema pravo nad njom).
 /// </summary>
 public sealed class ReviewAccessGuard
 {
@@ -32,30 +26,30 @@ public sealed class ReviewAccessGuard
     }
 
     /// <summary>Sme li korisnik da sačuva, izmeni ili objavi pregled predaje.</summary>
-    public async Task<ReviewAccess> CanReviewAsync(Guid userId, Guid submissionId, CancellationToken cancellationToken = default)
+    public async Task<Result> CanReviewAsync(Guid userId, Guid submissionId, CancellationToken cancellationToken = default)
     {
         var (work, offeringId) = await FindAsync(submissionId);
         if (work is null)
-            return ReviewAccess.NotFound;
+            return Result.Failure(ReviewErrors.NotFound);
 
         return await _staff.IsStaffAssignedToOfferingAsync(userId, offeringId, cancellationToken)
-            ? ReviewAccess.Allowed
-            : ReviewAccess.Forbidden;
+            ? Result.Success()
+            : Result.Failure(ReviewErrors.Forbidden);
     }
 
     /// <summary>Sme li korisnik da vidi objavljen pregled: student vlasnik predaje ili angažovano osoblje.</summary>
-    public async Task<ReviewAccess> CanViewPublishedAsync(Guid userId, Guid submissionId, CancellationToken cancellationToken = default)
+    public async Task<Result> CanViewPublishedAsync(Guid userId, Guid submissionId, CancellationToken cancellationToken = default)
     {
         var (work, offeringId) = await FindAsync(submissionId);
         if (work is null)
-            return ReviewAccess.NotFound;
+            return Result.Failure(ReviewErrors.NotFound);
 
         if (userId != Guid.Empty && work.StudentId == userId)
-            return ReviewAccess.Allowed;
+            return Result.Success();
 
         return await _staff.IsStaffAssignedToOfferingAsync(userId, offeringId, cancellationToken)
-            ? ReviewAccess.Allowed
-            : ReviewAccess.Forbidden;
+            ? Result.Success()
+            : Result.Failure(ReviewErrors.Forbidden);
     }
 
     private async Task<(SubmittedWork? Work, Guid OfferingId)> FindAsync(Guid submissionId)

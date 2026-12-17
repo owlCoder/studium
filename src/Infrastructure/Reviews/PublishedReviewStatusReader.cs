@@ -2,6 +2,7 @@ using Application.Reviews;
 using Application.Submissions;
 using Domain;
 using Domain.Reviews;
+using Domain.Results;
 
 namespace Infrastructure.Reviews;
 
@@ -22,29 +23,51 @@ public sealed class PublishedReviewStatusReader : IReviewStatusReader
         _fallback = fallback;
     }
 
-    public async Task<IReadOnlyDictionary<Guid, SubmissionStatus>> GetStatusesAsync(
+    public async Task<Result<IReadOnlyDictionary<Guid, SubmissionStatus>>> GetStatusesAsync(
         IReadOnlyCollection<Guid> submissionIds)
     {
-        ArgumentNullException.ThrowIfNull(submissionIds);
+        var result = new Dictionary<Guid, SubmissionStatus>();
+        if (submissionIds is null || submissionIds.Count == 0)
+            return Result<IReadOnlyDictionary<Guid, SubmissionStatus>>.Success(result);
 
-        var result = _fallback is null
-            ? new Dictionary<Guid, SubmissionStatus>()
-            : new Dictionary<Guid, SubmissionStatus>(await _fallback.GetStatusesAsync(submissionIds));
+        if (_fallback is not null)
+        {
+            var fallback = await _fallback.GetStatusesAsync(submissionIds);
+            if (!fallback.IsSuccess)
+                return fallback;
+
+            foreach (var (id, status) in fallback.Value)
+                result[id] = status;
+        }
 
         foreach (var submissionId in submissionIds.Distinct())
         {
             var pregled = await _reviews.GetByRadIdAsync(submissionId);
-            if (pregled is { State: ReviewState.Objavljen, Outcome: { } outcome })
-                result[submissionId] = Map(outcome);
+            if (pregled is not { State: ReviewState.Objavljen, Outcome: { } outcome })
+                continue;
+
+            if (!TryMap(outcome, out var status))
+                return Result<IReadOnlyDictionary<Guid, SubmissionStatus>>.Failure(SubmissionReviewErrors.UnknownReviewOutcome);
+
+            result[submissionId] = status;
         }
 
-        return result;
+        return Result<IReadOnlyDictionary<Guid, SubmissionStatus>>.Success(result);
     }
 
-    private static SubmissionStatus Map(ReviewOutcome outcome) => outcome switch
+    private static bool TryMap(ReviewOutcome outcome, out SubmissionStatus status)
     {
-        ReviewOutcome.Prihvacen => SubmissionStatus.Accepted,
-        ReviewOutcome.PotrebnaDorada => SubmissionStatus.NeedsRevision,
-        _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Nepoznat ishod pregleda.")
-    };
+        switch (outcome)
+        {
+            case ReviewOutcome.Prihvacen:
+                status = SubmissionStatus.Accepted;
+                return true;
+            case ReviewOutcome.PotrebnaDorada:
+                status = SubmissionStatus.NeedsRevision;
+                return true;
+            default:
+                status = default;
+                return false;
+        }
+    }
 }
