@@ -10,6 +10,19 @@ namespace Tests.Application.Assignments;
 public sealed class PublishAssignmentHandlerTests
 {
     [Test]
+    public async Task HandleAsync_ReturnsFailureForEmptyIdWithoutReadingRepository()
+    {
+        var repository = new Mock<IAssignmentRepository>(MockBehavior.Strict);
+        var access = new Mock<IAssignmentPublicationAccess>(MockBehavior.Strict);
+        var handler = new PublishAssignmentHandler(repository.Object, access.Object);
+
+        var result = await handler.HandleAsync(Guid.Empty);
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error, Is.EqualTo("Identifikator zadatka je obavezan."));
+    }
+
+    [Test]
     public async Task HandleAsync_PublishesAndSavesCompleteDraft()
     {
         var assignment = CompleteDraft();

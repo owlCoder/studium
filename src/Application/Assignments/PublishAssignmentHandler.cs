@@ -17,6 +17,9 @@ public sealed class PublishAssignmentHandler
         Guid assignmentId,
         CancellationToken cancellationToken = default)
     {
+        if (assignmentId == Guid.Empty)
+            return PublishAssignmentResult.Failure("Identifikator zadatka je obavezan.");
+
         var assignment = await _repository.FindAsync(assignmentId, cancellationToken);
 
         if (assignment is null)

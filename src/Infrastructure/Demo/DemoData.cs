@@ -91,6 +91,24 @@ public static class DemoData
 
     public static readonly Guid DemoStudentId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
 
+    private static readonly Guid DemoOibOfferingId = Guid.Parse("33333333-0000-0000-0000-000000000002");
+
+    public static IEnumerable<Enrollment> CreateDemoAssignmentEnrollments()
+    {
+        yield return new Enrollment
+        {
+            Id = Guid.Parse("44444444-0000-0000-0000-000000000001"),
+            OfferingId = DemoActivities.ErsOfferingId,
+            StudentId = DemoStudentId
+        };
+        yield return new Enrollment
+        {
+            Id = Guid.Parse("44444444-0000-0000-0000-000000000002"),
+            OfferingId = DemoOibOfferingId,
+            StudentId = DemoStudentId
+        };
+    }
+
     public static IStudentOfferingsReader CreateStudentOfferingsReader()
     {
 
@@ -99,8 +117,8 @@ public static class DemoData
         var oib = new Course(Guid.Parse("22222222-2222-2222-2222-222222222222"),
             "OIB", "Osnove informacione bezbednosti");
 
-        var ersOffering = new Offering(Guid.Parse("33333333-0000-0000-0000-000000000001"), ers.Id, "2026/27");
-        var oibOffering = new Offering(Guid.Parse("33333333-0000-0000-0000-000000000002"), oib.Id, "2026/27");
+        var ersOffering = new Offering(DemoActivities.ErsOfferingId, ers.Id, "2026/27");
+        var oibOffering = new Offering(DemoOibOfferingId, oib.Id, "2026/27");
         var ersPrevious = new Offering(Guid.Parse("33333333-0000-0000-0000-000000000003"), ers.Id, "2025/26");
 
         return new InMemoryStudentOfferingsReader(

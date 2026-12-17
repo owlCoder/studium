@@ -5,6 +5,7 @@ using System.Text.Json;
 using Application.Assignments;
 using Application.Engagements;
 using Application.Enrollments;
+using Application.Interfaces;
 using Application.Submissions;
 using Application.Users;
 using Domain.Activities;
@@ -13,6 +14,7 @@ using Domain.Staff;
 using Domain.Users;
 using Infrastructure.Activities;
 using Infrastructure.Identity;
+using Infrastructure.Repositories;
 using Infrastructure.Users;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -40,11 +42,12 @@ public sealed class AssignmentDraftFlowTests
     private HttpClient _studentClient = null!;
     private readonly List<HttpClient> _clients = new();
     private Memberships _memberships = null!;
+    private Guid _enrollmentId;
     private Staff _staff = null!;
     private Clock _clock = null!;
 
     [SetUp]
-    public void SetUp()
+    public async Task SetUp()
     {
         _memberships = new Memberships(_student, _offering);
         _staff = new Staff();
@@ -62,6 +65,9 @@ public sealed class AssignmentDraftFlowTests
                 services.AddSingleton<IStudentOfferingsReader>(_memberships);
                 services.RemoveAll<IStaffOfferingsReader>();
                 services.AddSingleton<IStaffOfferingsReader>(_staff);
+                services.RemoveAll<IOfferingAccessReader>();
+                services.AddSingleton<IOfferingAccessReader>(
+                    new InMemoryOfferingAccessReader(new[] { (_teacher, _offering) }));
                 services.RemoveAll<TimeProvider>();
                 services.AddSingleton<TimeProvider>(_clock);
                 services.RemoveAll<IUserRepository>();
@@ -77,6 +83,7 @@ public sealed class AssignmentDraftFlowTests
         _otherTeacherClient = Client(_otherTeacher);
         _assistantClient = Client(_assistant);
         _studentClient = Client(_student);
+        _enrollmentId = await EnrollStudent();
     }
 
     [TearDown]
@@ -102,6 +109,15 @@ public sealed class AssignmentDraftFlowTests
     private string Draft(Guid id, Guid? offering = null) => $"/api/offerings/{offering ?? _offering}/assignments/{id}/draft";
     private string StudentList => $"/api/student/izvodjenja/{_offering}/assignments";
     private static string Submit(Guid id) => $"/api/assignments/{id}/submissions";
+
+    private async Task<Guid> EnrollStudent()
+    {
+        using var response = await _teacherClient.PostAsJsonAsync("/api/enrollments",
+            new { courseExecutionId = _offering, studentId = _student });
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var enrollment = await response.Content.ReadFromJsonAsync<JsonElement>();
+        return enrollment.GetProperty("id").GetGuid();
+    }
 
     private async Task<Guid> Create(bool complete = false, DateTimeOffset? deadline = null)
     {
@@ -216,13 +232,34 @@ public sealed class AssignmentDraftFlowTests
     }
 
     [Test]
-    public async Task RevokedMembership_BlocksListDirectReadAndSubmission()
+    public async Task TerminatingAndRenewingEnrollment_ImmediatelyChangesStudentAssignmentAccess()
+    {
+        var id = await Create(true, _clock.GetUtcNow().AddDays(1));
+        await Publish(id);
+
+        using var termination = await _teacherClient.PatchAsync(
+            $"/api/offerings/{_offering}/enrollments/{_enrollmentId}/terminate", null);
+        Assert.That(termination.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+
+        // Početna strana i dalje koristi sopstveni probni izvor. On ne sme da odobri US-08.
+        using var listAfterTermination = await _studentClient.GetAsync(StudentList);
+        using var detailsAfterTermination = await _studentClient.GetAsync($"{StudentList}/{id}");
+        Assert.That(listAfterTermination.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(detailsAfterTermination.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+
+        await EnrollStudent();
+        using var listAfterEnrollment = await _studentClient.GetAsync(StudentList);
+        using var detailsAfterEnrollment = await _studentClient.GetAsync($"{StudentList}/{id}");
+        Assert.That(listAfterEnrollment.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(detailsAfterEnrollment.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
+    public async Task RevokedMembership_BlocksSubmission()
     {
         var id = await Create(true, _clock.GetUtcNow().AddDays(1));
         await Publish(id);
         _memberships.Active = false;
-        Assert.That((await _studentClient.GetAsync(StudentList)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
-        Assert.That((await _studentClient.GetAsync($"{StudentList}/{id}")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That((await _studentClient.PostAsJsonAsync(Submit(id), new { text = "Pokušaj" })).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         await AssertNoSubmission(id);
     }

@@ -83,7 +83,10 @@ builder.Services.AddSingleton<Domain.Courses.ICourseOfferingLookup>(sp =>
 // Iz main (ST-006): upisi i pristup izvođenju preko kontrolera.
 builder.Services.AddControllers();
 // ST-006: jedna evidencija članstva za upis, pretragu i prekid (bez nezavisnih kopija).
-builder.Services.AddSingleton(_ => new InMemoryCourseEnrollmentRepository(DemoData.CreateEnrollments()));
+builder.Services.AddSingleton(_ => new InMemoryCourseEnrollmentRepository(
+    builder.Environment.IsDevelopment()
+        ? DemoData.CreateEnrollments().Concat(DemoData.CreateDemoAssignmentEnrollments())
+        : DemoData.CreateEnrollments()));
 builder.Services.AddSingleton<IEnrollmentRepository>(sp => sp.GetRequiredService<InMemoryCourseEnrollmentRepository>());
 builder.Services.AddSingleton<ICourseEnrollmentRepository>(sp => sp.GetRequiredService<InMemoryCourseEnrollmentRepository>());
 builder.Services.AddSingleton<IOfferingAccessReader>(_ => DemoData.CreateOfferingAccessReader());
