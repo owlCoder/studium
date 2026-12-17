@@ -417,4 +417,70 @@ public class SqlitePersistenceTests
 
         Assert.That(results.Count(saved => saved), Is.EqualTo(1));
     }
+
+
+    [Test]
+    public async Task Assignment_Replace_SurvivesRestart_AndKeepsOldRecord()
+    {
+        var offering = await SeedOfferingAsync(Restart());
+        var admin = Guid.NewGuid();
+        var petar = NewAssignment(offering.Id, Guid.NewGuid(), Responsibility.ResponsibleTeacher);
+        var ana = NewAssignment(offering.Id, Guid.NewGuid(), Responsibility.ResponsibleTeacher);
+        await new SqliteTeachingAssignmentRepository(Restart()).TryAddAsync(petar);
+
+        var replaced = await new SqliteTeachingAssignmentRepository(Restart())
+            .ReplaceAsync(RemovedCopy(petar, admin), ana);
+
+        Assert.That(replaced, Is.True);
+        var repository = new SqliteTeachingAssignmentRepository(Restart());
+        var active = await repository.ListActiveByOfferingAsync(offering.Id);
+        Assert.That(active.Select(a => a.UserId).ToArray(), Is.EqualTo(new[] { ana.UserId }));
+
+        var all = await repository.ListAllByOfferingAsync(offering.Id);
+        var oldRecord = all.Single(a => a.Id == petar.Id);
+        Assert.That(all.Count, Is.EqualTo(2));
+        Assert.That(oldRecord.RemovedBy, Is.EqualTo(admin));
+        Assert.That(oldRecord.RemovedAt, Is.EqualTo(Now));
+    }
+
+    [Test]
+    public async Task Assignment_Replace_WhenNewUserAlreadyAssigned_KeepsOldResponsible()
+    {
+        var offering = await SeedOfferingAsync(Restart());
+        var petar = NewAssignment(offering.Id, Guid.NewGuid(), Responsibility.ResponsibleTeacher);
+        var ana = NewAssignment(offering.Id, Guid.NewGuid(), Responsibility.Teacher);
+        var repository = new SqliteTeachingAssignmentRepository(Restart());
+        await repository.TryAddAsync(petar);
+        await repository.TryAddAsync(ana);
+
+        var anaAgain = NewAssignment(offering.Id, ana.UserId, Responsibility.ResponsibleTeacher);
+        var replaced = await repository.ReplaceAsync(RemovedCopy(petar, Guid.NewGuid()), anaAgain);
+
+        // Uklanjanje Petra je već bilo izvršeno u transakciji, pa ovo dokazuje da je poništeno.
+        Assert.That(replaced, Is.False);
+        var stillActive = await new SqliteTeachingAssignmentRepository(Restart())
+            .GetActiveAsync(offering.Id, petar.UserId);
+        Assert.That(stillActive, Is.Not.Null);
+    }
+
+    [Test]
+    public async Task Assignment_Replace_WhenOldAlreadyRemoved_ReturnsFalse_AndAddsNothing()
+    {
+        var offering = await SeedOfferingAsync(Restart());
+        var petar = NewAssignment(offering.Id, Guid.NewGuid(), Responsibility.ResponsibleTeacher);
+        var ana = NewAssignment(offering.Id, Guid.NewGuid(), Responsibility.ResponsibleTeacher);
+        var marko = NewAssignment(offering.Id, Guid.NewGuid(), Responsibility.ResponsibleTeacher);
+        var repository = new SqliteTeachingAssignmentRepository(Restart());
+        await repository.TryAddAsync(petar);
+        var removed = RemovedCopy(petar, Guid.NewGuid());
+
+        Assert.That(await repository.ReplaceAsync(removed, ana), Is.True);
+        Assert.That(await repository.ReplaceAsync(removed, marko), Is.False);
+
+        var active = await repository.ListActiveByOfferingAsync(offering.Id);
+        Assert.That(active.Select(a => a.UserId).ToArray(), Is.EqualTo(new[] { ana.UserId }));
+    }
+
+    private static TeachingAssignment RemovedCopy(TeachingAssignment assignment, Guid removedBy) =>
+        new(assignment.Id, assignment.OfferingId, assignment.UserId, assignment.Responsibility, removedBy, Now);
 }
