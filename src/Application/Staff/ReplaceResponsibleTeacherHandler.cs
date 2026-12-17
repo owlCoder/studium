@@ -61,21 +61,25 @@ public sealed class ReplaceResponsibleTeacherHandler
         if (newUser.Role != UserRole.Teacher)
             return Fail(ResponsibleTeacherErrorCodes.UserNotTeacher);
 
-        // 5. Poslovno pravilo: novi korisnik ne smije već biti angažovan na ovom izvođenju.
-        var check = ResponsibleTeacherRules.CheckAssignment(active, command.OfferingId, command.NewUserId);
-        if (check.IsFailure)
-            return Fail(check.Error);
+        // 5. Ko je već na izvođenju, unapređuje se; ko nije, dodaje se kao odgovorni.
+        var existing = active.FirstOrDefault(a => a.UserId == command.NewUserId);
+        if (existing is not null && existing.Responsibility == Responsibility.ResponsibleTeacher)
+            return Fail(ResponsibleTeacherErrorCodes.AlreadyResponsible);
+
+        var newResponsible = existing is null
+            ? Result<TeachingAssignment>.Success(new TeachingAssignment(
+                Guid.NewGuid(), command.OfferingId, command.NewUserId, Responsibility.ResponsibleTeacher))
+            : _service.PromoteToResponsible(existing);
+        if (newResponsible.IsFailure || newResponsible.Value is null)
+            return Fail(newResponsible.Error);
 
         // 6. Stari zapis se ne briše, nego se pamti ko ga je i kada uklonio.
         var removal = _service.Remove(current, command.RequestedBy.UserId, _time.GetUtcNow());
         if (removal.IsFailure || removal.Value is null)
             return Fail(removal.Error);
 
-        var added = new TeachingAssignment(
-            Guid.NewGuid(), command.OfferingId, command.NewUserId, Responsibility.ResponsibleTeacher);
-
         // 7. Uklanjanje i upis idu zajedno. False znači da je neko u međuvremenu promijenio osoblje.
-        return await _assignments.ReplaceAsync(removal.Value, added, cancellationToken)
+        return await _assignments.ReplaceAsync(removal.Value, newResponsible.Value, cancellationToken)
             ? Result.Success()
             : Fail(ResponsibleTeacherErrorCodes.CurrentResponsibleNotFound);
     }

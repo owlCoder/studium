@@ -16,4 +16,5 @@ public static class ResponsibleTeacherErrorCodes
     public const string UserInactive = "UserInactive";
     public const string UserNotTeacher = "UserNotTeacher";
     public const string CurrentResponsibleNotFound = "CurrentResponsibleNotFound";
+    public const string AlreadyResponsible = "AlreadyResponsible";
 }

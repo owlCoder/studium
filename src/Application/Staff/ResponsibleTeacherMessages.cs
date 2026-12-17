@@ -42,6 +42,8 @@ public static class ResponsibleTeacherMessages
         ResponsibleTeacherErrorCodes.CurrentResponsibleNotFound =>
             "Osoba koju mijenjate nije odgovorni nastavnik na ovom izvođenju. " +
             "Osvježite spisak nastavnog osoblja i pokušajte ponovo.",
+        ResponsibleTeacherErrorCodes.AlreadyResponsible =>
+            "Izabrani nastavnik je već odgovorni nastavnik na ovom izvođenju. Izaberite drugog nastavnika.",
         _ => Unknown
     };
 }

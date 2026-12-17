@@ -481,6 +481,28 @@ public class SqlitePersistenceTests
         Assert.That(active.Select(a => a.UserId).ToArray(), Is.EqualTo(new[] { ana.UserId }));
     }
 
+
+    [Test]
+    public async Task Assignment_Replace_PromotesExistingTeacher_AfterRestart()
+    {
+        var offering = await SeedOfferingAsync(Restart());
+        var petar = NewAssignment(offering.Id, Guid.NewGuid(), Responsibility.ResponsibleTeacher);
+        var ana = NewAssignment(offering.Id, Guid.NewGuid(), Responsibility.Teacher);
+        var repository = new SqliteTeachingAssignmentRepository(Restart());
+        await repository.TryAddAsync(petar);
+        await repository.TryAddAsync(ana);
+
+        var promoted = new TeachingAssignment(
+            ana.Id, ana.OfferingId, ana.UserId, Responsibility.ResponsibleTeacher);
+        Assert.That(await repository.ReplaceAsync(RemovedCopy(petar, Guid.NewGuid()), promoted), Is.True);
+
+        var active = await new SqliteTeachingAssignmentRepository(Restart())
+            .ListActiveByOfferingAsync(offering.Id);
+        Assert.That(active.Count, Is.EqualTo(1));
+        Assert.That(active[0].Id, Is.EqualTo(ana.Id));
+        Assert.That(active[0].Responsibility, Is.EqualTo(Responsibility.ResponsibleTeacher));
+    }
+
     private static TeachingAssignment RemovedCopy(TeachingAssignment assignment, Guid removedBy) =>
         new(assignment.Id, assignment.OfferingId, assignment.UserId, assignment.Responsibility, removedBy, Now);
 }

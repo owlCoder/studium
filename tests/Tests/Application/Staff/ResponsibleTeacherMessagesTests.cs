@@ -41,6 +41,7 @@ public sealed class ResponsibleTeacherMessagesTests
     [TestCase(ResponsibleTeacherErrorCodes.UserInactive)]
     [TestCase(ResponsibleTeacherErrorCodes.UserNotTeacher)]
     [TestCase(ResponsibleTeacherErrorCodes.CurrentResponsibleNotFound)]
+    [TestCase(ResponsibleTeacherErrorCodes.AlreadyResponsible)]
     public void Explain_EveryRuleCode_HasOwnMessage(string errorCode)
     {
         var message = ResponsibleTeacherMessages.Explain(errorCode);
