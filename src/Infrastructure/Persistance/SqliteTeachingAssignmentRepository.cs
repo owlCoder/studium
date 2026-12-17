@@ -82,11 +82,11 @@ public sealed class SqliteTeachingAssignmentRepository : ITeachingAssignmentRepo
     }
 
     /// <summary>
-    /// Zamjena u jednoj transakciji: uklanjanje starog i upis novog angažovanja uspiju zajedno ili nijedno.
+    /// Zamjena u jednoj transakciji: uklanjanje starog i upis novog odgovornog uspiju zajedno ili nijedno.
     /// Izlazak bez CommitAsync poništava sve, pa izvođenje ne može ostati bez odgovornog nastavnika.
     /// </summary>
     public async Task<bool> ReplaceAsync(
-        TeachingAssignment removed, TeachingAssignment added, CancellationToken cancellationToken = default)
+        TeachingAssignment removed, TeachingAssignment newResponsible, CancellationToken cancellationToken = default)
     {
         await using var connection = await _store.OpenAsync(cancellationToken);
         await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(cancellationToken);
@@ -106,17 +106,31 @@ public sealed class SqliteTeachingAssignmentRepository : ITeachingAssignmentRepo
             return false;
         }
 
-        await using var add = connection.CreateCommand();
-        add.Transaction = transaction;
-        add.CommandText =
-            $"INSERT OR IGNORE INTO TeachingAssignments ({Columns}) " +
-            "SELECT $id, $offering, $user, $responsibility, $removedBy, $removedAt " +
-            "WHERE EXISTS (SELECT 1 FROM CourseOfferings WHERE Id = $offering);";
-        Bind(add, added);
+        // Ako je novi odgovorni već na izvođenju, samo mu se mijenja uloga.
+        await using var promote = connection.CreateCommand();
+        promote.Transaction = transaction;
+        promote.CommandText =
+            "UPDATE TeachingAssignments SET Responsibility = $responsibility " +
+            "WHERE Id = $id AND RemovedBy = $none;";
+        promote.Parameters.AddWithValue("$id", SqliteStore.ToText(newResponsible.Id));
+        promote.Parameters.AddWithValue("$responsibility", (int)newResponsible.Responsibility);
+        promote.Parameters.AddWithValue("$none", NoOne);
 
-        if (await add.ExecuteNonQueryAsync(cancellationToken) != 1)
+        if (await promote.ExecuteNonQueryAsync(cancellationToken) == 0)
         {
-            return false;
+            // Nije bio na izvođenju, pa se dodaje.
+            await using var add = connection.CreateCommand();
+            add.Transaction = transaction;
+            add.CommandText =
+                $"INSERT OR IGNORE INTO TeachingAssignments ({Columns}) " +
+                "SELECT $id, $offering, $user, $responsibility, $removedBy, $removedAt " +
+                "WHERE EXISTS (SELECT 1 FROM CourseOfferings WHERE Id = $offering);";
+            Bind(add, newResponsible);
+
+            if (await add.ExecuteNonQueryAsync(cancellationToken) != 1)
+            {
+                return false;
+            }
         }
 
         await transaction.CommitAsync(cancellationToken);
