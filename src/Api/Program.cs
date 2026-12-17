@@ -37,7 +37,6 @@ using Application.Services;
 using Infrastructure.Access;
 using Infrastructure.Materials;
 using Infrastructure.Repositories;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Infrastructure.Search;
 
 // ST-006: upis studenta na izvođenje
@@ -257,11 +256,8 @@ builder.Services.AddScoped<CreateMaterialHandler>();
 builder.Services.AddSingleton<IOfferingStaffChecker>(_ => new InMemoryOfferingStaffChecker());
 
 // ST-009 (US-10): lista objavljenih materijala za upisanog studenta (ST-006).
-// Članstva studenata još nisu povezana sa ovim portom: privremeni adapter bez zapisa
-// odbija sve studente (403). TryAdd ne zamenjuje adapter ako ga je već registrovao
-// drugi zadatak ST-009 koji koristi isti port.
-builder.Services.TryAddSingleton<IMembershipReader>(
-    _ => new InMemoryMembershipReader(Array.Empty<OfferingMembership>()));
+// Članstvo proverava IMembershipReader registrovan gore za ST-018 (EnrollmentMembershipReader,
+// stvarni upisi iz ST-006); ST-009 ne registruje sopstveni adapter za taj port.
 builder.Services.AddScoped<ListPublishedMaterialsForStudentHandler>();
 
 // ST-009 (US-05): dozvoljeni tipovi i maksimalna veličina priloga iz konfiguracije.
@@ -296,7 +292,7 @@ builder.Services.AddScoped<UploadMaterialAttachmentsHandler>();
 builder.Services.AddScoped<RemoveMaterialAttachmentHandler>();
 
 // ST-009 (zaštita pristupa, tačka 1): preuzimanje priloga uz proveru članstva.
-// Koristi isti IMembershipReader koji je gore registrovan za US-10.
+// Koristi IMembershipReader registrovan gore za ST-018 (EnrollmentMembershipReader).
 builder.Services.AddScoped<DownloadMaterialAttachmentHandler>();
 
 // ST-009 (US-03): memorijsko skladište spoljnih veza materijala do odluke o bazi (ADR-0003).
