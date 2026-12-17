@@ -7,7 +7,8 @@ public sealed class Assignment
     public Guid Id { get; }
     public Guid CourseOfferingId { get; }
     public string Title { get; }
-    public string? Description { get; }
+    public DescriptionRevision CurrentDescription { get; private set; }
+    public string? Description => CurrentDescription.Text;
     public string? Instructions { get; }
     public DateTimeOffset? Deadline { get; }
     public AssignmentStatus Status { get; private set; } = AssignmentStatus.Draft;
@@ -23,7 +24,7 @@ public sealed class Assignment
         Id = id;
         CourseOfferingId = courseOfferingId;
         Title = title;
-        Description = description;
+        CurrentDescription = new DescriptionRevision(description, null);
         Instructions = instructions;
         Deadline = deadline;
     }
@@ -55,6 +56,19 @@ public sealed class Assignment
         return Result.Success();
     }
 
+    public Result<Assignment> ReviseDraft(string? title, string? description, string? instructions,
+        DateTimeOffset? deadline, DateTimeOffset now)
+    {
+        if (Status != AssignmentStatus.Draft)
+            return Result<Assignment>.Failure(new("AssignmentDraftNotFound", "Nacrt nije dostupan."));
+
+        var revised = CreateDraft(Id, CourseOfferingId, title, description, instructions, deadline);
+        if (revised.IsSuccess)
+            revised.Value.CurrentDescription = RevisedDescription(description, now);
+
+        return revised;
+    }
+
     public IReadOnlyList<string> GetMissingPublicationFields()
     {
         return AssignmentPublication.GetMissingPublicationFields(Title, Description, Instructions, Deadline);
@@ -72,8 +86,39 @@ public sealed class Assignment
 
     public bool IsVisibleToStudents()
     {
-        return Status == AssignmentStatus.Published;
+        return Status is AssignmentStatus.Published or AssignmentStatus.Closed;
     }
+
+    public Result Close()
+    {
+        if (Status != AssignmentStatus.Published)
+            return Result.Failure(new("AssignmentCannotClose", "Samo objavljen zadatak može da se zatvori."));
+
+        Status = AssignmentStatus.Closed;
+        return Result.Success();
+    }
+
+    public Result ChangeDescription(string? description, DateTimeOffset now)
+    {
+        if (Status is not (AssignmentStatus.Draft or AssignmentStatus.Published))
+            return Result.Failure(new("AssignmentDescriptionLocked", "Opis može da se menja samo u nacrtu ili nakon objave."));
+
+        if (Status == AssignmentStatus.Published && string.IsNullOrWhiteSpace(description))
+            return Result.Failure(new("MissingAssignmentDescription", "Objavljen zadatak mora imati opis."));
+
+        CurrentDescription = RevisedDescription(description, now);
+        return Result.Success();
+    }
+
+    private DescriptionRevision RevisedDescription(string? text, DateTimeOffset now)
+    {
+        var current = CurrentDescription;
+        return string.Equals(current.Text, text, StringComparison.Ordinal)
+            ? current
+            : new DescriptionRevision(text, now);
+    }
+
+    public sealed record DescriptionRevision(string? Text, DateTimeOffset? EditedAt);
 
     public string? Publish()
     {

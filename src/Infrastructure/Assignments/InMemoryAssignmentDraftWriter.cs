@@ -6,7 +6,7 @@ using Domain.Results;
 namespace Infrastructure.Assignments;
 
 public sealed class InMemoryAssignmentDraftWriter : IAssignmentDraftWriter, IAssignmentRepository,
-    IAssignmentDraftEditor, IAssignmentPublicationWriter, IStudentAssignmentReader
+    IAssignmentDraftEditor, IAssignmentPublicationWriter, IStudentAssignmentReader, IAssignmentLifecycleWriter
 {
     private static readonly Error CreationCanceled =
         new("AssignmentCreationCanceled", "Kreiranje zadatka je otkazano.");
@@ -82,7 +82,7 @@ public sealed class InMemoryAssignmentDraftWriter : IAssignmentDraftWriter, IAss
             cancellationToken.ThrowIfCancellationRequested();
             var assignment = FindById(assignmentId);
             if (assignment is null)
-                return Task.FromResult(PublishAssignmentResult.Failure("Zadatak ne postoji."));
+                return Task.FromResult(PublishAssignmentResult.Unavailable("Zadatak ne postoji."));
 
             // U memoriji je isti objekat: validacija i prelaz statusa su jedna
             // operacija, bez kasnijeg prepisivanja preko bezuslovnog SaveAsync.
@@ -99,6 +99,39 @@ public sealed class InMemoryAssignmentDraftWriter : IAssignmentDraftWriter, IAss
     {
         cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult(FindById(assignmentId));
+    }
+
+    public Task<Result> CloseAsync(Guid assignmentId) =>
+        UpdateAsync(assignmentId, assignment => assignment.Close());
+
+    public Task<Result> ChangeDescriptionAsync(Guid assignmentId, string? description, TimeProvider clock) =>
+        UpdateAsync(assignmentId, assignment =>
+        {
+            var now = clock.GetUtcNow();
+            if (assignment.Status != AssignmentStatus.Draft)
+                return assignment.ChangeDescription(description, now);
+
+            if (string.Equals(assignment.Description, description, StringComparison.Ordinal))
+                return Result.Success();
+
+            var revised = assignment.ReviseDraft(assignment.Title, description,
+                assignment.Instructions, assignment.Deadline, now);
+            if (!revised.IsSuccess)
+                return Result.Failure(revised.Error);
+
+            _drafts[assignmentId] = revised.Value;
+            return Result.Success();
+        });
+
+    private Task<Result> UpdateAsync(Guid assignmentId, Func<Assignment, Result> update)
+    {
+        lock (_changeLock)
+        {
+            var assignment = FindById(assignmentId);
+            return Task.FromResult(assignment is null
+                ? Result.Failure(new("AssignmentUnavailable", "Zadatak nije dostupan."))
+                : update(assignment));
+        }
     }
 
     public Task SaveAsync(

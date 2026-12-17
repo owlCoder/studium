@@ -41,7 +41,7 @@ public static class StudentAssignmentEndpoints
 
     private static AssignmentResponse ToResponse(StudentAssignmentDto assignment) =>
         new(assignment.Id, assignment.Title, assignment.Description,
-            assignment.Instructions, assignment.Deadline, assignment.Status);
+            assignment.Instructions, assignment.Deadline, assignment.Status, assignment.DescriptionEditedAt);
 
     private sealed record AssignmentResponse(
         Guid Id,
@@ -49,5 +49,6 @@ public static class StudentAssignmentEndpoints
         string? Description,
         string? Instructions,
         DateTimeOffset? Deadline,
-        [property: JsonConverter(typeof(JsonStringEnumConverter<AssignmentStatus>))] AssignmentStatus Status);
+        [property: JsonConverter(typeof(JsonStringEnumConverter<AssignmentStatus>))] AssignmentStatus Status,
+        DateTimeOffset? DescriptionEditedAt);
 }

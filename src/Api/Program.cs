@@ -126,6 +126,11 @@ builder.Services.AddScoped<IAssignmentCreationAccess>(services =>
     return new AssignmentCreationAccess(currentUser, offeringAccess);
 });
 builder.Services.AddScoped<CreateAssignmentHandler>();
+builder.Services.AddScoped<IAssignmentPublicationAccess, AssignmentPublicationAccess>();
+builder.Services.AddScoped<PublishAssignmentHandler>();
+builder.Services.AddSingleton<IAssignmentLifecycleWriter>(
+    services => services.GetRequiredService<InMemoryAssignmentDraftWriter>());
+builder.Services.AddScoped<UpdateAssignmentLifecycleHandler>();
 builder.Services.AddSingleton<IAssignmentDraftEditor>(
     services => services.GetRequiredService<InMemoryAssignmentDraftWriter>());
 builder.Services.AddScoped<AssignmentDraftAccess>(services =>
@@ -139,7 +144,8 @@ builder.Services.AddScoped<AssignmentDraftAccess>(services =>
 builder.Services.AddScoped<AssignmentDraftHandler>(services => new AssignmentDraftHandler(
     services.GetRequiredService<IAssignmentRepository>(),
     services.GetRequiredService<AssignmentDraftAccess>(),
-    services.GetRequiredService<IAssignmentDraftEditor>()));
+    services.GetRequiredService<IAssignmentDraftEditor>(),
+    services.GetRequiredService<TimeProvider>()));
 
 // ST-018 KT2 (US-09, US-10, US-11): pravila pristupa sadržaju za pretragu i obaveštenja.
 // Članstva se čitaju iz stvarnih upisa i pristupa izvođenju (gore), ne iz test podataka.
@@ -415,6 +421,7 @@ app.MapCourseEndpoints();
 // ST-007: endpointi početnog pregleda (US-7.1, 7.2, 7.4, 7.5, 7.6, 7.10) su u src/Api/Home/HomeEndpoints.cs.
 app.MapHomeEndpoints();
 app.MapStudentAssignmentEndpoints();
+app.MapAssignmentLifecycleEndpoints();
 
 
 // ST-009: endpointi za nastavne materijale i priloge (src/Api/Materials/MaterialEndpoints.cs).

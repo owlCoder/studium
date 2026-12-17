@@ -8,4 +8,5 @@ public sealed record StudentAssignmentDto(
     string? Description,
     string? Instructions,
     DateTimeOffset? Deadline,
-    AssignmentStatus Status);
+    AssignmentStatus Status,
+    DateTimeOffset? DescriptionEditedAt = null);

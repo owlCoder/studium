@@ -37,7 +37,10 @@ public sealed class GetStudentAssignmentsHandler(
     private static bool CanView(Assignment assignment, Guid offeringId) =>
         assignment.CourseOfferingId == offeringId && assignment.IsVisibleToStudents();
 
-    private static StudentAssignmentDto ToDto(Assignment assignment) =>
-        new(assignment.Id, assignment.Title, assignment.Description,
-            assignment.Instructions, assignment.Deadline, assignment.Status);
+    private static StudentAssignmentDto ToDto(Assignment assignment)
+    {
+        var description = assignment.CurrentDescription;
+        return new(assignment.Id, assignment.Title, description.Text,
+            assignment.Instructions, assignment.Deadline, assignment.Status, description.EditedAt);
+    }
 }

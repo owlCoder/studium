@@ -6,7 +6,8 @@ namespace Application.Assignments;
 public sealed class AssignmentDraftHandler(
     IAssignmentRepository repository,
     IAssignmentCreationAccess access,
-    IAssignmentDraftEditor editor)
+    IAssignmentDraftEditor editor,
+    TimeProvider? clock = null)
 {
     private static readonly Error Canceled = new("AssignmentDraftCanceled", "Zahtev za nacrt je otkazan.");
     private static readonly Error NotFound = new("AssignmentDraftNotFound", "Nacrt nije dostupan.");
@@ -32,8 +33,8 @@ public sealed class AssignmentDraftHandler(
 
         // Pravimo novi objekat; sačuvani objekat se ne menja pre uspešnog upisa.
         var original = found.Value;
-        var revised = Assignment.CreateDraft(original.Id, original.CourseOfferingId,
-            command.Title, command.Description, command.Instructions, command.Deadline);
+        var revised = original.ReviseDraft(command.Title, command.Description, command.Instructions,
+            command.Deadline, (clock ?? TimeProvider.System).GetUtcNow());
         if (!revised.IsSuccess)
             return Result<AssignmentDraftDetails>.Failure(revised.Error);
 

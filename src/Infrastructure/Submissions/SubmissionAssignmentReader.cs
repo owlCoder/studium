@@ -17,6 +17,7 @@ public sealed class SubmissionAssignmentReader(IAssignmentRepository repository)
         {
             AssignmentStatus.Draft => AssignmentState.Draft,
             AssignmentStatus.Published => AssignmentState.Published,
+            AssignmentStatus.Closed => AssignmentState.Closed,
             _ => null
         };
 

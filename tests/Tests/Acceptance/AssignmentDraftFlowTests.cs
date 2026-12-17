@@ -232,6 +232,79 @@ public sealed class AssignmentDraftFlowTests
     }
 
     [Test]
+    public async Task AssignmentLifecycle_PublishesEditsAndClosesThroughApi()
+    {
+        var id = await Create(true, _clock.GetUtcNow().AddDays(1));
+        var url = $"/api/assignments/{id}";
+        using var closeDraft = await _teacherClient.PostAsync($"{url}/close", null);
+        using var foreignPublish = await _otherTeacherClient.PostAsync($"{url}/publish", null);
+        using var publish = await _teacherClient.PostAsync($"{url}/publish", null);
+        Assert.That(closeDraft.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(foreignPublish.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(publish.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+
+        using var submission = await _studentClient.PostAsJsonAsync(Submit(id), new { text = "Moj rad" });
+        Assert.That(submission.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+
+        using var unauthorizedEdit = await _studentClient.PatchAsJsonAsync($"{url}/description", new { description = "Tuđi opis" });
+        using var invalidEdit = await _teacherClient.PatchAsJsonAsync($"{url}/description", new { description = "" });
+        Assert.That(unauthorizedEdit.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(invalidEdit.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+
+        foreach (var description in new[] { "Prva izmena", "Druga izmena" })
+        {
+            _clock.Now = _clock.Now.AddMinutes(1);
+            using var edit = await _teacherClient.PatchAsJsonAsync($"{url}/description", new { description });
+            Assert.That(edit.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+
+            var details = await _studentClient.GetFromJsonAsync<JsonElement>($"{StudentList}/{id}");
+            Assert.That(details.GetProperty("description").GetString(), Is.EqualTo(description));
+            Assert.That(details.GetProperty("descriptionEditedAt").GetDateTimeOffset(), Is.EqualTo(_clock.Now));
+        }
+
+        var lastEdit = _clock.Now;
+        _clock.Now = _clock.Now.AddMinutes(1);
+        using var noOp = await _teacherClient.PatchAsJsonAsync($"{url}/description", new { description = "Druga izmena" });
+        Assert.That(noOp.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        using var close = await _teacherClient.PostAsync($"{url}/close", null);
+        Assert.That(close.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        _clock.Now = _clock.Now.AddDays(2);
+        using var closedEdit = await _teacherClient.PatchAsJsonAsync($"{url}/description", new { description = "Posle zatvaranja" });
+        Assert.That(closedEdit.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        var closedList = await _studentClient.GetFromJsonAsync<JsonElement>(StudentList);
+        var closed = await _studentClient.GetFromJsonAsync<JsonElement>($"{StudentList}/{id}");
+        Assert.That(closedList.EnumerateArray().Single().GetProperty("status").GetString(), Is.EqualTo("Closed"));
+        Assert.That(closed.GetProperty("status").GetString(), Is.EqualTo("Closed"));
+        Assert.That(closed.GetProperty("description").GetString(), Is.EqualTo("Druga izmena"));
+        Assert.That(closed.GetProperty("descriptionEditedAt").GetDateTimeOffset(), Is.EqualTo(lastEdit));
+    }
+
+    [Test]
+    public async Task EditingOnlyDraftTitle_KeepsTheLastDescriptionEditTime()
+    {
+        var deadline = _clock.GetUtcNow().AddDays(1);
+        var id = await Create(true, deadline);
+        var timeOfEdit = _clock.Now;
+        using var edit = await _assistantClient.PatchAsJsonAsync(
+            $"/api/assignments/{id}/description", new { description = "Opis izmenjen u nacrtu" });
+        Assert.That(edit.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+
+        _clock.Now = _clock.Now.AddMinutes(1);
+        using var rename = await _teacherClient.PutAsJsonAsync(Draft(id), new
+        {
+            title = "Novi naziv",
+            description = "Opis izmenjen u nacrtu",
+            instructions = "Uputstvo",
+            deadline
+        });
+        Assert.That(rename.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        await Publish(id);
+
+        var details = await _studentClient.GetFromJsonAsync<JsonElement>($"{StudentList}/{id}");
+        Assert.That(details.GetProperty("descriptionEditedAt").GetDateTimeOffset(), Is.EqualTo(timeOfEdit));
+    }
+
+    [Test]
     public async Task TerminatingAndRenewingEnrollment_ImmediatelyChangesStudentAssignmentAccess()
     {
         var id = await Create(true, _clock.GetUtcNow().AddDays(1));

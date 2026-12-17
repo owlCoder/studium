@@ -36,7 +36,20 @@ export function createHomeSection(section, offerings, doc = globalThis.document)
 
     const list = doc.createElement("ul");
     list.className = "home-section__list";
-    const count = renderOfferingCards(list, offerings, doc);
+    const cards = section.key === "enrolled"
+        ? offerings.map(offering => {
+            if (!Array.isArray(offering?.links)) {
+                return offering;
+            }
+            return {
+                ...offering,
+                links: offering.links.map(link => link?.rel === "assignments"
+                    ? { rel: "studentAssignments", href: `/zadaci.html?izvodjenje=${encodeURIComponent(offering.offeringId)}` }
+                    : link)
+            };
+        })
+        : offerings;
+    const count = renderOfferingCards(list, cards, doc);
 
     element.append(heading, list);
     return { element, count };

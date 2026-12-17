@@ -36,6 +36,26 @@ const titles = sectionElement =>
     sectionElement.byClass("home-section__list").children
         .map(item => item.byClass("offering-card__title").textContent);
 
+test("veza Zadaci sa upisanog predmeta otvara stranicu studentskog pregleda", () => {
+    const container = new FakeElement("div");
+    const assignmentLink = offering => ({
+        ...offering,
+        links: [{ rel: "assignments", href: `/offerings/${offering.offeringId}/assignments` }]
+    });
+    renderHomeSections(container, {
+        teaching: [assignmentLink(bp)],
+        enrolled: [assignmentLink(ers)]
+    }, fakeDocument);
+
+    const studentLink = section(container, "upisan-sam").byClass("offering-card__link");
+    assert.equal(studentLink.getAttribute("href"), `/zadaci.html?izvodjenje=${ers.offeringId}`);
+    assert.equal(studentLink.getAttribute("data-content-link"), null);
+
+    const teacherLink = section(container, "predajem").byClass("offering-card__link");
+    assert.equal(teacherLink.getAttribute("href"), `/offerings/${bp.offeringId}/assignments`);
+    assert.equal(teacherLink.getAttribute("data-content-link"), "true");
+});
+
 test("sekcija Predajem je odvojena od sekcije Upisan sam", () => {
     const container = new FakeElement("div");
 

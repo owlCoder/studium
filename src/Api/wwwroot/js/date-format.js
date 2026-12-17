@@ -1,4 +1,4 @@
-export function formatLocalDateTime(value) {
+export function formatLocalDateTime(value, includeSeconds = false) {
     const date = value instanceof Date ? value : new Date(value);
     if (value === null || value === undefined || value === "" || Number.isNaN(date.getTime())) {
         return "";
@@ -10,7 +10,8 @@ export function formatLocalDateTime(value) {
     const hours = pad(date.getHours());
     const minutes = pad(date.getMinutes());
 
-    return `${day}.${month}.${year}. ${hours}:${minutes}`;
+    const seconds = includeSeconds ? `:${pad(date.getSeconds())}` : "";
+    return `${day}.${month}.${year}. ${hours}:${minutes}${seconds}`;
 }
 
 function pad(number) {
