@@ -1,9 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
-using Domain.Activities;
-using Infrastructure.Activities;
-using Infrastructure.Dashboard;
+using Application.Assignments;
+using Domain.Assignments;
 using Infrastructure.Demo;
 using Infrastructure.Identity;
 using Microsoft.AspNetCore.Hosting;
@@ -22,24 +21,27 @@ public sealed class ContentLinkEndpointTests
     private WebApplicationFactory<Program> _factory = null!;
     private InMemorySessionReader _sessions = null!;
     private InMemoryAccountStatusReader _accounts = null!;
-    private InMemoryActivityStore _activities = null!;
     private Guid _published;
     private Guid _draft;
 
     [SetUp]
-    public void SetUp()
+    public async Task SetUp()
     {
         _factory = new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder => builder.UseEnvironment("Testing"));
         _sessions = _factory.Services.GetRequiredService<InMemorySessionReader>();
         _accounts = _factory.Services.GetRequiredService<InMemoryAccountStatusReader>();
-        _activities = _factory.Services.GetRequiredService<InMemoryActivityStore>();
+        var assignments = _factory.Services.GetRequiredService<IAssignmentRepository>();
 
         var now = DateTimeOffset.UtcNow;
         _published = Guid.NewGuid();
         _draft = Guid.NewGuid();
-        _activities.AddActivity(new Activity(_published, Ers, SupportedFeatures.Assignment, true, now.AddDays(7)));
-        _activities.AddActivity(new Activity(_draft, Ers, SupportedFeatures.Assignment, false, now.AddDays(7)));
+        var published = Assignment.CreateDraft(
+            _published, Ers, "Objavljen zadatak", "Opis", "Uputstvo", now.AddDays(7)).Value!;
+        Assert.That(published.Publish(), Is.Null);
+        await assignments.SaveAsync(published);
+        await assignments.SaveAsync(Assignment.CreateDraft(
+            _draft, Ers, "Nacrt", null, null, now.AddDays(7)).Value!);
     }
 
     [TearDown]

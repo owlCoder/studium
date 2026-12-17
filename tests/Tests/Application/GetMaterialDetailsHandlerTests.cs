@@ -1,3 +1,4 @@
+using Application.Access;
 using Application.Materials;
 using Domain.Materials;
 using Infrastructure.Access;
@@ -56,6 +57,30 @@ public sealed class GetMaterialDetailsHandlerTests
         _attachments.AddAsync(new MaterialAttachment(
             Guid.NewGuid(), materialId, name, type, size, Guid.NewGuid().ToString("N")));
 
+    private static void AssertFailure(MaterialResult<MaterialDetails> result, string code, string message)
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(code));
+            Assert.That(result.Error.Message, Is.EqualTo(message));
+            Assert.That(result.Value.Id, Is.EqualTo(Guid.Empty));
+            Assert.That(result.Value.Name, Is.Empty);
+            Assert.That(result.Value.Description, Is.Empty);
+            Assert.That(result.Value.Links, Is.Empty);
+            Assert.That(result.Value.Attachments, Is.Empty);
+        });
+    }
+
+    private static void AssertNotFound(MaterialResult<MaterialDetails> result) =>
+        AssertFailure(result, "materijal.nije_pronadjen", "Materijal ne postoji.");
+
+    private static void AssertDenied(MaterialResult<MaterialDetails> result) =>
+        AssertFailure(
+            result,
+            "materijal.pristup_odbijen",
+            "Materijal mogu da otvore samo studenti upisani na izvođenje predmeta.");
+
     // Pozitivno ponašanje
 
     [Test]
@@ -67,8 +92,8 @@ public sealed class GetMaterialDetailsHandlerTests
 
         var result = await CreateHandler().HandleAsync(new GetMaterialDetailsQuery(Student, material.Id));
 
-        Assert.That(result.Outcome, Is.EqualTo(GetMaterialDetailsOutcome.Found));
-        var details = result.Details!;
+        Assert.That(result.IsSuccess, Is.True, result.Error.Message);
+        var details = result.Value;
         Assert.Multiple(() =>
         {
             Assert.That(details.Id, Is.EqualTo(material.Id));
@@ -90,10 +115,10 @@ public sealed class GetMaterialDetailsHandlerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(result.Outcome, Is.EqualTo(GetMaterialDetailsOutcome.Found));
-            Assert.That(result.Details!.Description, Is.Empty);
-            Assert.That(result.Details.Links, Is.Empty);
-            Assert.That(result.Details.Attachments, Is.Empty);
+            Assert.That(result.IsSuccess, Is.True, result.Error.Message);
+            Assert.That(result.Value.Description, Is.Empty);
+            Assert.That(result.Value.Links, Is.Empty);
+            Assert.That(result.Value.Attachments, Is.Empty);
         });
     }
 
@@ -109,8 +134,8 @@ public sealed class GetMaterialDetailsHandlerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(result.Details!.Links, Is.Empty);
-            Assert.That(result.Details.Attachments, Is.Empty);
+            Assert.That(result.Value.Links, Is.Empty);
+            Assert.That(result.Value.Attachments, Is.Empty);
         });
     }
 
@@ -129,9 +154,9 @@ public sealed class GetMaterialDetailsHandlerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(result.Details!.Attachments.Select(a => a.OriginalFileName),
+            Assert.That(result.Value.Attachments.Select(a => a.OriginalFileName),
                 Is.EqualTo(new[] { "A-uvod.pdf", "b-vezbe.zip" }));
-            Assert.That(result.Details.Links.Select(l => l.Url),
+            Assert.That(result.Value.Links.Select(l => l.Url),
                 Is.EqualTo(new[] { "https://example.org/a", "https://example.org/z" }));
         });
     }
@@ -141,8 +166,7 @@ public sealed class GetMaterialDetailsHandlerTests
     {
         var material = await AddMaterialAsync(published: true);
 
-        Assert.ThrowsAsync<MaterialAccessDeniedException>(() =>
-            CreateHandler().HandleAsync(new GetMaterialDetailsQuery(Guid.Empty, material.Id)));
+        AssertDenied(await CreateHandler().HandleAsync(new GetMaterialDetailsQuery(Guid.Empty, material.Id)));
     }
 
     // Negativno ponašanje
@@ -152,11 +176,7 @@ public sealed class GetMaterialDetailsHandlerTests
     {
         var result = await CreateHandler().HandleAsync(new GetMaterialDetailsQuery(Student, Guid.NewGuid()));
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.Outcome, Is.EqualTo(GetMaterialDetailsOutcome.MaterialNotFound));
-            Assert.That(result.Details, Is.Null);
-        });
+        AssertNotFound(result);
     }
 
     [Test]
@@ -167,11 +187,7 @@ public sealed class GetMaterialDetailsHandlerTests
 
         var result = await CreateHandler().HandleAsync(new GetMaterialDetailsQuery(Student, material.Id));
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.Outcome, Is.EqualTo(GetMaterialDetailsOutcome.MaterialNotFound));
-            Assert.That(result.Details, Is.Null);
-        });
+        AssertNotFound(result);
     }
 
     [Test]
@@ -182,8 +198,7 @@ public sealed class GetMaterialDetailsHandlerTests
         var attachments = new Mock<IMaterialAttachmentRepository>(MockBehavior.Strict);
         var handler = new GetMaterialDetailsHandler(_materials, links.Object, attachments.Object, _memberships);
 
-        Assert.ThrowsAsync<MaterialAccessDeniedException>(() =>
-            handler.HandleAsync(new GetMaterialDetailsQuery(OtherOfferingStudent, material.Id)));
+        AssertDenied(await handler.HandleAsync(new GetMaterialDetailsQuery(OtherOfferingStudent, material.Id)));
 
         links.VerifyNoOtherCalls();
         attachments.VerifyNoOtherCalls();
@@ -194,8 +209,7 @@ public sealed class GetMaterialDetailsHandlerTests
     {
         var material = await AddMaterialAsync(published: true);
 
-        Assert.ThrowsAsync<MaterialAccessDeniedException>(() =>
-            CreateHandler().HandleAsync(new GetMaterialDetailsQuery(InactiveStudent, material.Id)));
+        AssertDenied(await CreateHandler().HandleAsync(new GetMaterialDetailsQuery(InactiveStudent, material.Id)));
     }
 
     [Test]
@@ -203,8 +217,7 @@ public sealed class GetMaterialDetailsHandlerTests
     {
         var material = await AddMaterialAsync(published: true);
 
-        Assert.ThrowsAsync<MaterialAccessDeniedException>(() =>
-            CreateHandler().HandleAsync(new GetMaterialDetailsQuery(Teacher, material.Id)));
+        AssertDenied(await CreateHandler().HandleAsync(new GetMaterialDetailsQuery(Teacher, material.Id)));
     }
 
     [Test]
@@ -212,23 +225,41 @@ public sealed class GetMaterialDetailsHandlerTests
     {
         var material = await AddMaterialAsync(published: false);
 
-        Assert.ThrowsAsync<MaterialAccessDeniedException>(() =>
-            CreateHandler().HandleAsync(new GetMaterialDetailsQuery(OtherOfferingStudent, material.Id)));
+        AssertDenied(await CreateHandler().HandleAsync(new GetMaterialDetailsQuery(OtherOfferingStudent, material.Id)));
     }
 
     [Test]
-    public void Constructor_NullArguments_Throw()
+    public async Task HandleAsync_WithdrawnMaterial_ReturnsNotFoundEvenForActiveStudent()
     {
-        Assert.Multiple(() =>
-        {
-            Assert.That(() => new GetMaterialDetailsHandler(null!, _links, _attachments, _memberships),
-                Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new GetMaterialDetailsHandler(_materials, null!, _attachments, _memberships),
-                Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new GetMaterialDetailsHandler(_materials, _links, null!, _memberships),
-                Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new GetMaterialDetailsHandler(_materials, _links, _attachments, null!),
-                Throws.TypeOf<ArgumentNullException>());
-        });
+        var material = await AddMaterialAsync(published: true);
+        material.Withdraw();
+        await _materials.UpdateAsync(material);
+
+        var result = await CreateHandler().HandleAsync(new GetMaterialDetailsQuery(Student, material.Id));
+
+        AssertNotFound(result);
+    }
+
+    [Test]
+    public async Task HandleAsync_CanceledRequest_IsReportedBeforeAnythingIsRead()
+    {
+        var materials = new Mock<IMaterialRepository>(MockBehavior.Strict);
+        var links = new Mock<IMaterialExternalLinkRepository>(MockBehavior.Strict);
+        var attachments = new Mock<IMaterialAttachmentRepository>(MockBehavior.Strict);
+        var memberships = new Mock<IMembershipReader>(MockBehavior.Strict);
+        var handler = new GetMaterialDetailsHandler(
+            materials.Object, links.Object, attachments.Object, memberships.Object);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        // Korisnik nije zadat: otkazan zahtev se ipak ne prijavljuje kao odbijen pristup.
+        var result = await handler.HandleAsync(
+            new GetMaterialDetailsQuery(Guid.Empty, Guid.NewGuid()), cts.Token);
+
+        AssertFailure(result, "zahtev.otkazan", "Zahtev je otkazan.");
+        materials.VerifyNoOtherCalls();
+        links.VerifyNoOtherCalls();
+        attachments.VerifyNoOtherCalls();
+        memberships.VerifyNoOtherCalls();
     }
 }

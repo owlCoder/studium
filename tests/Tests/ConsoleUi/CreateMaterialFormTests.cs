@@ -23,7 +23,7 @@ public sealed class CreateMaterialFormTests
         _repository = new InMemoryMaterialRepository();
     }
 
-    private async Task<(Guid? Id, string Output)> RunFormAsync(string userInput, Guid? userId = null)
+    private async Task<(MaterialResult<Guid> Result, string Output)> RunFormAsync(string userInput, Guid? userId = null)
     {
         var output = new StringWriter();
         var form = new CreateMaterialForm(
@@ -33,20 +33,20 @@ public sealed class CreateMaterialFormTests
             new StringReader(userInput),
             output);
 
-        var id = await form.RunAsync(userId ?? TeacherId, OfferingId);
-        return (id, output.ToString());
+        var result = await form.RunAsync(userId ?? TeacherId, OfferingId);
+        return (result, output.ToString());
     }
 
     [Test]
     public async Task RunAsync_SavesNameAndDescriptionAsDraft()
     {
-        var (id, output) = await RunFormAsync(" Predavanje 1 \n Uvod u predmet \n");
+        var (result, output) = await RunFormAsync(" Predavanje 1 \n Uvod u predmet \n");
 
-        Assert.That(id, Is.Not.Null);
-        var saved = await _repository.GetByIdAsync(id!.Value);
+        Assert.That(result.IsSuccess, Is.True);
+        var saved = (await _repository.GetByIdAsync(result.Value)).Value;
         Assert.Multiple(() =>
         {
-            Assert.That(saved!.Name, Is.EqualTo("Predavanje 1"));
+            Assert.That(saved.Name, Is.EqualTo("Predavanje 1"));
             Assert.That(saved.Description, Is.EqualTo("Uvod u predmet"));
             Assert.That(saved.CourseOfferingId, Is.EqualTo(OfferingId));
             Assert.That(saved.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
@@ -58,12 +58,12 @@ public sealed class CreateMaterialFormTests
     [Test]
     public async Task RunAsync_AllowsEmptyDescription()
     {
-        var (id, output) = await RunFormAsync("Predavanje 1\n\n");
+        var (result, output) = await RunFormAsync("Predavanje 1\n\n");
 
-        var saved = await _repository.GetByIdAsync(id!.Value);
+        var saved = (await _repository.GetByIdAsync(result.Value)).Value;
         Assert.Multiple(() =>
         {
-            Assert.That(saved!.Description, Is.Empty);
+            Assert.That(saved.Description, Is.Empty);
             Assert.That(output, Does.Contain("Opis: (bez opisa)"));
         });
     }
@@ -71,19 +71,19 @@ public sealed class CreateMaterialFormTests
     [Test]
     public async Task RunAsync_AllowsDescriptionInputToEnd()
     {
-        var (id, _) = await RunFormAsync("Predavanje 1\n");
+        var (result, _) = await RunFormAsync("Predavanje 1\n");
 
-        Assert.That(id, Is.Not.Null);
-        Assert.That((await _repository.GetByIdAsync(id!.Value))!.Description, Is.Empty);
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That((await _repository.GetByIdAsync(result.Value)).Value.Description, Is.Empty);
     }
 
     [TestCase("\n")]
     [TestCase("   \n")]
     public async Task RunAsync_AsksAgainForBlankNameThenSaves(string blankName)
     {
-        var (id, output) = await RunFormAsync($"{blankName}Predavanje 1\nOpis\n");
+        var (result, output) = await RunFormAsync($"{blankName}Predavanje 1\nOpis\n");
 
-        Assert.That(id, Is.Not.Null);
+        Assert.That(result.IsSuccess, Is.True);
         Assert.Multiple(() =>
         {
             Assert.That(output, Does.Contain("Naziv materijala je obavezan."));
@@ -94,11 +94,11 @@ public sealed class CreateMaterialFormTests
     [Test]
     public async Task RunAsync_SavesNothingWhenInputEndsWithoutName()
     {
-        var (id, output) = await RunFormAsync("   \n");
+        var (result, output) = await RunFormAsync("   \n");
 
         Assert.Multiple(() =>
         {
-            Assert.That(id, Is.Null);
+            Assert.That(result.Error.Code, Is.EqualTo("unos.prekinut"));
             Assert.That(output, Does.Contain("Materijal nije kreiran."));
         });
     }
@@ -106,11 +106,11 @@ public sealed class CreateMaterialFormTests
     [Test]
     public async Task RunAsync_SavesNothingWhenInputIsEmpty()
     {
-        var (id, output) = await RunFormAsync("");
+        var (result, output) = await RunFormAsync("");
 
         Assert.Multiple(() =>
         {
-            Assert.That(id, Is.Null);
+            Assert.That(result.Error.Code, Is.EqualTo("unos.prekinut"));
             Assert.That(output, Does.Contain("Unos je prekinut."));
         });
     }
@@ -118,11 +118,11 @@ public sealed class CreateMaterialFormTests
     [Test]
     public async Task RunAsync_ShowsDenialForUserWhoIsNotStaff()
     {
-        var (id, output) = await RunFormAsync("Predavanje 1\nOpis\n", userId: Guid.NewGuid());
+        var (result, output) = await RunFormAsync("Predavanje 1\nOpis\n", userId: Guid.NewGuid());
 
         Assert.Multiple(() =>
         {
-            Assert.That(id, Is.Null);
+            Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
             Assert.That(output, Does.Contain("Materijal nije kreiran:"));
             Assert.That(output, Does.Not.Contain("sačuvan"));
         });
@@ -131,26 +131,13 @@ public sealed class CreateMaterialFormTests
     [Test]
     public async Task RunAsync_AcceptsSingleCharacterName()
     {
-        var (id, _) = await RunFormAsync("A\n\n");
+        var (result, _) = await RunFormAsync("A\n\n");
 
-        Assert.That((await _repository.GetByIdAsync(id!.Value))!.Name, Is.EqualTo("A"));
+        Assert.That((await _repository.GetByIdAsync(result.Value)).Value.Name, Is.EqualTo("A"));
     }
 
-    [Test]
-    public void Constructor_RejectsMissingDependencies()
-    {
-        var handler = new CreateMaterialHandler(_repository, new InMemoryOfferingStaffChecker());
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(() => new CreateMaterialForm(null!, TextReader.Null, TextWriter.Null),
-                Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new CreateMaterialForm(handler, null!, TextWriter.Null),
-                Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new CreateMaterialForm(handler, TextReader.Null, null!),
-                Throws.TypeOf<ArgumentNullException>());
-        });
-    }
+    // Constructor_RejectsMissingDependencies je obrisan zajedno sa ThrowIfNull čuvarima (ADR-0005).
+    // Provere ispisa su ostale iste: korisnik vidi iste poruke kao ranije.
 
     private static int CountOccurrences(string text, string value)
     {

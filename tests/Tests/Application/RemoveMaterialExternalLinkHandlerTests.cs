@@ -8,6 +8,7 @@ namespace Tests.Application;
 
 /// <summary>
 /// ST-009, US-07 (tačka 1): uklanjanje spoljne veze iz materijala.
+/// Greške se vraćaju kao MaterialResult (ADR-0005), ne kao izuzeci.
 /// </summary>
 [TestFixture]
 public sealed class RemoveMaterialExternalLinkHandlerTests
@@ -41,6 +42,18 @@ public sealed class RemoveMaterialExternalLinkHandlerTests
         return link;
     }
 
+    private static void AssertFailure(MaterialResult<Unit> result, string code, string message)
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(code));
+            Assert.That(result.Error.Message, Is.EqualTo(message));
+        });
+    }
+
+    private const string AccessDeniedMessage = "Samo nastavno osoblje izvođenja može uklanjati spoljne veze materijala.";
+
     // Pozitivno ponašanje
 
     [Test]
@@ -48,11 +61,11 @@ public sealed class RemoveMaterialExternalLinkHandlerTests
     {
         var link = await AddLinkAsync(_material.Id);
 
-        var outcome = await CreateHandler().HandleAsync(
+        var result = await CreateHandler().HandleAsync(
             new RemoveMaterialExternalLinkCommand(TeacherId, _material.Id, link.Id));
 
-        Assert.That(outcome, Is.EqualTo(RemoveMaterialExternalLinkOutcome.Removed));
-        Assert.That(await _links.GetByIdAsync(link.Id), Is.Null);
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That((await _links.GetByIdAsync(link.Id)).Error.Code, Is.EqualTo("veza.nije_pronadjena"));
     }
 
     [Test]
@@ -80,8 +93,25 @@ public sealed class RemoveMaterialExternalLinkHandlerTests
         var first = await handler.HandleAsync(command);
         var second = await handler.HandleAsync(command);
 
-        Assert.That(first, Is.EqualTo(RemoveMaterialExternalLinkOutcome.Removed));
-        Assert.That(second, Is.EqualTo(RemoveMaterialExternalLinkOutcome.LinkNotFound));
+        Assert.That(first.IsSuccess, Is.True);
+        AssertFailure(second, "veza.nije_pronadjena", "Veza ne postoji.");
+    }
+
+    [Test]
+    public async Task HandleAsync_LinkReadFails_ReturnsRepositoryErrorAndRemovesNothing()
+    {
+        var link = await AddLinkAsync(_material.Id);
+        var repository = new Mock<IMaterialExternalLinkRepository>();
+        repository
+            .Setup(r => r.GetByIdAsync(link.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<MaterialExternalLink>.Failure(
+                "zahtev.otkazan", "Zahtev je otkazan.", new MaterialExternalLink()));
+
+        var result = await CreateHandler(repository.Object).HandleAsync(
+            new RemoveMaterialExternalLinkCommand(TeacherId, _material.Id, link.Id));
+
+        Assert.That(result.Error.Code, Is.EqualTo("zahtev.otkazan"));
+        repository.Verify(r => r.RemoveAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]
@@ -91,15 +121,15 @@ public sealed class RemoveMaterialExternalLinkHandlerTests
         var repository = new Mock<IMaterialExternalLinkRepository>();
         repository
             .Setup(r => r.GetByIdAsync(link.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(link);
+            .ReturnsAsync(MaterialResult<MaterialExternalLink>.Success(link));
         repository
             .Setup(r => r.RemoveAsync(link.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
 
-        var outcome = await CreateHandler(repository.Object).HandleAsync(
+        var result = await CreateHandler(repository.Object).HandleAsync(
             new RemoveMaterialExternalLinkCommand(TeacherId, _material.Id, link.Id));
 
-        Assert.That(outcome, Is.EqualTo(RemoveMaterialExternalLinkOutcome.LinkNotFound));
+        AssertFailure(result, "veza.nije_pronadjena", "Veza ne postoji.");
     }
 
     [Test]
@@ -110,8 +140,25 @@ public sealed class RemoveMaterialExternalLinkHandlerTests
         await CreateHandler().HandleAsync(
             new RemoveMaterialExternalLinkCommand(TeacherId, _material.Id, link.Id));
 
-        Assert.That(await _materials.GetByIdAsync(_material.Id), Is.Not.Null);
+        Assert.That((await _materials.GetByIdAsync(_material.Id)).IsSuccess, Is.True);
         Assert.That(await _links.ListByMaterialAsync(_material.Id), Is.Empty);
+    }
+
+    [Test]
+    public async Task HandleAsync_CancelledRequest_ReturnsCancelledBeforeAnyCheckAndRemovesNothing()
+    {
+        var link = await AddLinkAsync(_material.Id);
+        var links = new Mock<IMaterialExternalLinkRepository>(MockBehavior.Strict);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        // Korisnik nije u osoblju: otkazan zahtev se ipak ne prijavljuje kao odbijen pristup.
+        var result = await CreateHandler(links.Object).HandleAsync(
+            new RemoveMaterialExternalLinkCommand(OtherUserId, _material.Id, link.Id), cts.Token);
+
+        AssertFailure(result, "zahtev.otkazan", "Zahtev je otkazan.");
+        links.VerifyNoOtherCalls();
+        Assert.That((await _links.GetByIdAsync(link.Id)).IsSuccess, Is.True);
     }
 
     // Negativno ponašanje
@@ -121,20 +168,20 @@ public sealed class RemoveMaterialExternalLinkHandlerTests
     {
         var link = await AddLinkAsync(_material.Id);
 
-        var outcome = await CreateHandler().HandleAsync(
+        var result = await CreateHandler().HandleAsync(
             new RemoveMaterialExternalLinkCommand(TeacherId, Guid.NewGuid(), link.Id));
 
-        Assert.That(outcome, Is.EqualTo(RemoveMaterialExternalLinkOutcome.MaterialNotFound));
-        Assert.That(await _links.GetByIdAsync(link.Id), Is.Not.Null);
+        AssertFailure(result, "materijal.nije_pronadjen", "Materijal ne postoji.");
+        Assert.That((await _links.GetByIdAsync(link.Id)).IsSuccess, Is.True);
     }
 
     [Test]
     public async Task HandleAsync_UnknownLink_ReturnsLinkNotFound()
     {
-        var outcome = await CreateHandler().HandleAsync(
+        var result = await CreateHandler().HandleAsync(
             new RemoveMaterialExternalLinkCommand(TeacherId, _material.Id, Guid.NewGuid()));
 
-        Assert.That(outcome, Is.EqualTo(RemoveMaterialExternalLinkOutcome.LinkNotFound));
+        AssertFailure(result, "veza.nije_pronadjena", "Veza ne postoji.");
     }
 
     [Test]
@@ -144,11 +191,11 @@ public sealed class RemoveMaterialExternalLinkHandlerTests
         await _materials.AddAsync(otherMaterial);
         var foreign = await AddLinkAsync(otherMaterial.Id);
 
-        var outcome = await CreateHandler().HandleAsync(
+        var result = await CreateHandler().HandleAsync(
             new RemoveMaterialExternalLinkCommand(TeacherId, _material.Id, foreign.Id));
 
-        Assert.That(outcome, Is.EqualTo(RemoveMaterialExternalLinkOutcome.LinkNotFound));
-        Assert.That(await _links.GetByIdAsync(foreign.Id), Is.Not.Null);
+        AssertFailure(result, "veza.nije_pronadjena", "Veza ne postoji.");
+        Assert.That((await _links.GetByIdAsync(foreign.Id)).IsSuccess, Is.True);
     }
 
     [Test]
@@ -156,11 +203,11 @@ public sealed class RemoveMaterialExternalLinkHandlerTests
     {
         var link = await AddLinkAsync(_material.Id);
 
-        Assert.That(
-            () => CreateHandler().HandleAsync(
-                new RemoveMaterialExternalLinkCommand(OtherUserId, _material.Id, link.Id)),
-            Throws.TypeOf<MaterialAccessDeniedException>());
-        Assert.That(await _links.GetByIdAsync(link.Id), Is.Not.Null);
+        var result = await CreateHandler().HandleAsync(
+            new RemoveMaterialExternalLinkCommand(OtherUserId, _material.Id, link.Id));
+
+        AssertFailure(result, "materijal.pristup_odbijen", AccessDeniedMessage);
+        Assert.That((await _links.GetByIdAsync(link.Id)).IsSuccess, Is.True);
     }
 
     [Test]
@@ -170,51 +217,29 @@ public sealed class RemoveMaterialExternalLinkHandlerTests
         await _materials.AddAsync(otherMaterial);
         var link = await AddLinkAsync(otherMaterial.Id);
 
-        Assert.That(
-            () => CreateHandler().HandleAsync(
-                new RemoveMaterialExternalLinkCommand(TeacherId, otherMaterial.Id, link.Id)),
-            Throws.TypeOf<MaterialAccessDeniedException>());
-        Assert.That(await _links.GetByIdAsync(link.Id), Is.Not.Null);
+        var result = await CreateHandler().HandleAsync(
+            new RemoveMaterialExternalLinkCommand(TeacherId, otherMaterial.Id, link.Id));
+
+        AssertFailure(result, "materijal.pristup_odbijen", AccessDeniedMessage);
+        Assert.That((await _links.GetByIdAsync(link.Id)).IsSuccess, Is.True);
     }
 
     [Test]
-    public void HandleAsync_EmptyUserId_IsDenied()
+    public async Task HandleAsync_EmptyUserId_IsDenied()
     {
-        Assert.That(
-            () => CreateHandler().HandleAsync(
-                new RemoveMaterialExternalLinkCommand(Guid.Empty, _material.Id, Guid.NewGuid())),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        var result = await CreateHandler().HandleAsync(
+            new RemoveMaterialExternalLinkCommand(Guid.Empty, _material.Id, Guid.NewGuid()));
+
+        AssertFailure(result, "materijal.pristup_odbijen", AccessDeniedMessage);
     }
 
     [Test]
-    public void HandleAsync_UserNotStaffAndUnknownLink_IsDeniedNotNotFound()
+    public async Task HandleAsync_UserNotStaffAndUnknownLink_IsDeniedNotNotFound()
     {
         // Korisnik bez prava ne sme da sazna da li veza postoji.
-        Assert.That(
-            () => CreateHandler().HandleAsync(
-                new RemoveMaterialExternalLinkCommand(OtherUserId, _material.Id, Guid.NewGuid())),
-            Throws.TypeOf<MaterialAccessDeniedException>());
-    }
+        var result = await CreateHandler().HandleAsync(
+            new RemoveMaterialExternalLinkCommand(OtherUserId, _material.Id, Guid.NewGuid()));
 
-    [Test]
-    public void HandleAsync_NullCommand_Throws()
-    {
-        Assert.That(() => CreateHandler().HandleAsync(null!), Throws.TypeOf<ArgumentNullException>());
-    }
-
-    [Test]
-    public void Constructor_NullArguments_Throw()
-    {
-        var staff = new InMemoryOfferingStaffChecker();
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(() => new RemoveMaterialExternalLinkHandler(null!, _links, staff),
-                Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new RemoveMaterialExternalLinkHandler(_materials, null!, staff),
-                Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new RemoveMaterialExternalLinkHandler(_materials, _links, null!),
-                Throws.TypeOf<ArgumentNullException>());
-        });
+        AssertFailure(result, "materijal.pristup_odbijen", AccessDeniedMessage);
     }
 }

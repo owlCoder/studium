@@ -2,6 +2,7 @@ using Application.Materials;
 using ConsoleUi.Materials;
 using Domain.Materials;
 using Infrastructure.Materials;
+using Moq;
 using NUnit.Framework;
 
 namespace Tests.ConsoleUi;
@@ -44,7 +45,7 @@ public sealed class RemoveMaterialSourceFormTests
     private async Task<MaterialAttachment> AddAttachmentAsync(string name, int size = 7)
     {
         var key = await _storage.SaveAsync(new MemoryStream(new byte[size]));
-        var attachment = new MaterialAttachment(Guid.NewGuid(), _material.Id, name, "application/pdf", size, key);
+        var attachment = new MaterialAttachment(Guid.NewGuid(), _material.Id, name, "application/pdf", size, key.Value);
         await _attachments.AddAsync(attachment);
         return attachment;
     }
@@ -56,21 +57,26 @@ public sealed class RemoveMaterialSourceFormTests
         return link;
     }
 
+    private GetMaterialForStaffHandler CreateGetMaterial(IOfferingStaffChecker staff) =>
+        new(_materials, _links, _attachments, staff);
+
     private async Task<(bool Removed, string Output)> RunFormAsync(
-        string userInput, Guid? userId = null, Guid? materialId = null)
+        string userInput,
+        Guid? userId = null,
+        Guid? materialId = null,
+        IOfferingStaffChecker? readStaff = null,
+        CancellationToken cancellationToken = default)
     {
         var staff = new InMemoryOfferingStaffChecker([(TeacherId, _material.CourseOfferingId)]);
         var output = new StringWriter();
         var form = new RemoveMaterialSourceForm(
-            _materials,
-            _attachments,
-            _links,
+            CreateGetMaterial(readStaff ?? staff),
             new RemoveMaterialAttachmentHandler(_materials, _attachments, _storage, staff),
             new RemoveMaterialExternalLinkHandler(_materials, _links, staff),
             new StringReader(userInput),
             output);
 
-        var removed = await form.RunAsync(userId ?? TeacherId, materialId ?? _material.Id);
+        var removed = await form.RunAsync(userId ?? TeacherId, materialId ?? _material.Id, cancellationToken);
         return (removed, output.ToString());
     }
 
@@ -108,7 +114,7 @@ public sealed class RemoveMaterialSourceFormTests
             Assert.That(output, Does.Contain("Prilog 'skripta.pdf' je uklonjen."));
             Assert.That(output, Does.Contain("Materijal više nema priloga ni spoljnih veza."));
         });
-        Assert.That(await _attachments.GetByIdAsync(attachment.Id), Is.Null);
+        Assert.That((await _attachments.GetByIdAsync(attachment.Id)).IsFailure, Is.True);
         Assert.That(Directory.GetFiles(_root), Is.Empty);
     }
 
@@ -126,8 +132,8 @@ public sealed class RemoveMaterialSourceFormTests
             Assert.That(output, Does.Contain("Veza 'https://example.org/video' je uklonjena."));
             Assert.That(output, Does.Contain("Prilozi i veze (1):"));
         });
-        Assert.That(await _links.GetByIdAsync(link.Id), Is.Null);
-        Assert.That(await _attachments.GetByIdAsync(attachment.Id), Is.Not.Null);
+        Assert.That((await _links.GetByIdAsync(link.Id)).Error.Code, Is.EqualTo("veza.nije_pronadjena"));
+        Assert.That((await _attachments.GetByIdAsync(attachment.Id)).IsSuccess, Is.True);
     }
 
     [TestCase("D")]
@@ -140,7 +146,7 @@ public sealed class RemoveMaterialSourceFormTests
         var (removed, _) = await RunFormAsync($"1\n{answer}\n");
 
         Assert.That(removed, Is.True);
-        Assert.That(await _links.GetByIdAsync(link.Id), Is.Null);
+        Assert.That((await _links.GetByIdAsync(link.Id)).Error.Code, Is.EqualTo("veza.nije_pronadjena"));
     }
 
     // Granično ponašanje: podrazumevano „ne“
@@ -158,7 +164,7 @@ public sealed class RemoveMaterialSourceFormTests
 
         Assert.That(removed, Is.False);
         Assert.That(output, Does.Contain("Uklanjanje je otkazano. Ništa nije uklonjeno."));
-        Assert.That(await _attachments.GetByIdAsync(attachment.Id), Is.Not.Null);
+        Assert.That((await _attachments.GetByIdAsync(attachment.Id)).IsSuccess, Is.True);
         Assert.That(Directory.GetFiles(_root), Has.Length.EqualTo(1));
     }
 
@@ -172,7 +178,7 @@ public sealed class RemoveMaterialSourceFormTests
 
         Assert.That(removed, Is.False);
         Assert.That(output, Does.Contain("Ništa nije izabrano. Ništa nije uklonjeno."));
-        Assert.That(await _links.GetByIdAsync(link.Id), Is.Not.Null);
+        Assert.That((await _links.GetByIdAsync(link.Id)).IsSuccess, Is.True);
     }
 
     [TestCase("0")]
@@ -188,7 +194,7 @@ public sealed class RemoveMaterialSourceFormTests
 
         Assert.That(output, Does.Contain("Unesite broj od 1 do 2."));
         Assert.That(removed, Is.True);
-        Assert.That(await _links.GetByIdAsync(link.Id), Is.Null);
+        Assert.That((await _links.GetByIdAsync(link.Id)).Error.Code, Is.EqualTo("veza.nije_pronadjena"));
     }
 
     [Test]
@@ -203,17 +209,74 @@ public sealed class RemoveMaterialSourceFormTests
 
     // Negativno ponašanje
 
+    // Korisnik bez prava ne sme da sazna ni naziv materijala, ni koji prilozi i veze postoje.
     [Test]
-    public async Task RunAsync_UserNotStaff_IsDeniedAndNothingIsRemoved()
+    public async Task RunAsync_UserNotStaff_IsDeniedWithoutSeeingMaterialData()
     {
         var attachment = await AddAttachmentAsync("skripta.pdf");
+        var link = await AddLinkAsync("https://example.org/video");
 
         var (removed, output) = await RunFormAsync("1\nd\n", userId: OtherUserId);
 
-        Assert.That(removed, Is.False);
-        Assert.That(output, Does.Contain("Ništa nije uklonjeno: Samo nastavno osoblje izvođenja može uklanjati priloge materijala."));
-        Assert.That(await _attachments.GetByIdAsync(attachment.Id), Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(removed, Is.False);
+            Assert.That(output.Trim(), Is.EqualTo("Ništa nije uklonjeno: Podatke materijala vidi samo nastavno osoblje izvođenja."));
+        });
+        Assert.That((await _attachments.GetByIdAsync(attachment.Id)).IsSuccess, Is.True);
+        Assert.That((await _links.GetByIdAsync(link.Id)).IsSuccess, Is.True);
         Assert.That(Directory.GetFiles(_root), Has.Length.EqualTo(1));
+    }
+
+    [Test]
+    public async Task RunAsync_CancelledRequest_ReportsCancelledAndAsksNothing()
+    {
+        await AddAttachmentAsync("skripta.pdf");
+
+        var (removed, output) = await RunFormAsync(
+            "1\nd\n", cancellationToken: new CancellationToken(canceled: true));
+
+        Assert.That(removed, Is.False);
+        Assert.That(output.Trim(), Is.EqualTo("Ništa nije uklonjeno: Zahtev je otkazan."));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task RunAsync_AccessLostBeforeConfirmation_RemovalIsStillDenied(bool isAttachment)
+    {
+        if (isAttachment)
+            await AddAttachmentAsync("skripta.pdf");
+        else
+            await AddLinkAsync("https://example.org/video");
+        // Čitanje je još dozvoljeno, ali pravo uklanjanja handleri proveravaju ponovo.
+        var readStaff = new InMemoryOfferingStaffChecker([(OtherUserId, _material.CourseOfferingId)]);
+
+        var (removed, output) = await RunFormAsync("1\nd\n", userId: OtherUserId, readStaff: readStaff);
+
+        Assert.That(removed, Is.False);
+        Assert.That(output, Does.Contain("Ništa nije uklonjeno: Samo nastavno osoblje izvođenja može uklanjati"));
+    }
+
+    [Test]
+    public async Task RunAsync_RemainingListUnavailable_RemovalIsStillReportedAsSuccess()
+    {
+        await AddAttachmentAsync("skripta.pdf");
+        await AddLinkAsync("https://example.org/video");
+        var readStaff = new Mock<IOfferingStaffChecker>();
+        readStaff
+            .SetupSequence(s => s.IsStaffOnOfferingAsync(TeacherId, _material.CourseOfferingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true)
+            .ReturnsAsync(false);
+
+        var (removed, output) = await RunFormAsync("1\nd\n", readStaff: readStaff.Object);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(removed, Is.True);
+            Assert.That(output, Does.Contain("Prilog 'skripta.pdf' je uklonjen."));
+            Assert.That(output, Does.Contain(
+                "Preostali prilozi i veze nisu prikazani: Podatke materijala vidi samo nastavno osoblje izvođenja."));
+        });
     }
 
     [Test]
@@ -237,7 +300,7 @@ public sealed class RemoveMaterialSourceFormTests
         var input = new CallbackReader(["1", "d"], afterLine: 1, async () =>
             await removeAttachment.HandleAsync(new RemoveMaterialAttachmentCommand(TeacherId, _material.Id, attachment.Id)));
         var form = new RemoveMaterialSourceForm(
-            _materials, _attachments, _links, removeAttachment,
+            CreateGetMaterial(staff), removeAttachment,
             new RemoveMaterialExternalLinkHandler(_materials, _links, staff), input, output);
 
         var removed = await form.RunAsync(TeacherId, _material.Id);
@@ -247,22 +310,24 @@ public sealed class RemoveMaterialSourceFormTests
     }
 
     [Test]
-    public void Constructor_NullArguments_Throw()
+    public async Task RunAsync_LinkRemovedMeanwhile_ReportsItNoLongerExists()
     {
-        var staff = new InMemoryOfferingStaffChecker();
-        var ra = new RemoveMaterialAttachmentHandler(_materials, _attachments, _storage, staff);
-        var rl = new RemoveMaterialExternalLinkHandler(_materials, _links, staff);
+        var link = await AddLinkAsync("https://example.org/video");
+        var staff = new InMemoryOfferingStaffChecker([(TeacherId, _material.CourseOfferingId)]);
+        var removeLink = new RemoveMaterialExternalLinkHandler(_materials, _links, staff);
+        var output = new StringWriter();
+        // Drugi nastavnik ukloni vezu dok prvi čita pitanje za potvrdu.
+        var input = new CallbackReader(["1", "d"], afterLine: 1, async () =>
+            await removeLink.HandleAsync(new RemoveMaterialExternalLinkCommand(TeacherId, _material.Id, link.Id)));
+        var form = new RemoveMaterialSourceForm(
+            CreateGetMaterial(staff),
+            new RemoveMaterialAttachmentHandler(_materials, _attachments, _storage, staff),
+            removeLink, input, output);
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(() => new RemoveMaterialSourceForm(null!, _attachments, _links, ra, rl, TextReader.Null, TextWriter.Null), Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new RemoveMaterialSourceForm(_materials, null!, _links, ra, rl, TextReader.Null, TextWriter.Null), Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new RemoveMaterialSourceForm(_materials, _attachments, null!, ra, rl, TextReader.Null, TextWriter.Null), Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new RemoveMaterialSourceForm(_materials, _attachments, _links, null!, rl, TextReader.Null, TextWriter.Null), Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new RemoveMaterialSourceForm(_materials, _attachments, _links, ra, null!, TextReader.Null, TextWriter.Null), Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new RemoveMaterialSourceForm(_materials, _attachments, _links, ra, rl, null!, TextWriter.Null), Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new RemoveMaterialSourceForm(_materials, _attachments, _links, ra, rl, TextReader.Null, null!), Throws.TypeOf<ArgumentNullException>());
-        });
+        var removed = await form.RunAsync(TeacherId, _material.Id);
+
+        Assert.That(removed, Is.False);
+        Assert.That(output.ToString(), Does.Contain("Veza 'https://example.org/video' više ne postoji; možda je već uklonjena."));
     }
 
     /// <summary>Ulaz koji posle zadatog reda izvrši radnju (simulacija istovremenog korisnika).</summary>

@@ -41,8 +41,12 @@ public sealed class SearchResultDtoTests
     }
 
     [Test]
-    public void FromItem_RejectsMissingItem()
+    public void FromItem_EmptyDescription_GivesEmptySnippet()
     {
-        Assert.That(() => SearchResultDto.FromItem(null!, "kolokvijum"), Throws.TypeOf<ArgumentNullException>());
+        var item = CreateItem(ContentType.Material, "");
+
+        var dto = SearchResultDto.FromItem(item, "kolokvijum");
+
+        Assert.That(dto.Snippet, Is.Empty);
     }
 }

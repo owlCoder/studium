@@ -24,8 +24,8 @@ public sealed class FileSizeFormatterTests
     }
 
     [Test]
-    public void Format_NegativeSize_Throws()
+    public void Format_NegativeSize_ReturnsUnknownSize()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => FileSizeFormatter.Format(-1));
+        Assert.That(FileSizeFormatter.Format(-1), Is.EqualTo("nepoznata veličina"));
     }
 }

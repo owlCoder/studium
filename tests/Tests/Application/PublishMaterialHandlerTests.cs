@@ -9,6 +9,7 @@ namespace Tests.Application;
 
 /// <summary>
 /// ST-009, US-08: objava materijala.
+/// Greške se vraćaju kao MaterialResult (ADR-0005), ne kao izuzeci.
 /// </summary>
 [TestFixture]
 public sealed class PublishMaterialHandlerTests
@@ -56,7 +57,10 @@ public sealed class PublishMaterialHandlerTests
         var repository = new Mock<IMaterialRepository>();
         repository
             .Setup(x => x.GetByIdAsync(material.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(material);
+            .ReturnsAsync(MaterialResult<Material>.Success(material));
+        repository
+            .Setup(x => x.UpdateAsync(It.IsAny<Material>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<Unit>.Success(new Unit()));
         return repository;
     }
 
@@ -66,6 +70,16 @@ public sealed class PublishMaterialHandlerTests
             It.IsAny<CancellationToken>()), Times.Never);
 
     private static MemoryStream Content(string text) => new(Encoding.UTF8.GetBytes(text));
+
+    private static void AssertFailure(MaterialResult<Unit> result, string code, string message)
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(code));
+            Assert.That(result.Error.Message, Is.EqualTo(message));
+        });
+    }
 
     // --- Promena stanja iz nacrta u objavljen (tačka 1) ---
 
@@ -78,7 +92,7 @@ public sealed class PublishMaterialHandlerTests
 
         var result = await handler.HandleAsync(new PublishMaterialCommand(TeacherId, material.Id));
 
-        Assert.That(result.Outcome, Is.EqualTo(PublishMaterialOutcome.Published));
+        Assert.That(result.IsSuccess, Is.True);
         repository.Verify(x => x.UpdateAsync(
             It.Is<Material>(m =>
                 m.Id == material.Id &&
@@ -95,9 +109,9 @@ public sealed class PublishMaterialHandlerTests
         var handler = CreateHandler(repository, StaffOnOffering());
 
         await handler.HandleAsync(new PublishMaterialCommand(TeacherId, material.Id));
+        var saved = (await repository.GetByIdAsync(material.Id)).Value;
 
-        var saved = await repository.GetByIdAsync(material.Id);
-        Assert.That(saved!.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
+        Assert.That(saved.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
     }
 
     [Test]
@@ -111,21 +125,24 @@ public sealed class PublishMaterialHandlerTests
         var handler = CreateHandler(repository, StaffOnOffering());
 
         await handler.HandleAsync(new PublishMaterialCommand(TeacherId, target.Id));
+        var savedOther = (await repository.GetByIdAsync(other.Id)).Value;
 
-        var savedOther = await repository.GetByIdAsync(other.Id);
-        Assert.That(savedOther!.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
+        Assert.That(savedOther.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
     }
 
     [Test]
     public async Task HandleAsync_UnknownMaterialReturnsNotFoundWithoutAskingStaffChecker()
     {
         var repository = new Mock<IMaterialRepository>();
+        repository
+            .Setup(x => x.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<Material>.Failure("materijal.nije_pronadjen", "Materijal ne postoji.", new Material()));
         var checker = new Mock<IOfferingStaffChecker>();
         var handler = CreateHandler(repository.Object, checker.Object);
 
         var result = await handler.HandleAsync(new PublishMaterialCommand(TeacherId, Guid.NewGuid()));
 
-        Assert.That(result.Outcome, Is.EqualTo(PublishMaterialOutcome.MaterialNotFound));
+        AssertFailure(result, "materijal.nije_pronadjen", "Materijal nije pronađen.");
         checker.Verify(x => x.IsStaffOnOfferingAsync(
             It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         VerifyNothingSaved(repository);
@@ -141,64 +158,60 @@ public sealed class PublishMaterialHandlerTests
 
         var result = await handler.HandleAsync(new PublishMaterialCommand(TeacherId, material.Id));
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.Outcome, Is.EqualTo(PublishMaterialOutcome.NotDraft));
-            Assert.That(result.MissingFileNames, Is.Empty);
-            Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
-        });
+        AssertFailure(result, "materijal.nije_nacrt", "Objaviti se može samo nacrt ili povučen materijal.");
+        Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
         VerifyNothingSaved(repository);
     }
 
     // --- Provera nastavnog osoblja izvođenja, ST-005 (tačka 1) ---
 
     [Test]
-    public void HandleAsync_RejectsUserWhoIsNotStaffAndSavesNothing()
+    public async Task HandleAsync_RejectsUserWhoIsNotStaffAndSavesNothing()
     {
         var material = Draft();
         var repository = RepositoryWith(material);
         var handler = CreateHandler(repository.Object, StaffOnOffering());
 
-        Assert.ThrowsAsync<MaterialAccessDeniedException>(async () =>
-            await handler.HandleAsync(new PublishMaterialCommand(Guid.NewGuid(), material.Id)));
+        var result = await handler.HandleAsync(new PublishMaterialCommand(Guid.NewGuid(), material.Id));
 
+        AssertFailure(result, "materijal.pristup_odbijen", "Samo nastavno osoblje izvođenja može objaviti materijal.");
         Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
         VerifyNothingSaved(repository);
     }
 
     [Test]
-    public void HandleAsync_RejectsStaffOfAnotherOfferingAndSavesNothing()
+    public async Task HandleAsync_RejectsStaffOfAnotherOfferingAndSavesNothing()
     {
         var material = Draft();
         var repository = RepositoryWith(material);
         var otherOfferingStaff = new InMemoryOfferingStaffChecker([(TeacherId, Guid.NewGuid())]);
         var handler = CreateHandler(repository.Object, otherOfferingStaff);
 
-        Assert.ThrowsAsync<MaterialAccessDeniedException>(async () =>
-            await handler.HandleAsync(new PublishMaterialCommand(TeacherId, material.Id)));
+        var result = await handler.HandleAsync(new PublishMaterialCommand(TeacherId, material.Id));
 
+        Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
         Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
         VerifyNothingSaved(repository);
     }
 
     [Test]
-    public void HandleAsync_RejectsMissingUserWithoutAskingStaffChecker()
+    public async Task HandleAsync_RejectsMissingUserWithoutAskingStaffChecker()
     {
         var material = Draft();
         var repository = RepositoryWith(material);
         var checker = new Mock<IOfferingStaffChecker>();
         var handler = CreateHandler(repository.Object, checker.Object);
 
-        Assert.ThrowsAsync<MaterialAccessDeniedException>(async () =>
-            await handler.HandleAsync(new PublishMaterialCommand(Guid.Empty, material.Id)));
+        var result = await handler.HandleAsync(new PublishMaterialCommand(Guid.Empty, material.Id));
 
+        Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
         checker.Verify(x => x.IsStaffOnOfferingAsync(
             It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         VerifyNothingSaved(repository);
     }
 
     [Test]
-    public void HandleAsync_ChecksAccessBeforeRevealingPublicationState()
+    public async Task HandleAsync_ChecksAccessBeforeRevealingPublicationState()
     {
         var material = Draft();
         material.Publish();
@@ -206,8 +219,9 @@ public sealed class PublishMaterialHandlerTests
         var handler = CreateHandler(repository.Object, StaffOnOffering());
 
         // Korisnik van osoblja dobija odbijanje pristupa, ne podatak da materijal nije nacrt.
-        Assert.ThrowsAsync<MaterialAccessDeniedException>(async () =>
-            await handler.HandleAsync(new PublishMaterialCommand(Guid.NewGuid(), material.Id)));
+        var result = await handler.HandleAsync(new PublishMaterialCommand(Guid.NewGuid(), material.Id));
+
+        Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
     }
 
     [Test]
@@ -228,6 +242,8 @@ public sealed class PublishMaterialHandlerTests
 
     // --- Objava odbijena ako neki prilog nema sačuvanu datoteku (tačka 2) ---
 
+    private const string MissingFilesCode = "materijal.nedostaju_datoteke";
+
     private static MaterialAttachment AttachmentOf(Material material, string fileName, string storageKey) =>
         new(Guid.NewGuid(), material.Id, fileName, "application/pdf", 10, storageKey);
 
@@ -238,7 +254,7 @@ public sealed class PublishMaterialHandlerTests
         string fileName)
     {
         var key = await storage.SaveAsync(Content("sadrzaj " + fileName));
-        var attachment = AttachmentOf(material, fileName, key);
+        var attachment = AttachmentOf(material, fileName, key.Value);
         await attachments.AddAsync(attachment);
         return attachment;
     }
@@ -257,12 +273,11 @@ public sealed class PublishMaterialHandlerTests
 
         var result = await handler.HandleAsync(new PublishMaterialCommand(TeacherId, material.Id));
 
-        var saved = await materials.GetByIdAsync(material.Id);
+        var saved = (await materials.GetByIdAsync(material.Id)).Value;
         Assert.Multiple(() =>
         {
-            Assert.That(result.Outcome, Is.EqualTo(PublishMaterialOutcome.Published));
-            Assert.That(result.MissingFileNames, Is.Empty);
-            Assert.That(saved!.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(saved.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
         });
     }
 
@@ -276,7 +291,7 @@ public sealed class PublishMaterialHandlerTests
 
         var result = await handler.HandleAsync(new PublishMaterialCommand(TeacherId, material.Id));
 
-        Assert.That(result.Outcome, Is.EqualTo(PublishMaterialOutcome.Published));
+        Assert.That(result.IsSuccess, Is.True);
         storage.VerifyNoOtherCalls();
     }
 
@@ -295,12 +310,13 @@ public sealed class PublishMaterialHandlerTests
 
         var result = await handler.HandleAsync(new PublishMaterialCommand(TeacherId, material.Id));
 
-        var saved = await materials.GetByIdAsync(material.Id);
+        var saved = (await materials.GetByIdAsync(material.Id)).Value;
         Assert.Multiple(() =>
         {
-            Assert.That(result.Outcome, Is.EqualTo(PublishMaterialOutcome.MissingAttachmentFiles));
-            Assert.That(result.MissingFileNames, Is.EqualTo(new[] { "primeri.zip" }));
-            Assert.That(saved!.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
+            Assert.That(result.Error.Code, Is.EqualTo(MissingFilesCode));
+            Assert.That(result.Error.Message, Does.Contain("primeri.zip"));
+            Assert.That(result.Error.Message, Does.Not.Contain("skripta.pdf"));
+            Assert.That(saved.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
         });
     }
 
@@ -315,15 +331,42 @@ public sealed class PublishMaterialHandlerTests
         var storage = new Mock<IAttachmentFileStorage>();
         storage
             .Setup(s => s.OpenReadAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Stream?)null);
+            .ReturnsAsync(MaterialResult<Stream>.Failure(
+                "prilog.sadrzaj_nedostaje", "Sadržaj priloga ne postoji u skladištu.", Stream.Null));
         var handler = CreateHandler(repository.Object, StaffOnOffering(), attachments, storage.Object);
 
         var result = await handler.HandleAsync(new PublishMaterialCommand(TeacherId, material.Id));
 
         Assert.Multiple(() =>
         {
-            Assert.That(result.Outcome, Is.EqualTo(PublishMaterialOutcome.MissingAttachmentFiles));
-            Assert.That(result.MissingFileNames, Is.EquivalentTo(new[] { "skripta.pdf", "primeri.zip" }));
+            Assert.That(result.Error.Code, Is.EqualTo(MissingFilesCode));
+            Assert.That(result.Error.Message, Does.Contain("skripta.pdf").And.Contain("primeri.zip"));
+            Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
+        });
+        VerifyNothingSaved(repository);
+    }
+
+    // Samo prilog.sadrzaj_nedostaje znači datoteku koja nedostaje; ostale greške skladišta se prosleđuju.
+    [TestCase("prilog.citanje_neuspesno", "Sadržaj priloga nije pročitan.")]
+    [TestCase("zahtev.otkazan", "Zahtev je otkazan.")]
+    public async Task HandleAsync_StorageError_IsPassedOnAndNothingIsSaved(string code, string message)
+    {
+        var material = Draft();
+        var repository = RepositoryWith(material);
+        var attachments = new InMemoryMaterialAttachmentRepository();
+        await attachments.AddAsync(AttachmentOf(material, "skripta.pdf", "kljuc-1"));
+        var storage = new Mock<IAttachmentFileStorage>();
+        storage
+            .Setup(s => s.OpenReadAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<Stream>.Failure(code, message, Stream.Null));
+        var handler = CreateHandler(repository.Object, StaffOnOffering(), attachments, storage.Object);
+
+        var result = await handler.HandleAsync(new PublishMaterialCommand(TeacherId, material.Id));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error.Code, Is.EqualTo(code));
+            Assert.That(result.Error.Message, Is.EqualTo(message));
             Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
         });
         VerifyNothingSaved(repository);
@@ -345,13 +388,13 @@ public sealed class PublishMaterialHandlerTests
             {
                 var stream = new TrackingStream();
                 opened.Add(stream);
-                return stream;
+                return MaterialResult<Stream>.Success(stream);
             });
         var handler = CreateHandler(repository.Object, StaffOnOffering(), attachments, storage.Object);
 
         var result = await handler.HandleAsync(new PublishMaterialCommand(TeacherId, material.Id));
 
-        Assert.That(result.Outcome, Is.EqualTo(PublishMaterialOutcome.Published));
+        Assert.That(result.IsSuccess, Is.True);
         storage.Verify(s => s.OpenReadAsync("kljuc-1", It.IsAny<CancellationToken>()), Times.Once);
         storage.Verify(s => s.OpenReadAsync("kljuc-2", It.IsAny<CancellationToken>()), Times.Once);
         storage.VerifyNoOtherCalls();
@@ -373,11 +416,11 @@ public sealed class PublishMaterialHandlerTests
 
         var result = await handler.HandleAsync(new PublishMaterialCommand(TeacherId, material.Id));
 
-        Assert.That(result.Outcome, Is.EqualTo(PublishMaterialOutcome.Published));
+        Assert.That(result.IsSuccess, Is.True);
     }
 
     [Test]
-    public void HandleAsync_UserNotOnStaff_IsRejectedBeforeCheckingAttachments()
+    public async Task HandleAsync_UserNotOnStaff_IsRejectedBeforeCheckingAttachments()
     {
         var material = Draft();
         var repository = RepositoryWith(material);
@@ -385,9 +428,9 @@ public sealed class PublishMaterialHandlerTests
         var storage = new Mock<IAttachmentFileStorage>(MockBehavior.Strict);
         var handler = CreateHandler(repository.Object, StaffOnOffering(), attachments.Object, storage.Object);
 
-        Assert.ThrowsAsync<MaterialAccessDeniedException>(async () =>
-            await handler.HandleAsync(new PublishMaterialCommand(Guid.NewGuid(), material.Id)));
+        var result = await handler.HandleAsync(new PublishMaterialCommand(Guid.NewGuid(), material.Id));
 
+        Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
         attachments.VerifyNoOtherCalls();
         storage.VerifyNoOtherCalls();
     }
@@ -404,7 +447,7 @@ public sealed class PublishMaterialHandlerTests
 
         var result = await handler.HandleAsync(new PublishMaterialCommand(TeacherId, material.Id));
 
-        Assert.That(result.Outcome, Is.EqualTo(PublishMaterialOutcome.NotDraft));
+        Assert.That(result.Error.Code, Is.EqualTo("materijal.nije_nacrt"));
         attachments.VerifyNoOtherCalls();
         storage.VerifyNoOtherCalls();
     }
@@ -428,36 +471,58 @@ public sealed class PublishMaterialHandlerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(rejected.Outcome, Is.EqualTo(PublishMaterialOutcome.MissingAttachmentFiles));
-            Assert.That(accepted.Outcome, Is.EqualTo(PublishMaterialOutcome.Published));
+            Assert.That(rejected.Error.Code, Is.EqualTo(MissingFilesCode));
+            Assert.That(accepted.IsSuccess, Is.True);
         });
     }
 
-    // --- Ulazni podaci i zavisnosti ---
+    // --- Granično: greška repozitorijuma se prosleđuje ---
 
     [Test]
-    public void HandleAsync_RejectsNullCommand()
+    public async Task HandleAsync_SaveFails_ReturnsRepositoryError()
     {
-        var handler = CreateHandler(new InMemoryMaterialRepository(), StaffOnOffering());
+        var material = Draft();
+        var repository = RepositoryWith(material);
+        repository
+            .Setup(x => x.UpdateAsync(It.IsAny<Material>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<Unit>.Failure("zahtev.otkazan", "Zahtev je otkazan.", new Unit()));
+        var handler = CreateHandler(repository.Object, StaffOnOffering());
 
-        Assert.ThrowsAsync<ArgumentNullException>(async () => await handler.HandleAsync(null!));
+        var result = await handler.HandleAsync(new PublishMaterialCommand(TeacherId, material.Id));
+
+        AssertFailure(result, "zahtev.otkazan", "Zahtev je otkazan.");
     }
 
     [Test]
-    public void Constructor_RejectsMissingDependencies()
+    public async Task HandleAsync_CancelledRequest_ReturnsCancelledNotAccessDenied()
     {
-        var materials = new InMemoryMaterialRepository();
-        var attachments = new InMemoryMaterialAttachmentRepository();
-        var storage = new Mock<IAttachmentFileStorage>().Object;
-        var checker = StaffOnOffering();
+        var material = Draft();
+        var repository = RepositoryWith(material);
+        var handler = CreateHandler(repository.Object, StaffOnOffering());
 
-        Assert.Multiple(() =>
-        {
-            Assert.Throws<ArgumentNullException>(() => new PublishMaterialHandler(null!, attachments, storage, checker));
-            Assert.Throws<ArgumentNullException>(() => new PublishMaterialHandler(materials, null!, storage, checker));
-            Assert.Throws<ArgumentNullException>(() => new PublishMaterialHandler(materials, attachments, null!, checker));
-            Assert.Throws<ArgumentNullException>(() => new PublishMaterialHandler(materials, attachments, storage, null!));
-        });
+        var result = await handler.HandleAsync(
+            new PublishMaterialCommand(TeacherId, material.Id),
+            new CancellationToken(canceled: true));
+
+        AssertFailure(result, "zahtev.otkazan", "Zahtev je otkazan.");
+        Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
+        VerifyNothingSaved(repository);
+    }
+
+    [Test]
+    public async Task HandleAsync_RepositoryReadFails_ReturnsRepositoryErrorNotNotFound()
+    {
+        var repository = new Mock<IMaterialRepository>();
+        repository
+            .Setup(x => x.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<Material>.Failure("zahtev.otkazan", "Zahtev je otkazan.", new Material()));
+        var checker = new Mock<IOfferingStaffChecker>(MockBehavior.Strict);
+        var handler = CreateHandler(repository.Object, checker.Object);
+
+        var result = await handler.HandleAsync(new PublishMaterialCommand(TeacherId, Guid.NewGuid()));
+
+        AssertFailure(result, "zahtev.otkazan", "Zahtev je otkazan.");
+        VerifyNothingSaved(repository);
     }
 
     private sealed class TrackingStream : MemoryStream

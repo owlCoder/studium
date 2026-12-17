@@ -36,6 +36,7 @@ public sealed class MaterialAttachmentDownloadApiTests
     private MaterialAttachment _attachment = null!;
     private Material _draft = null!;
     private MaterialAttachment _draftAttachment = null!;
+    private MaterialAttachment _attachmentWithoutContent = null!;
     private ChangeableMembershipReader _memberships = null!;
 
     [SetUp]
@@ -48,17 +49,22 @@ public sealed class MaterialAttachmentDownloadApiTests
         _material = new Material(Guid.NewGuid(), OfferingId, "Predavanje 1", null);
         _material.Publish();
         await materials.AddAsync(_material);
-        var key = await storage.SaveAsync(new MemoryStream(FileBytes));
+        var key = (await storage.SaveAsync(new MemoryStream(FileBytes))).Value;
         _attachment = new MaterialAttachment(
             Guid.NewGuid(), _material.Id, "skripta.pdf", "application/pdf", FileBytes.Length, key);
         await attachments.AddAsync(_attachment);
 
         _draft = new Material(Guid.NewGuid(), OfferingId, "Nacrt vežbi", null);
         await materials.AddAsync(_draft);
-        var draftKey = await storage.SaveAsync(new MemoryStream(FileBytes));
+        var draftKey = (await storage.SaveAsync(new MemoryStream(FileBytes))).Value;
         _draftAttachment = new MaterialAttachment(
             Guid.NewGuid(), _draft.Id, "nacrt.pdf", "application/pdf", FileBytes.Length, draftKey);
         await attachments.AddAsync(_draftAttachment);
+
+        // Zapis priloga postoji, ali pod njegovim ključem u skladištu nema datoteke.
+        _attachmentWithoutContent = new MaterialAttachment(
+            Guid.NewGuid(), _material.Id, "izgubljen.pdf", "application/pdf", FileBytes.Length, Guid.NewGuid().ToString("N"));
+        await attachments.AddAsync(_attachmentWithoutContent);
 
         // NeverEnrolledStudentId namerno nema nijedan zapis o članstvu.
         _memberships = new ChangeableMembershipReader(
@@ -151,6 +157,16 @@ public sealed class MaterialAttachmentDownloadApiTests
         LoginAs(StudentId);
 
         var response = await _client.GetAsync(Url(materialId: Guid.NewGuid()));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [Test]
+    public async Task Get_AttachmentWithoutStoredContent_ReturnsNotFound()
+    {
+        LoginAs(StudentId);
+
+        var response = await _client.GetAsync(Url(_attachmentWithoutContent.Id));
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }

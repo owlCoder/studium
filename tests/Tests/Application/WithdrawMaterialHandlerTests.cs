@@ -8,6 +8,7 @@ namespace Tests.Application;
 
 /// <summary>
 /// ST-009, US-09 (tačka 1): nastavnik povlači objavljen materijal.
+/// Greške se vraćaju kao MaterialResult (ADR-0005), ne kao izuzeci.
 /// </summary>
 [TestFixture]
 public sealed class WithdrawMaterialHandlerTests
@@ -15,6 +16,9 @@ public sealed class WithdrawMaterialHandlerTests
     private static readonly Guid TeacherId = Guid.NewGuid();
     private static readonly Guid OtherUserId = Guid.NewGuid();
     private static readonly Guid OfferingId = Guid.NewGuid();
+
+    private const string AccessDeniedMessage = "Samo nastavno osoblje izvođenja može povući materijal.";
+    private const string NotPublishedMessage = "Povući se može samo objavljen materijal.";
 
     private static InMemoryOfferingStaffChecker StaffOnOffering() =>
         new([(TeacherId, OfferingId)]);
@@ -29,12 +33,16 @@ public sealed class WithdrawMaterialHandlerTests
         return material;
     }
 
+    // Moq bez Setup-a za UpdateAsync vraća null umesto MaterialResult, pa se uspeh zadaje izričito.
     private static Mock<IMaterialRepository> RepositoryWith(Material material)
     {
         var repository = new Mock<IMaterialRepository>();
         repository
             .Setup(x => x.GetByIdAsync(material.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(material);
+            .ReturnsAsync(MaterialResult<Material>.Success(material));
+        repository
+            .Setup(x => x.UpdateAsync(It.IsAny<Material>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<Unit>.Success(new Unit()));
         return repository;
     }
 
@@ -42,6 +50,16 @@ public sealed class WithdrawMaterialHandlerTests
         repository.Verify(x => x.UpdateAsync(
             It.IsAny<Material>(),
             It.IsAny<CancellationToken>()), Times.Never);
+
+    private static void AssertFailure(MaterialResult<Unit> result, string code, string message)
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(code));
+            Assert.That(result.Error.Message, Is.EqualTo(message));
+        });
+    }
 
     // Pozitivno ponašanje
 
@@ -52,9 +70,13 @@ public sealed class WithdrawMaterialHandlerTests
         var repository = RepositoryWith(material);
         var handler = new WithdrawMaterialHandler(repository.Object, StaffOnOffering());
 
-        var outcome = await handler.HandleAsync(new WithdrawMaterialCommand(TeacherId, material.Id));
+        var result = await handler.HandleAsync(new WithdrawMaterialCommand(TeacherId, material.Id));
 
-        Assert.That(outcome, Is.EqualTo(WithdrawMaterialOutcome.Withdrawn));
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Error.Code, Is.Empty);
+        });
         repository.Verify(x => x.UpdateAsync(
             It.Is<Material>(m =>
                 m.Id == material.Id &&
@@ -70,13 +92,14 @@ public sealed class WithdrawMaterialHandlerTests
         await repository.AddAsync(material);
         var handler = new WithdrawMaterialHandler(repository, StaffOnOffering());
 
-        await handler.HandleAsync(new WithdrawMaterialCommand(TeacherId, material.Id));
+        var result = await handler.HandleAsync(new WithdrawMaterialCommand(TeacherId, material.Id));
 
-        var saved = await repository.GetByIdAsync(material.Id);
+        var saved = (await repository.GetByIdAsync(material.Id)).Value;
         Assert.Multiple(() =>
         {
-            Assert.That(saved, Is.Not.Null);
-            Assert.That(saved!.PublicationState, Is.EqualTo(MaterialPublicationState.Withdrawn));
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(saved.Id, Is.EqualTo(material.Id));
+            Assert.That(saved.PublicationState, Is.EqualTo(MaterialPublicationState.Withdrawn));
             Assert.That(saved.Name, Is.EqualTo("Predavanje 1"));
         });
     }
@@ -93,8 +116,8 @@ public sealed class WithdrawMaterialHandlerTests
 
         await handler.HandleAsync(new WithdrawMaterialCommand(TeacherId, target.Id));
 
-        var otherSaved = await repository.GetByIdAsync(other.Id);
-        Assert.That(otherSaved!.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
+        var otherSaved = (await repository.GetByIdAsync(other.Id)).Value;
+        Assert.That(otherSaved.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
     }
 
     // Negativno ponašanje: pristup
@@ -103,64 +126,71 @@ public sealed class WithdrawMaterialHandlerTests
     public async Task HandleAsync_UnknownMaterial_ReturnsNotFoundAndSavesNothing()
     {
         var repository = new Mock<IMaterialRepository>();
+        repository
+            .Setup(x => x.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<Material>.Failure("materijal.nije_pronadjen", "Materijal ne postoji.", new Material()));
         var handler = new WithdrawMaterialHandler(repository.Object, StaffOnOffering());
 
-        var outcome = await handler.HandleAsync(new WithdrawMaterialCommand(TeacherId, Guid.NewGuid()));
+        var result = await handler.HandleAsync(new WithdrawMaterialCommand(TeacherId, Guid.NewGuid()));
 
-        Assert.That(outcome, Is.EqualTo(WithdrawMaterialOutcome.MaterialNotFound));
+        AssertFailure(result, "materijal.nije_pronadjen", "Materijal nije pronađen.");
         VerifyNothingSaved(repository);
     }
 
     [Test]
-    public void HandleAsync_UserNotStaffOfOffering_IsDeniedAndStateStaysPublished()
+    public async Task HandleAsync_UserNotStaffOfOffering_IsDeniedAndStateStaysPublished()
     {
         var material = Published();
         var repository = RepositoryWith(material);
         var handler = new WithdrawMaterialHandler(repository.Object, StaffOnOffering());
 
-        Assert.That(
-            () => handler.HandleAsync(new WithdrawMaterialCommand(OtherUserId, material.Id)),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        var result = await handler.HandleAsync(new WithdrawMaterialCommand(OtherUserId, material.Id));
+
+        AssertFailure(result, "materijal.pristup_odbijen", AccessDeniedMessage);
         Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
         VerifyNothingSaved(repository);
     }
 
     [Test]
-    public void HandleAsync_StaffOfAnotherOffering_IsDenied()
+    public async Task HandleAsync_StaffOfAnotherOffering_IsDenied()
     {
         var material = Published(offeringId: Guid.NewGuid());
         var repository = RepositoryWith(material);
         var handler = new WithdrawMaterialHandler(repository.Object, StaffOnOffering());
 
-        Assert.That(
-            () => handler.HandleAsync(new WithdrawMaterialCommand(TeacherId, material.Id)),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        var result = await handler.HandleAsync(new WithdrawMaterialCommand(TeacherId, material.Id));
+
+        AssertFailure(result, "materijal.pristup_odbijen", AccessDeniedMessage);
         VerifyNothingSaved(repository);
     }
 
     [Test]
-    public void HandleAsync_EmptyUserId_IsDenied()
+    public async Task HandleAsync_EmptyUserId_IsDeniedWithoutAskingStaffChecker()
     {
         var material = Published();
         var repository = RepositoryWith(material);
-        var handler = new WithdrawMaterialHandler(repository.Object, StaffOnOffering());
+        var checker = new Mock<IOfferingStaffChecker>();
+        var handler = new WithdrawMaterialHandler(repository.Object, checker.Object);
 
-        Assert.That(
-            () => handler.HandleAsync(new WithdrawMaterialCommand(Guid.Empty, material.Id)),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        var result = await handler.HandleAsync(new WithdrawMaterialCommand(Guid.Empty, material.Id));
+
+        AssertFailure(result, "materijal.pristup_odbijen", AccessDeniedMessage);
+        checker.Verify(x => x.IsStaffOnOfferingAsync(
+            It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         VerifyNothingSaved(repository);
     }
 
     [Test]
-    public void HandleAsync_NotStaffAndDraft_IsDeniedBeforeStateIsRevealed()
+    public async Task HandleAsync_NotStaffAndDraft_IsDeniedBeforeStateIsRevealed()
     {
         var material = Draft();
         var repository = RepositoryWith(material);
         var handler = new WithdrawMaterialHandler(repository.Object, StaffOnOffering());
 
-        Assert.That(
-            () => handler.HandleAsync(new WithdrawMaterialCommand(OtherUserId, material.Id)),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        var result = await handler.HandleAsync(new WithdrawMaterialCommand(OtherUserId, material.Id));
+
+        // Odbijen pristup, a ne materijal.nije_objavljen: stanje se ne otkriva korisniku bez prava.
+        AssertFailure(result, "materijal.pristup_odbijen", AccessDeniedMessage);
     }
 
     // Negativno ponašanje: stanje
@@ -172,11 +202,62 @@ public sealed class WithdrawMaterialHandlerTests
         var repository = RepositoryWith(material);
         var handler = new WithdrawMaterialHandler(repository.Object, StaffOnOffering());
 
-        var outcome = await handler.HandleAsync(new WithdrawMaterialCommand(TeacherId, material.Id));
+        var result = await handler.HandleAsync(new WithdrawMaterialCommand(TeacherId, material.Id));
 
-        Assert.That(outcome, Is.EqualTo(WithdrawMaterialOutcome.NotPublished));
+        AssertFailure(result, "materijal.nije_objavljen", NotPublishedMessage);
         Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
         VerifyNothingSaved(repository);
+    }
+
+    // Negativno ponašanje: otkazivanje i greška repozitorijuma
+
+    [Test]
+    public async Task HandleAsync_CancelledRequest_ReturnsCancelledNotAccessDenied()
+    {
+        var material = Published();
+        var repository = RepositoryWith(material);
+        var handler = new WithdrawMaterialHandler(repository.Object, StaffOnOffering());
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var result = await handler.HandleAsync(new WithdrawMaterialCommand(TeacherId, material.Id), cts.Token);
+
+        AssertFailure(result, "zahtev.otkazan", "Zahtev je otkazan.");
+        Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
+        VerifyNothingSaved(repository);
+    }
+
+    [Test]
+    public async Task HandleAsync_RepositoryUpdateFails_ErrorIsReturnedNotSuccess()
+    {
+        var material = Published();
+        var repository = RepositoryWith(material);
+        repository
+            .Setup(x => x.UpdateAsync(It.IsAny<Material>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<Unit>.Failure(
+                "materijal.nije_pronadjen",
+                $"Materijal sa identifikatorom '{material.Id}' ne postoji.",
+                new Unit()));
+        var handler = new WithdrawMaterialHandler(repository.Object, StaffOnOffering());
+
+        var result = await handler.HandleAsync(new WithdrawMaterialCommand(TeacherId, material.Id));
+
+        AssertFailure(result, "materijal.nije_pronadjen", $"Materijal sa identifikatorom '{material.Id}' ne postoji.");
+    }
+
+    [Test]
+    public async Task HandleAsync_TokenCancelledAfterChecks_RepositoryCancellationIsReported()
+    {
+        var material = Published();
+        var repository = RepositoryWith(material);
+        repository
+            .Setup(x => x.UpdateAsync(It.IsAny<Material>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<Unit>.Failure("zahtev.otkazan", "Zahtev je otkazan.", new Unit()));
+        var handler = new WithdrawMaterialHandler(repository.Object, StaffOnOffering());
+
+        var result = await handler.HandleAsync(new WithdrawMaterialCommand(TeacherId, material.Id));
+
+        AssertFailure(result, "zahtev.otkazan", "Zahtev je otkazan.");
     }
 
     // Granično ponašanje
@@ -193,31 +274,12 @@ public sealed class WithdrawMaterialHandlerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(first, Is.EqualTo(WithdrawMaterialOutcome.Withdrawn));
-            Assert.That(second, Is.EqualTo(WithdrawMaterialOutcome.NotPublished));
+            Assert.That(first.IsSuccess, Is.True);
+            Assert.That(second.IsFailure, Is.True);
+            Assert.That(second.Error.Code, Is.EqualTo("materijal.nije_objavljen"));
             Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Withdrawn));
         });
         repository.Verify(x => x.UpdateAsync(
             It.IsAny<Material>(), It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Test]
-    public void HandleAsync_NullCommand_Throws()
-    {
-        var handler = new WithdrawMaterialHandler(new Mock<IMaterialRepository>().Object, StaffOnOffering());
-
-        Assert.That(() => handler.HandleAsync(null!), Throws.TypeOf<ArgumentNullException>());
-    }
-
-    [Test]
-    public void Constructor_NullDependencies_Throw()
-    {
-        Assert.Multiple(() =>
-        {
-            Assert.That(() => new WithdrawMaterialHandler(null!, StaffOnOffering()),
-                Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new WithdrawMaterialHandler(new Mock<IMaterialRepository>().Object, null!),
-                Throws.TypeOf<ArgumentNullException>());
-        });
     }
 }

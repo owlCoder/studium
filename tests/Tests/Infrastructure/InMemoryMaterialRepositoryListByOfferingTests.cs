@@ -23,7 +23,7 @@ public sealed class InMemoryMaterialRepositoryListByOfferingTests
         await repository.AddAsync(second);
         await repository.AddAsync(new Material(Guid.NewGuid(), Guid.NewGuid(), "Tuđi predmet", null));
 
-        var result = await repository.ListByOfferingAsync(offeringId);
+        var result = (await repository.ListByOfferingAsync(offeringId)).Value;
 
         Assert.That(result.Select(m => m.Id), Is.EquivalentTo(new[] { first.Id, second.Id }));
     }
@@ -39,7 +39,7 @@ public sealed class InMemoryMaterialRepositoryListByOfferingTests
         await repository.AddAsync(draft);
         await repository.AddAsync(published);
 
-        var result = await repository.ListByOfferingAsync(offeringId);
+        var result = (await repository.ListByOfferingAsync(offeringId)).Value;
 
         Assert.That(result.Select(m => m.Id), Is.EquivalentTo(new[] { draft.Id, published.Id }));
     }
@@ -47,15 +47,19 @@ public sealed class InMemoryMaterialRepositoryListByOfferingTests
     // Negativno ponašanje
 
     [Test]
-    public void ListByOfferingAsync_CanceledTokenThrows()
+    public async Task ListByOfferingAsync_CanceledToken_ReturnsCancelledWithEmptyList()
     {
         var repository = new InMemoryMaterialRepository();
-        using var cts = new CancellationTokenSource();
-        cts.Cancel();
+        await repository.AddAsync(new Material(Guid.NewGuid(), Guid.NewGuid(), "A", null));
 
-        Assert.That(
-            () => repository.ListByOfferingAsync(Guid.NewGuid(), cts.Token),
-            Throws.InstanceOf<OperationCanceledException>());
+        var result = await repository.ListByOfferingAsync(Guid.NewGuid(), new CancellationToken(canceled: true));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo("zahtev.otkazan"));
+            Assert.That(result.Value, Is.Empty);
+        });
     }
 
     // Granično ponašanje
@@ -65,7 +69,7 @@ public sealed class InMemoryMaterialRepositoryListByOfferingTests
     {
         var repository = new InMemoryMaterialRepository();
 
-        Assert.That(await repository.ListByOfferingAsync(Guid.NewGuid()), Is.Empty);
+        Assert.That((await repository.ListByOfferingAsync(Guid.NewGuid())).Value, Is.Empty);
     }
 
     [Test]
@@ -74,7 +78,7 @@ public sealed class InMemoryMaterialRepositoryListByOfferingTests
         var repository = new InMemoryMaterialRepository();
         await repository.AddAsync(new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje", null));
 
-        Assert.That(await repository.ListByOfferingAsync(Guid.NewGuid()), Is.Empty);
+        Assert.That((await repository.ListByOfferingAsync(Guid.NewGuid())).Value, Is.Empty);
     }
 
     [Test]
@@ -83,6 +87,6 @@ public sealed class InMemoryMaterialRepositoryListByOfferingTests
         var repository = new InMemoryMaterialRepository();
         await repository.AddAsync(new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje", null));
 
-        Assert.That(await repository.ListByOfferingAsync(Guid.Empty), Is.Empty);
+        Assert.That((await repository.ListByOfferingAsync(Guid.Empty)).Value, Is.Empty);
     }
 }

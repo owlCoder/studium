@@ -29,7 +29,10 @@ public sealed class MaterialDetailsViewTests
         _attachments = new InMemoryMaterialAttachmentRepository();
     }
 
-    private async Task<(MaterialDetails? Details, string Output)> ShowAsync(Guid userId, Guid materialId)
+    private async Task<(MaterialResult<MaterialDetails> Result, string Output)> ShowAsync(
+        Guid userId,
+        Guid materialId,
+        CancellationToken cancellationToken = default)
     {
         var memberships = new InMemoryMembershipReader(new[]
         {
@@ -39,8 +42,8 @@ public sealed class MaterialDetailsViewTests
         var view = new MaterialDetailsView(
             new GetMaterialDetailsHandler(_materials, _links, _attachments, memberships), output);
 
-        var details = await view.ShowAsync(userId, materialId);
-        return (details, output.ToString());
+        var result = await view.ShowAsync(userId, materialId, cancellationToken);
+        return (result, output.ToString());
     }
 
     private async Task<Material> AddPublishedMaterialAsync(string? description)
@@ -61,9 +64,10 @@ public sealed class MaterialDetailsViewTests
         await _attachments.AddAsync(new MaterialAttachment(
             Guid.NewGuid(), material.Id, "skripta.pdf", "application/pdf", 2048, Guid.NewGuid().ToString("N")));
 
-        var (details, output) = await ShowAsync(Student, material.Id);
+        var (result, output) = await ShowAsync(Student, material.Id);
 
-        Assert.That(details, Is.Not.Null);
+        Assert.That(result.IsSuccess, Is.True, result.Error.Message);
+        Assert.That(result.Value.Id, Is.EqualTo(material.Id));
         Assert.That(output, Is.EqualTo(string.Join(Environment.NewLine,
             "Vežbe 1",
             "Opis: Uvod u predmet",
@@ -130,12 +134,14 @@ public sealed class MaterialDetailsViewTests
     {
         var material = await AddPublishedMaterialAsync("Tajni opis");
 
-        var (details, output) = await ShowAsync(Outsider, material.Id);
+        var (result, output) = await ShowAsync(Outsider, material.Id);
 
         Assert.Multiple(() =>
         {
-            Assert.That(details, Is.Null);
-            Assert.That(output, Does.StartWith("Materijal nije dostupan: Materijal mogu da otvore samo studenti"));
+            Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
+            Assert.That(output, Is.EqualTo(
+                "Materijal nije dostupan: Materijal mogu da otvore samo studenti upisani na izvođenje predmeta."
+                + Environment.NewLine));
             Assert.That(output, Does.Not.Contain("Tajni opis"));
             Assert.That(output, Does.Not.Contain("Vežbe 1"));
         });
@@ -147,28 +153,31 @@ public sealed class MaterialDetailsViewTests
         var draft = new Material(Guid.NewGuid(), Offering, "Nacrt", "opis nacrta");
         await _materials.AddAsync(draft);
 
-        var (draftDetails, draftOutput) = await ShowAsync(Student, draft.Id);
-        var (unknownDetails, unknownOutput) = await ShowAsync(Student, Guid.NewGuid());
+        var (draftResult, draftOutput) = await ShowAsync(Student, draft.Id);
+        var (unknownResult, unknownOutput) = await ShowAsync(Student, Guid.NewGuid());
 
         Assert.Multiple(() =>
         {
-            Assert.That(draftDetails, Is.Null);
-            Assert.That(unknownDetails, Is.Null);
+            Assert.That(draftResult.Error.Code, Is.EqualTo("materijal.nije_pronadjen"));
+            Assert.That(unknownResult.Error.Code, Is.EqualTo("materijal.nije_pronadjen"));
             Assert.That(draftOutput, Is.EqualTo("Materijal nije dostupan: ne postoji ili nije objavljen." + Environment.NewLine));
             Assert.That(unknownOutput, Is.EqualTo(draftOutput));
         });
     }
 
     [Test]
-    public void Constructor_NullArguments_Throw()
+    public async Task ShowAsync_CanceledRequest_PrintsCanceledMessageAndNoContent()
     {
-        var handler = new GetMaterialDetailsHandler(
-            _materials, _links, _attachments, new InMemoryMembershipReader(Array.Empty<OfferingMembership>()));
+        var material = await AddPublishedMaterialAsync("Uvod");
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var (result, output) = await ShowAsync(Student, material.Id, cts.Token);
 
         Assert.Multiple(() =>
         {
-            Assert.That(() => new MaterialDetailsView(null!, TextWriter.Null), Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new MaterialDetailsView(handler, null!), Throws.TypeOf<ArgumentNullException>());
+            Assert.That(result.Error.Code, Is.EqualTo("zahtev.otkazan"));
+            Assert.That(output, Is.EqualTo("Materijal nije dostupan: Zahtev je otkazan." + Environment.NewLine));
         });
     }
 }

@@ -8,4 +8,6 @@ namespace Application.Courses;
 public interface ICourseReader
 {
     Task<IReadOnlyList<Course>> ListAsync(CancellationToken cancellationToken = default);
+
+    Task<Course?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default);
 }

@@ -21,55 +21,50 @@ public sealed class AttachmentDownloadView
         AttachmentFileSaver saver,
         TextWriter output)
     {
-        ArgumentNullException.ThrowIfNull(handler);
-        ArgumentNullException.ThrowIfNull(saver);
-        ArgumentNullException.ThrowIfNull(output);
-
         _handler = handler;
         _saver = saver;
         _output = output;
     }
 
     /// <summary>
-    /// Preuzima prilog i vraća putanju sačuvane datoteke, ili <c>null</c> ako prilog nije dostupan.
+    /// Preuzima prilog i vraća putanju sačuvane datoteke. Ako prilog nije dostupan, vraća neuspeh
+    /// sa kodom iz <see cref="DownloadMaterialAttachmentHandler"/>,
+    /// a ako čuvanje na disk ne uspe, neuspeh iz <see cref="AttachmentFileSaver"/>. Putanja je tada prazna.
     /// </summary>
-    public async Task<string?> DownloadAsync(
+    public async Task<MaterialResult<string>> DownloadAsync(
         Guid requestingUserId,
         Guid materialId,
         Guid attachmentId,
         CancellationToken cancellationToken = default)
     {
-        DownloadMaterialAttachmentResult result;
-        try
-        {
-            result = await _handler.HandleAsync(
-                new DownloadMaterialAttachmentCommand(requestingUserId, materialId, attachmentId),
-                cancellationToken);
-        }
-        catch (MaterialAccessDeniedException ex)
-        {
-            _output.WriteLine($"Prilog nije dostupan: {ex.Message}");
-            return null;
-        }
+        var result = await _handler.HandleAsync(
+            new DownloadMaterialAttachmentCommand(requestingUserId, materialId, attachmentId),
+            cancellationToken);
 
-        // Nepostojeći materijal ili prilog, nacrt i nedostajući sadržaj daju istu poruku,
-        // kao što i API za sve njih vraća 404.
-        if (result.Outcome != DownloadMaterialAttachmentOutcome.Found
-            || result.Attachment is null
-            || result.Content is null)
+        if (result.IsFailure)
         {
-            _output.WriteLine("Prilog nije dostupan.");
-            return null;
+            // Razlog se prikazuje samo za odbijen pristup. Nepostojeći materijal ili prilog, nacrt i
+            // nedostajući sadržaj daju istu poruku, kao što i API za sve njih vraća 404.
+            _output.WriteLine(result.Error.Code == "materijal.pristup_odbijen"
+                ? $"Prilog nije dostupan: {result.Error.Message}"
+                : "Prilog nije dostupan.");
+            return MaterialResult<string>.Failure(result.Error.Code, result.Error.Message, string.Empty);
         }
 
-        string savedPath;
-        await using (result.Content)
-            savedPath = await _saver.SaveAsync(result.Attachment.OriginalFileName, result.Content, cancellationToken);
+        var attachment = result.Value.Attachment;
+        MaterialResult<string> saved;
+        await using (result.Value.Content)
+            saved = await _saver.SaveAsync(attachment.OriginalFileName, result.Value.Content, cancellationToken);
 
-        var attachment = result.Attachment;
+        if (saved.IsFailure)
+        {
+            _output.WriteLine($"Preuzimanje nije uspelo: {saved.Error.Message}");
+            return saved;
+        }
+
         _output.WriteLine(
             $"Preuzeto: {attachment.OriginalFileName} ({attachment.ContentType}, {FileSizeFormatter.Format(attachment.SizeInBytes)})");
-        _output.WriteLine($"Sačuvano u: {savedPath}");
-        return savedPath;
+        _output.WriteLine($"Sačuvano u: {saved.Value}");
+        return saved;
     }
 }

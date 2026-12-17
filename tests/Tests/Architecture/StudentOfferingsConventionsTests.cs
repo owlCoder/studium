@@ -1,0 +1,60 @@
+using NUnit.Framework;
+
+namespace Tests.Architecture;
+
+/// <summary>
+/// Proverava da produkcioni kod US-7.1 ne prijavljuje očekivani neuspeh izuzetkom
+/// i ne vraća null (neuspeh je Result sa kodom ili prazan objekat).
+/// </summary>
+[TestFixture]
+public sealed class StudentOfferingsConventionsTests
+{
+    private static readonly string[] Files =
+    {
+        "src/Domain/Common/Result.cs",
+        "src/Domain/Offerings/Offering.cs",
+        "src/Domain/Enrollments/Membership.cs",
+        "src/Application/Enrollments/EnrolledOfferingDto.cs",
+        "src/Application/Enrollments/IStudentOfferingsReader.cs",
+        "src/Application/Enrollments/ListStudentOfferingsHandler.cs",
+        "src/Application/Enrollments/StudentOfferingErrorCodes.cs",
+        "src/Infrastructure/Enrollments/InMemoryStudentOfferingsReader.cs"
+    };
+
+    [Test]
+    public void ProductionCode_WhenScanned_HasNoThrowAndNoReturnNull()
+    {
+        // Arrange
+        var root = FindRepositoryRoot();
+
+        // Act + Assert
+        Assert.Multiple(() =>
+        {
+            foreach (var file in Files)
+            {
+                var path = Path.Combine(root, file);
+                Assert.That(File.Exists(path), Is.True, file);
+                if (!File.Exists(path))
+                {
+                    continue;
+                }
+
+                var source = File.ReadAllText(path);
+                Assert.That(source, Does.Not.Match(@"\bthrow\b"), file);
+                Assert.That(source, Does.Not.Match(@"\bThrowIf"), file);
+                Assert.That(source, Does.Not.Match(@"\breturn\s+null\s*;"), file);
+            }
+        });
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Solution.sln")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory?.FullName ?? TestContext.CurrentContext.TestDirectory;
+    }
+}

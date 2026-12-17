@@ -115,7 +115,7 @@ public sealed class HomeEndpointAcceptanceTests
     }
 
     [Test]
-    public async Task Http_PocetnaSeNeKesira() 
+    public async Task Http_PocetnaSeNeKesira()
     {
         _scenario.AddEnrolledOffering("ERS", "Elementi razvoja softvera");
         StartApi();

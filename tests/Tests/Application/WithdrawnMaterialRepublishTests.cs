@@ -10,6 +10,7 @@ namespace Tests.Application;
 /// <summary>
 /// ST-009, US-09 (tačka 2): povučen materijal ostaje vidljiv nastavniku
 /// i može se ponovo objaviti.
+/// Ishodi objave, povlačenja i izmene čitaju se iz MaterialResult (ADR-0005).
 /// </summary>
 [TestFixture]
 public sealed class WithdrawnMaterialRepublishTests
@@ -55,26 +56,31 @@ public sealed class WithdrawnMaterialRepublishTests
         new(_materials, new InMemoryMembershipReader(
             [new OfferingMembership(StudentId, OfferingId, MembershipKind.Student, IsActive: true)]));
 
+    // Rezultat se proverava i u pripremi: ignorisan MaterialResult bi tiho sakrio grešku (ADR-0005).
     private async Task PublishAndWithdrawAsync()
     {
-        await PublishHandler().HandleAsync(new PublishMaterialCommand(TeacherId, _material.Id));
-        await WithdrawHandler().HandleAsync(new WithdrawMaterialCommand(TeacherId, _material.Id));
+        var published = await PublishHandler().HandleAsync(new PublishMaterialCommand(TeacherId, _material.Id));
+        var withdrawn = await WithdrawHandler().HandleAsync(new WithdrawMaterialCommand(TeacherId, _material.Id));
+
+        Assert.That(published.IsSuccess && withdrawn.IsSuccess, Is.True, "Priprema: objava i povlačenje moraju uspeti.");
     }
 
     private async Task<MaterialAttachment> AddAttachmentAsync(string fileName, bool withFile)
     {
         var key = withFile
-            ? await _storage.SaveAsync(new MemoryStream(Encoding.UTF8.GetBytes("sadrzaj")))
+            ? (await _storage.SaveAsync(new MemoryStream(Encoding.UTF8.GetBytes("sadrzaj")))).Value
             : Guid.NewGuid().ToString("N"); // ključ bez sačuvane datoteke
         var attachment = new MaterialAttachment(
             Guid.NewGuid(), _material.Id, fileName, "application/pdf", 7, key);
-        await _attachments.AddAsync(attachment);
+        var added = await _attachments.AddAsync(attachment);
+        Assert.That(added.IsSuccess, Is.True, "Priprema: prilog mora biti upisan.");
         return attachment;
     }
 
     private async Task<IReadOnlyList<Guid>> StudentSeesAsync() =>
         (await StudentListHandler().HandleAsync(
             new ListPublishedMaterialsForStudentQuery(StudentId, OfferingId)))
+        .Value
         .Select(m => m.Id)
         .ToArray();
 
@@ -87,11 +93,11 @@ public sealed class WithdrawnMaterialRepublishTests
 
         var result = await PublishHandler().HandleAsync(new PublishMaterialCommand(TeacherId, _material.Id));
 
-        var saved = await _materials.GetByIdAsync(_material.Id);
+        var saved = (await _materials.GetByIdAsync(_material.Id)).Value;
         Assert.Multiple(() =>
         {
-            Assert.That(result.Outcome, Is.EqualTo(PublishMaterialOutcome.Published));
-            Assert.That(saved!.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(saved.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
         });
     }
 
@@ -122,7 +128,7 @@ public sealed class WithdrawnMaterialRepublishTests
 
         var result = await PublishHandler().HandleAsync(new PublishMaterialCommand(TeacherId, _material.Id));
 
-        Assert.That(result.Outcome, Is.EqualTo(PublishMaterialOutcome.Published));
+        Assert.That(result.IsSuccess, Is.True);
     }
 
     // Pozitivno ponašanje: povučen materijal ostaje vidljiv nastavniku
@@ -133,7 +139,7 @@ public sealed class WithdrawnMaterialRepublishTests
         var attachment = await AddAttachmentAsync("skripta.pdf", withFile: true);
         await PublishAndWithdrawAsync();
 
-        var offeringMaterials = await _materials.ListByOfferingAsync(OfferingId);
+        var offeringMaterials = (await _materials.ListByOfferingAsync(OfferingId)).Value;
         var attachments = await _attachments.ListByMaterialAsync(_material.Id);
 
         Assert.Multiple(() =>
@@ -154,11 +160,11 @@ public sealed class WithdrawnMaterialRepublishTests
         var updated = await handler.HandleAsync(
             new UpdateMaterialDetailsCommand(TeacherId, _material.Id, "Predavanje 1 (ispravljeno)", "Novi opis"));
 
-        var saved = await _materials.GetByIdAsync(_material.Id);
+        var saved = (await _materials.GetByIdAsync(_material.Id)).Value;
         Assert.Multiple(() =>
         {
-            Assert.That(updated, Is.True);
-            Assert.That(saved!.Name, Is.EqualTo("Predavanje 1 (ispravljeno)"));
+            Assert.That(updated.IsSuccess, Is.True);
+            Assert.That(saved.Name, Is.EqualTo("Predavanje 1 (ispravljeno)"));
             Assert.That(saved.PublicationState, Is.EqualTo(MaterialPublicationState.Withdrawn));
         });
     }
@@ -173,12 +179,13 @@ public sealed class WithdrawnMaterialRepublishTests
 
         var result = await PublishHandler().HandleAsync(new PublishMaterialCommand(TeacherId, _material.Id));
 
-        var saved = await _materials.GetByIdAsync(_material.Id);
+        var saved = (await _materials.GetByIdAsync(_material.Id)).Value;
         Assert.Multiple(() =>
         {
-            Assert.That(result.Outcome, Is.EqualTo(PublishMaterialOutcome.MissingAttachmentFiles));
-            Assert.That(result.MissingFileNames, Is.EqualTo(new[] { "nestala.pdf" }));
-            Assert.That(saved!.PublicationState, Is.EqualTo(MaterialPublicationState.Withdrawn));
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo("materijal.nedostaju_datoteke"));
+            Assert.That(result.Error.Message, Does.Contain("nestala.pdf"));
+            Assert.That(saved.PublicationState, Is.EqualTo(MaterialPublicationState.Withdrawn));
         });
     }
 
@@ -187,12 +194,15 @@ public sealed class WithdrawnMaterialRepublishTests
     {
         await PublishAndWithdrawAsync();
 
-        Assert.That(
-            () => PublishHandler().HandleAsync(new PublishMaterialCommand(OtherUserId, _material.Id)),
-            Throws.TypeOf<MaterialAccessDeniedException>());
+        var result = await PublishHandler().HandleAsync(new PublishMaterialCommand(OtherUserId, _material.Id));
 
-        var saved = await _materials.GetByIdAsync(_material.Id);
-        Assert.That(saved!.PublicationState, Is.EqualTo(MaterialPublicationState.Withdrawn));
+        var saved = (await _materials.GetByIdAsync(_material.Id)).Value;
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
+            Assert.That(saved.PublicationState, Is.EqualTo(MaterialPublicationState.Withdrawn));
+        });
     }
 
     // Granično ponašanje
@@ -204,7 +214,11 @@ public sealed class WithdrawnMaterialRepublishTests
 
         var result = await PublishHandler().HandleAsync(new PublishMaterialCommand(TeacherId, _material.Id));
 
-        Assert.That(result.Outcome, Is.EqualTo(PublishMaterialOutcome.NotDraft));
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo("materijal.nije_nacrt"));
+        });
     }
 
     [Test]
@@ -215,8 +229,8 @@ public sealed class WithdrawnMaterialRepublishTests
             var published = await PublishHandler().HandleAsync(new PublishMaterialCommand(TeacherId, _material.Id));
             var withdrawn = await WithdrawHandler().HandleAsync(new WithdrawMaterialCommand(TeacherId, _material.Id));
 
-            Assert.That(published.Outcome, Is.EqualTo(PublishMaterialOutcome.Published));
-            Assert.That(withdrawn, Is.EqualTo(WithdrawMaterialOutcome.Withdrawn));
+            Assert.That(published.IsSuccess, Is.True);
+            Assert.That(withdrawn.IsSuccess, Is.True);
         }
     }
 

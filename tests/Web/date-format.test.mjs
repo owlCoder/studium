@@ -20,8 +20,8 @@ test("prelaz preko ponoći menja i datum", () => {
     assert.equal(formatLocalDateTime("2026-12-31T23:30:00Z"), "01.01.2027. 00:30");
 });
 
-test("neispravan datum se odbija umesto da se prikaže NaN", () => {
+test("neispravan datum vraća prazan tekst umesto da prikaže NaN", () => {
     for (const value of ["nije datum", "", null, undefined, Number.NaN]) {
-        assert.throws(() => formatLocalDateTime(value), TypeError);
+        assert.equal(formatLocalDateTime(value), "");
     }
 });
