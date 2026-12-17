@@ -1,0 +1,36 @@
+# Upotreba alata vještačke inteligencije – ST-005 odgovorni nastavnik (Magdalena Popović, tim 5)
+
+## Alat
+Claude (Anthropic), korišćen kao asistent u razgovoru tokom cijelog rada na ST-005: za KT1, KT2 i sprint
+„Dovršavanje funkcionalnosti“ (8.12. – 21.12.2026.). U posljednjem sprintu imao je pristup lokalnom repozitorijumu
+za čitanje i provjeru. Izmjene sam unosila i commitovala sama u Visual Studiju.
+
+## Za šta je AI korišćen
+
+**KT1 i KT2 (pravila za odgovornog nastavnika)**
+- Objašnjenje zahtjeva ST-005 i plan rada po koracima.
+- Pomoć oko koda i testova za pravila odgovornog nastavnika (`ResponsibleTeacherRules`), poruka korisniku i demoa `st-005`.
+- Pomoć oko prelaska sa izuzetaka na zajednički `Result` i na zajednički model `TeachingAssignment`.
+- Pomoć oko dokumentacije i Gita (grane, commitovi, Pull Request).
+
+**Sprint „Dovršavanje funkcionalnosti“ (dodjela i zamjena)**
+- Predlog koda: kodovi grešaka i poruke, `AssignResponsibleTeacherHandler`, `ReplaceResponsibleTeacherHandler`,
+  `ReplaceAsync` (u memoriji i SQLite transakcija) i demo `st-005-zamjena`.
+- Predlog testova: pozitivni i negativni slučajevi, čuvanje poslije ponovnog pokretanja, poništavanje transakcije.
+- Predlog teksta dokumentacije, uključujući i ovaj dokument.
+- Pregled grane i izmjena prije commita.
+
+## Šta sam radila i provjeravala sama
+- Unosila sam predložene izmjene, pokretala build i testove i commitovala po koracima.
+- Pokrenula sam sve testove projekta (17.12.2026.: 2065 uspješnih, 0 neuspješnih) i demo sa SQLite bazom.
+- Sa timom sam provjerila pravilo za zamjenu kada je novi odgovorni već nastavnik na izvođenju.
+
+## Greške i ograničenja AI-ja
+- Prvi predlog je odbijao zamjenu ako je novi odgovorni već nastavnik na izvođenju. Poslije dogovora sa timom
+  (Stefan Duka) promijenjeno je: takav nastavnik se unapređuje preko `PromoteToResponsible`.
+- AI je pogrešno naveo koliko testova ima klasa `SqlitePersistenceTests`, jer Test Explorer prikazuje zbir pokrenutih testova.
+- AI nije mogao pokrenuti cijeli projekat kod sebe, pa su mjerodavni build i testovi pokrenuti na mom računaru.
+
+## Pravila koja poštujem
+- Za kod koji predajem treba da mogu samostalno objasniti šta radi i zašto.
+- Na kontrolnim tačkama i odbrani AI ne koristim, osim uz izričito odobrenje asistenta.
