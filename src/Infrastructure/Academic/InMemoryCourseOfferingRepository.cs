@@ -35,6 +35,14 @@ public sealed class InMemoryCourseOfferingRepository
         }
     }
 
+    public Task<IReadOnlyList<CourseOffering>> ListByYearAsync(Guid academicYearId, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            IReadOnlyList<CourseOffering> result = _offerings.Where(o => o.AcademicYearId == academicYearId).ToList();
+            return Task.FromResult(result);
+        }
+    }
     public Task<bool> TryAddAsync(CourseOffering offering, CancellationToken cancellationToken = default)
     {
         lock (_lock)
