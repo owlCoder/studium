@@ -1,3 +1,4 @@
+using Application.Access;
 using Domain.Staff;
 
 namespace Application.Staff;
@@ -7,6 +8,7 @@ public sealed record AddCollaboratorCommand(Guid ActorId, Guid OfferingId, Guid 
 public sealed record RemoveCollaboratorCommand(Guid ActorId, Guid OfferingId, Guid UserId);
 
 public sealed record ListStaffQuery(Guid ActorId, Guid OfferingId);
+public sealed record AssignResponsibleTeacherCommand(UserContext RequestedBy, Guid OfferingId, Guid UserId);
 
 // Bez lozinke i hash-a (spec 4.2)
 public sealed record StaffMemberDto(
