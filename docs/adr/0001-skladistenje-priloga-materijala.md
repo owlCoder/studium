@@ -22,14 +22,14 @@ ST-009 traži da nastavnik materijalu priloži datoteke koje student kasnije pre
 - Domen i slučajevi upotrebe ne zavise od načina skladištenja; disk se kasnije može zameniti storage servisom implementacijom istog porta.
 - Skladište ne proverava prava pristupa — to je odgovornost slučajeva upotrebe (prilog nasleđuje pravo pristupa materijala, US-12).
 - Lokalni disk nije pogodan za više instanci API-ja bez deljenog diska.
-- Operacija brisanja (`DeleteAsync`) uvedena je u US-06: ako je sadržaj sačuvan, a upis zapisa priloga ne uspe, sačuvani sadržaj se briše, jer neuspela operacija ne sme delimično promeniti stanje (`docs/architecture.md`). Ista operacija služi za uklanjanje priloga u US-07. Za proveru postojanja pri objavi (US-08) nije uvedena nova operacija: koristi se `OpenReadAsync`, koja vraća `null` kada sadržaj ne postoji, pa se objava odbija ako bilo kom prilogu nedostaje datoteka.
+- Operacija brisanja (`DeleteAsync`) uvedena je u US-06: ako je sadržaj sačuvan, a upis zapisa priloga ne uspe, sačuvani sadržaj se briše, jer neuspela operacija ne sme delimično promeniti stanje (`docs/architecture.md`). Ista operacija služi za uklanjanje priloga u US-07. Za proveru postojanja pri objavi (US-08) nije uvedena nova operacija: koristi se `OpenReadAsync`, koja kada sadržaj ne postoji vraća neuspešan `MaterialResult` sa kodom `prilog.sadrzaj_nedostaje` (ADR-0005), pa se objava odbija ako bilo kom prilogu nedostaje datoteka. Ostale greške skladišta (npr. `prilog.citanje_neuspesno`) ne računaju se kao datoteka koja nedostaje, nego zaustavljaju objavu i prosleđuju se.
 
 ## Povezanost sa specifikacijom
 
 - **Pogođeni zahtevi:** ST-009
-- **Promena javnih ugovora i zavisnosti:** novi port `IAttachmentFileStorage`; postojeći ugovori nisu menjani. US-06 proširuje port metodom `DeleteAsync` (postojeće metode nepromenjene).
+- **Promena javnih ugovora i zavisnosti:** novi port `IAttachmentFileStorage`; postojeći ugovori nisu menjani. US-06 proširuje port metodom `DeleteAsync` (postojeće metode nepromenjene). Po ADR-0005 metode porta vraćaju `MaterialResult` umesto `null` i izuzetaka; `OpenReadAsync` vraća `MaterialResult<Stream>` (kodovi `prilog.sadrzaj_nedostaje`, `prilog.citanje_neuspesno`, `zahtev.otkazan`).
 - **Uticaj na čuvanje i migraciju podataka:** nema migracija; korenski direktorijum se konfiguriše pri povezivanju zavisnosti u `Api`.
-- **Testovi koji proveravaju odluku:** `tests/Tests/Infrastructure/LocalDiskAttachmentFileStorageTests.cs`, `tests/Tests/Infrastructure/LocalDiskAttachmentFileStorageDeleteTests.cs`, `tests/Tests/Application/AttachFileToMaterialHandlerTests.cs`.
+- **Testovi koji proveravaju odluku:** `tests/Tests/Infrastructure/LocalDiskAttachmentFileStorageTests.cs`, `tests/Tests/Infrastructure/LocalDiskAttachmentFileStorageDeleteTests.cs`, `tests/Tests/Application/AttachFileToMaterialHandlerTests.cs`, `tests/Tests/Application/PublishMaterialHandlerTests.cs` (objava odbijena kada prilogu nedostaje datoteka).
 
 ## Razmotrene alternative
 
