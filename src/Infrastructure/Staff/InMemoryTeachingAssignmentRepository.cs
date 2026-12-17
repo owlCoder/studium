@@ -76,4 +76,25 @@ public sealed class InMemoryTeachingAssignmentRepository : ITeachingAssignmentRe
             return Task.FromResult(true);
         }
     }
+
+    public Task<bool> ReplaceAsync(
+        TeachingAssignment removed, TeachingAssignment added, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            // Obje provjere idu prije prvog upisa: ako nešto nije u redu, ništa se ne mijenja.
+            var index = _assignments.FindIndex(a => a.Id == removed.Id && a.IsActive);
+            var alreadyAssigned = _assignments.Any(a =>
+                a.IsActive && a.OfferingId == added.OfferingId && a.UserId == added.UserId);
+
+            if (index < 0 || alreadyAssigned)
+            {
+                return Task.FromResult(false);
+            }
+
+            _assignments[index] = removed;
+            _assignments.Add(added);
+            return Task.FromResult(true);
+        }
+    }
 }

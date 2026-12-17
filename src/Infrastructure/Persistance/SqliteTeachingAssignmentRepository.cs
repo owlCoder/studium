@@ -81,6 +81,48 @@ public sealed class SqliteTeachingAssignmentRepository : ITeachingAssignmentRepo
         return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
     }
 
+    /// <summary>
+    /// Zamjena u jednoj transakciji: uklanjanje starog i upis novog angažovanja uspiju zajedno ili nijedno.
+    /// Izlazak bez CommitAsync poništava sve, pa izvođenje ne može ostati bez odgovornog nastavnika.
+    /// </summary>
+    public async Task<bool> ReplaceAsync(
+        TeachingAssignment removed, TeachingAssignment added, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _store.OpenAsync(cancellationToken);
+        await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(cancellationToken);
+
+        await using var remove = connection.CreateCommand();
+        remove.Transaction = transaction;
+        remove.CommandText =
+            "UPDATE TeachingAssignments SET RemovedBy = $removedBy, RemovedAt = $removedAt " +
+            "WHERE Id = $id AND RemovedBy = $none;";
+        remove.Parameters.AddWithValue("$id", SqliteStore.ToText(removed.Id));
+        remove.Parameters.AddWithValue("$removedBy", SqliteStore.ToText(removed.RemovedBy));
+        remove.Parameters.AddWithValue("$removedAt", SqliteStore.ToText(removed.RemovedAt));
+        remove.Parameters.AddWithValue("$none", NoOne);
+
+        if (await remove.ExecuteNonQueryAsync(cancellationToken) != 1)
+        {
+            return false;
+        }
+
+        await using var add = connection.CreateCommand();
+        add.Transaction = transaction;
+        add.CommandText =
+            $"INSERT OR IGNORE INTO TeachingAssignments ({Columns}) " +
+            "SELECT $id, $offering, $user, $responsibility, $removedBy, $removedAt " +
+            "WHERE EXISTS (SELECT 1 FROM CourseOfferings WHERE Id = $offering);";
+        Bind(add, added);
+
+        if (await add.ExecuteNonQueryAsync(cancellationToken) != 1)
+        {
+            return false;
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
     private async Task<IReadOnlyList<TeachingAssignment>> ListAsync(
         Guid offeringId, bool onlyActive, CancellationToken cancellationToken)
     {

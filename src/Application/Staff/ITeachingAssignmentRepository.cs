@@ -12,4 +12,10 @@ public interface ITeachingAssignmentRepository
 
     /// <summary>Vraća false ako angažovanje ne postoji.</summary>
     Task<bool> UpdateAsync(TeachingAssignment assignment, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Zamjena u jednom koraku: staro angažovanje se označava kao uklonjeno, a novo se upisuje.
+    /// Uspiju oba upisa ili nijedan. Vraća false ako staro više nije aktivno ili je novi korisnik već angažovan.
+    /// </summary>
+    Task<bool> ReplaceAsync(TeachingAssignment removed, TeachingAssignment added, CancellationToken cancellationToken = default);
 }
