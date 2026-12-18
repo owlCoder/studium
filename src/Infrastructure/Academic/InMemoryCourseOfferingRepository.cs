@@ -43,6 +43,7 @@ public sealed class InMemoryCourseOfferingRepository
             return Task.FromResult(result);
         }
     }
+
     public Task<bool> TryAddAsync(CourseOffering offering, CancellationToken cancellationToken = default)
     {
         lock (_lock)

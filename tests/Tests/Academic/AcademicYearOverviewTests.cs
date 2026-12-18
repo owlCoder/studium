@@ -178,6 +178,17 @@ public sealed class AcademicYearOverviewTests
         Assert.That(result.Error, Is.EqualTo("Akademska godina ne postoji."));
     }
 
+    [Test]
+    public async Task NotLoggedIn_IsRejected()
+    {
+        var year = await AddYear("2026/2027", 2026);
+
+        var result = await Overview(null!, year.Id);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo("Korisnik nije prijavljen."));
+    }
+
     [TestCase(UserRole.Student)]
     [TestCase(UserRole.Teacher)]
     [TestCase(UserRole.Assistant)]
