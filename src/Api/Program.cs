@@ -52,7 +52,6 @@ using Infrastructure.Submissions;
 using Api.Submissions;
 
 
-
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton<InMemoryCourseStore>(_ => DemoData.CreateCourseStore());
