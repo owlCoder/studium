@@ -3,7 +3,9 @@ namespace Domain.Materials;
 /// <summary>
 /// Nastavni materijal vezan za konkretno izvođenje predmeta (ST-009).
 /// Obuhvata naziv, opis, izvođenje i stanje objave. Prilozi i spoljne veze
-/// nisu deo ovog modela; objava (US-08) je prelaz nacrt → objavljen.
+/// nisu deo ovog modela; objava (US-08) je prelaz nacrt → objavljen,
+/// povlačenje (US-09) prelaz objavljen → povučen, a povučen materijal
+/// se može ponovo objaviti (US-09).
 /// Po ADR-0005 model ne prijavljuje greške izuzecima: Domain ne sme da zavisi od Application,
 /// pa ne može da vrati <c>MaterialResult</c>. Zato pravila proveravaju handleri
 /// (Application) pre nego što pozovu model, a model samo dodeljuje i menja stanje.
@@ -62,8 +64,17 @@ public sealed class Material
 
     /// <summary>
     /// Objava materijala (ST-009, US-08): stanje postaje objavljen.
-    /// Da je materijal nacrt, kao i pravo korisnika, proverava <c>PublishMaterialHandler</c>
-    /// pre poziva (kod greške <c>materijal.nije_nacrt</c>).
+    /// Da je materijal nacrt ili povučen (US-09: ponovna objava), da prilozi imaju datoteke,
+    /// kao i pravo korisnika, proverava <c>PublishMaterialHandler</c> pre poziva
+    /// (kod greške <c>materijal.nije_nacrt</c>).
     /// </summary>
     public void Publish() => PublicationState = MaterialPublicationState.Published;
+
+    /// <summary>
+    /// Povlačenje materijala (ST-009, US-09): stanje postaje povučen.
+    /// Materijal se ne briše — naziv, opis, prilozi i veze ostaju sačuvani.
+    /// Da je materijal objavljen, kao i pravo korisnika, proverava <c>WithdrawMaterialHandler</c>
+    /// pre poziva (kod greške <c>materijal.nije_objavljen</c>).
+    /// </summary>
+    public void Withdraw() => PublicationState = MaterialPublicationState.Withdrawn;
 }

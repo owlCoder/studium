@@ -189,6 +189,24 @@ public sealed class UploadMaterialAttachmentsResultTests
     }
 
     [Test]
+    public async Task HandleAsync_FileContentAccessDenied_IsReportedAsNotSaved()
+    {
+        var handler = CreateHandler();
+        var denied = new UploadedFile("zakljucana.pdf", "application/pdf", 1,
+            () => throw new UnauthorizedAccessException("Pristup sadržaju je odbijen."));
+
+        var files = FilesOf(await handler.HandleAsync(Command(File("dobra.pdf", "1"), denied)));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(files.Select(r => r.Saved), Is.EqualTo(new[] { true, false }));
+            Assert.That(files[1].Message, Does.StartWith("Datoteka 'zakljucana.pdf' nije sačuvana"));
+            Assert.That(files[1].Message, Does.Not.Contain("Pristup sadržaju je odbijen."));
+            Assert.That(StoredFiles(), Has.Length.EqualTo(1));
+        });
+    }
+
+    [Test]
     public async Task HandleAsync_Cancelled_IsReportedAsCancelledNotAsFileResult()
     {
         using var cts = new CancellationTokenSource();
