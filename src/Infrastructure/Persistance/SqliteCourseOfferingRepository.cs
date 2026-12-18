@@ -46,6 +46,26 @@ public sealed class SqliteCourseOfferingRepository
         return await reader.ReadAsync(cancellationToken) ? Read(reader) : null;
     }
 
+    public async Task<IReadOnlyList<CourseOffering>> ListByYearAsync(Guid academicYearId, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _store.OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"SELECT {Columns} FROM CourseOfferings WHERE AcademicYearId = $year ORDER BY rowid;";
+        command.Parameters.AddWithValue("$year", SqliteStore.ToText(academicYearId));
+
+        var offerings = new List<CourseOffering>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            if (Read(reader) is { } offering)
+            {
+                offerings.Add(offering);
+            }
+        }
+
+        return offerings;
+    }
+
     /// <summary>
     /// Upisuje izvođenje ako godina postoji i par (predmet, godina) je slobodan.
     /// Vraća false za duplikat ili nepostojeću godinu – bez izuzetka i bez try/catch.

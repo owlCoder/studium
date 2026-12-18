@@ -462,6 +462,7 @@ dotnet run --project src/ConsoleUi -- --demo-st004  # godina, izvođenje i odbij
 dotnet run --project src/ConsoleUi -- --demo-godine # akademske godine
 dotnet run --project src/ConsoleUi -- --sve         # oba scenarija
 dotnet run --project src/ConsoleUi -- --tok         # ceo tok: godina → izvođenje → odgovorni → saradnici
+dotnet run --project src/ConsoleUi -- st-005-zamjena # dodela i zamena odgovornog nastavnika (SQLite)
 ```
 
 `--demo-godine` ispisuje korake 1–7; odbijeni unosi se prikazuju kao `ODBIJENO - ...`, a neočekivan ishod kao `[GRESKA DEMOA]`.
@@ -523,7 +524,11 @@ Provera da podaci prežive restart (pokrenuti dvaput):
 
 Prvi put upisuje godinu 2026/2027 i izvođenje, drugi put ih čita iz fajla `data/studium-demo.db` i odbija duplikat. Za novi početak obrisati taj fajl (nije u Git-u). Testovi: `dotnet test Solution.sln --filter "FullyQualifiedName~Persistence"`.
 
-**Ograničenje:** Api i postojeći scenariji ST-004 i dalje koriste in-memory; SQLite je povezan u `--demo-baza` i testovima. Nema migracija šeme.
+**Ograničenje:** Api i postojeći scenariji ST-004 i dalje koriste in-memory; SQLite je povezan u `--demo-baza`, `st-005-zamjena` i testovima. Nema migracija šeme.
+
+### Pregled akademske godine (ST-004, tim 5)
+
+Administrator za izabranu akademsku godinu vidi sva njena izvođenja: predmet, stanje, odgovornog nastavnika i oznaku za arhivirana izvođenja. Kod: `GetAcademicYearOverviewHandler` (`src/Application/Academic`), čitanje preko `ICourseOfferingRepository.ListByYearAsync` (memorijski i SQLite repozitorijum). Greške idu kroz `Result`: godina ne postoji, korisnik nije administrator. Godina bez izvođenja daje praznu listu i poruku "Za godinu ... nema izvođenja." Prikaz u tekstu: `AcademicYearOverviewText.Format`. Testovi: `dotnet test Solution.sln --filter "FullyQualifiedName~Overview"`.
 
 ### Dijagrami
 
@@ -550,8 +555,9 @@ Testovi ugovora:
 
 - [ADR-0006: Result umesto izuzetaka](docs/adr/0006-result-umesto-izuzetaka.md)
 - [Upotreba AI alata (ST-004 izvođenja)](docs/tim5/upotreba-ai-st004.md)
+- [Upotreba AI alata (ST-005 odgovorni nastavnik)](docs/tim5/upotreba-ai-st005.md)
 - [Plan tima 5](docs/tim5/plan.md)
-- [ST-005: Odgovorni nastavnik (opis, pravila i pokretanje)](docs/tim5/st-005-odgovorni-nastavnik.md)
+- [ST-005: Odgovorni nastavnik (pravila, dodela i zamena, pokretanje)](docs/tim5/st-005-odgovorni-nastavnik.md): administrator dodeljuje i menja odgovornog nastavnika; zamena je u jednoj transakciji, pa izvođenje nikad ne ostaje bez odgovornog
 - [ST-004: Izvođenja predmeta (pravila, pokretanje, testovi)](docs/tim5/st-004-izvodjenja.md)
 
 
