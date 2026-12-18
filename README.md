@@ -453,7 +453,7 @@ Dijagrami: [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podata
 
 ## ST-004: akademske godine i izvođenja predmeta (tim 5)
 
-Delimična in-memory implementacija. Nije kompletan ST-004 (videti *Ograničenja*).
+Implementacija sa memorijskim i trajnim (SQLite) skladištem, videti *Trajno čuvanje*. Nije kompletan ST-004 (videti *Ograničenja*).
 
 ### Pokretanje ST-004 demoa
 
@@ -505,11 +505,12 @@ U Visual Studio-u: desni klik na `ConsoleUi` → *Properties* → *Debug* → *C
 | ST-003 katalog predmeta | ST-004 koristi | `ICourseReader` (postojanje i `IsActive` predmeta) | povezano |
 | ST-003 katalog predmeta | ST-003 koristi ST-004 | `ICourseOfferingLookup` (ima li aktivnih izvođenja) | povezano |
 | ST-006 upis studenata | ST-006 koristi ST-004 | `IOfferingStateReader` (stanje izvođenja) | povezano |
+| ST-007 početni pregled | ST-007 koristi ST-004 | `IOfferingStatusReader` (stanje i arhiviranost više izvođenja) | dogovoreno sa ST-007; povezivanje u svom delu radi ST-007 |
 | ST-005 nastavnici | ST-005 koristi ST-004 | `CourseOffering.Id` | u toku |
 
 ### Ograničenja
 
-- Pregled izvođenja (P4) je planiran, još nije implementiran.
+- Pregled izvođenja po akademskoj godini je urađen (videti *Pregled akademske godine*); pretraga izvođenja po stanju je u izradi.
 - Podaci se čuvaju u SQLite fajlu (videti Trajno čuvanje); in-memory repozitorijumi ostaju za testove i demo scenarije. Jedinstvenost oznake godine i para (CourseId, AcademicYearId) čuva sama baza.
 - Arhiviranje završenog izvođenja je urađeno; poseban zahtev za arhivu (ST-091) nije deo ST-004.
 
@@ -531,8 +532,7 @@ Administrator za izabranu akademsku godinu vidi sva njena izvođenja: predmet, s
 
 ### Dijagrami
 
-- Izvođenja: [arhitektura](docs/st-004-arhitektura.drawio.png) ([izvor](docs/st-004-arhitektura.drawio)), [tok podataka (DFD)](docs/st-004-dfd.drawio.png) ([izvor](docs/st-004-dfd.drawio))
-- Akademske godine: [arhitektura](docs/5/st-004-akademske-godine-arhitektura.png) ([izvor](docs/5/st-004-akademske-godine-arhitektura.drawio)), [tok podataka (DFD)](docs/5/st-004-akademske-godine-dfd.png) ([izvor](docs/5/st-004-akademske-godine-dfd.drawio))
+- Važeći dijagrami za ST-004 i ST-005 (arhitektura i tok podataka, sa autorima delova): [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podataka (DFD)](docs/tim5/dijagram-toka-podataka.drawio.png). Oba PNG fajla sadrže izvorni draw.io dijagram.
 - Rezultati testova (5.12.2026): [snimak ekrana](docs/tim5/st-004-rezultati-testova.png), ukupno 1539, neuspešnih 0
 
 ### Javni ugovori (šta ST-004 nudi drugima)
@@ -541,14 +541,23 @@ Administrator za izabranu akademsku godinu vidi sva njena izvođenja: predmet, s
 | --- | --- | --- |
 | `ICourseOfferingLookup.HasActiveOfferings(courseId)` | ST-003 | da li predmet ima izvođenje u stanju Aktivno |
 | `IOfferingStateReader.GetStateAsync(offeringId)` | ST-006 | stanje izvođenja ili `null` ako ne postoji |
+| `IOfferingStatusReader.ListStatusesAsync(offeringIds)` | ST-007 | za svako postojeće izvođenje: stanje i da li je arhivirano; nepostojeća se preskaču, nikad `null` |
 | `CourseOffering.Id` | ST-005, ST-006 | identifikator izvođenja |
+
+**`IOfferingStatusReader` (za ST-007).** Vraća `OfferingStatus(OfferingId, State, IsArchived)`. Stanje (U pripremi, Aktivno, Završeno) i arhiviranost su odvojeni, kao u ST-004 i ST-091, pa pregled može da sakrije arhivirana izvođenja, a da i dalje prikaže završena. Implementacije: `InMemoryCourseOfferingRepository` (registrovana u `Program.cs`) i `SqliteCourseOfferingRepository`. Bez izuzetaka i bez `null` vrednosti.
+
+Testovi ugovora:
+
+    dotnet test Solution.sln --filter "FullyQualifiedName~OfferingStatusReaderTests"
 
 ### Dokumenti
 
 - [ADR-0006: Result umesto izuzetaka](docs/adr/0006-result-umesto-izuzetaka.md)
-- [Upotreba AI alata (ST-004 izvođenja)](docs/tim5/upotreba-ai-st004.md)
+- [Upotreba AI alata (Stefan Duka: Result, ugovori sa drugim timovima, demo toka, dijagrami)](docs/tim5/upotreba-ai-st004.md)
+- [Upotreba AI alata (Nikola Gligić: trajno čuvanje i pregled godine)](docs/tim5/upotreba-ai-pregled-godine.md)
 - [Upotreba AI alata (ST-005 odgovorni nastavnik)](docs/tim5/upotreba-ai-st005.md)
 - [Plan tima 5](docs/tim5/plan.md)
+- Timski dijagrami (ST-004 i ST-005, sa autorima delova): [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podataka](docs/tim5/dijagram-toka-podataka.drawio.png)
 - [ST-005: Odgovorni nastavnik (pravila, dodela i zamena, pokretanje)](docs/tim5/st-005-odgovorni-nastavnik.md): administrator dodeljuje i menja odgovornog nastavnika; zamena je u jednoj transakciji, pa izvođenje nikad ne ostaje bez odgovornog
 - [ST-004: Izvođenja predmeta (pravila, pokretanje, testovi)](docs/tim5/st-004-izvodjenja.md)
 
@@ -556,7 +565,7 @@ Administrator za izabranu akademsku godinu vidi sva njena izvođenja: predmet, s
 ## ST-005: Saradnici na predmetu
 
 ### Šta je urađeno
-- Domain: `TeachingAssignment`, `Responsibility` (angažovanje se ne briše, nego se označava kao uklonjeno)
+- Domain: koristi zajednički model `TeachingAssignment`, `Responsibility` (tim ST-007); angažovanje se ne briše, nego se označava kao uklonjeno
 - Application: `AddCollaboratorHandler`, `RemoveCollaboratorHandler`, `ListStaffHandler`, `ITeachingStaffQueries`, interfejsi repozitorijuma i korisnika
 - Infrastructure: InMemory repozitorijum angažovanja, privremeni `InMemoryUserDirectory`
 - Testovi: 24 NUnit testa (uspešni i odbijeni slučajevi, konkurentno dodavanje, autorstvo pri uklanjanju, null zahtevi, regresija)

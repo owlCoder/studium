@@ -8,11 +8,12 @@ namespace Infrastructure.Persistence;
 
 /// <summary>
 /// Trajno skladište izvođenja (ST-004). Implementira iste ugovore kao InMemoryCourseOfferingRepository:
-/// ICourseOfferingRepository, ICourseOfferingLookup (ST-003) i IOfferingStateReader (ST-006).
+/// ICourseOfferingRepository, ICourseOfferingLookup (ST-003), IOfferingStateReader (ST-006)
+/// i IOfferingStatusReader (ST-007).
 /// Par (predmet, godina) je jedinstven u samoj bazi, pa i dva istovremena zahteva daju samo jedno izvođenje.
 /// </summary>
 public sealed class SqliteCourseOfferingRepository
-    : ICourseOfferingRepository, ICourseOfferingLookup, IOfferingStateReader
+        : ICourseOfferingRepository, ICourseOfferingLookup, IOfferingStateReader, IOfferingStatusReader
 {
     private const string Columns = "Id, CourseId, AcademicYearId, State, IsArchived";
 
@@ -119,6 +120,58 @@ public sealed class SqliteCourseOfferingRepository
 
         var value = await command.ExecuteScalarAsync(cancellationToken);
         return value is null ? null : (OfferingState)Convert.ToInt32(value);
+    }
+
+
+
+    // ST-007 i ostali: stanje i arhiviranost traženih izvođenja.
+    // Nepostojeća izvođenja se preskaču, pa je rezultat uvek lista (nikad null).
+    // Oštećen red u bazi se preskače umesto da se baci izuzetak.
+    public async Task<IReadOnlyList<OfferingStatus>> ListStatusesAsync(
+        IReadOnlyCollection<Guid> offeringIds,
+        CancellationToken cancellationToken = default)
+    {
+        var statuses = new List<OfferingStatus>();
+        if (offeringIds.Count == 0)
+        {
+            return statuses;
+        }
+
+        await using var connection = await _store.OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+
+        // Za svaki traženi Id pravi se poseban parametar ($id0, $id1, ...), bez lepljenja vrednosti u SQL.
+        var parameterNames = new List<string>();
+        var index = 0;
+        foreach (var requestedId in offeringIds)
+        {
+            var parameterName = "$id" + index;
+            parameterNames.Add(parameterName);
+            command.Parameters.AddWithValue(parameterName, SqliteStore.ToText(requestedId));
+            index++;
+        }
+
+        command.CommandText =
+            $"SELECT Id, State, IsArchived FROM CourseOfferings WHERE Id IN ({string.Join(", ", parameterNames)});";
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            if (!Guid.TryParse(reader.GetString(0), out var offeringId))
+            {
+                continue;
+            }
+
+            var state = (OfferingState)reader.GetInt32(1);
+            if (!Enum.IsDefined(state))
+            {
+                continue;
+            }
+
+            statuses.Add(new OfferingStatus(offeringId, state, reader.GetInt32(2) == 1));
+        }
+
+        return statuses;
     }
 
     /// <summary>

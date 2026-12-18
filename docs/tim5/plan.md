@@ -18,14 +18,14 @@ Plan rada za KT1 i KT2. Dijagrami: [arhitektura](dijagram-arhitekture.drawio.png
 
 ## 2. Podjela rada
 
-| # | Dio | Nosilac | Grana |
-|---|---|---|---|
-| 1 | Domen i baza (entiteti, jedinstvenost para) | | `feature/st-004-domen-baza-tim-5` |
-| 2 | ST-004: akademske godine | | `feature/st-004-akademske-godine-tim-5` |
-| 3 | ST-004: izvođenja i prelazi stanja | | `feature/st-004-izvodjenja-tim-5` |
-| 4 | ST-005: odgovorni nastavnik | | `feature/st-005-odgovorni-nastavnik-tim-5` |
-| 5 | ST-005: saradnici | | `feature/st-005-saradnici-tim-5` |
-| 6 | Dokumentacija i integracija s drugim timovima | | `feature/st-004-integracija-tim-5` |
+| # | Dio | Nosilac | Grana | Sprint „Dovršavanje funkcionalnosti" |
+|---|---|---|---|---|
+| 1 | Domen i baza (entiteti, jedinstvenost para, SQLite) | Nikola Gligić | `feature/st-004-domen-baza-tim-5` | pregled akademske godine sa izvođenjima |
+| 2 | ST-004: akademske godine | Andrej Stojadinov | `feature/st-004-akademske-godine-tim-5` | pretraga izvođenja po stanju |
+| 3 | ST-004: izvođenja i prelazi stanja | Sara Samardžić | `feature/st-004-izvodjenja-tim-5` | ceo tok sa trajnim čuvanjem i početni podaci |
+| 4 | ST-005: odgovorni nastavnik | Magdalena Popović | `feature/st-005-odgovorni-nastavnik-tim-5` | dodela i zamena odgovornog nastavnika |
+| 5 | ST-005: saradnici | Iva Vukanović | `feature/st-005-saradnici-tim-5` | usklađeno upravljanje nastavnim osobljem |
+| 6 | Dokumentacija i integracija s drugim timovima | Stefan Duka (vođa tima) | `feature/st-004-integracija-tim-5` | stanje izvođenja za druge timove (ST-007), dijagrami |
 
 Svako: kod u svojoj grani i PR, jedan Tapiz story, bar jedan commit.
 
