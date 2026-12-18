@@ -16,6 +16,7 @@ using Domain.Dashboard;
 using Infrastructure.Dashboard;
 using Application.Engagements;
 using Application.Enrollments;
+using Api.Announcements;
 using Application.Announcements;
 using Infrastructure.Announcements;
 using Application.Identity;
@@ -49,6 +50,7 @@ using Api.CourseEnrollments;
 using Application.Submissions;
 using Infrastructure.Submissions;
 using Api.Submissions;
+
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -199,6 +201,7 @@ builder.Services.AddSingleton<IAnnouncementRepository>(_ => new JsonAnnouncement
 
 // US-8.6: objavljena obaveštenja za studenta.
 builder.Services.AddScoped<ListStudentAnnouncementsHandler>();
+builder.Services.AddScoped<EditAnnouncementHandler>();
 
 // US-7.5: identitet iz sesije. Privremeni memorijski adapteri dok se ne integrišu ST-001 i ST-002;
 // tada se samo ove dve registracije porta preusmere na njihove evidencije.
@@ -423,6 +426,7 @@ app.MapCourseEndpoints();
 
 // ST-007: endpointi početnog pregleda (US-7.1, 7.2, 7.4, 7.5, 7.6, 7.10) su u src/Api/Home/HomeEndpoints.cs.
 app.MapHomeEndpoints();
+app.MapEditAnnouncementEndpoint();
 app.MapStudentAssignmentEndpoints();
 
 
