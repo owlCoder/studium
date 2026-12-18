@@ -98,9 +98,9 @@ public sealed class AttachmentFileSaver
     /// <summary>
     /// Svodi izvorni naziv na ime datoteke bez putanje i bez nedozvoljenih znakova.
     /// </summary>
-    public static string ToSafeFileName(string? originalFileName)
+    public static string ToSafeFileName(string originalFileName)
     {
-        var withoutPath = (originalFileName ?? string.Empty)
+        var withoutPath = originalFileName
             .Replace('\\', '/')
             .Split('/')
             .Last();

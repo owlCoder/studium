@@ -34,9 +34,9 @@ using Api.Authentication;
 using Application.Interfaces;
 using Application.Materials;
 using Application.Services;
-using Infrastructure.Access;
 using Infrastructure.Materials;
 using Infrastructure.Repositories;
+using Infrastructure.Access;
 using Infrastructure.Search;
 
 // ST-006: upis studenta na izvođenje

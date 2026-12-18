@@ -121,8 +121,7 @@ public sealed class AttachmentFileSaverTests
     [TestCase("", "prilog")]
     [TestCase("   ", "prilog")]
     [TestCase("..", "prilog")]
-    [TestCase(null, "prilog")]
-    public void ToSafeFileName_ReturnsFileNameWithoutForbiddenCharacters(string? originalName, string expected)
+    public void ToSafeFileName_ReturnsFileNameWithoutForbiddenCharacters(string originalName, string expected)
     {
         Assert.That(AttachmentFileSaver.ToSafeFileName(originalName), Is.EqualTo(expected));
     }

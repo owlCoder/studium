@@ -91,7 +91,7 @@ public sealed class StudentMaterialListView
 
         var singleLine = string.Join(
             ' ',
-            description.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            description.Split(Array.Empty<char>(), StringSplitOptions.RemoveEmptyEntries));
 
         if (singleLine.Length <= ShortDescriptionMaxLength)
             return singleLine;
