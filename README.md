@@ -568,12 +568,12 @@ Testovi ugovora:
 - Domain: koristi zajednički model `TeachingAssignment`, `Responsibility` (tim ST-007); angažovanje se ne briše, nego se označava kao uklonjeno
 - Application: `AddCollaboratorHandler`, `RemoveCollaboratorHandler`, `ListStaffHandler`, `ITeachingStaffQueries`, interfejsi repozitorijuma i korisnika
 - Infrastructure: InMemory repozitorijum angažovanja, privremeni `InMemoryUserDirectory`
-- Testovi: 23 NUnit testa (uspešni i odbijeni slučajevi, konkurentno dodavanje, autorstvo pri uklanjanju, regresija)
+- Testovi: 26 NUnit testova (uspešni i odbijeni slučajevi, konkurentno dodavanje, autorstvo pri uklanjanju, pravila za uklanjanje odgovornog nastavnika, regresija)
 
 ### Poslovni scenario
 Odgovorni nastavnik dodaje i uklanja nastavnika ili asistenta na svom izvođenju i pregleda spisak saradnika. Ovlašćenje se proverava nad konkretnim izvođenjem; nalog mora biti aktivan, a uloga naloga mora odgovarati odgovornosti; završeno ili arhivirano izvođenje ne prima izmene; ponovljen zahtev ne pravi duplikat, a korisnik dobija poruku u kojoj ulozi je već angažovan.
 
-Uklanjanje je soft delete: red se čuva sa `RemovedAt`/`RemovedBy`, pa autorstvo ranijih zapisa ostaje. Odgovornog nastavnika ne uklanja ovaj tok.
+Uklanjanje je soft delete: red se čuva sa `RemovedAt`/`RemovedBy`, pa autorstvo ranijih zapisa ostaje. Odgovornog nastavnika uklanja samo administrator, i to samo ako na izvođenju postoji još jedan odgovorni; odgovorni nastavnik ne može da ukloni sebe dok je jedini odgovorni.
 
 Greške se vraćaju kao zajednički `Result` (`Domain.Common`), bez izuzetaka u poslovnim pravilima. Vreme uklanjanja dobija se spolja (`TimeProvider`).
 
@@ -594,6 +594,15 @@ Greške se vraćaju kao zajednički `Result` (`Domain.Common`), bez izuzetaka u 
 - Poslovne greške se vraćaju kroz `Result`, bez izuzetaka i bez try/catch.
 - Ukupno 23 NUnit testa za saradnike.
 
+### KT2, Sprint 3: usklađeno upravljanje nastavnim osobljem
+- Odgovornog nastavnika uklanja samo administrator; odgovorni nastavnik uklanja nastavnike i asistente.
+- Odgovorni nastavnik ne može da ukloni sebe dok je jedini odgovorni; ni administrator ne uklanja jedinog odgovornog.
+- Pravila i poruke za odgovornog nastavnika se ne dupliraju: poziva se `ResponsibleTeacherRules.CheckRemoval`, a objašnjenje daje `ResponsibleTeacherMessages.Explain`, isto kao u delu za dodelu i zamenu.
+- Provera administratora: `ITeachingStaffQueries.IsAdministratorAsync`.
+- Uklonjeni zapis ostaje sačuvan sa `RemovedBy`/`RemovedAt` i posle ponovnog pokretanja (SQLite).
+- Demo sa bazom: `dotnet run --project src/ConsoleUi -- st-005-uklanjanje`
+- Testovi: 26 NUnit testova za saradnike (`Class:CollaboratorTests`).
+- Dijagram toka i tabela pravila: [docs/tim5/st-005-saradnici-uklanjanje.md](docs/tim5/st-005-saradnici-uklanjanje.md)
 
 ### Granica pristupa
 Ovlašćenje se proverava u Application sloju pri svakoj operaciji (`AddCollaboratorHandler`, `RemoveCollaboratorHandler` i `ListStaffHandler` preko `ITeachingStaffQueries`), a ne u korisničkom interfejsu.
@@ -610,7 +619,7 @@ Ovlašćenje se proverava u Application sloju pri svakoj operaciji (`AddCollabor
 - Ostali delovi (ST-006, ST-008, ST-009, ST-011) koriste `ITeachingStaffQueries` za proveru prava
 
 ### Trenutno stanje (važno)
-Za ST-005 (deo "saradnici") implementiran je **in-memory tok** (dodavanje, pregled i uklanjanje saradnika na izvođenju). Tok se može pokazati kroz demo u ConsoleUi (`--demo-st005`), ali **nije povezan** sa `Api` ni sa autentifikovanim identitetom. U `Program.cs` je dodata samo jedna grana za pokretanje demoa.
+Za ST-005 (deo "saradnici") implementiran je **in-memory tok** (dodavanje, pregled i uklanjanje saradnika na izvođenju). Tok se može pokazati kroz demo u ConsoleUi (`--demo-st005`), ali **nije povezan** sa `Api` ni sa autentifikovanim identitetom. U `Program.cs` su dodate dve grane za pokretanje demoa (`--demo-st005` i `st-005-uklanjanje`).
 
 Pojedinačni dijagrami su uklonjeni jer se na vežbama tražio zajednički dijagram tima.
 
