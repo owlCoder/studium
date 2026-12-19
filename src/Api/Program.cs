@@ -202,6 +202,11 @@ builder.Services.AddSingleton<IAnnouncementRepository>(_ => new JsonAnnouncement
 builder.Services.AddScoped<ListStudentAnnouncementsHandler>();
 builder.Services.AddScoped<EditAnnouncementHandler>();
 
+
+// US-8.4: ovlašćenja osoblja po izvođenju (angažovanje i pravo objave iz ST-030).
+builder.Services.AddSingleton<IPublishRightReader, InMemoryPublishRightStore>();
+builder.Services.AddScoped<IAnnouncementAccess, StaffAnnouncementAccess>();
+
 // US-7.5: identitet iz sesije. Privremeni memorijski adapteri dok se ne integrišu ST-001 i ST-002;
 // tada se samo ove dve registracije porta preusmere na njihove evidencije.
 builder.Services.AddSingleton<InMemorySessionReader>();
