@@ -44,6 +44,16 @@ public sealed class InMemoryCourseOfferingRepository
             return Task.FromResult(result);
         }
     }
+    public Task<IReadOnlyList<CourseOffering>> ListByStateAsync(OfferingState state, bool includeArchived, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            IReadOnlyList<CourseOffering> result = _offerings
+                .Where(o => o.State == state && (includeArchived || !o.IsArchived))
+                .ToList();
+            return Task.FromResult(result);
+        }
+    }
 
     public Task<bool> TryAddAsync(CourseOffering offering, CancellationToken cancellationToken = default)
     {
