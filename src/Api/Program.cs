@@ -23,6 +23,7 @@ using Application.Assignments;
 using Domain.Staff;
 using Infrastructure.Assignments;
 using Infrastructure.Demo;
+using Infrastructure.Enrollments;
 using Infrastructure.Users;
 using Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication;
@@ -170,8 +171,11 @@ if (!featureRegistry.IsSuccess)
 }
 builder.Services.AddSingleton(featureRegistry.Value is FeatureRegistry registry ? registry : new FeatureRegistry(Array.Empty<SupportedActivityType>()));
 builder.Services.AddScoped<FilterSupportedActivitiesHandler>();
-// US-7.1: izvođenja na koja je student upisan
-builder.Services.AddSingleton<IStudentOfferingsReader>(_ => DemoData.CreateStudentOfferingsReader());
+// US-7.1: izvođenja na koja je student upisan, trajno u JSON fajlu.
+// Migracija: ako fajla nema, pravi se odmah pri pokretanju sa početnim podacima.
+var studentOfferingsFile = builder.Configuration["StudentOfferings:JsonFilePath"] is string offeringsPath ? offeringsPath : "App_Data/st-007/izvodjenja.json";
+StudentOfferingsJsonFile.EnsureCreated(studentOfferingsFile, DemoData.CreateStudentOfferingsData());
+builder.Services.AddSingleton<IStudentOfferingsReader>(_ => new JsonStudentOfferingsReader(studentOfferingsFile));
 builder.Services.AddScoped<ListStudentOfferingsHandler>();
 
 // US-7.2: izvođenja na kojima je korisnik angažovan, uz listu upisa iz US-7.1

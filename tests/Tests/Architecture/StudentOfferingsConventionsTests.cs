@@ -18,7 +18,8 @@ public sealed class StudentOfferingsConventionsTests
         "src/Application/Enrollments/IStudentOfferingsReader.cs",
         "src/Application/Enrollments/ListStudentOfferingsHandler.cs",
         "src/Application/Enrollments/StudentOfferingErrorCodes.cs",
-        "src/Infrastructure/Enrollments/InMemoryStudentOfferingsReader.cs"
+        "src/Infrastructure/Enrollments/JsonStudentOfferingsReader.cs",
+        "src/Infrastructure/Enrollments/StudentOfferingsJsonFile.cs"
     };
 
     [Test]
