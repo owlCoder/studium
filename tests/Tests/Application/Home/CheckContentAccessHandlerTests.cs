@@ -28,9 +28,9 @@ public sealed class CheckContentAccessHandlerTests
             "/offerings/{offeringId}/assignments/{itemId}")
     });
 
-    private InMemoryActivityStore _store = null!;
-    private Mock<IStaffOfferingsReader> _staff = null!;
-    private Mock<IStudentOfferingsReader> _students = null!;
+    private InMemoryActivityStore _store = new();
+    private Mock<IStaffOfferingsReader> _staff = new();
+    private Mock<IStudentOfferingsReader> _students = new();
 
     [SetUp]
     public void SetUp()

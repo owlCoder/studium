@@ -21,7 +21,7 @@ public sealed class OpenTaskLinkReaderTests
             "/offerings/{offeringId}/assignments/{itemId}")
     });
 
-    private InMemoryActivityStore _store = null!;
+    private InMemoryActivityStore _store = new();
 
     [SetUp]
     public void SetUp()
