@@ -47,21 +47,22 @@ public sealed class CheckContentAccessHandler
         }
 
         var mine = offerings.Value is MyOfferingsDto value ? value : new MyOfferingsDto();
-        var teaching = mine.Teaching.FirstOrDefault(row => row.OfferingId == offeringId);
-        if (teaching is not null)
+        var teaching = mine.Teaching.Where(row => row.OfferingId == offeringId).ToArray();
+        if (teaching.Length > 0)
         {
+            var taught = teaching[0];
             return Result<OfferingAccessDto>.Success(
-                new OfferingAccessDto(teaching.OfferingId, teaching.CourseName, teaching.AcademicYear, teaching.RoleName));
+                new OfferingAccessDto(taught.OfferingId, taught.CourseName, taught.AcademicYear, taught.RoleName));
         }
 
-        var enrolled = mine.Enrolled.FirstOrDefault(row => row.OfferingId == offeringId);
-        if (enrolled is null)
+        var enrolled = mine.Enrolled.Where(row => row.OfferingId == offeringId).ToArray();
+        if (enrolled.Length == 0)
         {
             return NoOffering(HomeErrorCodes.ContentNotFound);
         }
 
         return Result<OfferingAccessDto>.Success(
-            new OfferingAccessDto(enrolled.OfferingId, enrolled.CourseName, enrolled.AcademicYear, string.Empty));
+                    new OfferingAccessDto(enrolled[0].OfferingId, enrolled[0].CourseName, enrolled[0].AcademicYear, string.Empty));
     }
 
     public async Task<Result<AssignmentAccessDto>> ForAssignmentAsync(
@@ -82,11 +83,13 @@ public sealed class CheckContentAccessHandler
         }
 
         var activities = await _activities.ListForOfferingAsync(offeringId, cancellationToken);
-        var activity = activities.FirstOrDefault(a => a.Id == activityId && a.OfferingId == offeringId);
-        if (activity is null || !_registry.IsActivitySupported(activity.ActivityType))
+        var matches = activities.Where(a => a.Id == activityId && a.OfferingId == offeringId).ToArray();
+        if (matches.Length == 0 || !_registry.IsActivitySupported(matches[0].ActivityType))
         {
             return NoAssignment(HomeErrorCodes.ContentNotFound);
         }
+
+        var activity = matches[0];
 
         var isStaff = offering.Value is OfferingAccessDto access && access.Role.Length > 0;
         if (isStaff)

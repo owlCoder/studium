@@ -80,6 +80,12 @@ builder.Services.AddSingleton<Domain.Courses.ICourseOfferingLookup>(sp =>
     sp.GetRequiredService<
         Infrastructure.Academic.InMemoryCourseOfferingRepository>());
 
+
+// ST-004 → ST-007: stanje i arhiviranost izvođenja iz iste evidencije izvođenja.
+builder.Services.AddSingleton<Application.Academic.IOfferingStatusReader>(sp =>
+    sp.GetRequiredService<
+        Infrastructure.Academic.InMemoryCourseOfferingRepository>());
+
 // Iz main (ST-006): upisi i pristup izvođenju preko kontrolera.
 builder.Services.AddControllers();
 // ST-006: jedna evidencija članstva za upis, pretragu i prekid (bez nezavisnih kopija).
