@@ -13,14 +13,14 @@ const css = readFileSync(new URL("css/pocetna.css", wwwroot), "utf8");
 function ruleBody(source, selector) {
     const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const match = source.match(new RegExp(`(?:^|[\\s,}])${escaped}\\s*\\{([^}]*)\\}`));
-    return match ? match[1] : null;
+    return match ? match[1] : "";
 }
 
 // Sadržaj media upita (uključujući ugnježdena pravila).
 function mediaBlock(source, query) {
     const start = source.indexOf(`@media ${query}`);
     if (start < 0) {
-        return null;
+        return "";
     }
     const open = source.indexOf("{", start);
     let depth = 0;
@@ -31,7 +31,7 @@ function mediaBlock(source, query) {
             return source.slice(open + 1, i);
         }
     }
-    return null;
+    return "";
 }
 
 const compact = text => text.replace(/\s+/g, " ").trim();
@@ -74,14 +74,13 @@ test("na uskom ekranu kartice idu u jednu kolonu", () => {
 });
 
 test("na uskom ekranu formular za token zauzima celu širinu", () => {
-    const narrow = compact(mediaBlock(css, "(max-width: 30rem)") ?? "");
-
+    const narrow = compact(mediaBlock(css, "(max-width: 30rem)"));
     assert.match(narrow, /\.session-form, \.session-form input \{ width: 100%; \}/);
 });
 
 test("dugačak naziv predmeta se prelama i ne izlazi iz kartice", () => {
-    assert.match(compact(ruleBody(css, ".offering-card__title") ?? ""), /overflow-wrap: anywhere;/);
-    assert.match(compact(ruleBody(css, ".offering-card-item") ?? ""), /min-width: 0;/);
+    assert.match(compact(ruleBody(css, ".offering-card__title")), /overflow-wrap: anywhere;/);
+    assert.match(compact(ruleBody(css, ".offering-card-item")), /min-width: 0;/);
 });
 
 test("svaka klasa kartice i sekcije ima stil", () => {

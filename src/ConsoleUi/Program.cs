@@ -72,7 +72,7 @@ static void PrintSupportedFeatures()
         return;
     }
 
-    var registry = created.Value!;
+    var registry = created.Value is Domain.Dashboard.FeatureRegistry value ? value : new Domain.Dashboard.FeatureRegistry(Array.Empty<Domain.Dashboard.SupportedActivityType>());
     Console.WriteLine("STUDIUM | ST-007: registar podržanih funkcija");
     Console.WriteLine("Podržane vrste aktivnosti:");
     foreach (var type in registry.SupportedActivityTypes)
