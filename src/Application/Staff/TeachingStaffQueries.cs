@@ -1,3 +1,4 @@
+using Application.Access;
 using Domain.Staff;
 
 namespace Application.Staff;
@@ -13,6 +14,9 @@ public interface ITeachingStaffQueries
 
     // da li izvođenje ima odgovornog nastavnika
     Task<bool> HasResponsibleTeacherAsync(Guid offeringId, CancellationToken cancellationToken = default);
+
+    // da li je korisnik aktivan administrator (po ulozi naloga, ne po izvođenju)
+    Task<bool> IsAdministratorAsync(Guid userId, CancellationToken cancellationToken = default);
 }
 
 public sealed class TeachingStaffQueries : ITeachingStaffQueries
@@ -65,5 +69,12 @@ public sealed class TeachingStaffQueries : ITeachingStaffQueries
     {
         var list = await _assignments.ListActiveByOfferingAsync(offeringId, cancellationToken);
         return list.Any(a => a.Responsibility == Responsibility.ResponsibleTeacher);
+    }
+
+    // true ako nalog postoji, aktivan je i ima ulogu administratora
+    public async Task<bool> IsAdministratorAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var users = await _users.ListByIdAsync(userId, cancellationToken);
+        return users.Count > 0 && users[0].IsActive && users[0].Role == UserRole.Administrator;
     }
 }

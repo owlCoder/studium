@@ -5,7 +5,10 @@ using Domain.Staff;
 
 namespace Application.Staff;
 
-/// <summary>ST-005 (saradnici): odgovorni nastavnik uklanja nastavnika ili asistenta (soft delete).</summary>
+/// <summary>
+/// ST-005 (saradnici): odgovorni nastavnik uklanja nastavnika ili asistenta (soft delete),
+/// a odgovornog nastavnika uklanja samo administrator.
+/// </summary>
 public sealed class RemoveCollaboratorHandler
 {
     private readonly IOfferingStatusReader _offerings;
@@ -27,7 +30,7 @@ public sealed class RemoveCollaboratorHandler
         _time = time;
     }
 
-    // uklanja saradnika sa izvođenja: red se ne briše, nego se upiše ko i kada ga je uklonio
+    // uklanja angažovanje sa izvođenja: red se ne briše, nego se upiše ko i kada ga je uklonio
     public async Task<Result> HandleAsync(
         RemoveCollaboratorCommand command,
         CancellationToken cancellationToken = default)
@@ -46,8 +49,12 @@ public sealed class RemoveCollaboratorHandler
 
         var offering = statuses[0];
 
-        // Ovlašćenje se proverava nad konkretnim izvođenjem.
-        if (!await _staff.IsResponsibleTeacherAsync(command.ActorId, command.OfferingId, cancellationToken))
+        // ko traži uklanjanje: odgovorni nastavnik ovog izvođenja ili administrator
+        bool actorIsResponsible =
+            await _staff.IsResponsibleTeacherAsync(command.ActorId, command.OfferingId, cancellationToken);
+        bool actorIsAdministrator = await _staff.IsAdministratorAsync(command.ActorId, cancellationToken);
+
+        if (!actorIsResponsible && !actorIsAdministrator)
         {
             return Result.Failure("Samo odgovorni nastavnik ovog izvođenja može uklanjati saradnike.");
         }
@@ -57,7 +64,7 @@ public sealed class RemoveCollaboratorHandler
             return Result.Failure("Završeno ili arhivirano izvođenje ne prima izmene.");
         }
 
-        // angažovanje tražim kroz listu aktivnih, prazan niz znači da taj korisnik nije saradnik
+        // angažovanje tražim kroz listu aktivnih, prazan niz znači da taj korisnik nije angažovan
         var active = await _assignments.ListActiveByOfferingAsync(command.OfferingId, cancellationToken);
         var matches = active.Where(a => a.UserId == command.UserId).ToArray();
         if (matches.Length == 0)
@@ -67,10 +74,29 @@ public sealed class RemoveCollaboratorHandler
 
         var assignment = matches[0];
 
-        // odgovornog nastavnika ne uklanja ovaj tok, to radi administrator
         if (assignment.Responsibility == Responsibility.ResponsibleTeacher)
         {
-            return Result.Failure("Odgovornog nastavnika uklanja administrator.");
+            // pravilo tima: poslednji odgovorni se ne uklanja, a ko traži uklanjanje sebe dobija poseban tekst
+            var rule = ResponsibleTeacherRules.CheckRemoval(
+                active,
+                assignment,
+                offering.State == OfferingState.Active,
+                command.ActorId);
+            if (rule.IsFailure)
+            {
+                return Result.Failure(ResponsibleTeacherMessages.Explain(rule.Error));
+            }
+
+            // odgovornog nastavnika uklanja samo administrator
+            if (!actorIsAdministrator)
+            {
+                return Result.Failure("Odgovornog nastavnika uklanja samo administrator.");
+            }
+        }
+        else if (!actorIsResponsible)
+        {
+            // nastavnike i asistente uklanja samo odgovorni nastavnik izvođenja
+            return Result.Failure("Samo odgovorni nastavnik ovog izvođenja može uklanjati saradnike.");
         }
 
         // Soft delete: red se čuva, ali sa upisanim ko (RemovedBy) i kada (RemovedAt) ga je uklonio,
