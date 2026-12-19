@@ -40,7 +40,8 @@ public sealed class AddCollaboratorHandler
         // ulogu odgovornog nastavnika ne daje ovaj tok, nju dodeljuje administrator
         if (command.Responsibility == Responsibility.ResponsibleTeacher)
         {
-            return Result<StaffMemberDto>.Failure("Odgovornog nastavnika dodeljuje administrator.");
+            return Result<StaffMemberDto>.Failure(
+            ResponsibleTeacherMessages.Explain(ResponsibleTeacherErrorCodes.NotAdministrator));
         }
 
         // izvođenje tražim kroz listu, prazna lista znači da ga nema
