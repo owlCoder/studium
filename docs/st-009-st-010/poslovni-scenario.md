@@ -15,15 +15,15 @@ Izvođenje predmeta ERS 2026/27. Svi akteri su sintetički.
 | 3 | Nastavnik dodaje spoljnu vezu (puna adresa) ka video snimku. | ST-009 | urađeno (provera adrese i čuvanje, ulaz kroz ConsoleUi); HTTP endpoint planiran |
 | 4 | Nastavnik prilaže dve datoteke (PDF i ZIP). Datoteka nedozvoljenog tipa ili prevelika datoteka se odbija sa jasnom porukom. | ST-009 | urađeno |
 | 5 | Slanje druge datoteke ne uspe. Sistem **ne prijavljuje** da su obe sačuvane i ne ostavlja zapis priloga bez datoteke. | ST-009 | urađeno |
-| 6 | Korisnik koji nije osoblje tog izvođenja pokuša da kreira, izmeni ili objavi materijal, otpremi ili ukloni prilog ili doda spoljnu vezu i biva odbijen. | ST-009, ST-005 | urađeno za sve navedene operacije; čeka integraciju ST-002 i ST-005 (sada privremeni `InMemoryOfferingStaffChecker`) |
-| 6a | Nastavnik uklanja prilog materijala. Prilog drugog materijala se ne može ukloniti preko ovog materijala. | ST-009 | urađeno |
+| 6 | Korisnik koji nije osoblje tog izvođenja pokuša da kreira, izmeni, objavi ili povuče materijal, otpremi ili ukloni prilog, doda ili ukloni spoljnu vezu i biva odbijen. | ST-009, ST-005 | urađeno za sve navedene operacije; čeka integraciju ST-002 i ST-005 (sada privremeni `InMemoryOfferingStaffChecker`, koji u API-ju odbija svako osoblje) |
+| 6a | Nastavnik uklanja prilog ili spoljnu vezu materijala. Prilog ili veza drugog materijala se ne može ukloniti preko ovog materijala. | ST-009 | urađeno (ConsoleUi i HTTP `DELETE`) |
 | 7 | Nastavnik pravi fasciklu „Vežbe”, u njoj fasciklu „Vežba 1” i u nju premešta materijal. Identifikator materijala se ne menja. | ST-010 | planirano |
 | 8 | Nastavnik pokuša da premesti „Vežbe” u „Vežba 1”. Sistem odbija, jer fascikla ne može postati sopstveni potomak. | ST-010 | planirano |
-| 9 | Nastavnik objavljuje materijal. Student tog izvođenja ga vidi u istoj strukturi fascikli i preuzima priloge. | ST-009, ST-010 | objava urađena u aplikacionom sloju (samo nacrt se objavljuje; bez HTTP i konzolnog ulaza); pregled za studenta i struktura planirani |
-| 10 | Student drugog izvođenja otvori direktnu adresu priloga i biva odbijen. | ST-009, ST-006 | planirano |
-| 11 | Nastavnik povlači materijal; studenti ga više ne vide, ni direktnom adresom. | ST-009 | planirano |
+| 9 | Nastavnik objavljuje materijal. Student tog izvođenja ga vidi u istoj strukturi fascikli i preuzima priloge. | ST-009, ST-010 | ST-009 deo urađen: objava nacrta ili povučenog materijala iz liste za nastavnika (ConsoleUi; objava se odbija ako prilogu nedostaje datoteka), lista objavljenih materijala za studenta (HTTP `GET` i ConsoleUi), detalji materijala (aplikacioni sloj i `MaterialDetailsView`, bez HTTP endpointa) i preuzimanje priloga (HTTP `GET`). Struktura fascikli (ST-010) planirana |
+| 10 | Student drugog izvođenja otvori direktnu adresu priloga i biva odbijen. | ST-009, ST-006 | urađeno (403; provera članstva pri svakom preuzimanju) |
+| 11 | Nastavnik povlači materijal; studenti ga više ne vide, ni direktnom adresom. | ST-009 | urađeno (povlačenje uz potvrdu kroz ConsoleUi, bez HTTP endpointa; povučen materijal se može ponovo objaviti, a za studenta je isti kao nepostojeći u listi, detaljima i preuzimanju) |
 
-Koraci 1–6a mogu se pokazati kroz `dotnet run --project src/ConsoleUi` (`St009Scenario`), HTTP endpointe u `src/Api` (kreiranje, otpremanje i uklanjanje priloga) i testove (`dotnet test`). Objava (korak 9) se za sada proverava samo testovima (`PublishMaterialHandlerTests`). Greške se vraćaju kao `MaterialResult`, bez izuzetaka (ADR-0005).
+Koraci 1–6a, 9 (ST-009 deo) i 11 mogu se pokazati kroz `dotnet run --project src/ConsoleUi -- st-009` (`St009Scenario`). HTTP endpointi u `src/Api` pokrivaju kreiranje materijala, listu za studenta, otpremanje, uklanjanje i preuzimanje priloga i uklanjanje spoljne veze; korak 10 se proverava kroz API testove (`MaterialOtherOfferingAccessApiTests`, `MaterialAttachmentDownloadApiTests`). Članstvo studenta u API-ju proverava `IMembershipReader` iz ST-018 (`EnrollmentMembershipReader`, upisi iz ST-006). Sve je pokriveno i testovima (`dotnet test`). Greške se vraćaju kao `MaterialResult`, bez izuzetaka (ADR-0005).
 
 ## Poslovna pravila
 
@@ -50,10 +50,8 @@ Koraci 1–6a mogu se pokazati kroz `dotnet run --project src/ConsoleUi` (`St009
 
 ## Preostali rad
 
-- ST-009: povlačenje materijala (postoji samo stanje `Withdrawn`).
-- ST-009: ulaz za objavu (HTTP ili konzola) i dodatne provere pre objave (timska grana).
-- ST-009: HTTP endpointi za izmenu materijala i spoljne veze (sada samo ConsoleUi).
-- ST-009: pregled i preuzimanje za studente, samo objavljeno i samo za članove izvođenja.
+- ST-009: HTTP endpointi za izmenu materijala, dodavanje spoljne veze, objavu, povlačenje i detalje materijala za studenta (sada samo ConsoleUi ili aplikacioni sloj).
+- ST-009: prikaz detalja materijala i preuzimanja priloga u konzolnom scenariju (`MaterialDetailsView` i `AttachmentDownloadView` postoje i testirani su, ali nisu uključeni u `St009Scenario`).
 - ST-009: adapter nad servisom ST-005 umesto privremenog `InMemoryOfferingStaffChecker`.
 - ST-010: model fascikle/celine, kreiranje, redosled, premeštanje, uklanjanje i provera ciklusa.
 - ST-010: prikaz iste strukture studentu, sa samo dostupnim sadržajem.

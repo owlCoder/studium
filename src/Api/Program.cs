@@ -261,17 +261,23 @@ builder.Services.AddScoped<CreateMaterialHandler>();
 // ST-005 još nije integrisan: privremeni adapter bez angažovanja odbija sve (403).
 builder.Services.AddSingleton<IOfferingStaffChecker>(_ => new InMemoryOfferingStaffChecker());
 
+// ST-009 (US-10): lista objavljenih materijala za upisanog studenta (ST-006).
+// Članstvo proverava IMembershipReader registrovan gore za ST-018 (EnrollmentMembershipReader,
+// stvarni upisi iz ST-006); ST-009 ne registruje sopstveni adapter za taj port.
+builder.Services.AddScoped<ListPublishedMaterialsForStudentHandler>();
+
 // ST-009 (US-05): dozvoljeni tipovi i maksimalna veličina priloga iz konfiguracije.
 // Nedostajuća ili neispravna konfiguracija zaustavlja pokretanje umesto da prihvati sve.
+// Pokretanje se zaustavlja bez izuzetka (ADR-0005), istim obrascem kao registar funkcija (US-7.6).
 var attachmentSection = builder.Configuration.GetSection("MaterialAttachments");
 var attachmentPolicy = AttachmentUploadPolicy.Create(
     attachmentSection.GetSection("AllowedExtensions").Get<string[]>(),
     attachmentSection.GetValue<long>("MaxSizeInBytes"));
 if (attachmentPolicy.IsFailure)
 {
-    // TODO(ST-009 Result): otvoreno pitanje iz ADR-0005 – kako zaustaviti pokretanje bez izuzetka.
-    // Do odluke se postupa isto kao za 'MaterialAttachments:StorageRootPath' ispod.
-    throw new InvalidOperationException(attachmentPolicy.Error.Message);
+    Console.Error.WriteLine($"Podešavanja priloga nisu ispravna: {attachmentPolicy.Error.Message}");
+    Environment.ExitCode = 1;
+    return;
 }
 builder.Services.AddSingleton(attachmentPolicy.Value);
 
@@ -280,8 +286,9 @@ builder.Services.AddSingleton(attachmentPolicy.Value);
 var storageRootPath = attachmentSection.GetValue<string>("StorageRootPath");
 if (string.IsNullOrWhiteSpace(storageRootPath))
 {
-    throw new InvalidOperationException(
-        "Nije zadat 'MaterialAttachments:StorageRootPath' (direktorijum za priloge).");
+    Console.Error.WriteLine("Nije zadat 'MaterialAttachments:StorageRootPath' (direktorijum za priloge).");
+    Environment.ExitCode = 1;
+    return;
 }
 builder.Services.AddSingleton<IAttachmentFileStorage>(new LocalDiskAttachmentFileStorage(
     Path.Combine(builder.Environment.ContentRootPath, storageRootPath)));
@@ -290,10 +297,15 @@ builder.Services.AddScoped<AttachFileToMaterialHandler>();
 builder.Services.AddScoped<UploadMaterialAttachmentsHandler>();
 builder.Services.AddScoped<RemoveMaterialAttachmentHandler>();
 
+// ST-009 (zaštita pristupa, tačka 1): preuzimanje priloga uz proveru članstva.
+// Koristi IMembershipReader registrovan gore za ST-018 (EnrollmentMembershipReader).
+builder.Services.AddScoped<DownloadMaterialAttachmentHandler>();
+
 // ST-009 (US-03): memorijsko skladište spoljnih veza materijala do odluke o bazi (ADR-0003).
 // HTTP endpoint za dodavanje veze još nije dodat.
 builder.Services.AddSingleton<IMaterialExternalLinkRepository, InMemoryMaterialExternalLinkRepository>();
 builder.Services.AddScoped<AddMaterialExternalLinkHandler>();
+builder.Services.AddScoped<RemoveMaterialExternalLinkHandler>();
 
 // ST-014 (KT1 + KT2): čuvanje, izmena, objava i uvid u pregled rada. Pravo pristupa se proverava
 // nad predajom iz ST-013 portova (predaja → zadatak → izvođenje → angažovanje).

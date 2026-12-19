@@ -28,9 +28,10 @@ public sealed class CreateMaterialForm
     }
 
     /// <summary>
-    /// Vraća identifikator kreiranog materijala ili <c>null</c> ako ništa nije sačuvano.
+    /// Vraća identifikator kreiranog materijala. Ako ništa nije sačuvano, vraća neuspeh:
+    /// <c>unos.prekinut</c> za kraj ulaza pre naziva, a inače grešku iz <see cref="CreateMaterialHandler"/>.
     /// </summary>
-    public async Task<Guid?> RunAsync(
+    public async Task<MaterialResult<Guid>> RunAsync(
         Guid requestingUserId,
         Guid courseOfferingId,
         CancellationToken cancellationToken = default)
@@ -46,8 +47,9 @@ public sealed class CreateMaterialForm
             if (name is null)
             {
                 _output.WriteLine();
-                _output.WriteLine("Unos je prekinut. Materijal nije kreiran.");
-                return null;
+                const string message = "Unos je prekinut. Materijal nije kreiran.";
+                _output.WriteLine(message);
+                return MaterialResult<Guid>.Failure("unos.prekinut", message, Guid.Empty);
             }
 
             if (!string.IsNullOrWhiteSpace(name))
@@ -69,16 +71,14 @@ public sealed class CreateMaterialForm
         if (result.IsFailure)
         {
             _output.WriteLine($"Materijal nije kreiran: {result.Error.Message}");
-            return null;
+            return result;
         }
-
-        var id = result.Value;
 
         var trimmedDescription = description?.Trim() ?? string.Empty;
         _output.WriteLine("Materijal je sačuvan kao nacrt.");
         _output.WriteLine($"  Naziv: {name.Trim()}");
         _output.WriteLine($"  Opis: {(trimmedDescription.Length == 0 ? "(bez opisa)" : trimmedDescription)}");
         _output.WriteLine("  Stanje: nacrt");
-        return id;
+        return result;
     }
 }
