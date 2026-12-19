@@ -175,7 +175,10 @@ builder.Services.AddScoped<FilterSupportedActivitiesHandler>();
 // Migracija: ako fajla nema, pravi se odmah pri pokretanju sa početnim podacima.
 var studentOfferingsFile = builder.Configuration["StudentOfferings:JsonFilePath"] is string offeringsPath ? offeringsPath : "App_Data/st-007/izvodjenja.json";
 StudentOfferingsJsonFile.EnsureCreated(studentOfferingsFile, DemoData.CreateStudentOfferingsData());
-builder.Services.AddSingleton<IStudentOfferingsReader>(_ => new JsonStudentOfferingsReader(studentOfferingsFile));
+// ST-004 → US-7.1: arhivirana izvođenja se ne prikazuju (IOfferingStatusReader registrovan gore).
+builder.Services.AddSingleton<IStudentOfferingsReader>(sp => new NonArchivedStudentOfferingsReader(
+    new JsonStudentOfferingsReader(studentOfferingsFile),
+    sp.GetRequiredService<Application.Academic.IOfferingStatusReader>()));
 builder.Services.AddScoped<ListStudentOfferingsHandler>();
 
 // US-7.2: izvođenja na kojima je korisnik angažovan, uz listu upisa iz US-7.1
