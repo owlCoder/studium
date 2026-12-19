@@ -8,13 +8,15 @@ namespace Application.Staff;
 /// <summary>ST-005 (saradnici): odgovorni nastavnik uklanja nastavnika ili asistenta (soft delete).</summary>
 public sealed class RemoveCollaboratorHandler
 {
-    private readonly ICourseOfferingRepository _offerings;
+    private readonly IOfferingStatusReader _offerings;
     private readonly ITeachingAssignmentRepository _assignments;
     private readonly ITeachingStaffQueries _staff;
+
+    // izvor vremena, da mogu da upišem kada je saradnik uklonjen
     private readonly TimeProvider _time;
 
     public RemoveCollaboratorHandler(
-        ICourseOfferingRepository offerings,
+        IOfferingStatusReader offerings,
         ITeachingAssignmentRepository assignments,
         ITeachingStaffQueries staff,
         TimeProvider time)
@@ -25,25 +27,24 @@ public sealed class RemoveCollaboratorHandler
         _time = time;
     }
 
+    // uklanja saradnika sa izvođenja: red se ne briše, nego se upiše ko i kada ga je uklonio
     public async Task<Result> HandleAsync(
         RemoveCollaboratorCommand command,
         CancellationToken cancellationToken = default)
     {
-        if (command is null)
-        {
-            return Result.Failure("Zahtev nije zadat.");
-        }
-
         if (command.ActorId == Guid.Empty || command.OfferingId == Guid.Empty || command.UserId == Guid.Empty)
         {
             return Result.Failure("Izvršilac, izvođenje i korisnik moraju biti zadati.");
         }
 
-        var offering = await _offerings.GetByIdAsync(command.OfferingId, cancellationToken);
-        if (offering is null)
+        // izvođenje tražim kroz listu, prazna lista znači da ga nema
+        var statuses = await _offerings.ListStatusesAsync(new[] { command.OfferingId }, cancellationToken);
+        if (statuses.Count == 0)
         {
             return Result.Failure("Izvođenje ne postoji.");
         }
+
+        var offering = statuses[0];
 
         // Ovlašćenje se proverava nad konkretnim izvođenjem.
         if (!await _staff.IsResponsibleTeacherAsync(command.ActorId, command.OfferingId, cancellationToken))
@@ -56,12 +57,17 @@ public sealed class RemoveCollaboratorHandler
             return Result.Failure("Završeno ili arhivirano izvođenje ne prima izmene.");
         }
 
-        var assignment = await _assignments.GetActiveAsync(command.OfferingId, command.UserId, cancellationToken);
-        if (assignment is null)
+        // angažovanje tražim kroz listu aktivnih, prazan niz znači da taj korisnik nije saradnik
+        var active = await _assignments.ListActiveByOfferingAsync(command.OfferingId, cancellationToken);
+        var matches = active.Where(a => a.UserId == command.UserId).ToArray();
+        if (matches.Length == 0)
         {
             return Result.Failure("Saradnik nije angažovan na ovom izvođenju.");
         }
 
+        var assignment = matches[0];
+
+        // odgovornog nastavnika ne uklanja ovaj tok, to radi administrator
         if (assignment.Responsibility == Responsibility.ResponsibleTeacher)
         {
             return Result.Failure("Odgovornog nastavnika uklanja administrator.");
