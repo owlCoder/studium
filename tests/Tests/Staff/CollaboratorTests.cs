@@ -41,6 +41,7 @@ public class CollaboratorTests
     private UserInfo _ana = NoUser;       // nastavnik sa drugog izvođenja
     private UserInfo _asistent = NoUser;
     private UserInfo _marko = NoUser;     // student
+    private UserInfo _admin = NoUser;     // administrator
 
     // pre svakog testa pravi sve iznova, da testovi ne utiču jedan na drugi
     [SetUp]
@@ -56,6 +57,7 @@ public class CollaboratorTests
         _ana = AddUser("ana", UserRole.Teacher);
         _asistent = AddUser("asistent", UserRole.Assistant);
         _marko = AddUser("marko", UserRole.Student);
+        _admin = AddUser("admin", UserRole.Administrator);
     }
 
     // pravi nalog sa zadatim imenom i ulogom i ubacuje ga u imenik
@@ -406,9 +408,9 @@ public class CollaboratorTests
         Assert.That(await IsActiveAsync(ers, _asistent), Is.True);
     }
 
-    // odgovorni nastavnik se ne uklanja kroz ovaj tok
+    // odgovorni nastavnik ne može da ukloni sebe dok je jedini odgovorni, a poruka je ista kao svuda
     [Test]
-    public async Task Responsible_teacher_cannot_be_removed_through_collaborator_flow()
+    public async Task Responsible_teacher_cannot_remove_self_while_only_responsible()
     {
         var offering = await CreateOfferingAsync();
         await SeedResponsibleAsync(offering, _petar);
@@ -416,8 +418,59 @@ public class CollaboratorTests
         var result = await Remove().HandleAsync(new(_petar.Id, offering, _petar.Id));
 
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.Error, Does.Contain("administrator"));
+        Assert.That(result.Error,
+            Is.EqualTo(ResponsibleTeacherMessages.Explain(ResponsibleTeacherErrorCodes.CannotRemoveSelf)));
         Assert.That(await _queries.IsResponsibleTeacherAsync(_petar.Id, offering), Is.True);
+    }
+
+    // ni administrator ne može da ukloni jedinog odgovornog nastavnika
+    [Test]
+    public async Task Administrator_cannot_remove_the_only_responsible_teacher()
+    {
+        var offering = await CreateOfferingAsync();
+        await SeedResponsibleAsync(offering, _petar);
+
+        var result = await Remove().HandleAsync(new(_admin.Id, offering, _petar.Id));
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error,
+            Is.EqualTo(ResponsibleTeacherMessages.Explain(ResponsibleTeacherErrorCodes.LastResponsibleTeacher)));
+        Assert.That(await _queries.IsResponsibleTeacherAsync(_petar.Id, offering), Is.True);
+    }
+
+    // administrator uklanja odgovornog nastavnika kad na izvođenju postoji još jedan odgovorni
+    [Test]
+    public async Task Administrator_removes_responsible_teacher_when_another_exists()
+    {
+        var offering = await CreateOfferingAsync();
+        await SeedResponsibleAsync(offering, _petar);
+        await SeedResponsibleAsync(offering, _ana);
+
+        await RemoveOkAsync(offering, _admin, _petar);
+
+        Assert.That(await IsActiveAsync(offering, _petar), Is.False);
+        Assert.That(await IsActiveAsync(offering, _ana), Is.True);
+
+        // uklonjeni zapis ostaje, sa podatkom ko ga je i kada uklonio
+        var all = await _assignments.ListAllByOfferingAsync(offering);
+        var removed = all.Single(a => a.UserId == _petar.Id);
+        Assert.That(removed.RemovedBy, Is.EqualTo(_admin.Id));
+        Assert.That(removed.RemovedAt, Is.EqualTo(Now));
+    }
+
+    // odgovorni nastavnik ne može da ukloni drugog odgovornog, to radi samo administrator
+    [Test]
+    public async Task Responsible_teacher_cannot_remove_another_responsible_teacher()
+    {
+        var offering = await CreateOfferingAsync();
+        await SeedResponsibleAsync(offering, _petar);
+        await SeedResponsibleAsync(offering, _ana);
+
+        var result = await Remove().HandleAsync(new(_petar.Id, offering, _ana.Id));
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error, Does.Contain("samo administrator"));
+        Assert.That(await IsActiveAsync(offering, _ana), Is.True);
     }
 
     // uklanjanje nekoga ko nije saradnik daje poruku da nije angažovan
