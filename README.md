@@ -224,6 +224,21 @@ Dodati su aplikacioni, infrastrukturni i API testovi:
 
 API testovi proveravaju ispravnost mapiranja grešaka postojećih GET operacija i nove PUT operacije na odgovarajuće HTTP status kodove.
 
+### Pokretanje i početni podaci (ST-007 i ST-008, tim 2)
+
+Podaci za ST-007 i ST-008 čuvaju se trajno u JSON fajlovima u `src/Api/App_Data`. Pri prvom pokretanju Api-ja fajlovi se sami prave i pune početnim podacima.
+
+Iz korena repozitorijuma:
+
+```powershell
+dotnet build Solution.sln
+dotnet test Solution.sln
+node --test "tests/Web/*.test.mjs"
+powershell -ExecutionPolicy Bypass -File scripts/seed-st007-st008.ps1
+```
+
+Seed skripta briše postojeće podatke i pokreće Api, koji ih ponovo upisuje. U Development okruženju Api ispisuje demo tokene studenta, nastavnika i asistenta, a na adresi koju ispiše otvara se početna strana, gde se unosi token.
+
 ### Izvođenja studenta (ST-007, US-7.1 tim 2)
 
 Prijavljeni student dobija listu izvođenja na koja je aktivno upisan (naziv predmeta i akademska godina) preko zaštićenog `GET /api/student/izvodjenja`. ID studenta se uzima isključivo iz sesije (US-7.5), nikad iz zahtjeva. Prekinuto članstvo se ne briše, već dobija status `Terminated` i ne prikazuje se, pa istorija ostaje sačuvana. Isto izvođenje se vraća samo jednom, sortirano po akademskoj godini pa po nazivu. Predmeti, izvođenja i članstva čuvaju se trajno u JSON fajlu `src/Api/App_Data/st-007/izvodjenja.json`; ako fajla nema, pri pokretanju Api-ja pravi se sa početnim podacima, a fajl se čita pri svakom zahtevu, pa nema keša. Očekivani neuspjeh se ne prijavljuje izuzetkom ni `null` vrijednošću: slučaj upotrebe vraća `Result` sa kodom (`StudentRequired` → 401, `RequestCancelled` → 499). Kod: `src/Domain/Offerings`, `src/Domain/Enrollments`, `src/Domain/Common`, `src/Application/Enrollments`, `src/Infrastructure/Enrollments`. Testovi: `tests/Tests/Domain/Enrollments`, `tests/Tests/Domain/Common`, `tests/Tests/Application/Enrollments`, `tests/Tests/Infrastructure/Enrollments`, `tests/Tests/Architecture/StudentOfferingsConventionsTests.cs`.
