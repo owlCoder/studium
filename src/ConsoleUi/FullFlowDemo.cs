@@ -22,13 +22,15 @@ public static class FullFlowDemo
 {
     private const string NewYearLabel = "2026/2027";
 
-    public static async Task RunAsync()
+    // Demo koristi stalni fajl; testovi zadaju svoju privremenu putanju i ne diraju demo bazu.
+    public static Task RunAsync() => RunAsync(Path.Combine("data", "studium-tok.db"));
+
+    public static async Task RunAsync(string path)
     {
         Console.WriteLine();
         Console.WriteLine("--- Demo: priprema predmeta za novu godinu ---");
 
         // Trajno skladište: jedan SQLite fajl
-        var path = Path.Combine("data", "studium-tok.db");
         Console.WriteLine($"Baza: {Path.GetFullPath(path)}");
 
         var opened = SqliteStore.Create(path);
