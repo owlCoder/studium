@@ -13,9 +13,14 @@ public sealed class EditAnnouncementHandlerTests
     private static readonly DateTimeOffset Created = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Now = new(2026, 12, 3, 14, 30, 0, TimeSpan.Zero);
 
+    private static readonly Guid Editor = Guid.NewGuid();
+
     private List<Announcement> _saved = new();
 
-    private EditAnnouncementHandler CreateHandler(Announcement existing)
+    private EditAnnouncementHandler CreateHandler(Announcement existing) =>
+        CreateHandler(existing, Result.Success());
+
+    private EditAnnouncementHandler CreateHandler(Announcement existing, Result access)
     {
         _saved = new List<Announcement>();
         var repository = new Mock<IAnnouncementRepository>();
@@ -24,7 +29,10 @@ public sealed class EditAnnouncementHandlerTests
         repository.Setup(r => r.UpdateAsync(It.IsAny<Announcement>(), It.IsAny<CancellationToken>()))
             .Callback<Announcement, CancellationToken>((announcement, _) => _saved.Add(announcement))
             .ReturnsAsync(Result.Success());
-        return new EditAnnouncementHandler(repository.Object, new FixedTimeProvider(Now));
+        var announcementAccess = new Mock<IAnnouncementAccess>();
+        announcementAccess.Setup(a => a.CanWriteAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(access);
+        return new EditAnnouncementHandler(repository.Object, announcementAccess.Object, new FixedTimeProvider(Now));
     }
 
     [Test]
@@ -33,8 +41,7 @@ public sealed class EditAnnouncementHandlerTests
         var published = Announcement.Restore(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Vežbe u petak", "Sala 3", AnnouncementState.Published, Created, Created, Created);
         var handler = CreateHandler(published);
 
-        var result = await handler.HandleAsync(published.Id, "Vežbe u ponedeljak", "Sala 5");
-
+        var result = await handler.HandleAsync(Editor, published.Id, "Vežbe u ponedeljak", "Sala 5");
         var saved = _saved.Single();
         Assert.That(result.IsSuccess, Is.True);
         Assert.That(saved.Title, Is.EqualTo("Vežbe u ponedeljak"));
@@ -52,9 +59,9 @@ public sealed class EditAnnouncementHandlerTests
         var draft = Announcement.CreateDraft(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Vežbe u petak", "Sala 3", Created);
         var handler = CreateHandler(draft);
 
-        var result = await handler.HandleAsync(draft.Id, "   ", "Sala 5");
-
+        var result = await handler.HandleAsync(Editor, draft.Id, "   ", "Sala 5");
         Assert.That(result.Error, Is.EqualTo(AnnouncementErrorCodes.TitleRequired));
+
         Assert.That(_saved, Is.Empty);
     }
 
@@ -63,7 +70,7 @@ public sealed class EditAnnouncementHandlerTests
     {
         var handler = CreateHandler(new Announcement());
 
-        var result = await handler.HandleAsync(Guid.NewGuid(), "Naslov", "Tekst");
+        var result = await handler.HandleAsync(Editor, Guid.NewGuid(), "Naslov", "Tekst");
 
         Assert.That(result.Error, Is.EqualTo(AnnouncementRepositoryErrorCodes.NotFound));
         Assert.That(_saved, Is.Empty);
@@ -75,9 +82,19 @@ public sealed class EditAnnouncementHandlerTests
         var withdrawn = Announcement.Restore(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Vežbe u petak", "Sala 3", AnnouncementState.Withdrawn, Created, Created, Created);
         var handler = CreateHandler(withdrawn);
 
-        var result = await handler.HandleAsync(withdrawn.Id, "Novi naslov", "Novi tekst");
-
+        var result = await handler.HandleAsync(Editor, withdrawn.Id, "Novi naslov", "Novi tekst");
         Assert.That(result.Error, Is.EqualTo(EditAnnouncementErrorCodes.Withdrawn));
+        Assert.That(_saved, Is.Empty);
+    }
+
+    [Test]
+    public async Task OsobljeBezAngazovanja_VracaAccessDenied_INeUpisuje()
+    {
+        var draft = Announcement.CreateDraft(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Vežbe u petak", "Sala 3", Created);
+        var handler = CreateHandler(draft, Result.Failure(AnnouncementAccessErrorCodes.AccessDenied));
+
+        var result = await handler.HandleAsync(Editor, draft.Id, "Vežbe u ponedeljak", "Sala 5");
+        Assert.That(result.Error, Is.EqualTo(AnnouncementAccessErrorCodes.AccessDenied));
         Assert.That(_saved, Is.Empty);
     }
 }
