@@ -4,118 +4,190 @@ using Application.Staff;
 using Domain.Academic;
 using Domain.Common;
 using Domain.Staff;
-using Infrastructure.Academic;
 using Infrastructure.Demo;
-using Infrastructure.Staff;
+using Infrastructure.Persistence;
 
 namespace ConsoleUi;
 
 /// <summary>
-/// Demo celog toka pripreme predmeta za novu godinu (ST-004 + ST-005):
-/// akademska godina → izvođenje → odgovorni nastavnik → aktiviranje → saradnici.
+/// Demo celog toka pripreme predmeta za novu godinu (ST-004 + ST-005), sa trajnim čuvanjem u SQLite bazi:
+/// početni podaci → akademska godina → izvođenje → odgovorni nastavnik → aktiviranje → saradnici → pregled godine.
+/// Prvo pokretanje prolazi ceo tok, a svako sledeće čita iste podatke iz baze i ništa ne duplira.
 /// Koristi postojeće handlere i pravila drugih članova tima, bez izmena u njima.
 /// Greške se prikazuju iz Result-a, bez try/catch.
 /// Pokretanje: dotnet run --project src/ConsoleUi -- --tok
+/// Novi početak: obriši fajl data/studium-tok.db
 /// </summary>
 public static class FullFlowDemo
 {
+    private const string NewYearLabel = "2026/2027";
+
     public static async Task RunAsync()
     {
         Console.WriteLine();
         Console.WriteLine("--- Demo: priprema predmeta za novu godinu ---");
 
-        // Skladišta u memoriji
+        // Trajno skladište: jedan SQLite fajl
+        var path = Path.Combine("data", "studium-tok.db");
+        Console.WriteLine($"Baza: {Path.GetFullPath(path)}");
+
+        var opened = SqliteStore.Create(path);
+        if (opened.IsFailure)
+        {
+            Console.WriteLine($"   Baza nije dostupna: {opened.Error}");
+            return;
+        }
+
+        var store = opened.Value!;
         var courseReader = DemoData.CreateCourseReader();
-        var years = new InMemoryAcademicYearRepository();
-        var offerings = new InMemoryCourseOfferingRepository();
-        var assignments = new InMemoryTeachingAssignmentRepository();
-        var users = new InMemoryUserDirectory();
+        var years = new SqliteAcademicYearRepository(store);
+        var offerings = new SqliteCourseOfferingRepository(store);
+        var assignments = new SqliteTeachingAssignmentRepository(store);
+        var users = InitialAcademicData.CreateUsers();
         var staff = new TeachingStaffQueries(assignments, users);
 
-        // Handleri: ST-004 (godina, izvođenje, stanje) i ST-005 (saradnici)
+        // Handleri: ST-004 (godina, izvođenje, stanje, arhiviranje, pregled) i ST-005 (odgovorni, saradnici)
         var createYear = new CreateAcademicYearHandler(years);
         var createOffering = new CreateCourseOfferingHandler(offerings, years, courseReader);
         var changeState = new ChangeOfferingStateHandler(offerings);
+        var archive = new ArchiveCourseOfferingHandler(offerings);
+        var overview = new GetAcademicYearOverviewHandler(years, offerings, courseReader, assignments, users);
+        var assignResponsible = new AssignResponsibleTeacherHandler(offerings, assignments, users);
         var addCollaborator = new AddCollaboratorHandler(offerings, assignments, users, staff);
         var removeCollaborator = new RemoveCollaboratorHandler(offerings, assignments, staff, TimeProvider.System);
         var listStaff = new ListStaffHandler(offerings, assignments, users, staff);
 
-        // Sintetički korisnici
-        var admin = new UserContext(Guid.NewGuid(), UserRole.Administrator);
-        var petar = new UserInfo(Guid.NewGuid(), "petar", "Petar", "Petrović", UserRole.Teacher, true);
-        var ana = new UserInfo(Guid.NewGuid(), "ana", "Ana", "Anić", UserRole.Assistant, true);
-        var marko = new UserInfo(Guid.NewGuid(), "marko", "Marko", "Marković", UserRole.Teacher, true);
-        users.Add(petar);
-        users.Add(ana);
-        users.Add(marko);
+        // Sintetički korisnici sa stalnim identifikatorima (isti pri svakom pokretanju)
+        var admin = new UserContext(InitialAcademicData.AdminId, UserRole.Administrator);
+        var petar = InitialAcademicData.PetarId;
+        var ana = InitialAcademicData.AnaId;
+        var marko = InitialAcademicData.MarkoId;
 
         var course = (await courseReader.ListAsync()).First(c => c.IsActive);
 
-        Console.WriteLine("1. Administrator otvara akademsku godinu 2026/2027");
-        var year = await createYear.HandleAsync(new CreateAcademicYearCommand(
-           admin, "2026/2027", new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)));
-        Print(year, "Godina otvorena.");
-        if (year.IsFailure)
+        Console.WriteLine("0. Početni podaci");
+        var seeded = await InitialAcademicData.SeedAsync(years, offerings, assignments);
+        if (seeded.IsFailure)
         {
+            Console.WriteLine($"   ODBIJENO: {seeded.Error}");
             return;
         }
 
-        Console.WriteLine($"2. Administrator otvara izvođenje predmeta {course.Code}");
-        var offering = await createOffering.HandleAsync(
-            new CreateCourseOfferingCommand(admin, course.Id, year.Value));
-        Print(offering, "Izvođenje otvoreno, stanje: U pripremi.");
-        if (offering.IsFailure)
+        Console.WriteLine(seeded.Value
+            ? $"   Upisani: godina {InitialAcademicData.PreviousYearLabel} sa izvođenjima ERS (arhivirano) i OIB."
+            : "   Već postoje u bazi, ništa nije upisano ponovo.");
+
+        if (await years.ExistsByLabelAsync(NewYearLabel))
         {
-            return;
+            Console.WriteLine($"Godina {NewYearLabel} je sačuvana iz prethodnog pokretanja, tok se ne ponavlja.");
+
+            Console.WriteLine($"1. Administrator ponovo pokušava da otvori godinu {NewYearLabel}");
+            Print(await createYear.HandleAsync(new CreateAcademicYearCommand(
+                    admin, NewYearLabel, new DateTime(2026, 10, 1), new DateTime(2027, 9, 30))),
+                "Godina otvorena.");
+        }
+        else
+        {
+            Console.WriteLine($"1. Administrator otvara akademsku godinu {NewYearLabel}");
+            var year = await createYear.HandleAsync(new CreateAcademicYearCommand(
+               admin, NewYearLabel, new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)));
+            Print(year, "Godina otvorena.");
+            if (year.IsFailure)
+            {
+                return;
+            }
+
+            Console.WriteLine($"2. Administrator otvara izvođenje predmeta {course.Code}");
+            var offering = await createOffering.HandleAsync(
+                new CreateCourseOfferingCommand(admin, course.Id, year.Value));
+            Print(offering, "Izvođenje otvoreno, stanje: U pripremi.");
+            if (offering.IsFailure)
+            {
+                return;
+            }
+
+            var offeringId = offering.Value;
+
+            Console.WriteLine("3. Petar (nastavnik) pokušava sebe da dodeli kao odgovornog");
+            Print(await assignResponsible.HandleAsync(
+                    new AssignResponsibleTeacherCommand(new UserContext(petar, UserRole.Teacher), offeringId, petar)),
+                "Petar je odgovorni nastavnik.");
+
+            Console.WriteLine("4. Administrator dodeljuje Petra kao odgovornog nastavnika");
+            Print(await assignResponsible.HandleAsync(
+                    new AssignResponsibleTeacherCommand(admin, offeringId, petar)),
+                "Petar je odgovorni nastavnik.");
+
+            Console.WriteLine("5. Administrator aktivira izvođenje");
+            Print(await changeState.HandleAsync(
+                    new ChangeOfferingStateCommand(admin, offeringId, OfferingState.Active)),
+                "Izvođenje je Aktivno.");
+
+            Console.WriteLine("6. Administrator pokušava da arhivira aktivno izvođenje");
+            Print(await archive.HandleAsync(new ArchiveCourseOfferingCommand(admin, offeringId)),
+                "Izvođenje arhivirano.");
+
+            Console.WriteLine("7. Petar dodaje Anu kao asistenta");
+            Print(await addCollaborator.HandleAsync(
+                    new AddCollaboratorCommand(petar, offeringId, ana, Responsibility.Assistant)),
+                "Ana je asistent.");
+
+            Console.WriteLine("8. Petar dodaje Marka kao nastavnika");
+            Print(await addCollaborator.HandleAsync(
+                    new AddCollaboratorCommand(petar, offeringId, marko, Responsibility.Teacher)),
+                "Marko je nastavnik.");
+
+            Console.WriteLine("9. Ana (asistent) pokušava da doda saradnika");
+            Print(await addCollaborator.HandleAsync(
+                    new AddCollaboratorCommand(ana, offeringId, marko, Responsibility.Teacher)),
+                "Saradnik dodat.");
+
+            Console.WriteLine("10. Petar ponovo dodaje Anu");
+            Print(await addCollaborator.HandleAsync(
+                    new AddCollaboratorCommand(petar, offeringId, ana, Responsibility.Assistant)),
+                "Ana dodata.");
+
+            Console.WriteLine("11. Petar pokušava da ukloni sebe");
+            var active = await assignments.ListActiveByOfferingAsync(offeringId);
+            var petarAssignment = active.FirstOrDefault(a => a.UserId == petar);
+            var selfRemoval = ResponsibleTeacherRules.CheckRemoval(active, petarAssignment, offeringIsActive: true);
+            Print(selfRemoval.IsFailure
+                    ? Result.Failure("Aktivno izvođenje mora imati bar jednog odgovornog nastavnika.")
+                    : selfRemoval,
+                "Petar može biti uklonjen.");
+
+            Console.WriteLine("12. Petar uklanja Marka");
+            Print(await removeCollaborator.HandleAsync(
+                    new RemoveCollaboratorCommand(petar, offeringId, marko)),
+                "Marko uklonjen (zapis ostaje sačuvan).");
+
+            Console.WriteLine("13. Petar (nastavnik) pokušava da vidi pregled godine");
+            Print(await overview.HandleAsync(
+                    new GetAcademicYearOverviewQuery(new UserContext(petar, UserRole.Teacher), year.Value)),
+                "Pregled prikazan.");
         }
 
-        var offeringId = offering.Value;
+        // Ovaj deo se vidi i posle ponovnog pokretanja: sve se čita iz baze.
+        Console.WriteLine("Pregled akademskih godina (administrator):");
+        foreach (var savedYear in (await years.ListAsync()).OrderBy(y => y.StartsAt))
+        {
+            var result = await overview.HandleAsync(new GetAcademicYearOverviewQuery(admin, savedYear.Id));
+            if (result.IsFailure)
+            {
+                Console.WriteLine($"   ODBIJENO: {result.Error}");
+                continue;
+            }
 
-        Console.WriteLine("3. Administrator dodeljuje Petra kao odgovornog nastavnika");
-        Print(await AssignResponsibleAsync(assignments, offeringId, petar.Id),
-            "Petar je odgovorni nastavnik.");
+            foreach (var line in AcademicYearOverviewText.Format(result.Value!))
+            {
+                Console.WriteLine($"   {line}");
+            }
+        }
 
-        Console.WriteLine("4. Administrator aktivira izvođenje");
-        Print(await changeState.HandleAsync(
-                new ChangeOfferingStateCommand(admin, offeringId, OfferingState.Active)),
-            "Izvođenje je Aktivno.");
-
-        Console.WriteLine("5. Petar dodaje Anu kao asistenta");
-        Print(await addCollaborator.HandleAsync(
-                new AddCollaboratorCommand(petar.Id, offeringId, ana.Id, Responsibility.Assistant)),
-            "Ana je asistent.");
-
-        Console.WriteLine("6. Petar dodaje Marka kao nastavnika");
-        Print(await addCollaborator.HandleAsync(
-                new AddCollaboratorCommand(petar.Id, offeringId, marko.Id, Responsibility.Teacher)),
-            "Marko je nastavnik.");
-
-        Console.WriteLine("7. Ana (asistent) pokušava da doda saradnika");
-        Print(await addCollaborator.HandleAsync(
-                new AddCollaboratorCommand(ana.Id, offeringId, marko.Id, Responsibility.Teacher)),
-            "Saradnik dodat.");
-
-        Console.WriteLine("8. Petar ponovo dodaje Anu");
-        Print(await addCollaborator.HandleAsync(
-                new AddCollaboratorCommand(petar.Id, offeringId, ana.Id, Responsibility.Assistant)),
-            "Ana dodata.");
-
-        Console.WriteLine("9. Petar pokušava da ukloni sebe");
-        var active = await assignments.ListActiveByOfferingAsync(offeringId);
-        var petarAssignment = active.FirstOrDefault(a => a.UserId == petar.Id);
-        var selfRemoval = ResponsibleTeacherRules.CheckRemoval(active, petarAssignment, offeringIsActive: true);
-        Print(selfRemoval.IsFailure
-                ? Result.Failure("Aktivno izvođenje mora imati bar jednog odgovornog nastavnika.")
-                : selfRemoval,
-            "Petar može biti uklonjen.");
-
-        Console.WriteLine("10. Petar uklanja Marka");
-        Print(await removeCollaborator.HandleAsync(
-                new RemoveCollaboratorCommand(petar.Id, offeringId, marko.Id)),
-            "Marko uklonjen (zapis ostaje sačuvan).");
-
-        Console.WriteLine("11. Spisak nastavnog osoblja");
-        var list = await listStaff.HandleAsync(new ListStaffQuery(petar.Id, offeringId));
+        Console.WriteLine($"Spisak nastavnog osoblja: {course.Code} {NewYearLabel}");
+        var newYear = (await years.ListAsync()).First(y => y.Label == NewYearLabel);
+        var newOffering = (await offerings.ListByYearAsync(newYear.Id)).First(o => o.CourseId == course.Id);
+        var list = await listStaff.HandleAsync(new ListStaffQuery(petar, newOffering.Id));
         if (list.IsFailure)
         {
             Console.WriteLine($"   ODBIJENO: {list.Error}");
@@ -126,26 +198,6 @@ public static class FullFlowDemo
         {
             Console.WriteLine($"   {member.FirstName} {member.LastName} - {Name(member.Responsibility)}");
         }
-    }
-
-    // Za dodelu odgovornog nastavnika još ne postoji handler (ST-005),
-    // pa demo koristi pravilo ResponsibleTeacherRules i skladište direktno.
-    private static async Task<Result> AssignResponsibleAsync(
-        InMemoryTeachingAssignmentRepository assignments, Guid offeringId, Guid userId)
-    {
-        var active = await assignments.ListActiveByOfferingAsync(offeringId);
-        var check = ResponsibleTeacherRules.CheckAssignment(active, offeringId, userId);
-        if (check.IsFailure)
-        {
-            return check;
-        }
-
-        var added = await assignments.TryAddAsync(
-            new TeachingAssignment(Guid.NewGuid(), offeringId, userId, Responsibility.ResponsibleTeacher));
-
-        return added
-            ? Result.Success()
-            : Result.Failure("Korisnik je već angažovan na ovom izvođenju.");
     }
 
     private static void Print(Result result, string successMessage)
