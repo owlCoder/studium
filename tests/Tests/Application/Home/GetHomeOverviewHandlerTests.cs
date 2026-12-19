@@ -18,9 +18,9 @@ public sealed class GetHomeOverviewHandlerTests
     private readonly Guid _oib = Guid.NewGuid();
     private readonly Guid _bp = Guid.NewGuid();
 
-    private Mock<IStaffOfferingsReader> _staff = null!;
-    private Mock<IStudentOfferingsReader> _student = null!;
-    private Mock<IOpenActivityCounter> _counter = null!;
+    private Mock<IStaffOfferingsReader> _staff = new();
+    private Mock<IStudentOfferingsReader> _student = new();
+    private Mock<IOpenActivityCounter> _counter = new();
 
 
     private static readonly FeatureRegistry AssignmentsOnly = new(new[]
@@ -53,9 +53,10 @@ public sealed class GetHomeOverviewHandlerTests
         _counter.Setup(x => x.CountOpenAsync(_userId, offeringId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<int>.Success(count));
 
-    private GetHomeOverviewHandler Handler(FeatureRegistry? registry = null) =>
-        new(new ListMyOfferingsHandler(_staff.Object, _student.Object), _counter.Object,
-            registry ?? AssignmentsOnly);
+    private GetHomeOverviewHandler Handler() => Handler(AssignmentsOnly);
+
+    private GetHomeOverviewHandler Handler(FeatureRegistry registry) =>
+        new(new ListMyOfferingsHandler(_staff.Object, _student.Object), _counter.Object, registry);
 
     [Test]
     public async Task SpajaIzvodjenjaUloguIBrojOtvorenihAktivnostiUJedanOdgovor()

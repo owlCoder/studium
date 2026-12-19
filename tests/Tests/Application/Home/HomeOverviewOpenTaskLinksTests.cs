@@ -27,9 +27,9 @@ public sealed class HomeOverviewOpenTaskLinksTests
             "/offerings/{offeringId}/assignments/{itemId}")
     });
 
-    private InMemoryActivityStore _store = null!;
-    private Mock<IStaffOfferingsReader> _staff = null!;
-    private Mock<IStudentOfferingsReader> _student = null!;
+    private InMemoryActivityStore _store = new();
+    private Mock<IStaffOfferingsReader> _staff = new();
+    private Mock<IStudentOfferingsReader> _student = new();
 
     [SetUp]
     public void SetUp()

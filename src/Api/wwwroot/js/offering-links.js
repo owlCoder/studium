@@ -15,6 +15,10 @@ const TASK_LABELS = {
 const UNREACHABLE = Object.freeze({ status: 0, ok: false });
 
 
+// Zamjena za tijelo odgovora koje nije ispravan JSON.
+const NO_CONTENT = Object.freeze({});
+
+
 export function isSafeRelativeHref(href) {
     return typeof href === "string" && /^\/(?![\/\\])[^\s\\]*$/.test(href);
 }
@@ -125,8 +129,8 @@ export async function openContentLink(href, sessionToken, fetchFn = globalThis.f
         return failure(response.status, "Sadržaj trenutno nije dostupan.");
     }
 
-    const content = await response.json().catch(() => undefined);
-    if (content === undefined) {
+       const content = await response.json().catch(() => NO_CONTENT);
+    if (content === NO_CONTENT) {
         return failure(response.status, "Sadržaj trenutno nije dostupan.");
     }
 
@@ -194,7 +198,7 @@ function createLinkItem(doc, text, href, ariaLabel) {
 
 // Rok u formatu dd.MM.yyyy. HH:mm; prazan tekst kada rok nije ispravan datum.
 function deadlineLabel(value) {
-    if (value === null || value === undefined || value === "") {
+    if (!value) {
         return "";
     }
     const date = new Date(value);
