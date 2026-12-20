@@ -9,7 +9,7 @@ namespace ConsoleUi.Scenarios;
 /// <summary>
 /// Demonstracija ST-009 (nastavni materijali) i ST-010 (organizacija nastavnih materijala)
 /// nad sintetičkim podacima u memoriji: kreiranje i izmena materijala, otpremanje priloga,
-/// spoljne veze, kreiranje fascikle u korenu izvođenja, objava materijala iz liste za nastavnika,
+/// spoljne veze, kreiranje fascikle u korenu izvođenja, struktura fascikli i materijala, objava materijala iz liste za nastavnika,
 /// lista materijala za studenta i povlačenje materijala sa potvrdom.
 /// Pokretanje: <c>dotnet run --project src/ConsoleUi -- st-009-010</c>.
 /// Stvarna provera osoblja (ST-005) i prijava (ST-002) još nisu integrisane.
@@ -127,8 +127,9 @@ public static class St009St010Scenario
         // Sintetički nastavnik je angažovan na izvođenju demonstracionog materijala.
         Console.WriteLine();
         Console.WriteLine("ST-010: organizacija nastavnih materijala");
+        var folders = new InMemoryMaterialFolderRepository();
         var createFolderHandler = new CreateMaterialFolderHandler(
-            new InMemoryMaterialFolderRepository(),
+            folders,
             new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)]));
         var demoFolder = await createFolderHandler.HandleAsync(
             new CreateMaterialFolderCommand(demoTeacherId, demoMaterial.CourseOfferingId, "Predavanja"));
@@ -136,6 +137,18 @@ public static class St009St010Scenario
             ? $"Na izvođenju već postoji fascikla „{demoFolder.Value.Name}”."
             : $"Demonstraciona fascikla nije sačuvana: {demoFolder.Error.Message}");
         await new CreateMaterialFolderForm(createFolderHandler, Console.In, Console.Out)
+            .RunAsync(demoTeacherId, demoMaterial.CourseOfferingId);
+
+        // ST-010, US-04: struktura fascikli i materijala izvođenja za nastavnika.
+        // Materijali su u korenu, jer smeštanje materijala u fasciklu (US-05) još nije urađeno.
+        Console.WriteLine();
+        await new StaffMaterialStructureForm(
+            new GetMaterialStructureForStaffHandler(
+                materials,
+                folders,
+                new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)])),
+            Console.In,
+            Console.Out)
             .RunAsync(demoTeacherId, demoMaterial.CourseOfferingId);
 
         // ST-009, US-08: lista materijala izvođenja za nastavnika sa oznakom stanja i dugmetom
