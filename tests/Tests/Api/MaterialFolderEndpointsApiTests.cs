@@ -131,6 +131,18 @@ public sealed class MaterialFolderEndpointsApiTests
             Is.EqualTo("Naziv fascikle je obavezan."));
     }
 
+    [Test]
+    public async Task CreateFolder_NameAlreadyUsed_Returns409()
+    {
+        await CreateAsync(TeacherId, OfferingId, new { name = "Vežbe" });
+
+        var response = await CreateAsync(TeacherId, OfferingId, new { name = "vežbe" });
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(await DetailAsync(response),
+            Is.EqualTo("Fascikla sa tim nazivom već postoji na ovom nivou."));
+    }
+
     // --- US-04: struktura za nastavnika ---
 
     [Test]
@@ -196,17 +208,5 @@ public sealed class MaterialFolderEndpointsApiTests
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.InternalServerError));
         Assert.That(await DetailAsync(response), Is.EqualTo("Struktura fascikli je neispravna."));
-    }
-
-    [Test]
-    public async Task CreateFolder_NameAlreadyUsed_Returns409()
-    {
-        await CreateAsync(TeacherId, OfferingId, new { name = "Vežbe" });
-
-        var response = await CreateAsync(TeacherId, OfferingId, new { name = "vežbe" });
-
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-        Assert.That(await DetailAsync(response),
-            Is.EqualTo("Fascikla sa tim nazivom već postoji na ovom nivou."));
     }
 }

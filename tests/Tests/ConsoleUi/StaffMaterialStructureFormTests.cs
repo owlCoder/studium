@@ -91,6 +91,21 @@ public sealed class StaffMaterialStructureFormTests
         });
     }
 
+    // Otvaranjem fascikle „Vežbe” broj 2 dobija „Vežba 1”, a „Ispit” prelazi sa 2 na 3.
+    [Test]
+    public async Task RunAsync_NumbersShiftAfterOpening_OpensFolderWithNewNumber()
+    {
+        var (_, output) = await RunFormAsync("1\n3\n\n");
+
+        var lastScreen = output[output.LastIndexOf("Struktura materijala:", StringComparison.Ordinal)..];
+        Assert.Multiple(() =>
+        {
+            Assert.That(output, Does.Contain("  2. [+] Ispit"));
+            Assert.That(lastScreen, Does.Contain("      2. [+] Vežba 1"));
+            Assert.That(lastScreen, Does.Contain("  3. [-] Ispit"));
+        });
+    }
+
     [Test]
     public async Task RunAsync_OpenEmptyFolder_ShowsThatItIsEmpty()
     {
