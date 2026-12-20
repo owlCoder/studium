@@ -9,7 +9,7 @@ Claude (Anthropic), korišćen kao asistent u razgovoru, sa pristupom za čitanj
 - Zajednički tip `Result` / `Result<T>` uveden u tim 5 i odluka ADR-0006 (sam tip je zajednički za više timova).
 - Ugovori sa drugim timovima: `ICourseOfferingLookup` (ST-003), `IOfferingStateReader` (ST-006), `IOfferingStatusReader` i `OfferingStatus` (ST-007), sa memorijskom i SQLite implementacijom i testovima.
 - Demo celog toka pripreme predmeta (`FullFlowDemo`, `--tok`) i deo `St004Demo`.
-- Timski dijagram arhitekture i DFD, README sekcije tima 5.
+- Objedinjavanje timskih dijagrama (arhitektura i DFD) od delova svih članova; svaki član je dao i proverio svoj deo. README sekcije tima 5.
 
 Otvaranje izvođenja (`CreateCourseOfferingHandler`), `CourseOffering.Create`, promena stanja i arhiviranje nisu moj kod: autori su Nikola Gligić i Sara Samardžić.
 

@@ -552,7 +552,7 @@ Administrator bira stanje (U pripremi, Aktivno, Završeno) i vidi sva izvođenja
 
 ### Dijagrami
 
-- Važeći dijagrami za ST-004 i ST-005 (arhitektura i tok podataka, sa autorima delova): [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podataka (DFD)](docs/tim5/dijagram-toka-podataka.drawio.png). Oba PNG fajla sadrže izvorni draw.io dijagram.
+- Važeći dijagrami za ST-004 i ST-005 (arhitektura i tok podataka, sa autorima delova): [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podataka (DFD)](docs/tim5/dijagram-toka-podataka.drawio.png). Oba PNG fajla sadrže izvorni draw.io dijagram. Timski dijagrami objedinjuju delove svih članova; svako je dao i proverio svoj deo. Posebni dijagrami delova: ST-005 odgovorni nastavnik (Magdalena Popović, `docs/tim5/st-005-arhitektura.drawio`, `docs/tim5/st-005-tok-podataka.drawio`), akademske godine (Andrej Stojadinov, `docs/5/`), uklanjanje osoblja (Iva Vukanović, `docs/tim5/st-005-uklanjanje-tok.png`).
 - Rezultati testova (5.12.2026): [snimak ekrana](docs/tim5/st-004-rezultati-testova.png), ukupno 1539, neuspešnih 0
 
 ### Javni ugovori (šta ST-004 nudi drugima)
