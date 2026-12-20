@@ -61,9 +61,14 @@ public sealed class AttachFileToMaterialHandler
             !_policy.IsWithinMaxSize(command.Content.Length - command.Content.Position))
             return Rejected(AttachmentRejectionReason.TooLarge, command.OriginalFileName);
 
-        var material = await _materials.GetByIdAsync(command.MaterialId, cancellationToken);
-        if (material is null)
+        var foundMaterial = await _materials.GetByIdAsync(command.MaterialId, cancellationToken);
+        if (foundMaterial.IsFailure && foundMaterial.Error.Code != "materijal.nije_pronadjen")
+            return Failure(foundMaterial.Error.Code, foundMaterial.Error.Message);
+
+        if (foundMaterial.IsFailure)
             return Failure("materijal.nije_pronadjen", "Materijal ne postoji.");
+
+        var material = foundMaterial.Value;
 
         // Veličina se meri na stvarno sačuvanim bajtovima, ne na deklarisanoj vrednosti.
         // Čim pročitani sadržaj pređe maksimum, brojač prestaje da predaje sadržaj (US-05).

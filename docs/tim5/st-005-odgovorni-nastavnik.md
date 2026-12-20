@@ -26,7 +26,8 @@ Pravila ne bacaju izuzetke: neispravna operacija vraća `Result.Failure(kod)` sa
 | `LastResponsibleTeacher` | neko drugi (npr. administrator) uklanja posljednjeg aktivnog odgovornog na aktivnom izvođenju |
 | `AlreadyAssignedToOffering` | korisnik je već aktivno angažovan na tom izvođenju |
 | `AssignmentNotActive` | angažovanje je već uklonjeno |
-| `AssignmentsRequired`, `AssignmentRequired` | ulazni podaci nisu zadati |
+| `AssignmentRequired` | korisnik nema aktivno angažovanje na tom izvođenju |
+| `OnlyAdministratorRemoves` | neko ko nije administrator pokušava da ukloni odgovornog nastavnika |
 
 ## Objašnjenje korisniku
 Kada uklanjanje nije dozvoljeno, korisnik ne dobija tehnički kod nego objašnjenje šta se desilo i šta treba da uradi.
@@ -35,7 +36,7 @@ pa ga svaki ulaz (konzola, API, web) prikazuje isto. Pravilo `CheckRemoval(..., 
 pa odgovorni koji uklanja sebe dobija poruku upućenu njemu:
 
 > Ne možete ukloniti sebe jer ste jedini odgovorni nastavnik na ovom aktivnom izvođenju. Zamolite administratora
-> da prvo dodijeli drugog odgovornog nastavnika, a zatim ponovo pokušajte.
+> da prvo dodeli drugog odgovornog nastavnika, a zatim ponovo pokušajte.
 
 ## Kod
 | Fajl | Sadržaj |

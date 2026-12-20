@@ -45,17 +45,22 @@ public static class St005Scenario
 
         Result Remove(Guid user, Guid removedBy)
         {
-            var assignment = assignments.FirstOrDefault(a => a.IsActive && a.UserId == user);
+            // Prazna lista znači da korisnik nema aktivno angažovanje.
+            var matches = assignments.Where(a => a.IsActive && a.UserId == user).ToList();
+            if (matches.Count == 0)
+                return Result.Failure(ResponsibleTeacherErrorCodes.AssignmentRequired);
+
+            var assignment = matches[0];
             var check = ResponsibleTeacherRules.CheckRemoval(assignments, assignment, offeringIsActive: true, requestedBy: removedBy);
             if (check.IsFailure)
                 return check;
 
-            var removal = service.Remove(assignment!, removedBy, removedAt);
+            var removal = service.Remove(assignment, removedBy, removedAt);
             if (removal.IsFailure)
                 return removal;
 
             // TeachingAssignment je nepromjenljiv: uklonjen zapis zamjenjuje stari, ali ostaje u spisku.
-            assignments[assignments.IndexOf(assignment!)] = removal.Value!;
+            assignments[assignments.IndexOf(assignment)] = removal.Value!;
             Console.Write($"{names[user]} je uklonjen. ");
             return Result.Success();
         }

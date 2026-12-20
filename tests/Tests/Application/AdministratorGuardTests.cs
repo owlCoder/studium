@@ -14,20 +14,23 @@ public class AdministratorGuardTests
     }
 
     [Test]
-    public void Administrator_IsAllowed()
+    public async Task Administrator_IsAllowed()
     {
         var (guard, _) = Create();
 
-        Assert.DoesNotThrowAsync(() => guard.EnsureAdministratorAsync(DemoUsers.AdminId));
+        var result = await guard.CheckAdministratorAsync(DemoUsers.AdminId);
+
+        Assert.That(result.IsSuccess, Is.True);
     }
 
     [Test]
-    public void Student_IsRejected()
+    public async Task Student_IsRejected()
     {
         var (guard, _) = Create();
 
-        Assert.ThrowsAsync<ActorNotAuthorizedException>(
-            () => guard.EnsureAdministratorAsync(DemoUsers.StudentId));
+        var result = await guard.CheckAdministratorAsync(DemoUsers.StudentId);
+
+        Assert.That(result.Error!.Code, Is.EqualTo(ActivationErrorCodes.NotAuthorized));
     }
 
     [Test]
@@ -37,16 +40,18 @@ public class AdministratorGuardTests
         var teacher = new User(Guid.NewGuid(), "Nina", "Nastavnik", "nina", UserRole.Nastavnik);
         await repo.AddAsync(teacher);
 
-        Assert.ThrowsAsync<ActorNotAuthorizedException>(
-            () => guard.EnsureAdministratorAsync(teacher.Id));
+        var result = await guard.CheckAdministratorAsync(teacher.Id);
+
+        Assert.That(result.Error!.Code, Is.EqualTo(ActivationErrorCodes.NotAuthorized));
     }
 
     [Test]
-    public void UnknownActor_IsNotAuthenticated()
+    public async Task UnknownActor_IsNotAuthenticated()
     {
         var (guard, _) = Create();
 
-        Assert.ThrowsAsync<ActorNotAuthenticatedException>(
-            () => guard.EnsureAdministratorAsync(Guid.NewGuid()));
+        var result = await guard.CheckAdministratorAsync(Guid.NewGuid());
+
+        Assert.That(result.Error!.Code, Is.EqualTo(ActivationErrorCodes.NotAuthenticated));
     }
 }

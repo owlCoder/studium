@@ -14,10 +14,9 @@ public sealed class AssignResponsibleTeacherTests
 {
     private static readonly UserContext Admin = new(Guid.NewGuid(), UserRole.Administrator);
 
-    private InMemoryCourseOfferingRepository _offerings = null!;
-    private InMemoryTeachingAssignmentRepository _assignments = null!;
-    private InMemoryUserDirectory _users = null!;
-    private AssignResponsibleTeacherHandler _handler = null!;
+    private InMemoryCourseOfferingRepository _offerings = new();
+    private InMemoryTeachingAssignmentRepository _assignments = new();
+    private InMemoryUserDirectory _users = new();
 
     [SetUp]
     public void SetUp()
@@ -25,8 +24,8 @@ public sealed class AssignResponsibleTeacherTests
         _offerings = new InMemoryCourseOfferingRepository();
         _assignments = new InMemoryTeachingAssignmentRepository();
         _users = new InMemoryUserDirectory();
-        _handler = new AssignResponsibleTeacherHandler(_offerings, _assignments, _users);
     }
+    private AssignResponsibleTeacherHandler CreateHandler() => new(_offerings, _assignments, _users);
 
     // ---------- Pozitivni ----------
 
@@ -37,7 +36,7 @@ public sealed class AssignResponsibleTeacherTests
         var offeringId = await AddOfferingAsync(state);
         var petar = AddUser(UserRole.Teacher);
 
-        var result = await _handler.HandleAsync(new AssignResponsibleTeacherCommand(Admin, offeringId, petar));
+        var result = await CreateHandler().HandleAsync(new AssignResponsibleTeacherCommand(Admin, offeringId, petar));
 
         Assert.That(result.IsSuccess, Is.True, result.Error);
         var active = await _assignments.ListActiveByOfferingAsync(offeringId);
@@ -123,8 +122,8 @@ public sealed class AssignResponsibleTeacherTests
         var petar = AddUser(UserRole.Teacher);
         var command = new AssignResponsibleTeacherCommand(Admin, offeringId, petar);
 
-        var first = await _handler.HandleAsync(command);
-        var second = await _handler.HandleAsync(command);
+        var first = await CreateHandler().HandleAsync(command);
+        var second = await CreateHandler().HandleAsync(command);
 
         Assert.That(first.IsSuccess, Is.True, first.Error);
         Assert.That(second.Error,
@@ -135,7 +134,7 @@ public sealed class AssignResponsibleTeacherTests
     // Odbijena dodjela vraća jasnu poruku i ne upisuje ništa.
     private async Task AssertRejectedAsync(UserContext requester, Guid offeringId, Guid userId, string expectedCode)
     {
-        var result = await _handler.HandleAsync(new AssignResponsibleTeacherCommand(requester, offeringId, userId));
+        var result = await CreateHandler().HandleAsync(new AssignResponsibleTeacherCommand(requester, offeringId, userId));
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(ResponsibleTeacherMessages.Explain(expectedCode)));

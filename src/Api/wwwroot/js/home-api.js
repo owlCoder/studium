@@ -8,6 +8,9 @@ export const HOME_ENDPOINT = "/pocetna";
 // Zamjena za odgovor kada server nije dostupan (fetch odbije obećanje).
 const UNREACHABLE = Object.freeze({ status: 0, ok: false });
 
+// Zamjena za tijelo odgovora koje nije ispravan JSON.
+const INVALID_JSON = Object.freeze({});
+
 /**
  * Učitava početni pregled prijavljenog korisnika. Ne baca izuzetke: svaki ishod
  * vraca kao objekat, pa pozivalac provjerava polje ok.
@@ -22,7 +25,7 @@ export async function fetchHomeOverview(sessionToken, fetchFn = globalThis.fetch
         return failure(401, "Niste prijavljeni.");
     }
 
-    // fetch odbija obećanje kada server nije dostupan; to se pretvara u ishod, ne u izuzetak.
+    // fetch odbija obećanje kada server nije dostupan; drugi argument then-a to pretvara u ishod, ne u izuzetak.
     const response = await fetchFn(HOME_ENDPOINT, {
         method: "GET",
         headers: {
@@ -30,7 +33,7 @@ export async function fetchHomeOverview(sessionToken, fetchFn = globalThis.fetch
             Authorization: `Bearer ${sessionToken.trim()}`
         },
         cache: "no-store"
-    }).catch(() => UNREACHABLE);
+    }).then(result => result, () => UNREACHABLE);
 
     if (response === UNREACHABLE) {
         return failure(0, "Server nije dostupan.");
@@ -45,19 +48,25 @@ export async function fetchHomeOverview(sessionToken, fetchFn = globalThis.fetch
     }
 
     // Odgovor koji nije ispravan JSON je greška servera, a ne prazna lista (US-7.11).
-    const overview = await response.json().catch(() => undefined);
+    const overview = await response.json().then(body => body, () => INVALID_JSON);
 
-    if (overview === undefined) {
+    if (overview === INVALID_JSON) {
         return failure(response.status, "Početni pregled trenutno nije dostupan.");
     }
 
     return {
         ok: true,
         overview: {
-            teaching: Array.isArray(overview?.teaching) ? overview.teaching : [],
-            enrolled: Array.isArray(overview?.enrolled) ? overview.enrolled : []
+            teaching: listOf(overview, "teaching"),
+            enrolled: listOf(overview, "enrolled")
         }
     };
+}
+
+// Object(...) od bilo koje vrijednosti pravi objekat, pa se polje čita bez provjere praznih vrijednosti.
+function listOf(body, name) {
+    const value = Object(body)[name];
+    return Array.isArray(value) ? value : [];
 }
 
 function failure(status, message) {

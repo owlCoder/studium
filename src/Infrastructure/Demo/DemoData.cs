@@ -91,7 +91,8 @@ public static class DemoData
 
     public static readonly Guid DemoStudentId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
 
-    public static IStudentOfferingsReader CreateStudentOfferingsReader()
+    // Početni podaci JSON fajla izvođenja (migracija US-7.1).
+    public static StudentOfferingsJsonFile.Content CreateStudentOfferingsData()
     {
 
         var ers = new Course(Guid.Parse("11111111-1111-1111-1111-111111111111"),
@@ -103,7 +104,7 @@ public static class DemoData
         var oibOffering = new Offering(Guid.Parse("33333333-0000-0000-0000-000000000002"), oib.Id, "2026/27");
         var ersPrevious = new Offering(Guid.Parse("33333333-0000-0000-0000-000000000003"), ers.Id, "2025/26");
 
-        return new InMemoryStudentOfferingsReader(
+        return StudentOfferingsJsonFile.FromDomain(
             new[] { ers, oib },
             new[] { ersOffering, oibOffering, ersPrevious },
             new[]

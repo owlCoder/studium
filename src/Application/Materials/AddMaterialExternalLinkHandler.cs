@@ -51,14 +51,19 @@ public sealed class AddMaterialExternalLinkHandler
         if (cancellationToken.IsCancellationRequested)
             return MaterialResult<Guid>.Failure("zahtev.otkazan", "Zahtev je otkazan.", Guid.Empty);
 
-        var material = await _materials.GetByIdAsync(command.MaterialId, cancellationToken);
-        if (material is null)
+        var foundMaterial = await _materials.GetByIdAsync(command.MaterialId, cancellationToken);
+        if (foundMaterial.IsFailure && foundMaterial.Error.Code != "materijal.nije_pronadjen")
+            return MaterialResult<Guid>.Failure(foundMaterial.Error.Code, foundMaterial.Error.Message, Guid.Empty);
+
+        if (foundMaterial.IsFailure)
         {
             return MaterialResult<Guid>.Failure(
                 "materijal.nije_pronadjen",
                 "Materijal ne postoji.",
                 Guid.Empty);
         }
+
+        var material = foundMaterial.Value;
 
         var isStaff = command.RequestingUserId != Guid.Empty
             && await _staffChecker.IsStaffOnOfferingAsync(

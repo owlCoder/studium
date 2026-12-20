@@ -87,8 +87,10 @@ public sealed class AttachFileToMaterialHandlerTests
         Assert.That(result.IsSuccess, Is.True);
         Assert.That(stored, Has.Count.EqualTo(1));
         var attachment = stored[0];
-        await using var saved = await storage.OpenReadAsync(attachment.StorageKey);
-        using var reader = new StreamReader(saved!);
+        var opened = await storage.OpenReadAsync(attachment.StorageKey);
+        Assert.That(opened.IsSuccess, Is.True);
+        await using var saved = opened.Value;
+        using var reader = new StreamReader(saved);
         Assert.Multiple(() =>
         {
             Assert.That(attachment.Id, Is.EqualTo(result.Value));
@@ -458,7 +460,7 @@ public sealed class AttachFileToMaterialHandlerTests
             return saved;
         }
 
-        public Task<Stream?> OpenReadAsync(string storageKey, CancellationToken cancellationToken = default) =>
+        public Task<MaterialResult<Stream>> OpenReadAsync(string storageKey, CancellationToken cancellationToken = default) =>
             _inner.OpenReadAsync(storageKey, cancellationToken);
 
         public Task<MaterialResult<bool>> DeleteAsync(string storageKey, CancellationToken cancellationToken = default) =>

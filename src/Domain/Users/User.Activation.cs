@@ -1,3 +1,5 @@
+using Domain.Results;
+
 namespace Domain.Users;
 
 public sealed partial class User
@@ -5,13 +7,14 @@ public sealed partial class User
     public bool IsActivated { get; private set; }
     public DateTimeOffset? ActivatedAtUtc { get; private set; }
 
-    public void Activate(DateTimeOffset nowUtc)
+    public Result Activate(DateTimeOffset nowUtc)
     {
         if (IsActivated)
         {
-            throw new InvalidOperationException("Nalog je već aktiviran.");
+            return Result.Failure(new Error(ActivationErrorCodes.AlreadyActivated, "Nalog je već aktiviran."));
         }
         IsActivated = true;
         ActivatedAtUtc = nowUtc;
+        return Result.Success();
     }
 }
