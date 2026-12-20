@@ -14,6 +14,9 @@ public static class MaterialFolderEndpoints
         // US-01: kreiranje fascikle u korenu izvođenja.
         app.MapPost("/offerings/{offeringId:guid}/material-folders", CreateFolderAsync);
 
+        // US-04: struktura fascikli i materijala izvođenja za nastavno osoblje.
+        app.MapGet("/offerings/{offeringId:guid}/material-folders", GetStructureAsync);
+
         return app;
     }
 
@@ -42,17 +45,44 @@ public static class MaterialFolderEndpoints
             new CreateMaterialFolderResponse(folder.Id, folder.Name, folder.SortOrder));
     }
 
+    // 401 bez identiteta → 403 ako korisnik nije nastavno osoblje izvođenja (ST-005)
+    // → 500 ako su sačuvani podaci o fasciklama neispravni → 200 sa stablom.
+    // Prazna struktura je 200 sa praznim listama, pa se razlikuje od greške.
+    private static async Task<IResult> GetStructureAsync(
+        Guid offeringId,
+        HttpContext httpContext,
+        GetMaterialStructureForStaffHandler handler,
+        CancellationToken cancellationToken)
+    {
+        if (!MaterialEndpoints.TryGetUserId(httpContext, out var userId))
+            return Results.Unauthorized();
+
+        var result = await handler.HandleAsync(
+            new GetMaterialStructureForStaffQuery(userId, offeringId),
+            cancellationToken);
+
+        if (result.IsFailure)
+            return ToHttp(result.Error, validationKey: "request");
+
+        var root = result.Value;
+        return Results.Ok(new MaterialStructureResponse(
+            root.Folders.Select(MaterialFolderResponse.From).ToArray(),
+            root.Materials.Select(StructureMaterialResponse.From).ToArray()));
+    }
+
     /// <summary>
     /// Prevodi grešku slučaja upotrebe ST-010 u HTTP odgovor prema kodu:
     /// <c>fascikla.pristup_odbijen</c> → 403, <c>fascikla.naziv_zauzet</c> i
     /// <c>fascikla.redosled_zauzet</c> → 409 (zahtev je ispravan, ali se sukobljava sa postojećim
-    /// stanjem), svaki drugi kod → 400 sa porukom pod ključem <paramref name="validationKey"/>.
+    /// stanjem), <c>struktura.neispravna</c> → 500 (neispravni su sačuvani podaci, a ne zahtev),
+    /// svaki drugi kod → 400 sa porukom pod ključem <paramref name="validationKey"/>.
     /// </summary>
     private static IResult ToHttp(MaterialError error, string validationKey) =>
         error.Code switch
         {
             "fascikla.pristup_odbijen" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status403Forbidden),
             "fascikla.naziv_zauzet" or "fascikla.redosled_zauzet" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status409Conflict),
+            "struktura.neispravna" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status500InternalServerError),
             _ => Results.ValidationProblem(new Dictionary<string, string[]> { [validationKey] = [error.Message] }),
         };
 }
@@ -60,3 +90,29 @@ public static class MaterialFolderEndpoints
 internal sealed record CreateMaterialFolderRequest(string? Name);
 
 internal sealed record CreateMaterialFolderResponse(Guid Id, string Name, int SortOrder);
+
+/// <summary>Koren strukture: fascikle i materijali koji nisu ni u jednoj fascikli (ST-010, US-04).</summary>
+internal sealed record MaterialStructureResponse(
+    IReadOnlyList<MaterialFolderResponse> Folders,
+    IReadOnlyList<StructureMaterialResponse> Materials);
+
+internal sealed record MaterialFolderResponse(
+    Guid Id,
+    string Name,
+    IReadOnlyList<MaterialFolderResponse> Folders,
+    IReadOnlyList<StructureMaterialResponse> Materials)
+{
+    public static MaterialFolderResponse From(MaterialFolderNode folder) =>
+        new(
+            folder.Id,
+            folder.Name,
+            folder.Folders.Select(From).ToArray(),
+            folder.Materials.Select(StructureMaterialResponse.From).ToArray());
+}
+
+/// <summary>Stanje je tekst (<c>Draft</c>, <c>Published</c>, <c>Withdrawn</c>), kao kod kreiranja materijala.</summary>
+internal sealed record StructureMaterialResponse(Guid Id, string Name, string PublicationState)
+{
+    public static StructureMaterialResponse From(StaffMaterialListItem material) =>
+        new(material.Id, material.Name, material.PublicationState.ToString());
+}
