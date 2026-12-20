@@ -1,22 +1,8 @@
+using Domain.Results;
 using Domain.Users;
 
 namespace Application.Users;
 
-/// Akter nije identifikovan ili ne postoji. HTTP 401.
-public sealed class ActorNotAuthenticatedException : Exception
-{
-    public ActorNotAuthenticatedException()
-        : base("Akter nije identifikovan.") { }
-}
-
-/// Akter postoji, ali nije administrator. HTTP 403.
-public sealed class ActorNotAuthorizedException : Exception
-{
-    public ActorNotAuthorizedException()
-        : base("Samo administrator može da izvrši ovu radnju.") { }
-}
-
-/// Server-side provera da je akter administrator. Ne zavisi od tuđih fajlova.
 public sealed class AdministratorGuard
 {
     private readonly IUserRepository _users;
@@ -26,13 +12,17 @@ public sealed class AdministratorGuard
         _users = users;
     }
 
-    public async Task EnsureAdministratorAsync(Guid actorId, CancellationToken cancellationToken = default)
+    public async Task<Result> CheckAdministratorAsync(Guid actorId, CancellationToken cancellationToken = default)
     {
         var actor = await _users.GetByIdAsync(actorId, cancellationToken);
         if (actor is null)
-            throw new ActorNotAuthenticatedException();
-
+        {
+            return Result.Failure(new Error(ActivationErrorCodes.NotAuthenticated, "Akter nije identifikovan."));
+        }
         if (actor.Role != UserRole.Administrator || !actor.IsActive)
-            throw new ActorNotAuthorizedException();
+        {
+            return Result.Failure(new Error(ActivationErrorCodes.NotAuthorized, "Samo administrator može da izvrši ovu radnju."));
+        }
+        return Result.Success();
     }
 }

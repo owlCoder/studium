@@ -28,6 +28,13 @@ public sealed class ActivationTests
         _activate = new ActivateWithCodeHandler(_users, _codes, _time);
     }
 
+    private async Task<string> IssueCodeAsync()
+    {
+        var issued = await _issue.HandleAsync(DemoUsers.AdminId, _user.Id);
+        Assert.That(issued.IsSuccess, Is.True);
+        return issued.Value!.Code;
+    }
+
     [Test]
     public void NewUser_IsNotActivated()
     {
@@ -37,72 +44,83 @@ public sealed class ActivationTests
     [Test]
     public async Task ValidCode_ActivatesAccount()
     {
-        var code = await _issue.HandleAsync(DemoUsers.AdminId, _user.Id);
+        var code = await IssueCodeAsync();
 
-        var activated = await _activate.HandleAsync(code.Code);
+        var result = await _activate.HandleAsync(code);
 
-        Assert.That(activated.IsActivated, Is.True);
-        Assert.That(activated.ActivatedAtUtc, Is.EqualTo(_time.GetUtcNow()));
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.Value!.IsActivated, Is.True);
+        Assert.That(result.Value.ActivatedAtUtc, Is.EqualTo(_time.GetUtcNow()));
     }
 
     [Test]
     public async Task Code_CanBeUsedOnlyOnce()
     {
-        var code = await _issue.HandleAsync(DemoUsers.AdminId, _user.Id);
-        await _activate.HandleAsync(code.Code);
+        var code = await IssueCodeAsync();
+        await _activate.HandleAsync(code);
 
-        Assert.ThrowsAsync<InvalidOperationException>(() => _activate.HandleAsync(code.Code));
+        var second = await _activate.HandleAsync(code);
+
+        Assert.That(second.IsSuccess, Is.False);
+        Assert.That(second.Error!.Code, Is.EqualTo(ActivationErrorCodes.AlreadyActivated));
     }
 
     [Test]
     public async Task ExpiredCode_IsRejected_AndAccountStaysInactive()
     {
-        var code = await _issue.HandleAsync(DemoUsers.AdminId, _user.Id);
+        var code = await IssueCodeAsync();
         _time.Advance(TimeSpan.FromHours(25));
 
-        Assert.ThrowsAsync<InvalidOperationException>(() => _activate.HandleAsync(code.Code));
+        var result = await _activate.HandleAsync(code);
+
+        Assert.That(result.Error!.Code, Is.EqualTo(ActivationErrorCodes.CodeExpired));
         Assert.That(_user.IsActivated, Is.False);
     }
 
     [Test]
     public async Task NewCode_ReplacesPreviousOne()
     {
-        var first = await _issue.HandleAsync(DemoUsers.AdminId, _user.Id);
-        var second = await _issue.HandleAsync(DemoUsers.AdminId, _user.Id);
+        var first = await IssueCodeAsync();
+        var second = await IssueCodeAsync();
 
-        Assert.That(second.Code, Is.Not.EqualTo(first.Code));
-        Assert.ThrowsAsync<KeyNotFoundException>(() => _activate.HandleAsync(first.Code));
-        Assert.That((await _activate.HandleAsync(second.Code)).IsActivated, Is.True);
+        Assert.That(second, Is.Not.EqualTo(first));
+        Assert.That((await _activate.HandleAsync(first)).Error!.Code, Is.EqualTo(ActivationErrorCodes.CodeNotFound));
+        Assert.That((await _activate.HandleAsync(second)).IsSuccess, Is.True);
     }
 
     [Test]
-    public void Student_CannotIssueCode()
+    public async Task Student_CannotIssueCode()
     {
-        Assert.ThrowsAsync<ActorNotAuthorizedException>(
-            () => _issue.HandleAsync(DemoUsers.StudentId, _user.Id));
+        var result = await _issue.HandleAsync(DemoUsers.StudentId, _user.Id);
+
+        Assert.That(result.Error!.Code, Is.EqualTo(ActivationErrorCodes.NotAuthorized));
     }
 
     [Test]
-    public void UnknownActor_IsNotAuthenticated()
+    public async Task UnknownActor_IsNotAuthenticated()
     {
-        Assert.ThrowsAsync<ActorNotAuthenticatedException>(
-            () => _issue.HandleAsync(Guid.NewGuid(), _user.Id));
+        var result = await _issue.HandleAsync(Guid.NewGuid(), _user.Id);
+
+        Assert.That(result.Error!.Code, Is.EqualTo(ActivationErrorCodes.NotAuthenticated));
     }
 
     [Test]
-    public void ActivatedUser_CannotGetNewCode()
+    public async Task ActivatedUser_CannotGetNewCode()
     {
         _user.Activate(_time.GetUtcNow());
 
-        Assert.ThrowsAsync<InvalidOperationException>(
-            () => _issue.HandleAsync(DemoUsers.AdminId, _user.Id));
+        var result = await _issue.HandleAsync(DemoUsers.AdminId, _user.Id);
+
+        Assert.That(result.Error!.Code, Is.EqualTo(ActivationErrorCodes.AlreadyActivated));
     }
 
     [Test]
-    public void UnknownOrBlankCode_IsRejected()
+    public async Task UnknownOrBlankCode_IsRejected()
     {
-        Assert.ThrowsAsync<KeyNotFoundException>(() => _activate.HandleAsync("nepostojeci-kod"));
-        Assert.ThrowsAsync<ArgumentException>(() => _activate.HandleAsync("   "));
+        Assert.That((await _activate.HandleAsync("nepostojeci-kod")).Error!.Code,
+            Is.EqualTo(ActivationErrorCodes.CodeNotFound));
+        Assert.That((await _activate.HandleAsync("   ")).Error!.Code,
+            Is.EqualTo(ActivationErrorCodes.CodeRequired));
     }
 
     private sealed class FakeTime : TimeProvider

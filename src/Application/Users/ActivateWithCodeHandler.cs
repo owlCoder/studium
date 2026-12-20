@@ -1,3 +1,4 @@
+using Domain.Results;
 using Domain.Users;
 
 namespace Application.Users;
@@ -16,27 +17,39 @@ public sealed class ActivateWithCodeHandler
         _time = time ?? TimeProvider.System;
     }
 
-    public async Task<User> HandleAsync(string code, CancellationToken cancellationToken = default)
+    public async Task<Result<User>> HandleAsync(string? code, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(code))
         {
-            throw new ArgumentException("Kod je obavezan.", nameof(code));
+            return Result<User>.Failure(new Error(ActivationErrorCodes.CodeRequired, "Kod je obavezan."));
         }
-        var activation = await _codes.GetByCodeAsync(code.Trim(), cancellationToken)
-            ?? throw new KeyNotFoundException("Kod nije pronađen.");
-
-        var user = await _users.GetByIdAsync(activation.UserId, cancellationToken)
-            ?? throw new KeyNotFoundException("Korisnik ne postoji.");
-
+        var activation = await _codes.GetByCodeAsync(code.Trim(), cancellationToken);
+        if (activation is null)
+        {
+            return Result<User>.Failure(new Error(ActivationErrorCodes.CodeNotFound, "Kod nije pronađen."));
+        }
+        var user = await _users.GetByIdAsync(activation.UserId, cancellationToken);
+        if (user is null)
+        {
+            return Result<User>.Failure(new Error(ActivationErrorCodes.UserNotFound, "Korisnik ne postoji."));
+        }
         if (user.IsActivated)
         {
-            throw new InvalidOperationException("Nalog je već aktiviran.");
+            return Result<User>.Failure(new Error(ActivationErrorCodes.AlreadyActivated, "Nalog je već aktiviran."));
         }
         var now = _time.GetUtcNow();
-        activation.MarkUsed(now);   // istekao ili iskorišćen kod ovde baca izuzetak
-        user.Activate(now);
 
+        var used = activation.Use(now);
+        if (!used.IsSuccess)
+        {
+            return Result<User>.Failure(used.Error);
+        }
+        var activated = user.Activate(now);
+        if (!activated.IsSuccess)
+        {
+            return Result<User>.Failure(activated.Error);
+        }
         await _users.UpdateAsync(user, cancellationToken);
-        return user;
+        return Result<User>.Success(user);
     }
 }

@@ -2,6 +2,7 @@
 using Application.Courses;
 using Api.Identity;
 using Application.Users;
+using Domain.Users;
 
 namespace Api.Courses;
 
@@ -45,17 +46,12 @@ public static class CourseEndpoints
             return Results.Unauthorized();
         }
 
-        try
+        var admin = await administratorGuard.CheckAdministratorAsync(userId, cancellationToken);
+        if (!admin.IsSuccess)
         {
-            await administratorGuard.EnsureAdministratorAsync(userId, cancellationToken);
-        }
-        catch (ActorNotAuthenticatedException)
-        {
-            return Results.Unauthorized();
-        }
-        catch (ActorNotAuthorizedException)
-        {
-            return Results.Forbid();
+            return admin.Error.Code == ActivationErrorCodes.NotAuthenticated
+                ? Results.Unauthorized()
+                : Results.Forbid();
         }
 
         var command = new UpdateCourseCommand(id, request.Code ?? string.Empty, request.Name ?? string.Empty, request.Description ?? string.Empty);

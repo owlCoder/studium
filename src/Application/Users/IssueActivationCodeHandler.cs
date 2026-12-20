@@ -1,3 +1,4 @@
+using Domain.Results;
 using Domain.Users;
 
 namespace Application.Users;
@@ -23,20 +24,27 @@ public sealed class IssueActivationCodeHandler
         _time = time ?? TimeProvider.System;
     }
 
-    public async Task<ActivationCode> HandleAsync(
+    public async Task<Result<ActivationCode>> HandleAsync(
         Guid actorId, Guid targetUserId, CancellationToken cancellationToken = default)
     {
-        await _guard.EnsureAdministratorAsync(actorId, cancellationToken);
-
-        var user = await _users.GetByIdAsync(targetUserId, cancellationToken)
-            ?? throw new KeyNotFoundException("Korisnik ne postoji.");
-
+        var check = await _guard.CheckAdministratorAsync(actorId, cancellationToken);
+        if (!check.IsSuccess)
+        {
+            return Result<ActivationCode>.Failure(check.Error);
+        }
+        var user = await _users.GetByIdAsync(targetUserId, cancellationToken);
+        if (user is null)
+        {
+            return Result<ActivationCode>.Failure(
+                new Error(ActivationErrorCodes.UserNotFound, "Korisnik ne postoji."));
+        }
         if (user.IsActivated)
         {
-            throw new InvalidOperationException("Nalog je već aktiviran.");
+            return Result<ActivationCode>.Failure(
+                new Error(ActivationErrorCodes.AlreadyActivated, "Nalog je već aktiviran."));
         }
         var code = ActivationCode.Issue(user.Id, _time.GetUtcNow(), Lifetime);
         await _codes.SaveAsync(code, cancellationToken);
-        return code;
+        return Result<ActivationCode>.Success(code);
     }
 }
