@@ -1,0 +1,80 @@
+using Application.Materials;
+using Domain.Materials;
+
+namespace Infrastructure.Materials;
+
+/// <summary>
+/// Memorijski adapter za fascikle materijala (ST-010); nema trajnog čuvanja podataka.
+/// Služi do uvođenja baze (zahteva ADR, videti docs/architecture.md).
+/// Jedinstvenost naziva i mesta na istom nivou proverava se pod istim zaključavanjem kao upis,
+/// što bi u bazi radila <c>UNIQUE</c> ograničenja.
+/// Greške vraća kao <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005).
+/// </summary>
+public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
+{
+    private readonly object _lock = new();
+    private readonly Dictionary<Guid, MaterialFolder> _folders = new();
+
+    public Task<MaterialResult<Unit>> AddAsync(MaterialFolder folder, CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromResult(Failure("zahtev.otkazan", "Zahtev je otkazan."));
+
+        lock (_lock)
+        {
+            if (_folders.ContainsKey(folder.Id))
+            {
+                return Task.FromResult(Failure(
+                    "fascikla.duplikat",
+                    $"Fascikla sa identifikatorom '{folder.Id}' već postoji."));
+            }
+
+            var siblings = OnLevel(folder.CourseOfferingId, folder.ParentFolderId);
+
+            if (siblings.Any(f => f.HasName(folder.Name)))
+            {
+                return Task.FromResult(Failure(
+                    "fascikla.naziv_zauzet",
+                    "Fascikla sa tim nazivom već postoji na ovom nivou."));
+            }
+
+            if (siblings.Any(f => f.SortOrder == folder.SortOrder))
+            {
+                return Task.FromResult(Failure(
+                    "fascikla.redosled_zauzet",
+                    "Redosled fascikli je u međuvremenu promenjen. Pokušajte ponovo."));
+            }
+
+            _folders.Add(folder.Id, folder);
+        }
+
+        return Task.FromResult(MaterialResult<Unit>.Success(new Unit()));
+    }
+
+    public Task<MaterialResult<IReadOnlyList<MaterialFolder>>> ListByParentAsync(
+        Guid courseOfferingId,
+        Guid? parentFolderId,
+        CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromResult(MaterialResult<IReadOnlyList<MaterialFolder>>.Failure(
+                "zahtev.otkazan", "Zahtev je otkazan.", Array.Empty<MaterialFolder>()));
+        }
+
+        lock (_lock)
+        {
+            return Task.FromResult(MaterialResult<IReadOnlyList<MaterialFolder>>.Success(
+                OnLevel(courseOfferingId, parentFolderId)));
+        }
+    }
+
+    // Poziva se samo unutar zaključavanja; vraća kopiju, pa se lista posle ne menja.
+    private MaterialFolder[] OnLevel(Guid courseOfferingId, Guid? parentFolderId) =>
+        _folders.Values
+            .Where(f => f.CourseOfferingId == courseOfferingId && f.ParentFolderId == parentFolderId)
+            .ToArray();
+
+    private static MaterialResult<Unit> Failure(string code, string message) =>
+        MaterialResult<Unit>.Failure(code, message, new Unit());
+}

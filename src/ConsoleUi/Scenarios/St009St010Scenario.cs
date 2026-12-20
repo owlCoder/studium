@@ -7,19 +7,20 @@ using Infrastructure.Materials;
 namespace ConsoleUi.Scenarios;
 
 /// <summary>
-/// Demonstracija ST-009 (nastavni materijali) nad sintetičkim podacima u memoriji:
-/// kreiranje i izmena materijala, otpremanje priloga, spoljne veze, objava materijala
-/// iz liste za nastavnika, lista materijala za studenta i povlačenje materijala sa potvrdom.
-/// Pokretanje: <c>dotnet run --project src/ConsoleUi -- st-009</c>.
+/// Demonstracija ST-009 (nastavni materijali) i ST-010 (organizacija nastavnih materijala)
+/// nad sintetičkim podacima u memoriji: kreiranje i izmena materijala, otpremanje priloga,
+/// spoljne veze, kreiranje fascikle u korenu izvođenja, objava materijala iz liste za nastavnika,
+/// lista materijala za studenta i povlačenje materijala sa potvrdom.
+/// Pokretanje: <c>dotnet run --project src/ConsoleUi -- st-009-010</c>.
 /// Stvarna provera osoblja (ST-005) i prijava (ST-002) još nisu integrisane.
 /// </summary>
-public static class St009Scenario
+public static class St009St010Scenario
 {
     public static async Task RunAsync()
     {
         // ST-009, US-02: forma za izmenu naziva i opisa nad sintetičkim materijalom u memoriji.
         // Podaci se ne čuvaju trajno; provera nastavnika izvođenja (ST-005) nije uključena.
-        Console.WriteLine("STUDIUM | ST-009: kreiranje i izmena materijala (sintetički podaci u memoriji)");
+        Console.WriteLine("STUDIUM | ST-009 + ST-010: nastavni materijali i njihova organizacija (sintetički podaci u memoriji)");
 
         var materials = new InMemoryMaterialRepository();
         var demoMaterial = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", "Uvod u predmet");
@@ -120,6 +121,22 @@ public static class St009Scenario
             Console.In,
             Console.Out);
         await removeSourceForm.RunAsync(demoTeacherId, demoMaterial.Id);
+
+        // ST-010, US-01: forma za unos naziva nove fascikle u korenu izvođenja.
+        // Fascikla „Predavanja” se pravi unapred, da bi mogao da se proba i zauzet naziv.
+        // Sintetički nastavnik je angažovan na izvođenju demonstracionog materijala.
+        Console.WriteLine();
+        Console.WriteLine("ST-010: organizacija nastavnih materijala");
+        var createFolderHandler = new CreateMaterialFolderHandler(
+            new InMemoryMaterialFolderRepository(),
+            new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)]));
+        var demoFolder = await createFolderHandler.HandleAsync(
+            new CreateMaterialFolderCommand(demoTeacherId, demoMaterial.CourseOfferingId, "Predavanja"));
+        Console.WriteLine(demoFolder.IsSuccess
+            ? $"Na izvođenju već postoji fascikla „{demoFolder.Value.Name}”."
+            : $"Demonstraciona fascikla nije sačuvana: {demoFolder.Error.Message}");
+        await new CreateMaterialFolderForm(createFolderHandler, Console.In, Console.Out)
+            .RunAsync(demoTeacherId, demoMaterial.CourseOfferingId);
 
         // ST-009, US-08: lista materijala izvođenja za nastavnika sa oznakom stanja i dugmetom
         // „Objavi” uz nacrt. Objava se odbija ako nekom prilogu nedostaje sačuvana datoteka.

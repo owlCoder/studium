@@ -184,8 +184,9 @@ public static class MaterialEndpoints
     /// <summary>
     /// Identitet prijavljenog korisnika. Dok ST-002 ne doda pravu prijavu, identitet daje
     /// demo prijava tima ST-006 (samo Development/KT1); bez nje svaki zahtev dobija 401.
+    /// Koriste ga i endpointi fascikli (ST-010, <see cref="MaterialFolderEndpoints"/>).
     /// </summary>
-    private static bool TryGetUserId(HttpContext httpContext, out Guid userId)
+    internal static bool TryGetUserId(HttpContext httpContext, out Guid userId)
     {
         var userIdClaim = httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         return Guid.TryParse(userIdClaim, out userId) && userId != Guid.Empty;
