@@ -53,6 +53,9 @@ else if (first == "st-005-zamjena")
 // ST-004 + ST-005 (tim 5): ceo tok pripreme predmeta: dotnet run --project src/ConsoleUi -- --tok
 else if (first == "--tok")
     await FullFlowDemo.RunAsync();
+// ST-004 (tim 5): pretraga izvođenja po stanju: dotnet run --project src/ConsoleUi -- --demo-pretraga
+else if (first == "--demo-pretraga")
+    await OfferingSearchDemo.RunAsync();
 // ST-004 (tim 5): dotnet run --project src/ConsoleUi -- --demo-st004 | --demo-godine | --sve
 else if (first is "--demo-st004" or "--demo-godine" or "--sve")
     return await RunSt004Async(first);
