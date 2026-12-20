@@ -8,6 +8,8 @@ namespace Tests.Application;
 
 /// <summary>
 /// ST-010, US-04: stablo fascikli i materijala jednog izvođenja za nastavnika.
+/// Fascikle se čitaju iz pravog memorijskog skladišta; zamena se koristi samo za greške i
+/// podatke koje to skladište ne dozvoljava.
 /// </summary>
 [TestFixture]
 public sealed class GetMaterialStructureForStaffHandlerTests
@@ -16,9 +18,14 @@ public sealed class GetMaterialStructureForStaffHandlerTests
     private static readonly Guid OfferingId = Guid.NewGuid();
 
     private InMemoryMaterialRepository _materials = null!;
+    private InMemoryMaterialFolderRepository _folders = null!;
 
     [SetUp]
-    public void SetUp() => _materials = new InMemoryMaterialRepository();
+    public void SetUp()
+    {
+        _materials = new InMemoryMaterialRepository();
+        _folders = new InMemoryMaterialFolderRepository();
+    }
 
     private static MaterialFolder Folder(string name, int order = 1, Guid? parentId = null) =>
         new(Guid.NewGuid(), OfferingId, parentId, name, order);
@@ -30,25 +37,30 @@ public sealed class GetMaterialStructureForStaffHandlerTests
         return material;
     }
 
-    private static IMaterialStructureReader ReaderReturning(MaterialResult<MaterialStructureData> result)
+    private static IMaterialFolderRepository FoldersReturning(MaterialResult<IReadOnlyList<MaterialFolder>> result)
     {
-        var reader = new Mock<IMaterialStructureReader>();
-        reader
-            .Setup(r => r.GetByOfferingAsync(OfferingId, It.IsAny<CancellationToken>()))
+        var folders = new Mock<IMaterialFolderRepository>();
+        folders
+            .Setup(r => r.ListByOfferingAsync(OfferingId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(result);
-        return reader.Object;
+        return folders.Object;
     }
 
-    private Task<MaterialResult<MaterialFolderNode>> HandleAsync(
-        IReadOnlyList<MaterialFolder> folders,
-        params MaterialPlacement[] placements)
-    {
-        var handler = new GetMaterialStructureForStaffHandler(
-            _materials,
-            ReaderReturning(MaterialResult<MaterialStructureData>.Success(new MaterialStructureData(folders, placements))),
-            new InMemoryOfferingStaffChecker([(TeacherId, OfferingId)]));
+    private static Task<MaterialResult<MaterialFolderNode>> HandleAsync(
+        IMaterialRepository materials,
+        IMaterialFolderRepository folders) =>
+        new GetMaterialStructureForStaffHandler(
+            materials,
+            folders,
+            new InMemoryOfferingStaffChecker([(TeacherId, OfferingId)]))
+            .HandleAsync(new GetMaterialStructureForStaffQuery(TeacherId, OfferingId));
 
-        return handler.HandleAsync(new GetMaterialStructureForStaffQuery(TeacherId, OfferingId));
+    private async Task<MaterialResult<MaterialFolderNode>> HandleAsync(params MaterialFolder[] folders)
+    {
+        foreach (var folder in folders)
+            Assert.That((await _folders.AddAsync(folder)).IsSuccess, Is.True);
+
+        return await HandleAsync(_materials, _folders);
     }
 
     private static void AssertFailure(MaterialResult<MaterialFolderNode> result, string code)
@@ -68,11 +80,11 @@ public sealed class GetMaterialStructureForStaffHandlerTests
     {
         var exercises = Folder("Vežbe");
         var first = Folder("Vežba 1", parentId: exercises.Id);
-        var inRoot = await AddMaterialAsync("Plan rada");
-        var inFolder = await AddMaterialAsync("Zadaci");
-        inFolder.Publish();
+        var plan = await AddMaterialAsync("Plan rada");
+        var tasks = await AddMaterialAsync("Zadaci");
+        tasks.Publish();
 
-        var result = await HandleAsync([first, exercises], new MaterialPlacement(inFolder.Id, first.Id));
+        var result = await HandleAsync(first, exercises);
 
         Assert.That(result.IsSuccess, Is.True);
         var exercisesNode = result.Value.Folders.Single();
@@ -82,13 +94,11 @@ public sealed class GetMaterialStructureForStaffHandlerTests
             Assert.That(exercisesNode.Name, Is.EqualTo("Vežbe"));
             Assert.That(exercisesNode.Materials, Is.Empty);
             Assert.That(firstNode.Name, Is.EqualTo("Vežba 1"));
-            Assert.That(firstNode.Materials, Is.EqualTo(new[]
-            {
-                new StaffMaterialListItem(inFolder.Id, "Zadaci", MaterialPublicationState.Published)
-            }));
+            Assert.That(firstNode.IsEmpty, Is.True);
             Assert.That(result.Value.Materials, Is.EqualTo(new[]
             {
-                new StaffMaterialListItem(inRoot.Id, "Plan rada", MaterialPublicationState.Draft)
+                new StaffMaterialListItem(plan.Id, "Plan rada", MaterialPublicationState.Draft),
+                new StaffMaterialListItem(tasks.Id, "Zadaci", MaterialPublicationState.Published)
             }));
         });
     }
@@ -99,7 +109,7 @@ public sealed class GetMaterialStructureForStaffHandlerTests
         await AddMaterialAsync("vežbe");
         await AddMaterialAsync("Animacije");
 
-        var result = await HandleAsync([Folder("A", order: 2), Folder("B", order: 1)]);
+        var result = await HandleAsync(Folder("A", order: 2), Folder("B", order: 1));
 
         Assert.Multiple(() =>
         {
@@ -108,12 +118,22 @@ public sealed class GetMaterialStructureForStaffHandlerTests
         });
     }
 
+    [Test]
+    public async Task HandleAsync_FolderOfOtherOffering_IsNotShown()
+    {
+        var result = await HandleAsync(
+            Folder("Vežbe"),
+            new MaterialFolder(Guid.NewGuid(), Guid.NewGuid(), null, "Tuđa fascikla", 1));
+
+        Assert.That(result.Value.Folders.Select(f => f.Name), Is.EqualTo(new[] { "Vežbe" }));
+    }
+
     // --- Granično ponašanje ---
 
     [Test]
     public async Task HandleAsync_NoFoldersAndMaterials_ReturnsEmptyStructureAsSuccess()
     {
-        var result = await HandleAsync([]);
+        var result = await HandleAsync();
 
         Assert.Multiple(() =>
         {
@@ -127,7 +147,7 @@ public sealed class GetMaterialStructureForStaffHandlerTests
     [Test]
     public async Task HandleAsync_FolderWithUnknownParent_ReturnsInvalidStructure()
     {
-        var result = await HandleAsync([Folder("Vežba 1", parentId: Guid.NewGuid())]);
+        var result = await HandleAsync(Folder("Vežba 1", parentId: Guid.NewGuid()));
 
         AssertFailure(result, "struktura.neispravna");
     }
@@ -139,10 +159,8 @@ public sealed class GetMaterialStructureForStaffHandlerTests
         var second = Guid.NewGuid();
 
         var result = await HandleAsync(
-        [
             new MaterialFolder(first, OfferingId, second, "Vežbe", 1),
-            new MaterialFolder(second, OfferingId, first, "Vežba 1", 1)
-        ]);
+            new MaterialFolder(second, OfferingId, first, "Vežba 1", 1));
 
         AssertFailure(result, "struktura.neispravna");
     }
@@ -152,17 +170,10 @@ public sealed class GetMaterialStructureForStaffHandlerTests
     {
         var folder = Folder("Vežbe");
 
-        var result = await HandleAsync([folder, new MaterialFolder(folder.Id, OfferingId, folder.Id, "Vežbe 2", 1)]);
-
-        AssertFailure(result, "struktura.neispravna");
-    }
-
-    [Test]
-    public async Task HandleAsync_MaterialInUnknownFolder_ReturnsInvalidStructure()
-    {
-        var material = await AddMaterialAsync("Zadaci");
-
-        var result = await HandleAsync([], new MaterialPlacement(material.Id, Guid.NewGuid()));
+        var result = await HandleAsync(
+            _materials,
+            FoldersReturning(MaterialResult<IReadOnlyList<MaterialFolder>>.Success(
+                [folder, new MaterialFolder(folder.Id, OfferingId, folder.Id, "Vežbe 2", 1)])));
 
         AssertFailure(result, "struktura.neispravna");
     }
@@ -171,17 +182,17 @@ public sealed class GetMaterialStructureForStaffHandlerTests
     public async Task HandleAsync_UserNotStaff_IsDeniedAndNothingIsRead()
     {
         var materials = new Mock<IMaterialRepository>(MockBehavior.Strict);
-        var structure = new Mock<IMaterialStructureReader>(MockBehavior.Strict);
+        var folders = new Mock<IMaterialFolderRepository>(MockBehavior.Strict);
         var handler = new GetMaterialStructureForStaffHandler(
             materials.Object,
-            structure.Object,
+            folders.Object,
             new InMemoryOfferingStaffChecker([(TeacherId, OfferingId)]));
 
         var result = await handler.HandleAsync(new GetMaterialStructureForStaffQuery(Guid.NewGuid(), OfferingId));
 
-        AssertFailure(result, "materijal.pristup_odbijen");
+        AssertFailure(result, "fascikla.pristup_odbijen");
         materials.VerifyNoOtherCalls();
-        structure.VerifyNoOtherCalls();
+        folders.VerifyNoOtherCalls();
     }
 
     [Test]
@@ -190,7 +201,7 @@ public sealed class GetMaterialStructureForStaffHandlerTests
         var staff = new Mock<IOfferingStaffChecker>(MockBehavior.Strict);
         var handler = new GetMaterialStructureForStaffHandler(
             _materials,
-            ReaderReturning(MaterialResult<MaterialStructureData>.Success(MaterialStructureData.Empty)),
+            _folders,
             staff.Object);
 
         var result = await handler.HandleAsync(
@@ -202,15 +213,26 @@ public sealed class GetMaterialStructureForStaffHandlerTests
     }
 
     [Test]
-    public async Task HandleAsync_StructureReaderFails_ReturnsItsError()
+    public async Task HandleAsync_ReadingFoldersFails_ReturnsItsError()
     {
-        var handler = new GetMaterialStructureForStaffHandler(
+        var result = await HandleAsync(
             _materials,
-            ReaderReturning(MaterialResult<MaterialStructureData>.Failure(
-                "zahtev.otkazan", "Zahtev je otkazan.", MaterialStructureData.Empty)),
-            new InMemoryOfferingStaffChecker([(TeacherId, OfferingId)]));
+            FoldersReturning(MaterialResult<IReadOnlyList<MaterialFolder>>.Failure(
+                "zahtev.otkazan", "Zahtev je otkazan.", [])));
 
-        var result = await handler.HandleAsync(new GetMaterialStructureForStaffQuery(TeacherId, OfferingId));
+        AssertFailure(result, "zahtev.otkazan");
+    }
+
+    [Test]
+    public async Task HandleAsync_ReadingMaterialsFails_ReturnsItsError()
+    {
+        var materials = new Mock<IMaterialRepository>();
+        materials
+            .Setup(r => r.ListByOfferingAsync(OfferingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<IReadOnlyList<Material>>.Failure(
+                "zahtev.otkazan", "Zahtev je otkazan.", []));
+
+        var result = await HandleAsync(materials.Object, _folders);
 
         AssertFailure(result, "zahtev.otkazan");
     }

@@ -15,22 +15,22 @@ public sealed record GetMaterialStructureForStaffQuery(
 public sealed class GetMaterialStructureForStaffHandler
 {
     private readonly IMaterialRepository _materials;
-    private readonly IMaterialStructureReader _structure;
+    private readonly IMaterialFolderRepository _folders;
     private readonly IOfferingStaffChecker _staffChecker;
 
     public GetMaterialStructureForStaffHandler(
         IMaterialRepository materials,
-        IMaterialStructureReader structure,
+        IMaterialFolderRepository folders,
         IOfferingStaffChecker staffChecker)
     {
         _materials = materials;
-        _structure = structure;
+        _folders = folders;
         _staffChecker = staffChecker;
     }
 
     /// <summary>
     /// Vraća koren stabla; prazan koren kod uspeha znači da izvođenje nema ni fascikli ni materijala.
-    /// Neuspeh (vrednost je prazan koren): <c>zahtev.otkazan</c>, <c>materijal.pristup_odbijen</c>,
+    /// Neuspeh (vrednost je prazan koren): <c>zahtev.otkazan</c>, <c>fascikla.pristup_odbijen</c>,
     /// <c>struktura.neispravna</c> ili greška skladišta.
     /// </summary>
     public async Task<MaterialResult<MaterialFolderNode>> HandleAsync(
@@ -51,7 +51,7 @@ public sealed class GetMaterialStructureForStaffHandler
         if (!isStaff)
         {
             return Failure(
-                "materijal.pristup_odbijen",
+                "fascikla.pristup_odbijen",
                 "Strukturu materijala vidi samo nastavno osoblje izvođenja.");
         }
 
@@ -59,15 +59,15 @@ public sealed class GetMaterialStructureForStaffHandler
         if (materials.IsFailure)
             return Failure(materials.Error.Code, materials.Error.Message);
 
-        var structure = await _structure.GetByOfferingAsync(query.CourseOfferingId, cancellationToken);
-        if (structure.IsFailure)
-            return Failure(structure.Error.Code, structure.Error.Message);
+        var folders = await _folders.ListByOfferingAsync(query.CourseOfferingId, cancellationToken);
+        if (folders.IsFailure)
+            return Failure(folders.Error.Code, folders.Error.Message);
 
         var items = materials.Value
             .Select(m => new StaffMaterialListItem(m.Id, m.Name, m.PublicationState))
             .ToArray();
 
-        return MaterialStructureTree.Build(structure.Value, items);
+        return MaterialStructureTree.Build(folders.Value, items);
     }
 
     private static MaterialResult<MaterialFolderNode> Failure(string code, string message) =>

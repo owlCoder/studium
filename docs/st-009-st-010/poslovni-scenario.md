@@ -17,7 +17,7 @@ Izvođenje predmeta ERS 2026/27. Svi akteri su sintetički.
 | 5 | Slanje druge datoteke ne uspe. Sistem **ne prijavljuje** da su obe sačuvane i ne ostavlja zapis priloga bez datoteke. | ST-009 | urađeno |
 | 6 | Korisnik koji nije osoblje tog izvođenja pokuša da kreira, izmeni, objavi ili povuče materijal, otpremi ili ukloni prilog, doda ili ukloni spoljnu vezu i biva odbijen. | ST-009, ST-005 | urađeno za sve navedene operacije; čeka integraciju ST-002 i ST-005 (sada privremeni `InMemoryOfferingStaffChecker`, koji u API-ju odbija svako osoblje) |
 | 6a | Nastavnik uklanja prilog ili spoljnu vezu materijala. Prilog ili veza drugog materijala se ne može ukloniti preko ovog materijala. | ST-009 | urađeno (ConsoleUi i HTTP `DELETE`) |
-| 7 | Nastavnik pravi fasciklu „Vežbe”, u njoj fasciklu „Vežba 1” i u nju premešta materijal. Identifikator materijala se ne menja. | ST-010 | delimično: kreiranje fascikle u korenu izvođenja (HTTP `POST` i forma u ConsoleUi); podfascikle i premeštanje planirani |
+| 7 | Nastavnik pravi fasciklu „Vežbe”, u njoj fasciklu „Vežba 1” i u nju premešta materijal. Identifikator materijala se ne menja. | ST-010 | delimično: kreiranje fascikle u korenu izvođenja (HTTP `POST` i forma u ConsoleUi) i čitanje strukture za nastavnika (aplikacioni sloj, bez prikaza); podfascikle i premeštanje planirani |
 | 8 | Nastavnik pokuša da premesti „Vežbe” u „Vežba 1”. Sistem odbija, jer fascikla ne može postati sopstveni potomak. | ST-010 | planirano |
 | 9 | Nastavnik objavljuje materijal. Student tog izvođenja ga vidi u istoj strukturi fascikli i preuzima priloge. | ST-009, ST-010 | ST-009 deo urađen: objava nacrta ili povučenog materijala iz liste za nastavnika (ConsoleUi; objava se odbija ako prilogu nedostaje datoteka), lista objavljenih materijala za studenta (HTTP `GET` i ConsoleUi), detalji materijala (aplikacioni sloj i `MaterialDetailsView`, bez HTTP endpointa) i preuzimanje priloga (HTTP `GET`). Struktura fascikli (ST-010) planirana |
 | 10 | Student drugog izvođenja otvori direktnu adresu priloga i biva odbijen. | ST-009, ST-006 | urađeno (403; provera članstva pri svakom preuzimanju) |
@@ -44,6 +44,7 @@ Koraci 1–6a, 7 (samo kreiranje fascikle u korenu), 9 (ST-009 deo) i 11 mogu se
 - Fascikla ne može postati sopstveni potomak.
 - Uklanjanje neprazne fascikle zahteva prethodno premeštanje sadržaja.
 - Premeštanje ne menja identifikator materijala.
+- Celu strukturu izvođenja, sa stanjem svakog materijala, vidi samo nastavno osoblje tog izvođenja. Prazna struktura nije greška.
 
 **Zajedničko**
 - Uređivanje sme samo nastavno osoblje tog izvođenja; pregled samo član tog izvođenja.
