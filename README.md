@@ -629,15 +629,15 @@ Za ST-005 (deo "saradnici") implementiran je **in-memory tok** (dodavanje, pregl
 
 Pojedinačni dijagrami su uklonjeni jer se na vežbama tražio zajednički dijagram tima.
 
-## ST-009: Nastavni materijali
+## ST-009 i ST-010: Nastavni materijali i njihova organizacija
 
-Nastavno osoblje izvođenja kreira materijal, menja naziv i opis, prilaže datoteke, dodaje spoljne veze i objavljuje materijal. Delimična in-memory implementacija; nije kompletan ST-009 (videti *Ograničenja*). Poslovni scenario, pravila i preostali rad: [poslovni-scenario.md](docs/st-009-st-010/poslovni-scenario.md).
+Nastavno osoblje izvođenja kreira materijal, menja naziv i opis, prilaže datoteke, dodaje spoljne veze, objavljuje i povlači materijal i kreira fascikle u korenu izvođenja. Delimična in-memory implementacija; nisu kompletni ni ST-009 ni ST-010 (videti *Ograničenja*). Poslovni scenario, pravila i preostali rad: [poslovni-scenario.md](docs/st-009-st-010/poslovni-scenario.md).
 
 ### Pokretanje
 
 ```bash
-dotnet run --project src/ConsoleUi -- st-009   # kreiranje, izmena, prilozi i spoljna veza
-dotnet run --project src/Api                   # HTTP endpointi (tabela ispod)
+dotnet run --project src/ConsoleUi -- st-009-010   # ST-009 materijali i ST-010 kreiranje fascikle (radi i st-009)
+dotnet run --project src/Api                       # HTTP endpointi (tabela ispod)
 dotnet test Solution.sln --filter "FullyQualifiedName~Material|FullyQualifiedName~Attachment"
 ```
 
@@ -645,13 +645,13 @@ Konzolni scenario radi sa sintetičkim nastavnikom i izvođenjem; prilozi se ču
 
 ### Urađeno
 
-- **Domain:** `Material` (nacrt, objavljen, povučen), `MaterialAttachment`, `MaterialExternalLink`.
-- **Application:** `CreateMaterialHandler`, `UpdateMaterialDetailsHandler`, `PublishMaterialHandler`, `UploadMaterialAttachmentsHandler` i `AttachFileToMaterialHandler`, `RemoveMaterialAttachmentHandler`, `AddMaterialExternalLinkHandler`; `AttachmentUploadPolicy` (tip i veličina priloga).
-- **Portovi:** `IMaterialRepository`, `IMaterialAttachmentRepository`, `IAttachmentFileStorage`, `IMaterialExternalLinkRepository`, `IOfferingStaffChecker`.
-- **Infrastructure:** InMemory repozitorijumi, `LocalDiskAttachmentFileStorage` ([ADR-0001](docs/adr/0001-skladistenje-priloga-materijala.md)), privremeni `InMemoryOfferingStaffChecker`.
-- **Api:** `MaterialEndpoints` (kreiranje, otpremanje i uklanjanje priloga); registracija u `src/Api/Program.cs`.
-- **ConsoleUi:** `St009Scenario` sa formama za kreiranje, izmenu, otpremanje i spoljnu vezu.
-- **Greške:** slučajevi upotrebe vraćaju `MaterialResult` umesto izuzetaka ([ADR-0005](docs/adr/0005-material-result-umesto-izuzetaka-st-009.md)); preostali izuzeci (pri pokretanju u `src/Api/Program.cs`, u konstruktoru `LocalDiskAttachmentFileStorage` i `NotSupportedException` u `ByteCountingStream`) navedeni su kao otvorena pitanja u ADR-0005.
+- **Domain:** `Material` (nacrt, objavljen, povučen), `MaterialAttachment`, `MaterialExternalLink`; ST-010: `MaterialFolder` (fascikla).
+- **Application:** `CreateMaterialHandler`, `UpdateMaterialDetailsHandler`, `PublishMaterialHandler`, `WithdrawMaterialHandler`, `UploadMaterialAttachmentsHandler` i `AttachFileToMaterialHandler`, `RemoveMaterialAttachmentHandler`, `AddMaterialExternalLinkHandler`, `RemoveMaterialExternalLinkHandler`; za čitanje `ListMaterialsForStaffHandler`, `GetMaterialForStaffHandler`, `ListPublishedMaterialsForStudentHandler`, `GetMaterialDetailsHandler`, `DownloadMaterialAttachmentHandler`; `AttachmentUploadPolicy` (tip i veličina priloga); ST-010: `CreateMaterialFolderHandler`.
+- **Portovi:** `IMaterialRepository`, `IMaterialAttachmentRepository`, `IAttachmentFileStorage`, `IMaterialExternalLinkRepository`, `IOfferingStaffChecker`; ST-010: `IMaterialFolderRepository`.
+- **Infrastructure:** InMemory repozitorijumi (za fascikle `InMemoryMaterialFolderRepository`), `LocalDiskAttachmentFileStorage` ([ADR-0001](docs/adr/0001-skladistenje-priloga-materijala.md)), privremeni `InMemoryOfferingStaffChecker`.
+- **Api:** `MaterialEndpoints` (kreiranje, lista za studenta, otpremanje, preuzimanje i uklanjanje priloga, uklanjanje veze); `MaterialFolderEndpoints` (ST-010: kreiranje fascikle); registracija u `src/Api/Program.cs`.
+- **ConsoleUi:** `St009St010Scenario` sa formama za kreiranje, izmenu, otpremanje, spoljnu vezu, uklanjanje priloga i veza, objavu i povlačenje, listom za studenta i formom za kreiranje fascikle (ST-010).
+- **Greške:** slučajevi upotrebe vraćaju `MaterialResult` umesto izuzetaka ([ADR-0005](docs/adr/0005-material-result-umesto-izuzetaka-st-009.md)); preostali `NotSupportedException` u `ByteCountingStream` naveden je kao otvoreno pitanje u ADR-0005.
 
 ### HTTP endpointi
 
@@ -660,6 +660,9 @@ Konzolni scenario radi sa sintetičkim nastavnikom i izvođenjem; prilozi se ču
 | `POST /offerings/{offeringId}/materials` | kreiranje materijala (nacrt) | `201`; `400` neispravan unos; `403` nije osoblje izvođenja |
 | `POST /materials/{materialId}/attachments` | otpremanje jedne ili više datoteka | `201`; `200` ako deo datoteka nije sačuvan; `400`; `403`; `404` |
 | `DELETE /materials/{materialId}/attachments/{attachmentId}` | uklanjanje priloga | `204`; `400`; `403`; `404` |
+| `DELETE /materials/{materialId}/links/{linkId}` | uklanjanje spoljne veze | `204`; `400`; `403`; `404` |
+| `GET /offerings/{offeringId}/materials` | lista objavljenih materijala za studenta izvođenja | `200`; `403` nije aktivan student izvođenja |
+| `GET /materials/{materialId}/attachments/{attachmentId}` | preuzimanje priloga (osoblje ili student izvođenja) | `200`; `403`; `404`; `500` greška čitanja datoteke |
 | `POST /offerings/{offeringId}/material-folders` | ST-010: kreiranje fascikle u korenu izvođenja | `201`; `400` prazan naziv; `403` nije osoblje izvođenja; `409` naziv ili mesto već zauzeto |
 
 Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje demo prijava tima ST-006 (samo Development), dok ST-002 ne doda pravu prijavu. Greške prevodi `MaterialEndpoints.ToHttp`, a za fascikle `MaterialFolderEndpoints.ToHttp`.
@@ -668,7 +671,7 @@ Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje dem
 
 - Materijal pripada konkretnom izvođenju predmeta; naziv je obavezan, opis nije. Novi materijal je nacrt.
 - Uređivati sme samo nastavno osoblje tog izvođenja; pravo se proverava u Application sloju nad konkretnim zapisom.
-- Objavljuje se samo nacrt.
+- Objavljuje se nacrt ili povučen materijal; objava se odbija ako nekom prilogu nedostaje datoteka.
 - Dozvoljeni tipovi i najveća veličina priloga su u `src/Api/appsettings.json` (`MaterialAttachments`, [ADR-0002](docs/adr/0002-ogranicenje-tipa-i-velicine-priloga.md)). Konfiguraciju proverava `AttachmentUploadPolicy.Create`; neispravna konfiguracija (kod `konfiguracija.neispravna`) zaustavlja pokretanje.
 - Neuspelo slanje ne prijavljuje uspeh i ne ostavlja zapis priloga bez datoteke.
 - Spoljna veza mora biti puna adresa.
@@ -680,14 +683,15 @@ Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje dem
 | --- | --- | --- | --- |
 | ST-002 prijava | ST-009 koristi | identitet korisnika (`ClaimTypes.NameIdentifier`) | privremeno demo prijava ST-006 |
 | ST-005 nastavnici i saradnici | ST-009 koristi | `IOfferingStaffChecker` | privremeni `InMemoryOfferingStaffChecker` |
-| ST-006 upis studenata | ST-009 koristi | članstvo studenta u izvođenju | planirano |
-| ST-010 organizacija materijala | ST-010 koristi ST-009 | `Material.Id` | planirano; urađeno samo kreiranje fascikle u korenu izvođenja (HTTP) |
+| ST-006 upis studenata | ST-009 koristi | članstvo studenta u izvođenju (`IMembershipReader` iz ST-018) | povezano u API-ju (`EnrollmentMembershipReader`) |
+| ST-010 organizacija materijala | ST-010 koristi ST-009 | `Material.Id` | planirano; urađeno samo kreiranje fascikle u korenu izvođenja (HTTP i ConsoleUi) |
 
 ### Ograničenja
 
-- Objava postoji samo u Application sloju (nema HTTP ni konzolnog ulaza); proverava se testom `PublishMaterialHandlerTests`.
-- Izmena materijala i spoljne veze imaju samo konzolni ulaz.
-- Povlačenje materijala i pregled/preuzimanje za studente nisu implementirani.
+- Izmena, objava i povlačenje materijala i dodavanje spoljne veze imaju samo konzolni ulaz (nema HTTP endpointa).
+- Detalji materijala za studenta nemaju HTTP endpoint; `MaterialDetailsView` i `AttachmentDownloadView` nisu uključeni u konzolni scenario.
+- U API-ju uređivanje materijala i fascikli za sada vraća `403`, jer privremeni `InMemoryOfferingStaffChecker` nema angažovanja (čeka ST-005).
+- ST-010: fascikla se pravi samo u korenu izvođenja; podfascikle, redosled, premeštanje i prikaz studentu nisu implementirani.
 - Podaci su u memoriji i gube se po zaustavljanju; datoteke priloga su na lokalnom disku.
 
 ### Dijagrami i dokumenti
