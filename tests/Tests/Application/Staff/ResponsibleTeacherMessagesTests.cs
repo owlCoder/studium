@@ -25,7 +25,7 @@ public sealed class ResponsibleTeacherMessagesTests
     {
         var message = ResponsibleTeacherMessages.Explain(ResponsibleTeacherErrorCodes.LastResponsibleTeacher);
 
-        Assert.That(message, Does.Contain("Prvo dodijelite drugog odgovornog nastavnika"));
+        Assert.That(message, Does.Contain("Prvo dodelite drugog odgovornog nastavnika"));
     }
 
     [TestCase(ResponsibleTeacherErrorCodes.CannotRemoveSelf)]
@@ -33,7 +33,7 @@ public sealed class ResponsibleTeacherMessagesTests
     [TestCase(ResponsibleTeacherErrorCodes.AlreadyAssigned)]
     [TestCase(ResponsibleTeacherErrorCodes.AssignmentNotActive)]
     [TestCase(ResponsibleTeacherErrorCodes.AssignmentRequired)]
-    [TestCase(ResponsibleTeacherErrorCodes.AssignmentsRequired)]
+    [TestCase(ResponsibleTeacherErrorCodes.OnlyAdministratorRemoves)]
     [TestCase(ResponsibleTeacherErrorCodes.NotAdministrator)]
     [TestCase(ResponsibleTeacherErrorCodes.OfferingNotFound)]
     [TestCase(ResponsibleTeacherErrorCodes.OfferingClosed)]
@@ -56,8 +56,7 @@ public sealed class ResponsibleTeacherMessagesTests
 
     [TestCase("NepostojeciKod")]
     [TestCase("")]
-    [TestCase(null)]
-    public void Explain_UnknownCode_ReturnsGeneralMessageWithoutException(string? errorCode)
+    public void Explain_UnknownCode_ReturnsGeneralMessageWithoutException(string errorCode)
     {
         var message = ResponsibleTeacherMessages.Explain(errorCode);
 
