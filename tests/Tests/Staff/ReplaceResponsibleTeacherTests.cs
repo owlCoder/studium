@@ -15,12 +15,11 @@ public sealed class ReplaceResponsibleTeacherTests
 {
     private static readonly UserContext Admin = new(Guid.NewGuid(), UserRole.Administrator);
 
-    private InMemoryCourseOfferingRepository _offerings = null!;
-    private InMemoryTeachingAssignmentRepository _assignments = null!;
-    private InMemoryUserDirectory _users = null!;
-    private ReplaceResponsibleTeacherHandler _handler = null!;
+    private InMemoryCourseOfferingRepository _offerings = new();
+    private InMemoryTeachingAssignmentRepository _assignments = new();
+    private InMemoryUserDirectory _users = new();
 
-    private CourseOffering _offering = null!;
+    private CourseOffering _offering = NewOffering();
     private Guid _petar; // trenutni odgovorni nastavnik
     private Guid _ana;   // nastavnik koji ga mijenja
 
@@ -30,9 +29,8 @@ public sealed class ReplaceResponsibleTeacherTests
         _offerings = new InMemoryCourseOfferingRepository();
         _assignments = new InMemoryTeachingAssignmentRepository();
         _users = new InMemoryUserDirectory();
-        _handler = new ReplaceResponsibleTeacherHandler(_offerings, _assignments, _users, TimeProvider.System);
 
-        _offering = CourseOffering.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()).Value!;
+        _offering = NewOffering();
         _offering.ChangeState(OfferingState.Active);
         await _offerings.TryAddAsync(_offering);
 
@@ -99,7 +97,7 @@ public sealed class ReplaceResponsibleTeacherTests
     [Test]
     public async Task UnknownOffering_IsRejected()
     {
-        var result = await _handler.HandleAsync(
+        var result = await CreateHandler().HandleAsync(
             new ReplaceResponsibleTeacherCommand(Admin, Guid.NewGuid(), _petar, _ana));
 
         Assert.That(result.Error,
@@ -153,6 +151,12 @@ public sealed class ReplaceResponsibleTeacherTests
 
     // ---------- Pomoćne metode ----------
 
+    private static CourseOffering NewOffering() =>
+        CourseOffering.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()).Value!;
+
+    private ReplaceResponsibleTeacherHandler CreateHandler() =>
+        new(_offerings, _assignments, _users, TimeProvider.System);
+
     // Odbijena zamjena vraća jasnu poruku, a Petar ostaje jedini odgovorni nastavnik.
     private async Task AssertRejectedAsync(
         UserContext requester, Guid currentUserId, Guid newUserId, string expectedCode)
@@ -165,7 +169,7 @@ public sealed class ReplaceResponsibleTeacherTests
     }
 
     private Task<Result> ReplaceAsync(UserContext requester, Guid currentUserId, Guid newUserId) =>
-        _handler.HandleAsync(
+        CreateHandler().HandleAsync(
             new ReplaceResponsibleTeacherCommand(requester, _offering.Id, currentUserId, newUserId));
 
     private async Task<Guid[]> ActiveResponsibleAsync()

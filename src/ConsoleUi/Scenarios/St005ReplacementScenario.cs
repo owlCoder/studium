@@ -27,15 +27,15 @@ public static class St005ReplacementScenario
     private static async Task RunAsync(string path)
     {
         var opened = SqliteStore.Create(path);
-        if (opened.IsFailure || opened.Value is null)
+        if (opened.IsFailure)
         {
             Console.WriteLine($"Baza nije dostupna: {opened.Error}");
             return;
         }
 
-        var offerings = new SqliteCourseOfferingRepository(opened.Value);
-        var assignments = new SqliteTeachingAssignmentRepository(opened.Value);
-        var offering = await AddActiveOfferingAsync(opened.Value, offerings);
+        var offerings = new SqliteCourseOfferingRepository(opened.Value!);
+        var assignments = new SqliteTeachingAssignmentRepository(opened.Value!);
+        var offering = await AddActiveOfferingAsync(opened.Value!, offerings);
         if (offering.IsFailure)
         {
             Console.WriteLine($"Priprema nije uspjela: {offering.Error}");
@@ -75,14 +75,14 @@ public static class St005ReplacementScenario
 
         // "Ponovno pokretanje": nova veza nad istim fajlom, ništa se ne čita iz memorije.
         var reopened = SqliteStore.Create(path);
-        if (reopened.IsFailure || reopened.Value is null)
+        if (reopened.IsFailure)
         {
             Console.WriteLine($"Baza nije dostupna: {reopened.Error}");
             return;
         }
 
         await PrintStaffAsync("Poslije ponovnog otvaranja baze",
-            new SqliteTeachingAssignmentRepository(reopened.Value), offering.Value, names);
+            new SqliteTeachingAssignmentRepository(reopened.Value!), offering.Value, names);
     }
 
     private static async Task<Result<Guid>> AddActiveOfferingAsync(
@@ -90,22 +90,22 @@ public static class St005ReplacementScenario
     {
         var year = AcademicYear.Create(
             Guid.NewGuid(), "2026/2027", new DateTime(2026, 10, 1), new DateTime(2027, 9, 30));
-        if (year.IsFailure || year.Value is null)
+        if (year.IsFailure)
             return Result<Guid>.Failure(year.Error);
 
-        var offering = CourseOffering.Create(Guid.NewGuid(), Guid.NewGuid(), year.Value.Id);
-        if (offering.IsFailure || offering.Value is null)
+        var offering = CourseOffering.Create(Guid.NewGuid(), Guid.NewGuid(), year.Value!.Id);
+        if (offering.IsFailure)
             return Result<Guid>.Failure(offering.Error);
 
-        var activated = offering.Value.ChangeState(OfferingState.Active);
+        var activated = offering.Value!.ChangeState(OfferingState.Active);
         if (activated.IsFailure)
             return Result<Guid>.Failure(activated.Error);
 
-        var saved = await new SqliteAcademicYearRepository(store).TryAddAsync(year.Value)
-            && await offerings.TryAddAsync(offering.Value);
+        var saved = await new SqliteAcademicYearRepository(store).TryAddAsync(year.Value!)
+            && await offerings.TryAddAsync(offering.Value!);
 
         return saved
-            ? Result<Guid>.Success(offering.Value.Id)
+            ? Result<Guid>.Success(offering.Value!.Id)
             : Result<Guid>.Failure("Godina i izvođenje nisu upisani.");
     }
 
