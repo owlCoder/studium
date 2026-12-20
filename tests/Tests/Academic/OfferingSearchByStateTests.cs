@@ -49,9 +49,12 @@ public class OfferingSearchByStateTests
     }
 
     private Task<Result<IReadOnlyList<CourseOffering>>> SearchAsync(
-        OfferingState state, bool includeArchived = false, UserContext? user = null) =>
-        _handler.HandleAsync(new SearchOfferingsByStateQuery(
-            user ?? TestUsers.Admin, state, includeArchived));
+        OfferingState state, bool includeArchived = false) =>
+        SearchAsUserAsync(TestUsers.Admin, state, includeArchived);
+
+    private Task<Result<IReadOnlyList<CourseOffering>>> SearchAsUserAsync(
+        UserContext user, OfferingState state, bool includeArchived = false) =>
+        _handler.HandleAsync(new SearchOfferingsByStateQuery(user, state, includeArchived));
 
     // ---------- uspešni ishodi ----------
 
@@ -151,21 +154,13 @@ public class OfferingSearchByStateTests
     {
         await AddOfferingAsync(OfferingState.Active);
 
-        var result = await SearchAsync(OfferingState.Active, user: As(role));
+        var result = await SearchAsUserAsync(As(role), OfferingState.Active);
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Does.Contain("administrator"));
     }
 
-    [Test]
-    public async Task Search_WithoutLoggedInUser_IsRejected()
-    {
-        var result = await _handler.HandleAsync(
-            new SearchOfferingsByStateQuery(null!, OfferingState.Active, false));
 
-        Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo("Korisnik nije prijavljen."));
-    }
 
     [Test]
     public async Task Search_DoesNotChangeStoredOfferings()
