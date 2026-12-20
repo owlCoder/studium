@@ -1,6 +1,5 @@
-using Domain.Results;
 using Domain.Users;
-using Domain.Common;
+using Result = Domain.Common.Result;
 
 namespace Application.Users;
 
@@ -13,18 +12,18 @@ public sealed class AdministratorGuard
         _users = users;
     }
 
-    public async Task<Result> CheckAdministratorAsync(Guid actorId, CancellationToken cancellationToken = default)
+    public async Task<Domain.Results.Result> CheckAdministratorAsync(Guid actorId, CancellationToken cancellationToken = default)
     {
         var actor = await _users.GetByIdAsync(actorId, cancellationToken);
         if (actor is null)
         {
-            return Result.Failure(new Error(ActivationErrorCodes.NotAuthenticated, "Akter nije identifikovan."));
+            return Domain.Results.Result.Failure(new Domain.Results.Error(ActivationErrorCodes.NotAuthenticated, "Akter nije identifikovan."));
         }
         if (actor.Role != UserRole.Administrator || !actor.IsActive)
         {
-            return Result.Failure(new Error(ActivationErrorCodes.NotAuthorized, "Samo administrator može da izvrši ovu radnju."));
+            return Domain.Results.Result.Failure(new Domain.Results.Error(ActivationErrorCodes.NotAuthorized, "Samo administrator može da izvrši ovu radnju."));
         }
-        return Result.Success();
+        return Domain.Results.Result.Success();
     }
 
     public async Task<Result> AuthorizeAdministratorAsync(
