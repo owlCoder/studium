@@ -61,9 +61,6 @@ builder.Services.AddSingleton<ICourseReader, InMemoryCourseStoreReader>();
 builder.Services.AddScoped<ListCoursesHandler>();
 builder.Services.AddSingleton<IUserRepository>(_ => new InMemoryUserRepository(DemoUsers.Seed()));
 builder.Services.AddScoped<AdministratorGuard>();
-builder.Services.AddSingleton<IActivationCodeRepository, InMemoryActivationCodeRepository>();
-builder.Services.AddScoped<IssueActivationCodeHandler>();
-builder.Services.AddScoped<ActivateWithCodeHandler>();
 builder.Services.AddScoped<SearchCoursesHandler>();
 builder.Services.AddScoped<GetCourseHandler>();
 // Users: status i deaktivacija (Stefan)
@@ -422,8 +419,6 @@ app.MapControllers();
 
 // ST001 endpoint za korisnika je u src/Api/Users/UserEndpoints.cs
 app.MapUserEndpoints();
-
-app.MapActivationEndpoints();
 
 // ST-006: endpoint za upis studenta je u src/Api/CourseEnrollments/EnrollmentEndpoints.cs.
 app.MapEnrollmentEndpoints();
