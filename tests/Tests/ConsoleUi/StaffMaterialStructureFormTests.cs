@@ -2,6 +2,7 @@ using Application.Materials;
 using ConsoleUi.Materials;
 using Domain.Materials;
 using Infrastructure.Materials;
+using Moq;
 using NUnit.Framework;
 
 namespace Tests.ConsoleUi;
@@ -124,6 +125,92 @@ public sealed class StaffMaterialStructureFormTests
             Assert.That(output, Does.Contain(StaffMaterialStructureForm.EmptyStateMessage));
             Assert.That(output, Does.Not.Contain("nije dostupna"));
         });
+    }
+
+    // Greška pri učitavanju ne sme da izgleda kao prazna struktura (US-04, tačka 4).
+    [Test]
+    public async Task RunAsync_ReadingFoldersFails_ShowsErrorAndNotEmptyState()
+    {
+        var folders = new Mock<IMaterialFolderRepository>();
+        folders
+            .Setup(r => r.ListByOfferingAsync(OfferingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<IReadOnlyList<MaterialFolder>>.Failure(
+                "skladiste.greska", "Fascikle trenutno ne mogu da se učitaju.", []));
+
+        var (result, output) = await RunFormAsync(new InMemoryMaterialRepository(), folders.Object, "1\n\n");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error.Code, Is.EqualTo("skladiste.greska"));
+            Assert.That(output.Trim(), Is.EqualTo(
+                "Struktura materijala nije dostupna: Fascikle trenutno ne mogu da se učitaju."));
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_FolderWithUnknownParent_ShowsErrorAndNotEmptyState()
+    {
+        var folders = new InMemoryMaterialFolderRepository();
+        await folders.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, Guid.NewGuid(), "Vežba 1", 0));
+
+        var (result, output) = await RunFormAsync(new InMemoryMaterialRepository(), folders, "1\n\n");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error.Code, Is.EqualTo("struktura.neispravna"));
+            Assert.That(output.Trim(), Is.EqualTo(
+                "Struktura materijala nije dostupna: Struktura fascikli je neispravna."));
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_OnlyMaterials_ShowsEveryStateWithoutAskingForFolder()
+    {
+        var materials = new InMemoryMaterialRepository();
+        var draft = new Material(Guid.NewGuid(), OfferingId, "Plan rada", "");
+        var published = new Material(Guid.NewGuid(), OfferingId, "Predavanje 1", "");
+        var withdrawn = new Material(Guid.NewGuid(), OfferingId, "Zadaci", "");
+        published.Publish();
+        withdrawn.Withdraw();
+        foreach (var material in new[] { draft, published, withdrawn })
+            await materials.AddAsync(material);
+
+        var (_, output) = await RunFormAsync(materials, new InMemoryMaterialFolderRepository(), "");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(output, Does.Contain("  - Plan rada — Nacrt"));
+            Assert.That(output, Does.Contain("  - Predavanje 1 — Objavljen"));
+            Assert.That(output, Does.Contain("  - Zadaci — Povučen"));
+            Assert.That(output, Does.Not.Contain("Redni broj"));
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_EndOfInput_EndsWithSuccess()
+    {
+        var (success, output) = await RunFormAsync("");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(success, Is.True);
+            Assert.That(output, Does.Contain("Redni broj"));
+        });
+    }
+
+    private static async Task<(MaterialResult<MaterialFolderNode> Result, string Output)> RunFormAsync(
+        IMaterialRepository materials, IMaterialFolderRepository folders, string userInput)
+    {
+        var output = new StringWriter();
+        var form = new StaffMaterialStructureForm(
+            new GetMaterialStructureForStaffHandler(
+                materials,
+                folders,
+                new InMemoryOfferingStaffChecker([(TeacherId, OfferingId)])),
+            new StringReader(userInput),
+            output);
+
+        return (await form.RunAsync(TeacherId, OfferingId), output.ToString());
     }
 
     [Test]
