@@ -14,7 +14,7 @@ namespace ConsoleUi;
 /// početni podaci → akademska godina → izvođenje → odgovorni nastavnik → aktiviranje → saradnici → pregled godine.
 /// Prvo pokretanje prolazi ceo tok, a svako sledeće čita iste podatke iz baze i ništa ne duplira.
 /// Koristi postojeće handlere i pravila drugih članova tima, bez izmena u njima.
-/// Greške se prikazuju iz Result-a, bez try/catch.
+/// Greške se prikazuju iz Result-a, bez try/catch i bez null vrednosti.
 /// Pokretanje: dotnet run --project src/ConsoleUi -- --tok
 /// Novi početak: obriši fajl data/studium-tok.db
 /// </summary>
@@ -34,13 +34,12 @@ public static class FullFlowDemo
         Console.WriteLine($"Baza: {Path.GetFullPath(path)}");
 
         var opened = SqliteStore.Create(path);
-        if (opened.IsFailure)
+        if (opened.IsFailure || opened.Value is not SqliteStore store)
         {
             Console.WriteLine($"   Baza nije dostupna: {opened.Error}");
             return;
         }
 
-        var store = opened.Value!;
         var courseReader = DemoData.CreateCourseReader();
         var years = new SqliteAcademicYearRepository(store);
         var offerings = new SqliteCourseOfferingRepository(store);
@@ -65,7 +64,14 @@ public static class FullFlowDemo
         var ana = InitialAcademicData.AnaId;
         var marko = InitialAcademicData.MarkoId;
 
-        var course = (await courseReader.ListAsync()).First(c => c.IsActive);
+        var activeCourses = (await courseReader.ListAsync()).Where(c => c.IsActive).ToArray();
+        if (activeCourses.Length == 0)
+        {
+            Console.WriteLine("   Nema aktivnog predmeta za demo.");
+            return;
+        }
+
+        var course = activeCourses[0];
 
         Console.WriteLine("0. Početni podaci");
         var seeded = await InitialAcademicData.SeedAsync(years, offerings, assignments);
@@ -150,13 +156,9 @@ public static class FullFlowDemo
                 "Ana dodata.");
 
             Console.WriteLine("11. Petar pokušava da ukloni sebe");
-            var active = await assignments.ListActiveByOfferingAsync(offeringId);
-            var petarAssignment = active.FirstOrDefault(a => a.UserId == petar);
-            var selfRemoval = ResponsibleTeacherRules.CheckRemoval(active, petarAssignment, offeringIsActive: true);
-            Print(selfRemoval.IsFailure
-                    ? Result.Failure("Aktivno izvođenje mora imati bar jednog odgovornog nastavnika.")
-                    : selfRemoval,
-                "Petar može biti uklonjen.");
+            Print(await removeCollaborator.HandleAsync(
+                    new RemoveCollaboratorCommand(petar, offeringId, petar)),
+                "Petar uklonjen.");
 
             Console.WriteLine("12. Petar uklanja Marka");
             Print(await removeCollaborator.HandleAsync(
@@ -174,29 +176,43 @@ public static class FullFlowDemo
         foreach (var savedYear in (await years.ListAsync()).OrderBy(y => y.StartsAt))
         {
             var result = await overview.HandleAsync(new GetAcademicYearOverviewQuery(admin, savedYear.Id));
-            if (result.IsFailure)
+            if (result.IsFailure || result.Value is not AcademicYearOverview yearOverview)
             {
                 Console.WriteLine($"   ODBIJENO: {result.Error}");
                 continue;
             }
 
-            foreach (var line in AcademicYearOverviewText.Format(result.Value!))
+            foreach (var line in AcademicYearOverviewText.Format(yearOverview))
             {
                 Console.WriteLine($"   {line}");
             }
         }
 
         Console.WriteLine($"Spisak nastavnog osoblja: {course.Code} {NewYearLabel}");
-        var newYear = (await years.ListAsync()).First(y => y.Label == NewYearLabel);
-        var newOffering = (await offerings.ListByYearAsync(newYear.Id)).First(o => o.CourseId == course.Id);
-        var list = await listStaff.HandleAsync(new ListStaffQuery(petar, newOffering.Id));
-        if (list.IsFailure)
+        var newYears = (await years.ListAsync()).Where(y => y.Label == NewYearLabel).ToArray();
+        if (newYears.Length == 0)
+        {
+            Console.WriteLine($"   Godina {NewYearLabel} nije pronađena.");
+            return;
+        }
+
+        var newOfferings = (await offerings.ListByYearAsync(newYears[0].Id))
+            .Where(o => o.CourseId == course.Id)
+            .ToArray();
+        if (newOfferings.Length == 0)
+        {
+            Console.WriteLine($"   Izvođenje {course.Code} {NewYearLabel} nije pronađeno.");
+            return;
+        }
+
+        var list = await listStaff.HandleAsync(new ListStaffQuery(petar, newOfferings[0].Id));
+        if (list.IsFailure || list.Value is not IReadOnlyList<StaffMemberDto> members)
         {
             Console.WriteLine($"   ODBIJENO: {list.Error}");
             return;
         }
 
-        foreach (var member in list.Value!)
+        foreach (var member in members)
         {
             Console.WriteLine($"   {member.FirstName} {member.LastName} - {Name(member.Responsibility)}");
         }

@@ -12,7 +12,7 @@ namespace Infrastructure.Demo;
 /// ST-004 (tim 5): početni podaci za demonstraciju celog toka pripreme predmeta.
 /// Upisuju se samo ako u bazi još nema godine 2025/2026, pa ponovno pokretanje
 /// ne briše i ne duplira postojeće podatke. Identifikatori su stalni, pa se i posle
-/// ponovnog pokretanja zna ko je ko. Podaci su sintetički. Greške idu kroz Result.
+/// ponovnog pokretanja zna ko je ko. Podaci su sintetički. Greške idu kroz Result, bez null vrednosti.
 /// </summary>
 public static class InitialAcademicData
 {
@@ -59,7 +59,9 @@ public static class InitialAcademicData
         // 2. Prošla akademska godina.
         var year = AcademicYear.Create(
             PreviousYearId, PreviousYearLabel, new DateTime(2025, 10, 1), new DateTime(2026, 9, 30));
-        if (year.IsFailure || !await years.TryAddAsync(year.Value!, cancellationToken))
+        if (year.IsFailure
+            || year.Value is not AcademicYear academicYear
+            || !await years.TryAddAsync(academicYear, cancellationToken))
         {
             return Result<bool>.Failure("Početna akademska godina nije upisana.");
         }
@@ -106,12 +108,10 @@ public static class InitialAcademicData
         CancellationToken cancellationToken)
     {
         var created = CourseOffering.Create(offeringId, courseId, PreviousYearId);
-        if (created.IsFailure)
+        if (created.IsFailure || created.Value is not CourseOffering offering)
         {
             return Result.Failure(created.Error);
         }
-
-        var offering = created.Value!;
 
         var activated = offering.ChangeState(OfferingState.Active);
         if (activated.IsFailure)

@@ -4,8 +4,10 @@ using Application.Staff;
 using Domain.Academic;
 using Domain.Common;
 using Domain.Staff;
+using Infrastructure.Academic;
 using Infrastructure.Demo;
 using Infrastructure.Persistence;
+using Infrastructure.Staff;
 using NUnit.Framework;
 
 namespace Tests.Persistence;
@@ -13,6 +15,7 @@ namespace Tests.Persistence;
 /// <summary>
 /// ST-004 (tim 5): početni podaci nad SQLite bazom.
 /// "Ponovno pokretanje" znači novi SqliteStore nad istim fajlom, bez podataka preostalih u memoriji.
+/// Bez null vrednosti: stanje izvođenja se čita kao lista (IOfferingStatusReader), a korisnik kao lista (ListByIdAsync).
 /// </summary>
 [TestFixture]
 public sealed class InitialAcademicDataTests
@@ -20,6 +23,13 @@ public sealed class InitialAcademicDataTests
     private static readonly UserContext Admin = new(InitialAcademicData.AdminId, UserRole.Administrator);
 
     private string _path = string.Empty;
+
+    // Repozitorijumi nad jednim otvaranjem baze.
+    private sealed record Database(
+        IAcademicYearRepository Years,
+        ICourseOfferingRepository Offerings,
+        IOfferingStatusReader Statuses,
+        ITeachingAssignmentRepository Assignments);
 
     [SetUp]
     public void SetUp()
@@ -36,41 +46,58 @@ public sealed class InitialAcademicDataTests
         }
     }
 
-    private SqliteStore Restart() => SqliteStore.Create(_path).Value!;
+    // Svaki poziv otvara isti fajl iznova, kao posle ponovnog pokretanja.
+    private Database Restart()
+    {
+        var opened = SqliteStore.Create(_path);
+        Assert.That(opened.IsSuccess, Is.True, opened.Error);
 
-    private static Task<Result<bool>> SeedAsync(SqliteStore store) =>
-        InitialAcademicData.SeedAsync(
-            new SqliteAcademicYearRepository(store),
-            new SqliteCourseOfferingRepository(store),
-            new SqliteTeachingAssignmentRepository(store));
+        if (opened.Value is SqliteStore store)
+        {
+            var offerings = new SqliteCourseOfferingRepository(store);
+            return new Database(
+                new SqliteAcademicYearRepository(store),
+                offerings,
+                offerings,
+                new SqliteTeachingAssignmentRepository(store));
+        }
+
+        // Ne dešava se posle uspešne provere iznad; prazna skladišta umesto null.
+        var empty = new InMemoryCourseOfferingRepository();
+        return new Database(
+            new InMemoryAcademicYearRepository(),
+            empty,
+            empty,
+            new InMemoryTeachingAssignmentRepository());
+    }
+
+    private static Task<Result<bool>> SeedAsync(Database db) =>
+        InitialAcademicData.SeedAsync(db.Years, db.Offerings, db.Assignments);
 
     // ---------- pozitivni ----------
 
     [Test]
     public async Task Seed_EmptyDatabase_AddsYearOfferingsAndResponsibleTeacher()
     {
-        var store = Restart();
+        var db = Restart();
 
-        var seeded = await SeedAsync(store);
+        var seeded = await SeedAsync(db);
 
         Assert.That(seeded.IsSuccess, Is.True);
         Assert.That(seeded.Value, Is.True);
 
-        var years = await new SqliteAcademicYearRepository(store).ListAsync();
+        var years = await db.Years.ListAsync();
         Assert.That(years.Select(y => y.Label), Is.EqualTo(new[] { InitialAcademicData.PreviousYearLabel }));
 
-        var offerings = await new SqliteCourseOfferingRepository(store)
-            .ListByYearAsync(InitialAcademicData.PreviousYearId);
+        var offerings = await db.Offerings.ListByYearAsync(InitialAcademicData.PreviousYearId);
         Assert.That(offerings, Has.Count.EqualTo(2));
         Assert.That(offerings.All(o => o.State == OfferingState.Completed), Is.True);
 
-        var assignments = new SqliteTeachingAssignmentRepository(store);
         foreach (var offering in offerings)
         {
-            var active = await assignments.ListActiveByOfferingAsync(offering.Id);
-            Assert.That(active, Has.Count.EqualTo(1));
-            Assert.That(active[0].UserId, Is.EqualTo(InitialAcademicData.PetarId));
-            Assert.That(active[0].Responsibility, Is.EqualTo(Responsibility.ResponsibleTeacher));
+            var active = await db.Assignments.ListActiveByOfferingAsync(offering.Id);
+            Assert.That(active.Select(a => a.UserId), Is.EqualTo(new[] { InitialAcademicData.PetarId }));
+            Assert.That(active.Select(a => a.Responsibility), Is.EqualTo(new[] { Responsibility.ResponsibleTeacher }));
         }
     }
 
@@ -79,16 +106,15 @@ public sealed class InitialAcademicDataTests
     {
         await SeedAsync(Restart());
 
-        var store = Restart();
-        var second = await SeedAsync(store);
+        var db = Restart();
+        var second = await SeedAsync(db);
 
         Assert.That(second.IsSuccess, Is.True);
         Assert.That(second.Value, Is.False);
-        Assert.That(await new SqliteAcademicYearRepository(store).ListAsync(), Has.Count.EqualTo(1));
-        Assert.That(await new SqliteCourseOfferingRepository(store)
-            .ListByYearAsync(InitialAcademicData.PreviousYearId), Has.Count.EqualTo(2));
-        Assert.That(await new SqliteTeachingAssignmentRepository(store)
-            .ListActiveByOfferingAsync(InitialAcademicData.ErsPreviousOfferingId), Has.Count.EqualTo(1));
+        Assert.That(await db.Years.ListAsync(), Has.Count.EqualTo(1));
+        Assert.That(await db.Offerings.ListByYearAsync(InitialAcademicData.PreviousYearId), Has.Count.EqualTo(2));
+        Assert.That(await db.Assignments.ListActiveByOfferingAsync(InitialAcademicData.ErsPreviousOfferingId),
+            Has.Count.EqualTo(1));
     }
 
     [Test]
@@ -96,24 +122,27 @@ public sealed class InitialAcademicDataTests
     {
         await SeedAsync(Restart());
 
-        var offerings = new SqliteCourseOfferingRepository(Restart());
-        var ers = await offerings.GetByIdAsync(InitialAcademicData.ErsPreviousOfferingId);
-        var oib = await offerings.GetByIdAsync(InitialAcademicData.OibPreviousOfferingId);
+        var statuses = await Restart().Statuses.ListStatusesAsync(new[]
+        {
+            InitialAcademicData.ErsPreviousOfferingId,
+            InitialAcademicData.OibPreviousOfferingId
+        });
 
-        Assert.That(ers!.State, Is.EqualTo(OfferingState.Completed));
-        Assert.That(ers.IsArchived, Is.True);
-        Assert.That(oib!.State, Is.EqualTo(OfferingState.Completed));
-        Assert.That(oib.IsArchived, Is.False);
+        Assert.That(statuses, Is.EquivalentTo(new[]
+        {
+            new OfferingStatus(InitialAcademicData.ErsPreviousOfferingId, OfferingState.Completed, true),
+            new OfferingStatus(InitialAcademicData.OibPreviousOfferingId, OfferingState.Completed, false)
+        }));
     }
 
     [Test]
     public async Task CreateUsers_ReturnsSameUsersOnEveryCall()
     {
-        var first = await InitialAcademicData.CreateUsers().GetByIdAsync(InitialAcademicData.PetarId);
-        var second = await InitialAcademicData.CreateUsers().GetByIdAsync(InitialAcademicData.PetarId);
+        var first = await InitialAcademicData.CreateUsers().ListByIdAsync(InitialAcademicData.PetarId);
+        var second = await InitialAcademicData.CreateUsers().ListByIdAsync(InitialAcademicData.PetarId);
 
         Assert.That(first, Is.EqualTo(second));
-        Assert.That(first!.Role, Is.EqualTo(UserRole.Teacher));
+        Assert.That(first.Select(u => u.Role), Is.EqualTo(new[] { UserRole.Teacher }));
     }
 
     // ---------- negativni ----------
@@ -121,26 +150,26 @@ public sealed class InitialAcademicDataTests
     [Test]
     public async Task Seed_WhenYearLabelAlreadyExists_DoesNotOverwriteExistingData()
     {
-        var store = Restart();
-        var years = new SqliteAcademicYearRepository(store);
-        var existing = AcademicYear.Create(
-            Guid.NewGuid(), InitialAcademicData.PreviousYearLabel,
-            new DateTime(2025, 9, 1), new DateTime(2026, 8, 31)).Value!;
-        Assert.That(await years.TryAddAsync(existing), Is.True);
+        var db = Restart();
+        var existingId = Guid.NewGuid();
+        var created = AcademicYear.Create(
+            existingId, InitialAcademicData.PreviousYearLabel,
+            new DateTime(2025, 9, 1), new DateTime(2026, 8, 31));
+        Assert.That(created.Value is AcademicYear existing && await db.Years.TryAddAsync(existing), Is.True);
 
-        var seeded = await SeedAsync(store);
+        var seeded = await SeedAsync(db);
 
         Assert.That(seeded.Value, Is.False);
-        Assert.That((await years.ListAsync()).Single().Id, Is.EqualTo(existing.Id));
-        Assert.That(await new SqliteCourseOfferingRepository(store)
-            .GetByIdAsync(InitialAcademicData.ErsPreviousOfferingId), Is.Null);
+        Assert.That((await db.Years.ListAsync()).Select(y => y.Id), Is.EqualTo(new[] { existingId }));
+        Assert.That(await db.Statuses.ListStatusesAsync(new[] { InitialAcademicData.ErsPreviousOfferingId }),
+            Is.Empty);
     }
 
     [Test]
     public async Task ChangeState_SeededArchivedOffering_IsRejected_AndStaysArchivedAfterRestart()
     {
         await SeedAsync(Restart());
-        var handler = new ChangeOfferingStateHandler(new SqliteCourseOfferingRepository(Restart()));
+        var handler = new ChangeOfferingStateHandler(Restart().Offerings);
 
         var result = await handler.HandleAsync(new ChangeOfferingStateCommand(
             Admin, InitialAcademicData.ErsPreviousOfferingId, OfferingState.Active));
@@ -148,20 +177,21 @@ public sealed class InitialAcademicDataTests
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Does.Contain("Arhivirano izvođenje"));
 
-        var ers = await new SqliteCourseOfferingRepository(Restart())
-            .GetByIdAsync(InitialAcademicData.ErsPreviousOfferingId);
-        Assert.That(ers!.State, Is.EqualTo(OfferingState.Completed));
-        Assert.That(ers.IsArchived, Is.True);
+        var statuses = await Restart().Statuses.ListStatusesAsync(new[] { InitialAcademicData.ErsPreviousOfferingId });
+        Assert.That(statuses, Is.EqualTo(new[]
+        {
+            new OfferingStatus(InitialAcademicData.ErsPreviousOfferingId, OfferingState.Completed, true)
+        }));
     }
 
     [Test]
     public async Task AssignResponsible_OnSeededCompletedOffering_IsRejectedWithExplanation()
     {
-        var store = Restart();
-        await SeedAsync(store);
+        var db = Restart();
+        await SeedAsync(db);
         var handler = new AssignResponsibleTeacherHandler(
-            new SqliteCourseOfferingRepository(store),
-            new SqliteTeachingAssignmentRepository(store),
+            db.Statuses,
+            db.Assignments,
             InitialAcademicData.CreateUsers());
 
         var result = await handler.HandleAsync(new AssignResponsibleTeacherCommand(
