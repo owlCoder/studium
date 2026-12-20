@@ -29,4 +29,13 @@ public interface IMaterialFolderRepository
         Guid courseOfferingId,
         Guid? parentFolderId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Vraća sve fascikle jednog izvođenja, sa svih nivoa, jednim čitanjem.
+    /// Redosled liste nije zagarantovan.
+    /// Neuspeh (vrednost je prazna lista): <c>zahtev.otkazan</c> ako je zahtev otkazan.
+    /// </summary>
+    Task<MaterialResult<IReadOnlyList<MaterialFolder>>> ListByOfferingAsync(
+        Guid courseOfferingId,
+        CancellationToken cancellationToken = default);
 }

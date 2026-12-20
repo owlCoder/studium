@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Api.Authentication;
 using Application.Materials;
+using Domain.Materials;
 using Infrastructure.Materials;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -12,7 +13,8 @@ using NUnit.Framework;
 namespace Tests.Api;
 
 /// <summary>
-/// ST-010, US-01: HTTP ugovor za kreiranje fascikle u korenu izvođenja, preko celog API-ja sa
+/// ST-010, US-01 i US-04: HTTP ugovor za kreiranje fascikle u korenu izvođenja i za čitanje
+/// strukture fascikli i materijala za nastavnika, preko celog API-ja sa
 /// demo prijavom tima ST-006. Provera osoblja (ST-005) zamenjena je testnim adapterom.
 /// </summary>
 [TestFixture]
@@ -51,6 +53,22 @@ public sealed class MaterialFolderEndpointsApiTests
         if (userId is not null)
             request.Headers.Add(DemoAuthHandler.UserHeader, userId.Value.ToString());
         return _client.SendAsync(request);
+    }
+
+    private Task<HttpResponseMessage> GetStructureAsync(Guid? userId, Guid offeringId)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/offerings/{offeringId}/material-folders");
+        if (userId is not null)
+            request.Headers.Add(DemoAuthHandler.UserHeader, userId.Value.ToString());
+        return _client.SendAsync(request);
+    }
+
+    // Podfascikle još nemaju endpoint, pa se upisuju direktno u skladište aplikacije.
+    private async Task AddFolderAsync(Guid id, Guid? parentId, string name)
+    {
+        var folders = _factory.Services.GetRequiredService<IMaterialFolderRepository>();
+        var added = await folders.AddAsync(new MaterialFolder(id, OfferingId, parentId, name, 0));
+        Assert.That(added.IsSuccess, Is.True);
     }
 
     private static async Task<JsonDocument> ReadJsonAsync(HttpResponseMessage response) =>
@@ -123,5 +141,72 @@ public sealed class MaterialFolderEndpointsApiTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         Assert.That(await DetailAsync(response),
             Is.EqualTo("Fascikla sa tim nazivom već postoji na ovom nivou."));
+    }
+
+    // --- US-04: struktura za nastavnika ---
+
+    [Test]
+    public async Task GetStructure_Staff_Returns200WithTreeAndMaterialState()
+    {
+        var exercisesId = Guid.NewGuid();
+        await AddFolderAsync(exercisesId, null, "Vežbe");
+        await AddFolderAsync(Guid.NewGuid(), exercisesId, "Vežba 1");
+        var materials = _factory.Services.GetRequiredService<IMaterialRepository>();
+        await materials.AddAsync(new Material(Guid.NewGuid(), OfferingId, "Plan rada", ""));
+
+        var response = await GetStructureAsync(TeacherId, OfferingId);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var body = await ReadJsonAsync(response);
+        var folder = body.RootElement.GetProperty("folders")[0];
+        var material = body.RootElement.GetProperty("materials")[0];
+        Assert.Multiple(() =>
+        {
+            Assert.That(folder.GetProperty("id").GetGuid(), Is.EqualTo(exercisesId));
+            Assert.That(folder.GetProperty("name").GetString(), Is.EqualTo("Vežbe"));
+            Assert.That(folder.GetProperty("folders")[0].GetProperty("name").GetString(), Is.EqualTo("Vežba 1"));
+            Assert.That(material.GetProperty("name").GetString(), Is.EqualTo("Plan rada"));
+            Assert.That(material.GetProperty("publicationState").GetString(), Is.EqualTo("Draft"));
+        });
+    }
+
+    [Test]
+    public async Task GetStructure_NoFoldersAndMaterials_Returns200WithEmptyLists()
+    {
+        var response = await GetStructureAsync(TeacherId, OfferingId);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var body = await ReadJsonAsync(response);
+        Assert.That(body.RootElement.GetProperty("folders").GetArrayLength(), Is.Zero);
+        Assert.That(body.RootElement.GetProperty("materials").GetArrayLength(), Is.Zero);
+    }
+
+    [Test]
+    public async Task GetStructure_WithoutUser_Returns401()
+    {
+        var response = await GetStructureAsync(null, OfferingId);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task GetStructure_UserNotStaffOfOffering_Returns403()
+    {
+        var response = await GetStructureAsync(TeacherId, OtherOfferingId);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That(await DetailAsync(response),
+            Is.EqualTo("Strukturu materijala vidi samo nastavno osoblje izvođenja."));
+    }
+
+    [Test]
+    public async Task GetStructure_FolderWithUnknownParent_Returns500AndNotEmptyStructure()
+    {
+        await AddFolderAsync(Guid.NewGuid(), Guid.NewGuid(), "Vežba 1");
+
+        var response = await GetStructureAsync(TeacherId, OfferingId);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.InternalServerError));
+        Assert.That(await DetailAsync(response), Is.EqualTo("Struktura fascikli je neispravna."));
     }
 }

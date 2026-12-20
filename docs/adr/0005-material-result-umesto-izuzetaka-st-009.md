@@ -66,13 +66,14 @@ Kod je string oblika `oblast.razlog`. Pozivalac odlučuje na osnovu koda, a kori
 | `veza.duplikat` | veza sa istim id već postoji | 400 |
 | `veza.nije_pronadjena` | US-07, veza ne postoji, već je uklonjena ili pripada drugom materijalu | 404 |
 | `veza.nije_uneta` | US-03, konzola: korisnik je pritisnuo Enter bez adrese | — (samo konzola) |
-| `fascikla.pristup_odbijen` | ST-010 US-01, korisnik nije nastavno osoblje izvođenja | 403 |
+| `fascikla.pristup_odbijen` | ST-010 US-01 i US-04, korisnik nije nastavno osoblje izvođenja | 403 |
 | `fascikla.validacija` | ST-010 US-01, naziv fascikle nije zadat ili ima samo razmake | 400 |
 | `fascikla.naziv_zauzet` | ST-010 US-01, fascikla sa istim nazivom već postoji na istom nivou | 409 |
 | `fascikla.redosled_zauzet` | ST-010 US-01, istovremeni zahtev je zauzeo isto mesto na nivou | 409 |
 | `fascikla.duplikat` | ST-010, fascikla sa istim id već postoji | 400 |
 | `izbor.nije_unet` | US-07, konzola: korisnik je pritisnuo Enter bez izbora priloga ili veze | — (samo konzola) |
 | `unos.prekinut` | US-01, US-03, US-04, US-07 i ST-010 US-01, konzola: kraj ulaza pre unosa naziva materijala ili fascikle, veze, izbora datoteka ili izbora stavke | — (samo konzola) |
+| `struktura.neispravna` | ST-010 US-04, fascikla ne može da se poveže sa korenom strukture (nepostojeća nadređena fascikla, ciklus, ponovljen identifikator) | 500 |
 | `konfiguracija.neispravna` | neispravna podešavanja | greška pri pokretanju |
 | `zahtev.otkazan` | `CancellationToken` je otkazan | otvoreno pitanje (trenutno 400) |
 

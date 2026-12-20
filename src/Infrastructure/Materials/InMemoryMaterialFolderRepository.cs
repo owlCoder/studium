@@ -57,10 +57,7 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
         CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested)
-        {
-            return Task.FromResult(MaterialResult<IReadOnlyList<MaterialFolder>>.Failure(
-                "zahtev.otkazan", "Zahtev je otkazan.", Array.Empty<MaterialFolder>()));
-        }
+            return Task.FromResult(CancelledList());
 
         lock (_lock)
         {
@@ -69,11 +66,29 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
         }
     }
 
+    public Task<MaterialResult<IReadOnlyList<MaterialFolder>>> ListByOfferingAsync(
+        Guid courseOfferingId,
+        CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromResult(CancelledList());
+
+        lock (_lock)
+        {
+            return Task.FromResult(MaterialResult<IReadOnlyList<MaterialFolder>>.Success(
+                _folders.Values.Where(f => f.CourseOfferingId == courseOfferingId).ToArray()));
+        }
+    }
+
     // Poziva se samo unutar zaključavanja; vraća kopiju, pa se lista posle ne menja.
     private MaterialFolder[] OnLevel(Guid courseOfferingId, Guid? parentFolderId) =>
         _folders.Values
             .Where(f => f.CourseOfferingId == courseOfferingId && f.ParentFolderId == parentFolderId)
             .ToArray();
+
+    private static MaterialResult<IReadOnlyList<MaterialFolder>> CancelledList() =>
+        MaterialResult<IReadOnlyList<MaterialFolder>>.Failure(
+            "zahtev.otkazan", "Zahtev je otkazan.", Array.Empty<MaterialFolder>());
 
     private static MaterialResult<Unit> Failure(string code, string message) =>
         MaterialResult<Unit>.Failure(code, message, new Unit());

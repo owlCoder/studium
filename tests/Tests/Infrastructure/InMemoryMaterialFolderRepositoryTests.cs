@@ -38,6 +38,30 @@ public sealed class InMemoryMaterialFolderRepositoryTests
     }
 
     [Test]
+    public async Task ListByOfferingAsync_ReturnsAllLevelsOfThatOffering()
+    {
+        var root = Folder("Vežbe", 0);
+        var child = Folder("Vežba 1", 0, parentId: root.Id);
+        var unknownParent = Folder("Vežba 2", 0, parentId: Guid.NewGuid());
+        var otherOffering = Folder("Vežbe", 0, offeringId: Guid.NewGuid());
+        foreach (var folder in new[] { root, child, unknownParent, otherOffering })
+            Assert.That((await _repository.AddAsync(folder)).IsSuccess, Is.True);
+
+        var result = await _repository.ListByOfferingAsync(OfferingId);
+
+        Assert.That(result.Value, Is.EquivalentTo(new[] { root, child, unknownParent }));
+    }
+
+    [Test]
+    public async Task ListByOfferingAsync_CancelledRequest_ReturnsCancelled()
+    {
+        var result = await _repository.ListByOfferingAsync(OfferingId, new CancellationToken(canceled: true));
+
+        Assert.That(result.Error.Code, Is.EqualTo("zahtev.otkazan"));
+        Assert.That(result.Value, Is.Empty);
+    }
+
+    [Test]
     public async Task AddAsync_DuplicateId_ReturnsErrorAndKeepsOriginal()
     {
         var original = Folder("Vežbe", 0);
