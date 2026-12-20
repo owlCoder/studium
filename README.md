@@ -485,6 +485,21 @@ dotnet run --project src/ConsoleUi -- st-005-zamjena # dodela i zamena odgovorno
 
 U Visual Studio-u: desni klik na `ConsoleUi` → *Properties* → *Debug* → *Command line arguments* (npr. `--demo-st004`).
 
+### Veb ulaz: stanje izvođenja
+
+`GET /offerings/statuses?ids={id1}&ids={id2}` vraća za svako postojeće izvođenje stanje (U pripremi, Aktivno, Završeno) i da li je arhivirano. Korisnik se uzima iz sesije (`Authorization: Bearer ...`), a stanje vidi samo administrator (`AdministratorGuard`).
+
+| Odgovor | Kada |
+| --- | --- |
+| 200 | lista `{ offeringId, state, isArchived }`; nepostojeća izvođenja se preskaču |
+| 400 | prazan spisak, neispravan identifikator ili više od 100 izvođenja |
+| 401 | korisnik nije prijavljen |
+| 403 | korisnik nije administrator |
+
+Pravila su u `GetOfferingStatusesHandler` (Application), koji čita podatke preko ugovora `IOfferingStatusReader`. Testovi:
+
+    dotnet test Solution.sln --filter "FullyQualifiedName~OfferingStatusesHandlerTests"
+
 ### Urađeno
 
 **KT1**
