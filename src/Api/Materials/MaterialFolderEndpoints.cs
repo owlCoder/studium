@@ -18,7 +18,7 @@ public static class MaterialFolderEndpoints
     }
 
     // 401 bez identiteta → 403 ako korisnik nije nastavno osoblje izvođenja (ST-005)
-    // → 400 za prazan naziv → 409 ako je naziv zauzet → 201.
+    // → 400 za prazan naziv → 409 ako je naziv ili mesto u redosledu zauzeto → 201.
     private static async Task<IResult> CreateFolderAsync(
         Guid offeringId,
         CreateMaterialFolderRequest request,

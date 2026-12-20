@@ -40,7 +40,7 @@ Koraci 1–6a, 9 (ST-009 deo) i 11 mogu se pokazati kroz `dotnet run --project s
 - Fascikla ima naziv, opcionu nadređenu fasciklu, redosled i pripadajuće materijale.
 - Redosled se određuje unutar istog nivoa strukture.
 - Naziv fascikle je obavezan. Nova fascikla se postavlja na kraj svog nivoa.
-- Dve fascikle na istom nivou ne mogu imati isti naziv (bez razlike velikih i malih slova). *Ovo specifikacija ne navodi; predlog čeka potvrdu tima.*
+- Dve fascikle na istom nivou ne mogu imati isti naziv (bez razlike velikih i malih slova). *Ovo specifikacija ne navodi; dogovor tima.*
 - Fascikla ne može postati sopstveni potomak.
 - Uklanjanje neprazne fascikle zahteva prethodno premeštanje sadržaja.
 - Premeštanje ne menja identifikator materijala.
