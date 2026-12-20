@@ -660,8 +660,9 @@ Konzolni scenario radi sa sintetičkim nastavnikom i izvođenjem; prilozi se ču
 | `POST /offerings/{offeringId}/materials` | kreiranje materijala (nacrt) | `201`; `400` neispravan unos; `403` nije osoblje izvođenja |
 | `POST /materials/{materialId}/attachments` | otpremanje jedne ili više datoteka | `201`; `200` ako deo datoteka nije sačuvan; `400`; `403`; `404` |
 | `DELETE /materials/{materialId}/attachments/{attachmentId}` | uklanjanje priloga | `204`; `400`; `403`; `404` |
+| `POST /offerings/{offeringId}/material-folders` | ST-010: kreiranje fascikle u korenu izvođenja | `201`; `400` prazan naziv; `403` nije osoblje izvođenja; `409` naziv ili mesto već zauzeto |
 
-Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje demo prijava tima ST-006 (samo Development), dok ST-002 ne doda pravu prijavu. Greške prevodi `MaterialEndpoints.ToHttp`.
+Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje demo prijava tima ST-006 (samo Development), dok ST-002 ne doda pravu prijavu. Greške prevodi `MaterialEndpoints.ToHttp`, a za fascikle `MaterialFolderEndpoints.ToHttp`.
 
 ### Poslovna pravila
 
@@ -680,7 +681,7 @@ Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje dem
 | ST-002 prijava | ST-009 koristi | identitet korisnika (`ClaimTypes.NameIdentifier`) | privremeno demo prijava ST-006 |
 | ST-005 nastavnici i saradnici | ST-009 koristi | `IOfferingStaffChecker` | privremeni `InMemoryOfferingStaffChecker` |
 | ST-006 upis studenata | ST-009 koristi | članstvo studenta u izvođenju | planirano |
-| ST-010 organizacija materijala | ST-010 koristi ST-009 | `Material.Id` | planirano |
+| ST-010 organizacija materijala | ST-010 koristi ST-009 | `Material.Id` | planirano; urađeno samo kreiranje fascikle u korenu izvođenja (HTTP) |
 
 ### Ograničenja
 

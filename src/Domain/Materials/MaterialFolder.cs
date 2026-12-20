@@ -52,4 +52,11 @@ public sealed class MaterialFolder
         Name = name.Trim();
         SortOrder = sortOrder;
     }
+
+    /// <summary>
+    /// Da li fascikla ima zadati naziv. Okolni razmaci i razlika velikih i malih slova
+    /// se zanemaruju, pa su „Vežbe” i „ vežbe ” isti naziv.
+    /// </summary>
+    public bool HasName(string name) =>
+        string.Equals(Name, name.Trim(), StringComparison.OrdinalIgnoreCase);
 }

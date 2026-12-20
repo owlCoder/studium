@@ -50,6 +50,18 @@ public sealed class MaterialFolderTests
         });
     }
 
+    [TestCase("Vežbe", true)]
+    [TestCase("  vežbe ", true)]
+    [TestCase("VEŽBE", true)]
+    [TestCase("Vežbe 1", false)]
+    [TestCase("", false)]
+    public void HasName_IgnoresCaseAndSurroundingSpaces(string name, bool expected)
+    {
+        var folder = new MaterialFolder(Guid.NewGuid(), Guid.NewGuid(), null, "Vežbe", 0);
+
+        Assert.That(folder.HasName(name), Is.EqualTo(expected));
+    }
+
     [Test]
     public void EmptyConstructor_CreatesFallbackWithoutIdentityAndWithEmptyName()
     {
