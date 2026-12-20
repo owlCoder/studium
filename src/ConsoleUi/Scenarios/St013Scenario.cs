@@ -13,10 +13,19 @@ public static class St013Scenario
         Console.WriteLine("STUDIUM | ST-013: pregled pristiglih radova (sintetički podaci u memoriji)");
 
         var service = SubmissionReviewDemo.CreateService(SubmissionReviewDemo.CreateStore());
-        var lists = await service.GetTaskSubmissionReviewAsync(
+        var listsResult = await service.GetTaskSubmissionReviewAsync(
             SubmissionReviewDemo.TaskId, SubmissionReviewDemo.StaffId);
-        var counts = await service.GetStatusCountsForTaskAsync(
+        var countsResult = await service.GetStatusCountsForTaskAsync(
             SubmissionReviewDemo.TaskId, SubmissionReviewDemo.StaffId);
+
+        if (!listsResult.IsSuccess || !countsResult.IsSuccess)
+        {
+            Console.WriteLine((listsResult.Error ?? countsResult.Error)!.Message);
+            return;
+        }
+
+        var lists = listsResult.Value;
+        var counts = countsResult.Value;
 
         Console.WriteLine($"Bez predaje: {counts.WithoutSubmissionCount}");
         foreach (var entry in lists.WithoutSubmission)

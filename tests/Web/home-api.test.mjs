@@ -53,7 +53,7 @@ test("odgovor bez liste daje praznu listu umesto greške", async () => {
 });
 
 test("odgovor koji nije ispravan JSON je neuspeh, a ne prazna lista", async () => {
-    const fetchFn = async () => ({ status: 200, ok: true, json: async () => { throw new SyntaxError("bad json"); } });
+   const fetchFn = async () => ({ status: 200, ok: true, json: () => Promise.reject(new SyntaxError("bad json")) });
 
     const result = await fetchHomeOverview("abc", fetchFn);
 
@@ -64,7 +64,7 @@ test("odgovor koji nije ispravan JSON je neuspeh, a ne prazna lista", async () =
 test("bez tokena se zahtev ne šalje", async () => {
     const { fetchFn, calls } = fakeFetch(200, {});
 
-    for (const token of [undefined, null, "", "   "]) {
+    for (const token of ["", "   ", 42]) {
         const result = await fetchHomeOverview(token, fetchFn);
         assert.deepEqual(result, { ok: false, status: 401, message: "Niste prijavljeni.", isUnauthorized: true });
     }
@@ -72,7 +72,7 @@ test("bez tokena se zahtev ne šalje", async () => {
 });
 
 test("401 sa servera znači da sesija ne važi", async () => {
-    const { fetchFn } = fakeFetch(401, null);
+    const { fetchFn } = fakeFetch(401, {});
 
     const result = await fetchHomeOverview("istekao", fetchFn);
 
@@ -93,9 +93,7 @@ test("greška servera ne vraća podatke", async () => {
 });
 
 test("nedostupan server daje razumljivu grešku", async () => {
-    const fetchFn = async () => {
-        throw new TypeError("Failed to fetch");
-    };
+    const fetchFn = () => Promise.reject(new TypeError("Failed to fetch"));
 
     const result = await fetchHomeOverview("abc", fetchFn);
 

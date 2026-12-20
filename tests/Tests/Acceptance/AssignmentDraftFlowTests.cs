@@ -65,9 +65,11 @@ public sealed class AssignmentDraftFlowTests
                 services.RemoveAll<TimeProvider>();
                 services.AddSingleton<TimeProvider>(_clock);
                 services.RemoveAll<IUserRepository>();
+                var student = new User(_student, "Test", "Student", "test-student", UserRole.Student);
+                student.Activate(_clock.GetUtcNow());
                 services.AddSingleton<IUserRepository>(new InMemoryUserRepository(new[]
                 {
-                    new User(_student, "Test", "Student", "test-student", UserRole.Student)
+                    student
                 }));
             });
         });

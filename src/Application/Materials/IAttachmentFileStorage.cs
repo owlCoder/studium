@@ -15,9 +15,12 @@ public interface IAttachmentFileStorage
     Task<MaterialResult<string>> SaveAsync(Stream content, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Otvara sačuvani sadržaj za čitanje ili vraća <c>null</c> ako sadržaj ne postoji.
+    /// Otvara sačuvani sadržaj za čitanje; pozivalac zatvara tok.
+    /// Neuspeh (vrednost je <see cref="Stream.Null"/>): <c>prilog.sadrzaj_nedostaje</c> (pod ključem
+    /// nema datoteke ili ključ nije u formatu koji skladište generiše), <c>zahtev.otkazan</c> i
+    /// <c>prilog.citanje_neuspesno</c> (datoteka postoji, ali je disk ne da na čitanje).
     /// </summary>
-    Task<Stream?> OpenReadAsync(string storageKey, CancellationToken cancellationToken = default);
+    Task<MaterialResult<Stream>> OpenReadAsync(string storageKey, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Briše sačuvani sadržaj (ST-009, US-06; koristiće ga i US-07 pri uklanjanju priloga).

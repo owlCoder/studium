@@ -1,3 +1,5 @@
+using Domain.Common;
+
 namespace Domain.Users;
 
 public enum UserStatus
@@ -13,11 +15,15 @@ public sealed partial class User
 
     public bool IsActive => Status == UserStatus.Active;
 
-    public void Deactivate()
+    public Result TryDeactivate()
     {
         if (Status == UserStatus.Inactive)
-            throw new InvalidOperationException("Nalog je već deaktiviran.");
+        {
+            return Result.Failure(UserErrors.UserAlreadyInactive);
+        }
 
         Status = UserStatus.Inactive;
+
+        return Result.Success();
     }
 }

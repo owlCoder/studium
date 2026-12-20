@@ -4,6 +4,12 @@ import { attachContentLinks } from "./offering-links.js";
 
 const TOKEN_KEY = "studium.sessionToken";
 
+// sessionStorage vraća tekst ili ništa; ovde je rezultat uvek tekst (prazan kad tokena nema).
+function readToken() {
+    const value = sessionStorage.getItem(TOKEN_KEY);
+    return typeof value === "string" ? value : "";
+}
+
 const tokenForm = document.getElementById("session-form");
 const tokenInput = document.getElementById("session-token");
 
@@ -13,7 +19,7 @@ const homePage = createHomePage({
     updated: document.getElementById("home-updated"),
     fetchOverview: token => fetchHomeOverview(token),
     tokenStore: {
-        get: () => sessionStorage.getItem(TOKEN_KEY) ?? "",
+        get: readToken,
         clear: () => sessionStorage.removeItem(TOKEN_KEY)
     }
 });
@@ -21,7 +27,7 @@ const homePage = createHomePage({
 attachContentLinks({
     container: document.getElementById("pocetna"),
     output: document.getElementById("content-result"),
-    getToken: () => sessionStorage.getItem(TOKEN_KEY),
+    getToken: readToken,
     onUnauthorized: () => {
         sessionStorage.removeItem(TOKEN_KEY);
         homePage.load();

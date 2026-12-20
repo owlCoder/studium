@@ -1,6 +1,7 @@
 namespace Infrastructure;
 
 using Domain;
+using Domain.Results;
 using Application;
 using Application.Submissions;
 
@@ -50,44 +51,45 @@ public class MockSubmissionOverviewService : ISubmissionOverviewService
         // Ana Anić namerno nema predaju -> broji se u "Bez predaje".
     }
 
-    public Task<SubmissionOverviewDto?> GetSubmissionOverviewAsync(Guid submissionId, Guid requestingMemberId)
+    public Task<Result<SubmissionOverviewDto>> GetSubmissionOverviewAsync(Guid submissionId, Guid requestingMemberId)
     {
-        EnsureAuthorized(requestingMemberId);
+        if (!IsAuthorized(requestingMemberId))
+            return Task.FromResult(Result<SubmissionOverviewDto>.Failure(SubmissionAccessPolicy.AccessDeniedError));
 
         var submission = _submissions.FirstOrDefault(s => s.SubmissionId == submissionId);
-        if (submission == null) return Task.FromResult<SubmissionOverviewDto?>(null);
+        if (submission == null)
+            return Task.FromResult(Result<SubmissionOverviewDto>.Failure(SubmissionReviewErrors.SubmissionNotFound));
 
-        return Task.FromResult<SubmissionOverviewDto?>(ToOverview(submission));
+        return Task.FromResult(Result<SubmissionOverviewDto>.Success(ToOverview(submission)));
     }
 
-    public Task<IReadOnlyList<SubmissionOverviewDto>> GetSubmissionsForTaskAsync(Guid taskId, Guid requestingMemberId)
+    public Task<Result<IReadOnlyList<SubmissionOverviewDto>>> GetSubmissionsForTaskAsync(Guid taskId, Guid requestingMemberId)
     {
-        EnsureAuthorized(requestingMemberId);
+        if (!IsAuthorized(requestingMemberId))
+            return Task.FromResult(Result<IReadOnlyList<SubmissionOverviewDto>>.Failure(SubmissionAccessPolicy.AccessDeniedError));
 
         // Ista lista iz koje se računaju brojači: važeće predaje studenata članova.
         var lists = ClassifyTask(taskId);
-        var result = lists.Unreviewed
+        IReadOnlyList<SubmissionOverviewDto> result = lists.Unreviewed
             .Concat(lists.Reviewed)
             .Select(e => ToOverview(e.ValidSubmission!))
             .ToList();
 
-        return Task.FromResult<IReadOnlyList<SubmissionOverviewDto>>(result);
+        return Task.FromResult(Result<IReadOnlyList<SubmissionOverviewDto>>.Success(result));
     }
 
-    public Task<TaskSubmissionReviewLists> GetTaskSubmissionReviewAsync(
-        Guid taskId,
-        Guid requestingMemberId)
+    public Task<Result<TaskSubmissionReviewLists>> GetTaskSubmissionReviewAsync(Guid taskId, Guid requestingMemberId)
     {
-        EnsureAuthorized(requestingMemberId);
+        if (!IsAuthorized(requestingMemberId))
+            return Task.FromResult(Result<TaskSubmissionReviewLists>.Failure(SubmissionAccessPolicy.AccessDeniedError));
 
-        var lists = ClassifyTask(taskId);
-
-        return Task.FromResult(lists);
+        return Task.FromResult(Result<TaskSubmissionReviewLists>.Success(ClassifyTask(taskId)));
     }
-    
-    public Task<SubmissionStatusCountsDto> GetStatusCountsForTaskAsync(Guid taskId, Guid requestingMemberId)
+
+    public Task<Result<SubmissionStatusCountsDto>> GetStatusCountsForTaskAsync(Guid taskId, Guid requestingMemberId)
     {
-        EnsureAuthorized(requestingMemberId);
+        if (!IsAuthorized(requestingMemberId))
+            return Task.FromResult(Result<SubmissionStatusCountsDto>.Failure(SubmissionAccessPolicy.AccessDeniedError));
 
         var lists = ClassifyTask(taskId);
         var counters = SubmissionReviewCounters.FromLists(lists);
@@ -104,7 +106,7 @@ public class MockSubmissionOverviewService : ISubmissionOverviewService
             NeedsRevisionCount: reviewed.Count(s => s == SubmissionStatus.NeedsRevision)
         );
 
-        return Task.FromResult(counts);
+        return Task.FromResult(Result<SubmissionStatusCountsDto>.Success(counts));
     }
 
     private TaskSubmissionReviewLists ClassifyTask(Guid taskId)
@@ -120,11 +122,7 @@ public class MockSubmissionOverviewService : ISubmissionOverviewService
         return TaskSubmissionReviewClassifier.Classify(taskId, _members, _submissions);
     }
 
-    private void EnsureAuthorized(Guid requestingMemberId)
-    {
-        if (!_authorizedMemberIds.Contains(requestingMemberId))
-            throw new UnauthorizedAccessException("Nemate pravo pristupa ovom zapisu.");
-    }
+    private bool IsAuthorized(Guid requestingMemberId) => _authorizedMemberIds.Contains(requestingMemberId);
 
     private SubmissionOverviewDto ToOverview(SubmissionContract submission)
     {

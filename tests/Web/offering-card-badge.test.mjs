@@ -22,7 +22,7 @@ test("kartica prikazuje bedž sa brojem otvorenih obaveza", () => {
     const card = createOfferingCard(ers, fakeDocument).byClass("offering-card");
     const badge = card.byClass("offering-card__badge");
 
-    assert.notEqual(badge, null);
+    assert.equal(badge.exists, true);
     assert.equal(badge.tagName, "SPAN");
     assert.equal(badge.textContent, "3");
     assert.equal(badge.getAttribute("aria-label"), "3 otvorene obaveze");
@@ -33,14 +33,14 @@ test("kartica prikazuje bedž sa brojem otvorenih obaveza", () => {
 test("bedž se ne prikazuje kada je broj 0", () => {
     const card = createOfferingCard({ ...ers, openActivities: 0 }, fakeDocument).byClass("offering-card");
 
-    assert.equal(card.byClass("offering-card__badge"), null);
-    assert.equal(card.getAttribute("data-open-activities"), null);
+    assert.equal(card.byClass("offering-card__badge").exists, false);
+    assert.equal(card.hasAttribute("data-open-activities"), false);
 });
 
 test("bedž se ne prikazuje kada broja nema (izvođenje koje predajem)", () => {
     for (const value of [null, undefined]) {
         const card = createOfferingCard({ ...ers, openActivities: value }, fakeDocument).byClass("offering-card");
-        assert.equal(card.byClass("offering-card__badge"), null);
+        assert.equal(card.byClass("offering-card__badge").exists, false);
     }
 });
 

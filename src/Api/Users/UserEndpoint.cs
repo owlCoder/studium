@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Application.Users;
 using Domain.Users;
+using Api.Home;
 
 namespace Api.Users;
 
@@ -116,7 +117,73 @@ public static class UserEndpoints
             }
         });
 
+        app.MapPut("/users/{userId:guid}/deactivate", async (
+            Guid userId,
+            HttpContext httpContext,
+            DeactivateUserHandler handler,
+            CancellationToken cancellationToken) =>
+        {
+            var claimValue = httpContext.User
+                .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (!Guid.TryParse(claimValue, out var actorId) || actorId == Guid.Empty)
+            {
+                return Results.Unauthorized();
+            }
+
+            var result = await handler.HandleAsync(
+                actorId,
+                userId,
+                cancellationToken);
+
+            return result.IsSuccess
+                ? Results.NoContent()
+                : MapDeactivationError(result.Error);
+        })
+        .RequireAuthorization(HomeEndpoints.SessionOnlyPolicy);
         return app;
+    }
+
+    private static IResult MapDeactivationError(string error)
+    {
+        var (code, statusCode) = error switch
+        {
+            UserErrors.InvalidTargetUserId =>
+                ("InvalidTargetUserId", StatusCodes.Status400BadRequest),
+
+            UserErrors.ActorNotAuthenticated =>
+                ("ActorNotAuthenticated", StatusCodes.Status401Unauthorized),
+
+            UserErrors.ActorNotAuthorized =>
+                ("ActorNotAuthorized", StatusCodes.Status403Forbidden),
+
+            UserErrors.UserNotFound =>
+                ("UserNotFound", StatusCodes.Status404NotFound),
+
+            UserErrors.UserAlreadyInactive =>
+                ("UserAlreadyInactive", StatusCodes.Status409Conflict),
+
+            UserErrors.LastActiveAdministrator =>
+                ("LastActiveAdministrator", StatusCodes.Status409Conflict),
+
+            UserErrors.RequestCancelled =>
+                ("RequestCancelled", 499),
+
+            _ =>
+                ("UnexpectedError", StatusCodes.Status500InternalServerError)
+        };
+
+        var message = statusCode == StatusCodes.Status500InternalServerError
+            ? "Došlo je do interne greške."
+            : error;
+
+        return Results.Json(
+            new
+            {
+                code,
+                message
+            },
+            statusCode: statusCode);
     }
 
     private static bool IsDifferentAuthenticatedUser(HttpContext context, Guid targetUserId)

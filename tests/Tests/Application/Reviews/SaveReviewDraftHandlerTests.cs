@@ -27,7 +27,7 @@ public class SaveReviewDraftHandlerTests
         var result = await _w.SaveHandler().HandleAsync(Draft(_w.TeacherId));
         var sacuvani = await _w.Repository.GetByRadIdAsync(_w.SubmissionId);
 
-        Assert.That(result, Is.EqualTo(ReviewCommandResult.Success));
+        Assert.That((result).IsSuccess, Is.True);
         Assert.That(sacuvani, Is.Not.Null);
         Assert.That(sacuvani!.State, Is.EqualTo(ReviewState.Nacrt));
         Assert.That(sacuvani.AutorId, Is.EqualTo(_w.TeacherId.ToString()));
@@ -41,7 +41,7 @@ public class SaveReviewDraftHandlerTests
 
         var result = await handler.HandleAsync(Draft(_w.TeacherId, "Izmenjen komentar"));
 
-        Assert.That(result, Is.EqualTo(ReviewCommandResult.Success));
+        Assert.That((result).IsSuccess, Is.True);
         Assert.That((await _w.Repository.GetByRadIdAsync(_w.SubmissionId))!.Komentar, Is.EqualTo("Izmenjen komentar"));
     }
 
@@ -52,7 +52,7 @@ public class SaveReviewDraftHandlerTests
     {
         var result = await _w.SaveHandler().HandleAsync(Draft(_w.StudentId));
 
-        Assert.That(result, Is.EqualTo(ReviewCommandResult.Forbidden));
+        Assert.That((result).Error, Is.EqualTo(ReviewErrors.Forbidden));
         Assert.That(await _w.Repository.GetByRadIdAsync(_w.SubmissionId), Is.Null);
     }
 
@@ -61,7 +61,7 @@ public class SaveReviewDraftHandlerTests
     {
         var result = await _w.SaveHandler().HandleAsync(Draft(_w.OtherOfferingTeacherId));
 
-        Assert.That(result, Is.EqualTo(ReviewCommandResult.Forbidden));
+        Assert.That((result).Error, Is.EqualTo(ReviewErrors.Forbidden));
         Assert.That(await _w.Repository.GetByRadIdAsync(_w.SubmissionId), Is.Null);
     }
 
@@ -72,7 +72,7 @@ public class SaveReviewDraftHandlerTests
 
         var result = await _w.SaveHandler().HandleAsync(Draft(_w.TeacherId, radId: nepostojeca));
 
-        Assert.That(result, Is.EqualTo(ReviewCommandResult.NotFound));
+        Assert.That((result).Error, Is.EqualTo(ReviewErrors.NotFound));
         Assert.That(await _w.Repository.GetByRadIdAsync(nepostojeca), Is.Null);
     }
 
@@ -84,7 +84,7 @@ public class SaveReviewDraftHandlerTests
 
         var result = await handler.HandleAsync(Draft(_w.SecondTeacherId, "Tuđa izmena"));
 
-        Assert.That(result, Is.EqualTo(ReviewCommandResult.Forbidden));
+        Assert.That((result).Error, Is.EqualTo(ReviewErrors.Forbidden));
         Assert.That((await _w.Repository.GetByRadIdAsync(_w.SubmissionId))!.Komentar, Is.EqualTo("Originalni komentar"));
     }
 
@@ -100,7 +100,7 @@ public class SaveReviewDraftHandlerTests
 
         var result = await handler.HandleAsync(Draft(_w.TeacherId, komentar));
 
-        Assert.That(result, Is.EqualTo(ReviewCommandResult.Invalid));
+        Assert.That((result).Error, Is.EqualTo(ReviewErrors.InvalidInput));
         Assert.That((await _w.Repository.GetByRadIdAsync(_w.SubmissionId))!.Komentar, Is.EqualTo("Originalni komentar"));
     }
 
@@ -109,8 +109,16 @@ public class SaveReviewDraftHandlerTests
     {
         var handler = _w.SaveHandler();
 
-        Assert.That(await handler.HandleAsync(Draft(_w.TeacherId, radId: Guid.Empty)), Is.EqualTo(ReviewCommandResult.Invalid));
-        Assert.That(await handler.HandleAsync(Draft(Guid.Empty)), Is.EqualTo(ReviewCommandResult.Invalid));
+        Assert.That((await handler.HandleAsync(Draft(_w.TeacherId, radId: Guid.Empty))).Error, Is.EqualTo(ReviewErrors.InvalidInput));
+        Assert.That((await handler.HandleAsync(Draft(Guid.Empty))).Error, Is.EqualTo(ReviewErrors.InvalidInput));
+    }
+
+    [Test]
+    public async Task NullKomanda_InvalidInput_BezIzuzetka()
+    {
+        var result = await _w.SaveHandler().HandleAsync(null);
+
+        Assert.That(result.Error, Is.EqualTo(ReviewErrors.InvalidInput));
     }
 
     [Test]
@@ -124,7 +132,7 @@ public class SaveReviewDraftHandlerTests
 
         var result = await _w.SaveHandler().HandleAsync(Draft(_w.TeacherId, "Kasna izmena"));
 
-        Assert.That(result, Is.EqualTo(ReviewCommandResult.AlreadyPublished));
+        Assert.That((result).Error, Is.EqualTo(ReviewErrors.AlreadyPublished));
         Assert.That((await _w.Repository.GetByRadIdAsync(_w.SubmissionId))!.Komentar, Is.EqualTo("Konačan komentar"));
     }
 
@@ -144,9 +152,9 @@ public class SaveReviewDraftHandlerTests
         Assert.That(svi, Has.Count.EqualTo(1));
         // Uspevaju samo pokušaji vlasnika; drugi nastavnik dobija Forbidden.
         var vlasnik = Guid.Parse(svi[0].AutorId);
-        var uspesni = rezultati.Where((r, i) => r == ReviewCommandResult.Success).Count();
+        var uspesni = rezultati.Count(r => r.IsSuccess);
         var vlasnikovi = Enumerable.Range(0, 20).Count(i => autori[i % 2] == vlasnik);
         Assert.That(uspesni, Is.EqualTo(vlasnikovi));
-        Assert.That(rezultati.Where(r => r != ReviewCommandResult.Success), Is.All.EqualTo(ReviewCommandResult.Forbidden));
+        Assert.That(rezultati.Where(r => !r.IsSuccess).Select(r => r.Error), Is.All.EqualTo(ReviewErrors.Forbidden));
     }
 }

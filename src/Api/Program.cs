@@ -23,6 +23,7 @@ using Application.Assignments;
 using Domain.Staff;
 using Infrastructure.Assignments;
 using Infrastructure.Demo;
+using Infrastructure.Enrollments;
 using Infrastructure.Users;
 using Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication;
@@ -80,6 +81,12 @@ builder.Services.AddSingleton<
     Infrastructure.Academic.InMemoryCourseOfferingRepository>();
 
 builder.Services.AddSingleton<Domain.Courses.ICourseOfferingLookup>(sp =>
+    sp.GetRequiredService<
+        Infrastructure.Academic.InMemoryCourseOfferingRepository>());
+
+
+// ST-004 → ST-007: stanje i arhiviranost izvođenja iz iste evidencije izvođenja.
+builder.Services.AddSingleton<Application.Academic.IOfferingStatusReader>(sp =>
     sp.GetRequiredService<
         Infrastructure.Academic.InMemoryCourseOfferingRepository>());
 
@@ -165,10 +172,16 @@ if (!featureRegistry.IsSuccess)
     Environment.ExitCode = 1;
     return;
 }
-builder.Services.AddSingleton(featureRegistry.Value!);
+builder.Services.AddSingleton(featureRegistry.Value is FeatureRegistry registry ? registry : new FeatureRegistry(Array.Empty<SupportedActivityType>()));
 builder.Services.AddScoped<FilterSupportedActivitiesHandler>();
-// US-7.1: izvođenja na koja je student upisan
-builder.Services.AddSingleton<IStudentOfferingsReader>(_ => DemoData.CreateStudentOfferingsReader());
+// US-7.1: izvođenja na koja je student upisan, trajno u JSON fajlu.
+// Migracija: ako fajla nema, pravi se odmah pri pokretanju sa početnim podacima.
+var studentOfferingsFile = builder.Configuration["StudentOfferings:JsonFilePath"] is string offeringsPath ? offeringsPath : "App_Data/st-007/izvodjenja.json";
+StudentOfferingsJsonFile.EnsureCreated(studentOfferingsFile, DemoData.CreateStudentOfferingsData());
+// ST-004 → US-7.1: arhivirana izvođenja se ne prikazuju (IOfferingStatusReader registrovan gore).
+builder.Services.AddSingleton<IStudentOfferingsReader>(sp => new NonArchivedStudentOfferingsReader(
+    new JsonStudentOfferingsReader(studentOfferingsFile),
+    sp.GetRequiredService<Application.Academic.IOfferingStatusReader>()));
 builder.Services.AddScoped<ListStudentOfferingsHandler>();
 
 // US-7.2: izvođenja na kojima je korisnik angažovan, uz listu upisa iz US-7.1
@@ -198,8 +211,12 @@ builder.Services.AddScoped<CheckContentAccessHandler>();
 // tada se samo ove dve registracije porta preusmere na njihove evidencije.
 builder.Services.AddSingleton<InMemorySessionReader>();
 builder.Services.AddSingleton<ISessionReader>(sp => sp.GetRequiredService<InMemorySessionReader>());
-builder.Services.AddSingleton<InMemoryAccountStatusReader>();
-builder.Services.AddSingleton<IAccountStatusReader>(sp => sp.GetRequiredService<InMemoryAccountStatusReader>());
+builder.Services.AddSingleton<InMemoryAccountStatusReader>(sp =>
+    new InMemoryAccountStatusReader(
+        sp.GetRequiredService<IUserRepository>()));
+
+builder.Services.AddSingleton<IAccountStatusReader>(sp =>
+    sp.GetRequiredService<InMemoryAccountStatusReader>());
 builder.Services.AddScoped<ResolveSessionUserHandler>();
 
 // Integracija ST-007 i main: u aplikaciji postoje dve prijave.
@@ -254,17 +271,23 @@ builder.Services.AddScoped<CreateMaterialHandler>();
 // ST-005 još nije integrisan: privremeni adapter bez angažovanja odbija sve (403).
 builder.Services.AddSingleton<IOfferingStaffChecker>(_ => new InMemoryOfferingStaffChecker());
 
+// ST-009 (US-10): lista objavljenih materijala za upisanog studenta (ST-006).
+// Članstvo proverava IMembershipReader registrovan gore za ST-018 (EnrollmentMembershipReader,
+// stvarni upisi iz ST-006); ST-009 ne registruje sopstveni adapter za taj port.
+builder.Services.AddScoped<ListPublishedMaterialsForStudentHandler>();
+
 // ST-009 (US-05): dozvoljeni tipovi i maksimalna veličina priloga iz konfiguracije.
 // Nedostajuća ili neispravna konfiguracija zaustavlja pokretanje umesto da prihvati sve.
+// Pokretanje se zaustavlja bez izuzetka (ADR-0005), istim obrascem kao registar funkcija (US-7.6).
 var attachmentSection = builder.Configuration.GetSection("MaterialAttachments");
 var attachmentPolicy = AttachmentUploadPolicy.Create(
     attachmentSection.GetSection("AllowedExtensions").Get<string[]>(),
     attachmentSection.GetValue<long>("MaxSizeInBytes"));
 if (attachmentPolicy.IsFailure)
 {
-    // TODO(ST-009 Result): otvoreno pitanje iz ADR-0005 – kako zaustaviti pokretanje bez izuzetka.
-    // Do odluke se postupa isto kao za 'MaterialAttachments:StorageRootPath' ispod.
-    throw new InvalidOperationException(attachmentPolicy.Error.Message);
+    Console.Error.WriteLine($"Podešavanja priloga nisu ispravna: {attachmentPolicy.Error.Message}");
+    Environment.ExitCode = 1;
+    return;
 }
 builder.Services.AddSingleton(attachmentPolicy.Value);
 
@@ -273,8 +296,9 @@ builder.Services.AddSingleton(attachmentPolicy.Value);
 var storageRootPath = attachmentSection.GetValue<string>("StorageRootPath");
 if (string.IsNullOrWhiteSpace(storageRootPath))
 {
-    throw new InvalidOperationException(
-        "Nije zadat 'MaterialAttachments:StorageRootPath' (direktorijum za priloge).");
+    Console.Error.WriteLine("Nije zadat 'MaterialAttachments:StorageRootPath' (direktorijum za priloge).");
+    Environment.ExitCode = 1;
+    return;
 }
 builder.Services.AddSingleton<IAttachmentFileStorage>(new LocalDiskAttachmentFileStorage(
     Path.Combine(builder.Environment.ContentRootPath, storageRootPath)));
@@ -283,10 +307,15 @@ builder.Services.AddScoped<AttachFileToMaterialHandler>();
 builder.Services.AddScoped<UploadMaterialAttachmentsHandler>();
 builder.Services.AddScoped<RemoveMaterialAttachmentHandler>();
 
+// ST-009 (zaštita pristupa, tačka 1): preuzimanje priloga uz proveru članstva.
+// Koristi IMembershipReader registrovan gore za ST-018 (EnrollmentMembershipReader).
+builder.Services.AddScoped<DownloadMaterialAttachmentHandler>();
+
 // ST-009 (US-03): memorijsko skladište spoljnih veza materijala do odluke o bazi (ADR-0003).
 // HTTP endpoint za dodavanje veze još nije dodat.
 builder.Services.AddSingleton<IMaterialExternalLinkRepository, InMemoryMaterialExternalLinkRepository>();
 builder.Services.AddScoped<AddMaterialExternalLinkHandler>();
+builder.Services.AddScoped<RemoveMaterialExternalLinkHandler>();
 
 // ST-014 (KT1 + KT2): čuvanje, izmena, objava i uvid u pregled rada. Pravo pristupa se proverava
 // nad predajom iz ST-013 portova (predaja → zadatak → izvođenje → angažovanje).
@@ -444,9 +473,6 @@ if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
         app.Logger.LogError("Demo predaja nije sačuvana ({Code}). {Message}", seeded.Error.Code, seeded.Error.Message);
     }
 }
-
-// TODO: PUT /users/{id}/deactivate se vraća tek kad postoje autentifikacija, provera administratora
-// (AdministratorGuard) i pravilo poslednjeg aktivnog administratora (Danijelov komentar na #45).
 
 app.Run();
 

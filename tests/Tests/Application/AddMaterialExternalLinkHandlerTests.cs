@@ -56,10 +56,10 @@ public sealed class AddMaterialExternalLinkHandlerTests
         var result = await AddAsync(TeacherId, "https://example.org/video-1");
 
         Assert.That(result.IsSuccess, Is.True);
-        var saved = await _links.GetByIdAsync(result.Value);
+        var saved = (await _links.GetByIdAsync(result.Value)).Value;
         Assert.Multiple(() =>
         {
-            Assert.That(saved!.MaterialId, Is.EqualTo(_material.Id));
+            Assert.That(saved.MaterialId, Is.EqualTo(_material.Id));
             Assert.That(saved.Url.AbsoluteUri, Is.EqualTo("https://example.org/video-1"));
         });
     }
@@ -82,8 +82,8 @@ public sealed class AddMaterialExternalLinkHandlerTests
     {
         var result = await AddAsync(TeacherId, "  https://example.org/a  ");
 
-        var saved = await _links.GetByIdAsync(result.Value);
-        Assert.That(saved!.Url.AbsoluteUri, Is.EqualTo("https://example.org/a"));
+        var saved = (await _links.GetByIdAsync(result.Value)).Value;
+        Assert.That(saved.Url.AbsoluteUri, Is.EqualTo("https://example.org/a"));
     }
 
     // Negativno ponašanje

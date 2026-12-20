@@ -3,6 +3,7 @@ namespace Tests.Application;
 using global::Application;
 using global::Application.Submissions;
 using global::Domain;
+using global::Domain.Results;
 using global::Infrastructure.Demo;
 using global::Infrastructure.Submissions;
 using Moq;
@@ -44,16 +45,20 @@ public class SubmissionOverviewServicePortsTests
         return id;
     }
 
-    private Task<TaskSubmissionReviewLists> Lists() => _service.GetTaskSubmissionReviewAsync(TaskId, StaffId);
-
+    private async Task<TaskSubmissionReviewLists> Lists()
+    {
+        var result = await _service.GetTaskSubmissionReviewAsync(TaskId, StaffId);
+        Assert.That(result.IsSuccess, Is.True);
+        return result.Value!;
+    }
     // --- Pozitivni ---
 
     [Test]
     public async Task PrimerIzSpecifikacije_TriBezPredaje_TriNepregledana_CetiriPregledana()
     {
         var service = SubmissionReviewDemo.CreateService(SubmissionReviewDemo.CreateStore());
-        var counts = await service.GetStatusCountsForTaskAsync(
-            SubmissionReviewDemo.TaskId, SubmissionReviewDemo.StaffId);
+        var counts = (await service.GetStatusCountsForTaskAsync(
+            SubmissionReviewDemo.TaskId, SubmissionReviewDemo.StaffId)).Value!;
 
         Assert.That(
             (counts.WithoutSubmissionCount, counts.UnreviewedCount, counts.ReviewedCount, counts.TotalCount),
@@ -73,8 +78,8 @@ public class SubmissionOverviewServicePortsTests
             _store.SetStatus(Submit(AddStudent()), status);
 
         var lists = await Lists();
-        var counts = await _service.GetStatusCountsForTaskAsync(TaskId, StaffId);
-        var submissions = await _service.GetSubmissionsForTaskAsync(TaskId, StaffId);
+        var counts = (await _service.GetStatusCountsForTaskAsync(TaskId, StaffId)).Value!;
+        var submissions = (await _service.GetSubmissionsForTaskAsync(TaskId, StaffId)).Value!;
 
         Assert.Multiple(() =>
         {
@@ -139,7 +144,8 @@ public class SubmissionOverviewServicePortsTests
 
         var overview = await _service.GetSubmissionOverviewAsync(id, StaffId);
 
-        Assert.That(overview, Is.EqualTo(new SubmissionOverviewDto(
+        Assert.That(overview.IsSuccess, Is.True);
+        Assert.That(overview.Value, Is.EqualTo(new SubmissionOverviewDto(
             id, "Zadatak", $"Student {student}", "https://example.test/rad",
             T0.UtcDateTime, SubmissionStatus.Accepted)));
     }
@@ -149,7 +155,7 @@ public class SubmissionOverviewServicePortsTests
     [Test]
     public async Task ZadatakBezStudenata_SveJePrazno()
     {
-        var counts = await _service.GetStatusCountsForTaskAsync(TaskId, StaffId);
+        var counts = (await _service.GetStatusCountsForTaskAsync(TaskId, StaffId)).Value!;
 
         Assert.That(counts, Is.EqualTo(new SubmissionStatusCountsDto(0, 0, 0, 0, 0, 0, 0, 0)));
     }
@@ -174,50 +180,104 @@ public class SubmissionOverviewServicePortsTests
     // --- Negativni ---
 
     [Test]
-    public void NepostojeciZadatak_BacaKeyNotFound()
+    public async Task NepostojeciZadatak_SveMetodeVracajuTaskNotFound()
     {
         var missing = Guid.NewGuid();
 
+        var review = await _service.GetTaskSubmissionReviewAsync(missing, StaffId);
+        var counts = await _service.GetStatusCountsForTaskAsync(missing, StaffId);
+        var submissions = await _service.GetSubmissionsForTaskAsync(missing, StaffId);
+
         Assert.Multiple(() =>
         {
-            Assert.ThrowsAsync<KeyNotFoundException>(() => _service.GetTaskSubmissionReviewAsync(missing, StaffId));
-            Assert.ThrowsAsync<KeyNotFoundException>(() => _service.GetStatusCountsForTaskAsync(missing, StaffId));
-            Assert.ThrowsAsync<KeyNotFoundException>(() => _service.GetSubmissionsForTaskAsync(missing, StaffId));
+            Assert.That(review.Error, Is.EqualTo(SubmissionReviewErrors.TaskNotFound));
+            Assert.That(counts.Error, Is.EqualTo(SubmissionReviewErrors.TaskNotFound));
+            Assert.That(submissions.Error, Is.EqualTo(SubmissionReviewErrors.TaskNotFound));
+            Assert.That(review.Value, Is.Null);
         });
     }
 
     [Test]
-    public async Task NepostojecaPredaja_VracaNull()
+    public async Task NepostojecaPredaja_VracaSubmissionNotFound()
     {
-        Assert.That(await _service.GetSubmissionOverviewAsync(Guid.NewGuid(), StaffId), Is.Null);
+        var result = await _service.GetSubmissionOverviewAsync(Guid.NewGuid(), StaffId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.False);
+            Assert.That(result.Error, Is.EqualTo(SubmissionReviewErrors.SubmissionNotFound));
+        });
     }
 
     [Test]
-    public void NastavnikDrugogIzvodjenja_OdbijaSeUSvimMetodama()
+    public async Task NastavnikDrugogIzvodjenja_OdbijaSeUSvimMetodama()
     {
         var otherStaff = Guid.NewGuid();
         _store.AddStaff(otherStaff, Guid.NewGuid());
         var submission = Submit(AddStudent());
 
+        var review = await _service.GetTaskSubmissionReviewAsync(TaskId, otherStaff);
+        var counts = await _service.GetStatusCountsForTaskAsync(TaskId, otherStaff);
+        var submissions = await _service.GetSubmissionsForTaskAsync(TaskId, otherStaff);
+        var overview = await _service.GetSubmissionOverviewAsync(submission, otherStaff);
+
         Assert.Multiple(() =>
         {
-            Assert.ThrowsAsync<UnauthorizedAccessException>(() => _service.GetTaskSubmissionReviewAsync(TaskId, otherStaff));
-            Assert.ThrowsAsync<UnauthorizedAccessException>(() => _service.GetStatusCountsForTaskAsync(TaskId, otherStaff));
-            Assert.ThrowsAsync<UnauthorizedAccessException>(() => _service.GetSubmissionsForTaskAsync(TaskId, otherStaff));
-            Assert.ThrowsAsync<UnauthorizedAccessException>(() => _service.GetSubmissionOverviewAsync(submission, otherStaff));
+            Assert.That(review.Error, Is.EqualTo(SubmissionAccessPolicy.NotAssignedToOfferingError));
+            Assert.That(counts.Error, Is.EqualTo(SubmissionAccessPolicy.NotAssignedToOfferingError));
+            Assert.That(submissions.Error, Is.EqualTo(SubmissionAccessPolicy.NotAssignedToOfferingError));
+            Assert.That(overview.Error, Is.EqualTo(SubmissionAccessPolicy.AccessDeniedError));
         });
     }
 
     [Test]
-    public void BezPrava_PodaciOStudentimaIPredajamaSeNeCitaju()
+    public async Task PrazanIdentitet_VracaUnauthenticated()
+    {
+        var review = await _service.GetTaskSubmissionReviewAsync(TaskId, Guid.Empty);
+        var overview = await _service.GetSubmissionOverviewAsync(Submit(AddStudent()), Guid.Empty);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(review.Error, Is.EqualTo(SubmissionAccessPolicy.UnauthenticatedError));
+            Assert.That(overview.Error, Is.EqualTo(SubmissionAccessPolicy.UnauthenticatedError));
+        });
+    }
+
+    [Test]
+    public async Task BezPrava_PodaciOStudentimaIPredajamaSeNeCitaju()
     {
         var students = new Mock<IOfferingStudentReader>(MockBehavior.Strict);
         var works = new Mock<ISubmittedWorkReader>(MockBehavior.Strict);
         var statuses = new Mock<IReviewStatusReader>(MockBehavior.Strict);
+
         var service = new SubmissionOverviewService(
             _store, students.Object, works.Object, statuses.Object, _store);
 
-        Assert.ThrowsAsync<UnauthorizedAccessException>(
-            () => service.GetTaskSubmissionReviewAsync(TaskId, Guid.NewGuid()));
+        var result = await service.GetTaskSubmissionReviewAsync(TaskId, Guid.NewGuid());
+
+        Assert.That(result.Error, Is.EqualTo(SubmissionAccessPolicy.NotAssignedToOfferingError));
+    }
+
+    [Test]
+    public async Task GreskaCitacaStanja_PrenosiSeKaoRezultat()
+    {
+        var submission = Submit(AddStudent());
+        var statuses = new Mock<IReviewStatusReader>();
+        statuses
+            .Setup(r => r.GetStatusesAsync(It.IsAny<IReadOnlyCollection<Guid>>()))
+            .ReturnsAsync(Result<IReadOnlyDictionary<Guid, SubmissionStatus>>.Failure(
+                SubmissionReviewErrors.UnknownReviewOutcome));
+        var service = new SubmissionOverviewService(_store, _store, _store, statuses.Object, _store);
+
+        var review = await service.GetTaskSubmissionReviewAsync(TaskId, StaffId);
+        var counts = await service.GetStatusCountsForTaskAsync(TaskId, StaffId);
+        var overview = await service.GetSubmissionOverviewAsync(submission, StaffId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(review.Error, Is.EqualTo(SubmissionReviewErrors.UnknownReviewOutcome));
+            Assert.That(counts.Error, Is.EqualTo(SubmissionReviewErrors.UnknownReviewOutcome));
+            Assert.That(overview.Error, Is.EqualTo(SubmissionReviewErrors.UnknownReviewOutcome));
+        });
     }
 }

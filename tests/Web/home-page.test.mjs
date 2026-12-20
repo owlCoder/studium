@@ -79,7 +79,7 @@ test("stanje 1, učitavanje: dok odgovor ne stigne vidi se poruka, a ne prazna l
     assert.equal(view.status.textContent, "Učitavanje predmeta…");
     assert.equal(view.status.hidden, false);
     assert.equal(view.container.getAttribute("aria-busy"), "true");
-    assert.equal(view.status.byClass("home-status__retry"), null);
+    assert.equal(view.status.byClass("home-status__retry").exists, false);
 
     release(response(200, ONE_OFFERING));
     assert.equal(await loading, HomeState.READY);
@@ -95,7 +95,7 @@ test("stanje 2, prazno: korisnik bez izvođenja dobija poruku, bez kartica i bez
     assert.equal(state, HomeState.EMPTY);
     assert.equal(view.status.getAttribute("data-state"), "empty");
     assert.match(view.status.textContent, /^Nemate nijedan predmet\./);
-    assert.equal(view.status.byClass("home-status__retry"), null);
+    assert.equal(view.status.byClass("home-status__retry").exists, false);
     assert.equal(cards(view.container).length, 0);
     assert.equal(view.updated.hidden, false);
     assert.equal(view.updated.textContent, "Ažurirano: 22.11.2026. 16:32");
@@ -151,7 +151,7 @@ test("istekla sesija (401): token se briše i traži nova prijava, bez dugmeta z
     assert.equal(state, HomeState.SIGNED_OUT);
     assert.equal(view.token(), null);
     assert.equal(view.status.textContent, "Sesija ne važi. Prijavite se ponovo.");
-    assert.equal(view.status.byClass("home-status__retry"), null);
+    assert.equal(view.status.byClass("home-status__retry").exists, false);
 });
 
 test("zakasneli odgovor starijeg zahteva ne prepisuje novije stanje", async () => {

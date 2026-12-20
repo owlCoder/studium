@@ -35,7 +35,7 @@ internal sealed class St007Scenario
     public GetHomeOverviewHandler CreateHandler(TimeProvider time)
     {
         var registry = SupportedFeatures.CreateRegistry().Value!;
-        var students = new InMemoryStudentOfferingsReader(_courses, _offerings, _memberships);
+        var students = CreateStudentReader();
         var staff = new InMemoryStaffOfferingsReader(_courses, _offerings, Array.Empty<TeachingAssignment>());
         var counter = new OpenActivityCounter(Activities, Activities, Activities, registry, time);
         var openTasks = new OpenTaskLinkReader(Activities, Activities, Activities, registry, time);
@@ -43,6 +43,11 @@ internal sealed class St007Scenario
         return new GetHomeOverviewHandler(new ListMyOfferingsHandler(staff, students), counter, registry, openTasks);
     }
 
-    public IStudentOfferingsReader CreateStudentReader() =>
-        new InMemoryStudentOfferingsReader(_courses, _offerings, _memberships);
+    // US-7.1: izvođenja su u JSON fajlu
+    public IStudentOfferingsReader CreateStudentReader()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "st007-izvodjenja-" + Guid.NewGuid().ToString("N") + ".json");
+        StudentOfferingsJsonFile.EnsureCreated(path, StudentOfferingsJsonFile.FromDomain(_courses, _offerings, _memberships));
+        return new JsonStudentOfferingsReader(path);
+    }
 }

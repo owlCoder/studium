@@ -2,6 +2,7 @@ namespace Application.Submissions;
 
 using Application.Access;
 using Domain;
+using Domain.Results;
 
 public sealed class SubmissionOverviewService : ISubmissionOverviewService
 {
@@ -25,61 +26,72 @@ public sealed class SubmissionOverviewService : ISubmissionOverviewService
         _accessPolicy = new SubmissionAccessPolicy(staffAccess);
     }
 
-    public async Task<SubmissionOverviewDto?> GetSubmissionOverviewAsync(
-        Guid submissionId, Guid requestingMemberId)
-    {
-        return await GetSubmissionOverviewAsync(submissionId, requestingMemberId, UserRole.Teacher);
-    }
+    public Task<Result<SubmissionOverviewDto>> GetSubmissionOverviewAsync(
+        Guid submissionId, Guid requestingMemberId) =>
+        GetSubmissionOverviewAsync(submissionId, requestingMemberId, UserRole.Teacher);
 
-    public async Task<SubmissionOverviewDto?> GetSubmissionOverviewAsync(
+    public async Task<Result<SubmissionOverviewDto>> GetSubmissionOverviewAsync(
         Guid submissionId, Guid requestingMemberId, UserRole role, CancellationToken cancellationToken = default)
     {
         var work = await _submissions.FindAsync(submissionId);
         if (work is null)
-            return null;
+            return Result<SubmissionOverviewDto>.Failure(SubmissionReviewErrors.SubmissionNotFound);
 
-        var task = await GetAuthorizedTaskForOpenAsync(
+        var authorized = await GetAuthorizedTaskForOpenAsync(
             work.TaskId, work.StudentId, requestingMemberId, role, cancellationToken);
+        if (!authorized.IsSuccess)
+            return Result<SubmissionOverviewDto>.Failure(authorized.Error);
+
+        var task = authorized.Value;
+        var withStatus = await WithStatusesAsync(new[] { work });
+        if (!withStatus.IsSuccess)
+            return Result<SubmissionOverviewDto>.Failure(withStatus.Error);
+
         var students = await _students.ListActiveStudentsAsync(task.OfferingId);
-        var submission = (await WithStatusesAsync(new[] { work })).Single();
+        var submission = withStatus.Value.Single();
 
-        return ToOverview(task, submission,
-            students.FirstOrDefault(s => s.MemberId == work.StudentId)?.FullName);
+        return Result<SubmissionOverviewDto>.Success(ToOverview(task, submission,
+            students.FirstOrDefault(s => s.MemberId == work.StudentId)?.FullName));
     }
 
-    public async Task<IReadOnlyList<SubmissionOverviewDto>> GetSubmissionsForTaskAsync(
-        Guid taskId, Guid requestingMemberId)
-    {
-        return await GetSubmissionsForTaskAsync(taskId, requestingMemberId, UserRole.Teacher);
-    }
+    public Task<Result<IReadOnlyList<SubmissionOverviewDto>>> GetSubmissionsForTaskAsync(
+        Guid taskId, Guid requestingMemberId) =>
+        GetSubmissionsForTaskAsync(taskId, requestingMemberId, UserRole.Teacher);
 
-    public async Task<IReadOnlyList<SubmissionOverviewDto>> GetSubmissionsForTaskAsync(
+    public async Task<Result<IReadOnlyList<SubmissionOverviewDto>>> GetSubmissionsForTaskAsync(
         Guid taskId, Guid requestingMemberId, UserRole role, CancellationToken cancellationToken = default)
     {
-        var (task, lists) = await LoadAsync(taskId, requestingMemberId, role, cancellationToken);
+        var loaded = await LoadAsync(taskId, requestingMemberId, role, cancellationToken);
+        if (!loaded.IsSuccess)
+            return Result<IReadOnlyList<SubmissionOverviewDto>>.Failure(loaded.Error);
 
-        return lists.Unreviewed
+        var (task, lists) = loaded.Value;
+        IReadOnlyList<SubmissionOverviewDto> submissions = lists.Unreviewed
             .Concat(lists.Reviewed)
             .Select(e => ToOverview(task, e.ValidSubmission!, e.Student.FullName))
             .ToList();
+
+        return Result<IReadOnlyList<SubmissionOverviewDto>>.Success(submissions);
     }
 
-    public async Task<SubmissionStatusCountsDto> GetStatusCountsForTaskAsync(
-        Guid taskId, Guid requestingMemberId)
-    {
-        return await GetStatusCountsForTaskAsync(taskId, requestingMemberId, UserRole.Teacher);
-    }
+    public Task<Result<SubmissionStatusCountsDto>> GetStatusCountsForTaskAsync(
+        Guid taskId, Guid requestingMemberId) =>
+        GetStatusCountsForTaskAsync(taskId, requestingMemberId, UserRole.Teacher);
 
-    public async Task<SubmissionStatusCountsDto> GetStatusCountsForTaskAsync(
+    public async Task<Result<SubmissionStatusCountsDto>> GetStatusCountsForTaskAsync(
         Guid taskId, Guid requestingMemberId, UserRole role, CancellationToken cancellationToken = default)
     {
-        var (_, lists) = await LoadAsync(taskId, requestingMemberId, role, cancellationToken);
+        var loaded = await LoadAsync(taskId, requestingMemberId, role, cancellationToken);
+        if (!loaded.IsSuccess)
+            return Result<SubmissionStatusCountsDto>.Failure(loaded.Error);
+
+        var lists = loaded.Value.Lists;
         var counters = SubmissionReviewCounters.FromLists(lists);
 
         int CountReviewed(SubmissionStatus status) =>
             lists.Reviewed.Count(e => e.ValidSubmission!.Status == status);
 
-        return new SubmissionStatusCountsDto(
+        return Result<SubmissionStatusCountsDto>.Success(new SubmissionStatusCountsDto(
             WithoutSubmissionCount: counters.WithoutSubmission,
             UnreviewedCount: counters.Unreviewed,
             ReviewedCount: counters.Reviewed,
@@ -87,69 +99,86 @@ public sealed class SubmissionOverviewService : ISubmissionOverviewService
             PendingCount: counters.Unreviewed,
             AcceptedCount: CountReviewed(SubmissionStatus.Accepted),
             RejectedCount: CountReviewed(SubmissionStatus.Rejected),
-            NeedsRevisionCount: CountReviewed(SubmissionStatus.NeedsRevision));
+            NeedsRevisionCount: CountReviewed(SubmissionStatus.NeedsRevision)));
     }
 
-    public async Task<TaskSubmissionReviewLists> GetTaskSubmissionReviewAsync(
-        Guid taskId, Guid requestingMemberId)
-    {
-        return await GetTaskSubmissionReviewAsync(taskId, requestingMemberId, UserRole.Teacher);
-    }
+    public Task<Result<TaskSubmissionReviewLists>> GetTaskSubmissionReviewAsync(
+        Guid taskId, Guid requestingMemberId) =>
+        GetTaskSubmissionReviewAsync(taskId, requestingMemberId, UserRole.Teacher);
 
-    public async Task<TaskSubmissionReviewLists> GetTaskSubmissionReviewAsync(
+    public async Task<Result<TaskSubmissionReviewLists>> GetTaskSubmissionReviewAsync(
         Guid taskId, Guid requestingMemberId, UserRole role, CancellationToken cancellationToken = default)
     {
-        var (_, lists) = await LoadAsync(taskId, requestingMemberId, role, cancellationToken);
-        return lists;
+        var loaded = await LoadAsync(taskId, requestingMemberId, role, cancellationToken);
+        return loaded.IsSuccess
+            ? Result<TaskSubmissionReviewLists>.Success(loaded.Value.Lists)
+            : Result<TaskSubmissionReviewLists>.Failure(loaded.Error);
     }
 
-    private async Task<(ReviewTask Task, TaskSubmissionReviewLists Lists)> LoadAsync(
+    /// <summary>Provera prava pa jedno čitanje: liste i brojači uvek dolaze iz istih podataka.</summary>
+    private async Task<Result<(ReviewTask Task, TaskSubmissionReviewLists Lists)>> LoadAsync(
         Guid taskId, Guid requestingMemberId, UserRole role, CancellationToken cancellationToken)
     {
-        var task = await GetAuthorizedTaskForOverviewAsync(taskId, requestingMemberId, role, cancellationToken);
+        var authorized = await GetAuthorizedTaskForOverviewAsync(taskId, requestingMemberId, role, cancellationToken);
+        if (!authorized.IsSuccess)
+            return Result<(ReviewTask, TaskSubmissionReviewLists)>.Failure(authorized.Error);
+
+        var task = authorized.Value;
         var students = await _students.ListActiveStudentsAsync(task.OfferingId);
         var works = await _submissions.ListForTaskAsync(task.TaskId);
         var submissions = await WithStatusesAsync(works);
+        if (!submissions.IsSuccess)
+            return Result<(ReviewTask, TaskSubmissionReviewLists)>.Failure(submissions.Error);
 
-        return (task, TaskSubmissionReviewClassifier.Classify(task.TaskId, students, submissions));
+        return Result<(ReviewTask, TaskSubmissionReviewLists)>.Success(
+            (task, TaskSubmissionReviewClassifier.Classify(task.TaskId, students, submissions.Value)));
     }
 
-    private async Task<ReviewTask> GetAuthorizedTaskForOpenAsync(
+    private async Task<Result<ReviewTask>> GetAuthorizedTaskForOpenAsync(
         Guid taskId, Guid submissionOwnerId, Guid requestingMemberId, UserRole role, CancellationToken cancellationToken)
     {
         if (requestingMemberId == Guid.Empty)
-            throw new UnauthorizedAccessException("Korisnik nije prijavljen.");
+            return Result<ReviewTask>.Failure(SubmissionAccessPolicy.UnauthenticatedError);
 
-        var task = await _tasks.FindAsync(taskId)
-            ?? throw new KeyNotFoundException("Zadatak nije pronađen.");
+        var task = await _tasks.FindAsync(taskId);
+        if (task is null)
+            return Result<ReviewTask>.Failure(SubmissionReviewErrors.TaskNotFound);
 
         var user = new UserContext(requestingMemberId, role);
-        await _accessPolicy.EnsureCanOpenSubmissionAsync(user, submissionOwnerId, task.OfferingId, cancellationToken);
+        var access = await _accessPolicy.CheckCanOpenSubmissionAsync(user, submissionOwnerId, task.OfferingId, cancellationToken);
 
-        return task;
+        return access.IsSuccess
+            ? Result<ReviewTask>.Success(task)
+            : Result<ReviewTask>.Failure(access.Error);
     }
 
-    private async Task<ReviewTask> GetAuthorizedTaskForOverviewAsync(
+    private async Task<Result<ReviewTask>> GetAuthorizedTaskForOverviewAsync(
         Guid taskId, Guid requestingMemberId, UserRole role, CancellationToken cancellationToken)
     {
         if (requestingMemberId == Guid.Empty)
-            throw new UnauthorizedAccessException("Korisnik nije prijavljen.");
+            return Result<ReviewTask>.Failure(SubmissionAccessPolicy.UnauthenticatedError);
 
-        var task = await _tasks.FindAsync(taskId)
-            ?? throw new KeyNotFoundException("Zadatak nije pronađen.");
+        var task = await _tasks.FindAsync(taskId);
+        if (task is null)
+            return Result<ReviewTask>.Failure(SubmissionReviewErrors.TaskNotFound);
 
         var user = new UserContext(requestingMemberId, role);
-        await _accessPolicy.EnsureCanViewOverviewAsync(user, task.OfferingId, cancellationToken);
+        var access = await _accessPolicy.CheckCanViewOverviewAsync(user, task.OfferingId, cancellationToken);
 
-        return task;
+        return access.IsSuccess
+            ? Result<ReviewTask>.Success(task)
+            : Result<ReviewTask>.Failure(access.Error);
     }
 
-    private async Task<IReadOnlyList<SubmissionContract>> WithStatusesAsync(
+    private async Task<Result<IReadOnlyList<SubmissionContract>>> WithStatusesAsync(
         IReadOnlyCollection<SubmittedWork> works)
     {
-        var statuses = await _statuses.GetStatusesAsync(works.Select(w => w.SubmissionId).ToArray());
+        var read = await _statuses.GetStatusesAsync(works.Select(w => w.SubmissionId).ToArray());
+        if (!read.IsSuccess)
+            return Result<IReadOnlyList<SubmissionContract>>.Failure(read.Error);
 
-        return works
+        var statuses = read.Value;
+        IReadOnlyList<SubmissionContract> submissions = works
             .Select(w => new SubmissionContract(
                 w.SubmissionId,
                 w.TaskId,
@@ -158,6 +187,8 @@ public sealed class SubmissionOverviewService : ISubmissionOverviewService
                 w.SubmittedAt.UtcDateTime,
                 statuses.TryGetValue(w.SubmissionId, out var status) ? status : SubmissionStatus.Pending))
             .ToList();
+
+        return Result<IReadOnlyList<SubmissionContract>>.Success(submissions);
     }
 
     private static SubmissionOverviewDto ToOverview(

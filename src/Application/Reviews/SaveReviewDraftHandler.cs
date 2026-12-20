@@ -1,8 +1,13 @@
 using Domain.Reviews;
+using Domain.Reviews.Services;
+using Domain.Results;
 
 namespace Application.Reviews;
 
-/// <summary>ST-014: čuvanje i izmena nacrta pregleda konkretne predaje.</summary>
+/// <summary>
+/// ST-014: čuvanje i izmena nacrta pregleda konkretne predaje.
+/// Ishod je <see cref="Result"/>; greške su u <see cref="ReviewErrors"/>.
+/// </summary>
 public class SaveReviewDraftHandler
 {
     private readonly IReviewRepository _repository;
@@ -14,20 +19,19 @@ public class SaveReviewDraftHandler
         _access = access ?? throw new ArgumentNullException(nameof(access));
     }
 
-    public async Task<ReviewCommandResult> HandleAsync(SaveReviewDraftCommand komanda, CancellationToken cancellationToken = default)
+    public async Task<Result> HandleAsync(SaveReviewDraftCommand? komanda, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(komanda);
-
-        if (komanda.RadId == Guid.Empty
+        if (komanda is null
+            || komanda.RadId == Guid.Empty
             || komanda.AutorId == Guid.Empty
             || string.IsNullOrWhiteSpace(komanda.Komentar))
         {
-            return ReviewCommandResult.Invalid;
+            return Result.Failure(ReviewErrors.InvalidInput);
         }
 
         var access = await _access.CanReviewAsync(komanda.AutorId, komanda.RadId, cancellationToken);
-        if (access != ReviewAccess.Allowed)
-            return Map(access);
+        if (!access.IsSuccess)
+            return access;
 
         var autorId = komanda.AutorId.ToString();
         var pregled = await _repository.GetByRadIdAsync(komanda.RadId, cancellationToken);
@@ -35,37 +39,26 @@ public class SaveReviewDraftHandler
         if (pregled == null)
         {
             var novi = new PregledRada(komanda.RadId, komanda.Komentar, autorId, komanda.Outcome);
-            if (await _repository.AddAsync(novi, cancellationToken))
-                return ReviewCommandResult.Success;
+            var dodat = await _repository.AddAsync(novi, cancellationToken);
+            if (dodat.IsSuccess)
+                return dodat;
 
             // Istovremeno je neko drugi napravio nacrt za isti rad: dalje važi
             // ista provera vlasništva kao za postojeći nacrt.
             pregled = await _repository.GetByRadIdAsync(komanda.RadId, cancellationToken);
             if (pregled == null)
-                return ReviewCommandResult.NotFound;
+                return Result.Failure(ReviewErrors.NotFound);
         }
 
         if (pregled.AutorId != autorId)
-            return ReviewCommandResult.Forbidden;
+            return Result.Failure(ReviewErrors.Forbidden);
 
         // Stanje proverava samo domen: posebna provera ovde bi ostavila prozor u kome istovremena
-        // objava prođe posle provere, pa bi izuzetak postao 500. Ovako je objavljen pregled uvek 409.
-        try
-        {
-            pregled.AzurirajNacrt(komanda.Komentar, autorId, komanda.Outcome);
-        }
-        catch (InvalidOperationException)
-        {
-            return ReviewCommandResult.AlreadyPublished;
-        }
+        // objava prođe posle provere. Ovako je objavljen pregled uvek AlreadyPublished (409).
+        var izmena = PregledRadaService.AzurirajNacrt(pregled, komanda.Komentar, autorId, komanda.Outcome);
+        if (!izmena.IsSuccess)
+            return izmena;
 
-        await _repository.UpdateAsync(pregled, cancellationToken);
-        return ReviewCommandResult.Success;
+        return await _repository.UpdateAsync(pregled, cancellationToken);
     }
-
-    internal static ReviewCommandResult Map(ReviewAccess access) => access switch
-    {
-        ReviewAccess.NotFound => ReviewCommandResult.NotFound,
-        _ => ReviewCommandResult.Forbidden
-    };
 }
