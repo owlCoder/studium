@@ -23,6 +23,11 @@ public sealed class GetOfferingStatusesHandler
         GetOfferingStatusesQuery query,
         CancellationToken cancellationToken = default)
     {
+        if (!query.RequestedBy.IsValid)
+        {
+            return Result<IReadOnlyList<OfferingStatus>>.Failure("Korisnik nije prijavljen.");
+        }
+
         if (query.RequestedBy.Role != UserRole.Administrator)
         {
             return Result<IReadOnlyList<OfferingStatus>>.Failure(
