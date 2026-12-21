@@ -3,7 +3,8 @@ using Domain.Materials;
 namespace Application.Materials;
 
 /// <summary>
-/// Kreira fasciklu u korenu izvođenja predmeta (ST-010, US-01) i postavlja je na kraj nivoa.
+/// Kreira fasciklu na izvođenju predmeta i postavlja je na kraj nivoa: u korenu (ST-010, US-01)
+/// ili u zadatoj nadređenoj fascikli (US-02).
 /// Redosled provera: otkazan zahtev, zatim pravo pristupa (korisnik mora pripadati nastavnom
 /// osoblju tog izvođenja, ST-005), zatim naziv (obavezan i slobodan na tom nivou), pa upis.
 /// Odbijen zahtev ne menja skladište.
@@ -13,9 +14,6 @@ namespace Application.Materials;
 /// </summary>
 public sealed class CreateMaterialFolderHandler
 {
-    // Fascikla se pravi samo u korenu izvođenja, pa nema nadređenu fasciklu.
-    private static readonly Guid? RootLevel = null;
-
     private readonly IMaterialFolderRepository _repository;
     private readonly IOfferingStaffChecker _staffChecker;
 
@@ -47,7 +45,10 @@ public sealed class CreateMaterialFolderHandler
         if (string.IsNullOrWhiteSpace(command.Name))
             return Failure("fascikla.validacija", "Naziv fascikle je obavezan.");
 
-        var siblings = await _repository.ListByParentAsync(command.CourseOfferingId, RootLevel, cancellationToken);
+        var siblings = await _repository.ListByParentAsync(
+            command.CourseOfferingId,
+            command.ParentFolderId,
+            cancellationToken);
         if (siblings.IsFailure)
             return Failure(siblings.Error.Code, siblings.Error.Message);
 
@@ -57,7 +58,7 @@ public sealed class CreateMaterialFolderHandler
         var folder = new MaterialFolder(
             Guid.NewGuid(),
             command.CourseOfferingId,
-            RootLevel,
+            command.ParentFolderId,
             command.Name,
             NextSortOrder(siblings.Value));
 

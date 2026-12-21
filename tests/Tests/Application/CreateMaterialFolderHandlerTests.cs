@@ -7,7 +7,7 @@ using Infrastructure.Materials;
 namespace Tests.Application;
 
 /// <summary>
-/// Kreiranje fascikle u korenu izvođenja (ST-010, US-01): redosled, naziv, pravo pristupa
+/// Kreiranje fascikle u korenu izvođenja (ST-010, US-01) i u nadređenoj fascikli (US-02): redosled, naziv, pravo pristupa
 /// i greške kao MaterialResult (ADR-0005). Odbijen zahtev ništa ne upisuje.
 /// </summary>
 [TestFixture]
@@ -85,6 +85,25 @@ public sealed class CreateMaterialFolderHandlerTests
 
         Assert.That(result.IsSuccess, Is.True);
         Assert.That(result.Value.SortOrder, Is.Zero);
+    }
+
+    [Test]
+    public async Task HandleAsync_WithParentFolder_CreatesFolderInsideIt()
+    {
+        var parent = (await _handler.HandleAsync(Command("Vežbe"))).Value;
+
+        var result = await _handler.HandleAsync(Command("Vežba 1") with { ParentFolderId = parent.Id });
+
+        Assert.That(result.IsSuccess, Is.True);
+        var saved = (await _repository.ListByParentAsync(OfferingId, parent.Id)).Value.Single();
+        var root = await RootFoldersAsync(OfferingId);
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved, Is.SameAs(result.Value));
+            Assert.That(saved.ParentFolderId, Is.EqualTo(parent.Id));
+            Assert.That(saved.Name, Is.EqualTo("Vežba 1"));
+            Assert.That(root.Single(), Is.SameAs(parent));
+        });
     }
 
     // Granični slučaj: najkraći dozvoljen naziv.

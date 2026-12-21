@@ -11,7 +11,7 @@ public static class MaterialFolderEndpoints
 {
     public static IEndpointRouteBuilder MapMaterialFolderEndpoints(this IEndpointRouteBuilder app)
     {
-        // US-01: kreiranje fascikle u korenu izvođenja.
+        // US-01 i US-02: kreiranje fascikle u korenu izvođenja ili u nadređenoj fascikli.
         app.MapPost("/offerings/{offeringId:guid}/material-folders", CreateFolderAsync);
 
         // US-04: struktura fascikli i materijala izvođenja za nastavno osoblje.
@@ -33,7 +33,11 @@ public static class MaterialFolderEndpoints
             return Results.Unauthorized();
 
         var result = await handler.HandleAsync(
-            new CreateMaterialFolderCommand(userId, offeringId, request.Name ?? string.Empty),
+            new CreateMaterialFolderCommand(
+                userId,
+                offeringId,
+                request.Name ?? string.Empty,
+                request.ParentFolderId),
             cancellationToken);
 
         if (result.IsFailure)
@@ -87,7 +91,8 @@ public static class MaterialFolderEndpoints
         };
 }
 
-internal sealed record CreateMaterialFolderRequest(string? Name);
+/// <summary>Bez <c>ParentFolderId</c> fascikla se pravi u korenu izvođenja (ST-010, US-02).</summary>
+internal sealed record CreateMaterialFolderRequest(string? Name, Guid? ParentFolderId);
 
 internal sealed record CreateMaterialFolderResponse(Guid Id, string Name, int SortOrder);
 

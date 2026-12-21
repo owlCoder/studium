@@ -13,7 +13,8 @@ using NUnit.Framework;
 namespace Tests.Api;
 
 /// <summary>
-/// ST-010, US-01 i US-04: HTTP ugovor za kreiranje fascikle u korenu izvođenja i za čitanje
+/// ST-010, US-01, US-02 i US-04: HTTP ugovor za kreiranje fascikle u korenu izvođenja ili u
+/// nadređenoj fascikli i za čitanje
 /// strukture fascikli i materijala za nastavnika, preko celog API-ja sa
 /// demo prijavom tima ST-006. Provera osoblja (ST-005) zamenjena je testnim adapterom.
 /// </summary>
@@ -63,7 +64,7 @@ public sealed class MaterialFolderEndpointsApiTests
         return _client.SendAsync(request);
     }
 
-    // Podfascikle još nemaju endpoint, pa se upisuju direktno u skladište aplikacije.
+    // Upisuje direktno u skladište, da testovi strukture ne zavise od endpointa za kreiranje.
     private async Task AddFolderAsync(Guid id, Guid? parentId, string name)
     {
         var folders = _factory.Services.GetRequiredService<IMaterialFolderRepository>();
@@ -141,6 +142,51 @@ public sealed class MaterialFolderEndpointsApiTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         Assert.That(await DetailAsync(response),
             Is.EqualTo("Fascikla sa tim nazivom već postoji na ovom nivou."));
+    }
+
+    // --- US-02: opciona nadređena fascikla ---
+
+    [Test]
+    public async Task CreateFolder_WithParentFolder_Returns201AndFolderIsInsideParent()
+    {
+        var parentId = Guid.NewGuid();
+        await AddFolderAsync(parentId, null, "Vežbe");
+
+        var response = await CreateAsync(
+            TeacherId, OfferingId, new { name = "Vežba 1", parentFolderId = parentId });
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        using var created = await ReadJsonAsync(response);
+        using var structure = await ReadJsonAsync(await GetStructureAsync(TeacherId, OfferingId));
+        var root = structure.RootElement.GetProperty("folders");
+        Assert.That(root.GetArrayLength(), Is.EqualTo(1));
+        var subfolders = root[0].GetProperty("folders");
+        Assert.That(subfolders.GetArrayLength(), Is.EqualTo(1));
+        Assert.That(subfolders[0].GetProperty("id").GetGuid(),
+            Is.EqualTo(created.RootElement.GetProperty("id").GetGuid()));
+    }
+
+    [Test]
+    public async Task CreateFolder_NullParentFolder_CreatesFolderInRoot()
+    {
+        var response = await CreateAsync(
+            TeacherId, OfferingId, new { name = "Vežbe", parentFolderId = (Guid?)null });
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        using var structure = await ReadJsonAsync(await GetStructureAsync(TeacherId, OfferingId));
+        Assert.That(structure.RootElement.GetProperty("folders")[0].GetProperty("name").GetString(),
+            Is.EqualTo("Vežbe"));
+    }
+
+    [Test]
+    public async Task CreateFolder_MalformedParentFolderId_Returns400AndSavesNothing()
+    {
+        var response = await CreateAsync(
+            TeacherId, OfferingId, new { name = "Vežba 1", parentFolderId = "nije-guid" });
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        using var structure = await ReadJsonAsync(await GetStructureAsync(TeacherId, OfferingId));
+        Assert.That(structure.RootElement.GetProperty("folders").GetArrayLength(), Is.Zero);
     }
 
     // --- US-04: struktura za nastavnika ---
