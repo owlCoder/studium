@@ -25,7 +25,7 @@ Plan rada za KT1 i KT2. Dijagrami: [arhitektura](dijagram-arhitekture.drawio.png
 | 3 | ST-004: izvođenja i prelazi stanja | Sara Samardžić | `feature/st-004-izvodjenja-tim-5` | ceo tok sa trajnim čuvanjem i početni podaci |
 | 4 | ST-005: odgovorni nastavnik | Magdalena Popović | `feature/st-005-odgovorni-nastavnik-tim-5` | dodela i zamena odgovornog nastavnika |
 | 5 | ST-005: saradnici | Iva Vukanović | `feature/st-005-saradnici-tim-5` | usklađeno upravljanje nastavnim osobljem |
-| 6 | Dokumentacija i integracija s drugim timovima | Stefan Duka (vođa tima) | `feature/st-004-integracija-tim-5` | stanje izvođenja za druge timove (ST-007), dijagrami |
+| 6 | Dokumentacija i integracija s drugim timovima | Stefan Duka (vođa tima) | `feature/st-004-integracija-tim-5` | stanje izvođenja za druge timove (ST-007), objedinjavanje timskih dijagrama (svako daje svoj deo) |
 
 Svako: kod u svojoj grani i PR, jedan Tapiz story, bar jedan commit.
 
