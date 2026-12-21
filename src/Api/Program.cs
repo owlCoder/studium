@@ -202,6 +202,9 @@ builder.Services.AddSingleton<IAnnouncementRepository>(_ => new JsonAnnouncement
 builder.Services.AddScoped<ListStudentAnnouncementsHandler>();
 builder.Services.AddScoped<EditAnnouncementHandler>();
 
+// US-8.2: čuvanje nacrta obaveštenja.
+builder.Services.AddScoped<ICreateAnnouncementDraft, CreateAnnouncementDraftHandler>();
+
 
 // US-8.4: ovlašćenja osoblja po izvođenju (angažovanje i pravo objave iz ST-030).
 builder.Services.AddSingleton<IPublishRightReader, InMemoryPublishRightStore>();
@@ -431,6 +434,7 @@ app.MapCourseEndpoints();
 // ST-007: endpointi početnog pregleda (US-7.1, 7.2, 7.4, 7.5, 7.6, 7.10) su u src/Api/Home/HomeEndpoints.cs.
 app.MapHomeEndpoints();
 app.MapEditAnnouncementEndpoint();
+app.MapCreateAnnouncementDraftEndpoint();
 app.MapStudentAssignmentEndpoints();
 
 
