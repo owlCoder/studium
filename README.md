@@ -476,7 +476,7 @@ Implementacija sa memorijskim i trajnim (SQLite) skladištem, videti *Trajno ču
 dotnet run --project src/ConsoleUi -- --demo-st004  # godina, izvođenje i odbijeni pokušaji
 dotnet run --project src/ConsoleUi -- --demo-godine # akademske godine
 dotnet run --project src/ConsoleUi -- --sve         # oba scenarija
-dotnet run --project src/ConsoleUi -- --tok         # ceo tok: godina → izvođenje → odgovorni → saradnici
+dotnet run --project src/ConsoleUi -- --tok         # ceo tok sa SQLite bazom i početnim podacima (pokrenuti dvaput)
 dotnet run --project src/ConsoleUi -- --demo-pretraga # pretraga izvođenja po stanju
 dotnet run --project src/ConsoleUi -- st-005-zamjena # dodela i zamena odgovornog nastavnika (SQLite)
 ```
@@ -540,7 +540,7 @@ Provera da podaci prežive restart (pokrenuti dvaput):
 
 Prvi put upisuje godinu 2026/2027 i izvođenje, drugi put ih čita iz fajla `data/studium-demo.db` i odbija duplikat. Za novi početak obrisati taj fajl (nije u Git-u). Testovi: `dotnet test Solution.sln --filter "FullyQualifiedName~Persistence"`.
 
-**Ograničenje:** Api i postojeći scenariji ST-004 i dalje koriste in-memory; SQLite je povezan u `--demo-baza`, `st-005-zamjena` i testovima. Nema migracija šeme.
+**Ograničenje:** Api i postojeći scenariji ST-004 i dalje koriste in-memory; SQLite je povezan u `--demo-baza`, `st-005-zamjena`, `--tok` (ceo tok sa početnim podacima, fajl `data/studium-tok.db`) i testovima. Nema migracija šeme.
 
 ### Pregled akademske godine (ST-004, tim 5)
 
@@ -577,10 +577,12 @@ Testovi ugovora:
 - [Upotreba AI alata (Nikola Gligić: trajno čuvanje i pregled godine)](docs/tim5/upotreba-ai-pregled-godine.md)
 - [Upotreba AI alata (Andrej Stojadinov: pretraga izvođenja po stanju)](docs/tim5/upotreba-ai-st004-pretraga-po-stanju.md)
 - [Upotreba AI alata (ST-005 odgovorni nastavnik)](docs/tim5/upotreba-ai-st005.md)
+- [Upotreba AI alata (Sara Samardžić: ceo tok sa trajnim čuvanjem i početni podaci)](docs/tim5/upotreba-ai-tok-baza.md)
 - [Plan tima 5](docs/tim5/plan.md)
 - Timski dijagrami (ST-004 i ST-005, sa autorima delova): [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podataka](docs/tim5/dijagram-toka-podataka.drawio.png)
 - [ST-005: Odgovorni nastavnik (pravila, dodela i zamena, pokretanje)](docs/tim5/st-005-odgovorni-nastavnik.md): administrator dodeljuje i menja odgovornog nastavnika; zamena je u jednoj transakciji, pa izvođenje nikad ne ostaje bez odgovornog
 - [ST-004: Izvođenja predmeta (pravila, pokretanje, testovi)](docs/tim5/st-004-izvodjenja.md)
+- [ST-004: Ceo tok sa trajnim čuvanjem i početnim podacima (pokretanje, odbijeni koraci, testovi)](docs/tim5/st-004-tok-baza.md)
 
 
 ## ST-005: Saradnici na predmetu
