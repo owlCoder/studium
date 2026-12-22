@@ -152,16 +152,22 @@ public static class St009St010Scenario
                 .RunAsync(demoTeacherId, demoFolder.Value.Id);
         }
 
-        // ST-010, US-04: struktura fascikli i materijala izvođenja za nastavnika.
-        // Materijali su u korenu, jer smeštanje materijala u fasciklu (US-05) još nije urađeno.
+        // ST-010, US-06: akcija „Premesti u…” za demonstracioni materijal (fascikla ili koren).
+        // Struktura ispod prikazuje materijal na novom mestu, sa istim identifikatorom.
+        var folderStaffChecker = new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)]);
+        var structureHandler = new GetMaterialStructureForStaffHandler(materials, folders, folderStaffChecker);
         Console.WriteLine();
-        await new StaffMaterialStructureForm(
-            new GetMaterialStructureForStaffHandler(
-                materials,
-                folders,
-                new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)])),
+        Console.WriteLine($"Premeštanje materijala „{demoMaterial.Name}”.");
+        await new MoveMaterialForm(
+            structureHandler,
+            new MoveMaterialToFolderHandler(materials, folders, folderStaffChecker),
             Console.In,
             Console.Out)
+            .RunAsync(demoTeacherId, demoMaterial.CourseOfferingId, demoMaterial.Id);
+
+        // ST-010, US-04: struktura fascikli i materijala izvođenja za nastavnika.
+        Console.WriteLine();
+        await new StaffMaterialStructureForm(structureHandler, Console.In, Console.Out)
             .RunAsync(demoTeacherId, demoMaterial.CourseOfferingId);
 
         // ST-009, US-08: lista materijala izvođenja za nastavnika sa oznakom stanja i dugmetom
