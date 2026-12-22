@@ -17,7 +17,7 @@ public sealed class StaffMaterialStructureFormTests
     private static readonly Guid OfferingId = Guid.NewGuid();
     private static readonly Guid EmptyOfferingId = Guid.NewGuid();
 
-    // Struktura: Vežbe → Vežba 1 (prazna), prazna fascikla „Ispit”; u korenu „Plan rada” (nacrt) i „Zadaci” (povučen).
+    // Struktura: Vežbe (materijal „Uputstvo”) → Vežba 1 (prazna), prazna fascikla „Ispit”; u korenu „Plan rada” (nacrt) i „Zadaci” (povučen).
     private static async Task<(bool Success, string Output)> RunFormAsync(
         string userInput, Guid? userId = null, Guid? offeringId = null)
     {
@@ -35,6 +35,7 @@ public sealed class StaffMaterialStructureFormTests
         await folders.AddAsync(exercises);
         await folders.AddAsync(first);
         await folders.AddAsync(exam);
+        await materials.AddAsync(new Material(Guid.NewGuid(), OfferingId, "Uputstvo", "", exercises.Id));
 
         var output = new StringWriter();
         var form = new StaffMaterialStructureForm(
@@ -74,6 +75,20 @@ public sealed class StaffMaterialStructureFormTests
             Assert.That(output, Does.Contain("  1. [-] Vežbe"));
             Assert.That(output, Does.Contain("      2. [-] Vežba 1"));
             Assert.That(output, Does.Contain("          (prazna fascikla)"));
+        });
+    }
+
+    // US-05: materijal u fascikli se vidi tek kada se fascikla otvori, uvučen ispod nje.
+    [Test]
+    public async Task RunAsync_MaterialInFolder_IsShownOnlyWhenFolderIsOpen()
+    {
+        var (_, output) = await RunFormAsync("1\n\n");
+
+        var secondScreen = output.LastIndexOf("Struktura materijala:", StringComparison.Ordinal);
+        Assert.Multiple(() =>
+        {
+            Assert.That(output[..secondScreen], Does.Not.Contain("Uputstvo"));
+            Assert.That(output[secondScreen..], Does.Contain("      - Uputstvo — Nacrt"));
         });
     }
 

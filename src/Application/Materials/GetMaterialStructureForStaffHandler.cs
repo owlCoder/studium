@@ -63,11 +63,7 @@ public sealed class GetMaterialStructureForStaffHandler
         if (folders.IsFailure)
             return Failure(folders.Error.Code, folders.Error.Message);
 
-        var items = materials.Value
-            .Select(m => new StaffMaterialListItem(m.Id, m.Name, m.PublicationState))
-            .ToArray();
-
-        return MaterialStructureTree.Build(folders.Value, items);
+        return MaterialStructureTree.Build(folders.Value, materials.Value);
     }
 
     private static MaterialResult<MaterialFolderNode> Failure(string code, string message) =>
