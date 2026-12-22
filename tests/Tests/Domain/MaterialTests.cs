@@ -69,6 +69,63 @@ public sealed class MaterialTests
         Assert.That(material.FolderId, Is.EqualTo(folderId));
     }
 
+    // ST-010, US-06: premeštanje materijala u drugu fasciklu ili u koren
+
+    [Test]
+    public void MoveToFolder_FromFolderToAnotherFolder_ChangesFolder()
+    {
+        var target = Guid.NewGuid();
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", null, Guid.NewGuid());
+
+        material.MoveToFolder(target);
+
+        Assert.That(material.FolderId, Is.EqualTo(target));
+    }
+
+    [Test]
+    public void MoveToFolder_FromRootToFolder_ChangesFolder()
+    {
+        var target = Guid.NewGuid();
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", null);
+
+        material.MoveToFolder(target);
+
+        Assert.That(material.FolderId, Is.EqualTo(target));
+    }
+
+    [Test]
+    public void MoveToFolder_WithoutFolder_MovesMaterialToRoot()
+    {
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", null, Guid.NewGuid());
+
+        material.MoveToFolder(null);
+
+        Assert.That(material.FolderId, Is.Null);
+    }
+
+    // Premeštanje ne menja identifikator materijala (poslovno pravilo ST-010), pa ni ostala polja.
+    [Test]
+    public void MoveToFolder_DoesNotChangeOtherFields()
+    {
+        var id = Guid.NewGuid();
+        var offeringId = Guid.NewGuid();
+        var material = new Material(id, offeringId, "Naziv", "Opis", Guid.NewGuid());
+        material.UpdateDetails("Naziv", "Opis", EditTime);
+        material.Publish();
+
+        material.MoveToFolder(Guid.NewGuid());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(material.Id, Is.EqualTo(id));
+            Assert.That(material.CourseOfferingId, Is.EqualTo(offeringId));
+            Assert.That(material.Name, Is.EqualTo("Naziv"));
+            Assert.That(material.Description, Is.EqualTo("Opis"));
+            Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
+            Assert.That(material.LastModifiedAt, Is.EqualTo(EditTime));
+        });
+    }
+
     // ST-009, US-02: izmena naziva i opisa i vreme poslednje izmene
 
     private static readonly DateTimeOffset EditTime =

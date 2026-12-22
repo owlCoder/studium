@@ -22,8 +22,9 @@ public sealed class Material
     /// <summary>
     /// Identifikator fascikle u kojoj je materijal (ST-010, US-05).
     /// <c>null</c> znači da je materijal u korenu izvođenja.
+    /// Menja se samo premeštanjem (<see cref="MoveToFolder"/>, US-06).
     /// </summary>
-    public Guid? FolderId { get; }
+    public Guid? FolderId { get; private set; }
 
     public string Name { get; private set; } = string.Empty;
     public string Description { get; private set; } = string.Empty;
@@ -85,4 +86,14 @@ public sealed class Material
     /// pre poziva (kod greške <c>materijal.nije_objavljen</c>).
     /// </summary>
     public void Withdraw() => PublicationState = MaterialPublicationState.Withdrawn;
+
+    /// <summary>
+    /// Premeštanje materijala u drugu fasciklu ili u koren izvođenja (ST-010, US-06).
+    /// Menja se samo fascikla: identifikator, izvođenje, naziv, opis, stanje objave i vreme
+    /// poslednje izmene ostaju isti, pa prilozi i spoljne veze (vezani za identifikator) ostaju
+    /// uz materijal. Postojanje fascikle i pravo korisnika proverava
+    /// <c>MoveMaterialToFolderHandler</c> pre poziva (ADR-0005).
+    /// </summary>
+    /// <param name="folderId">Odredišna fascikla; <c>null</c> znači koren izvođenja.</param>
+    public void MoveToFolder(Guid? folderId) => FolderId = folderId;
 }
