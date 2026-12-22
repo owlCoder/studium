@@ -54,6 +54,15 @@ public sealed class MaterialFolder
     }
 
     /// <summary>
+    /// Vraća fasciklu sa novim nazivom (ST-010, US-03). Model je nepromenljiv, pa se pravi nova
+    /// vrednost; identifikator, izvođenje, nadređena fascikla i redosled ostaju isti, zato veze
+    /// ka fascikli (podfascikle, materijali) ostaju ispravne. Naziv se ne proverava (ADR-0005):
+    /// to radi handler.
+    /// </summary>
+    public MaterialFolder Renamed(string name) =>
+        new(Id, CourseOfferingId, ParentFolderId, name, SortOrder);
+
+    /// <summary>
     /// Da li fascikla ima zadati naziv. Okolni razmaci i razlika velikih i malih slova
     /// se zanemaruju, pa su „Vežbe” i „ vežbe ” isti naziv.
     /// </summary>

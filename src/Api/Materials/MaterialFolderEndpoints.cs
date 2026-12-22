@@ -17,6 +17,10 @@ public static class MaterialFolderEndpoints
         // US-04: struktura fascikli i materijala izvođenja za nastavno osoblje.
         app.MapGet("/offerings/{offeringId:guid}/material-folders", GetStructureAsync);
 
+        // US-03: preimenovanje fascikle. Fascikla se traži po identifikatoru, a izvođenje se
+        // čita iz nje, pa adresa ne nosi izvođenje.
+        app.MapPut("/material-folders/{folderId:guid}/name", RenameFolderAsync);
+
         return app;
     }
 
@@ -70,9 +74,33 @@ public static class MaterialFolderEndpoints
             root.Materials.Select(StructureMaterialResponse.From).ToArray()));
     }
 
+    // 401 bez identiteta → 404 ako fascikla ne postoji → 403 ako korisnik nije nastavno osoblje
+    // izvođenja fascikle (ST-005) → 400 za prazan naziv → 409 ako je naziv zauzet na tom nivou
+    // → 200 sa fasciklom. Menja se samo naziv, pa identifikator i mesto ostaju isti.
+    private static async Task<IResult> RenameFolderAsync(
+        Guid folderId,
+        RenameMaterialFolderRequest request,
+        HttpContext httpContext,
+        RenameMaterialFolderHandler handler,
+        CancellationToken cancellationToken)
+    {
+        if (!MaterialEndpoints.TryGetUserId(httpContext, out var userId))
+            return Results.Unauthorized();
+
+        var result = await handler.HandleAsync(
+            new RenameMaterialFolderCommand(userId, folderId, request.Name ?? string.Empty),
+            cancellationToken);
+
+        if (result.IsFailure)
+            return ToHttp(result.Error, validationKey: "name");
+
+        var folder = result.Value;
+        return Results.Ok(new RenameMaterialFolderResponse(folder.Id, folder.Name, folder.SortOrder));
+    }
+
     /// <summary>
     /// Prevodi grešku slučaja upotrebe ST-010 u HTTP odgovor prema kodu:
-    /// <c>fascikla.pristup_odbijen</c> → 403, <c>fascikla.naziv_zauzet</c> i
+    /// <c>fascikla.nije_pronadjena</c> → 404, <c>fascikla.pristup_odbijen</c> → 403, <c>fascikla.naziv_zauzet</c> i
     /// <c>fascikla.redosled_zauzet</c> → 409 (zahtev je ispravan, ali se sukobljava sa postojećim
     /// stanjem), <c>struktura.neispravna</c> → 500 (neispravni su sačuvani podaci, a ne zahtev),
     /// svaki drugi kod → 400 sa porukom pod ključem <paramref name="validationKey"/>.
@@ -80,6 +108,7 @@ public static class MaterialFolderEndpoints
     private static IResult ToHttp(MaterialError error, string validationKey) =>
         error.Code switch
         {
+            "fascikla.nije_pronadjena" => Results.NotFound(),
             "fascikla.pristup_odbijen" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status403Forbidden),
             "fascikla.naziv_zauzet" or "fascikla.redosled_zauzet" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status409Conflict),
             "struktura.neispravna" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status500InternalServerError),
@@ -90,6 +119,10 @@ public static class MaterialFolderEndpoints
 internal sealed record CreateMaterialFolderRequest(string? Name);
 
 internal sealed record CreateMaterialFolderResponse(Guid Id, string Name, int SortOrder);
+
+internal sealed record RenameMaterialFolderRequest(string? Name);
+
+internal sealed record RenameMaterialFolderResponse(Guid Id, string Name, int SortOrder);
 
 /// <summary>Koren strukture: fascikle i materijali koji nisu ni u jednoj fascikli (ST-010, US-04).</summary>
 internal sealed record MaterialStructureResponse(
