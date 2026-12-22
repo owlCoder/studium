@@ -3,19 +3,19 @@ using Domain.Materials;
 namespace Application.Materials;
 
 /// <summary>
-/// Kreira fasciklu u korenu izvođenja predmeta (ST-010, US-01) i postavlja je na kraj nivoa.
+/// Kreira fasciklu na izvođenju predmeta i postavlja je na kraj nivoa: u korenu (ST-010, US-01)
+/// ili u zadatoj nadređenoj fascikli (US-02).
 /// Redosled provera: otkazan zahtev, zatim pravo pristupa (korisnik mora pripadati nastavnom
-/// osoblju tog izvođenja, ST-005), zatim naziv (obavezan i slobodan na tom nivou), pa upis.
+/// osoblju tog izvođenja, ST-005), zatim obavezan naziv (<see cref="MaterialFolderNameRules"/>),
+/// zatim nadređena fascikla (ako je zadata, mora pripadati istom izvođenju),
+/// zatim da li je naziv slobodan na tom nivou, pa upis.
 /// Odbijen zahtev ne menja skladište.
 /// Greške se vraćaju kroz <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005):
 /// <c>zahtev.otkazan</c>, <c>fascikla.pristup_odbijen</c>, <c>fascikla.validacija</c>,
-/// <c>fascikla.naziv_zauzet</c> i greške repozitorijuma.
+/// <c>fascikla.nije_pronadjena</c>, <c>fascikla.naziv_zauzet</c> i greške repozitorijuma.
 /// </summary>
 public sealed class CreateMaterialFolderHandler
 {
-    // Fascikla se pravi samo u korenu izvođenja, pa nema nadređenu fasciklu.
-    private static readonly Guid? RootLevel = null;
-
     private readonly IMaterialFolderRepository _repository;
     private readonly IOfferingStaffChecker _staffChecker;
 
@@ -48,7 +48,22 @@ public sealed class CreateMaterialFolderHandler
         if (nameCheck.IsFailure)
             return Failure(nameCheck.Error.Code, nameCheck.Error.Message);
 
-        var siblings = await _repository.ListByParentAsync(command.CourseOfferingId, RootLevel, cancellationToken);
+        if (command.ParentFolderId is Guid parentFolderId)
+        {
+            var parent = await _repository.GetByIdAsync(parentFolderId, cancellationToken);
+            if (parent.IsFailure && parent.Error.Code != "fascikla.nije_pronadjena")
+                return Failure(parent.Error.Code, parent.Error.Message);
+
+            // Ista greška za nepostojeću fasciklu i fasciklu drugog izvođenja, da odgovor
+            // ne otkriva da fascikla postoji na drugom izvođenju.
+            if (parent.IsFailure || parent.Value.CourseOfferingId != command.CourseOfferingId)
+                return Failure("fascikla.nije_pronadjena", "Nadređena fascikla ne postoji.");
+        }
+
+        var siblings = await _repository.ListByParentAsync(
+            command.CourseOfferingId,
+            command.ParentFolderId,
+            cancellationToken);
         if (siblings.IsFailure)
             return Failure(siblings.Error.Code, siblings.Error.Message);
 
@@ -58,7 +73,7 @@ public sealed class CreateMaterialFolderHandler
         var folder = new MaterialFolder(
             Guid.NewGuid(),
             command.CourseOfferingId,
-            RootLevel,
+            command.ParentFolderId,
             command.Name,
             NextSortOrder(siblings.Value));
 
