@@ -49,9 +49,10 @@ public sealed class CreateMaterialFolderForm
                 return MaterialResult<MaterialFolder>.Failure("unos.prekinut", message, new MaterialFolder());
             }
 
-            if (string.IsNullOrWhiteSpace(name))
+            var nameCheck = MaterialFolderNameRules.Validate(name);
+            if (nameCheck.IsFailure)
             {
-                _output.WriteLine("Naziv fascikle je obavezan.");
+                _output.WriteLine(nameCheck.Error.Message);
                 continue;
             }
 

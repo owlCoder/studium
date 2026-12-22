@@ -87,14 +87,14 @@ public sealed class RenameMaterialFolderHandlerTests
     }
 
     // Provera da veze ka fascikli i materijalima ostaju ispravne: struktura posle preimenovanja
-    // prikazuje novi naziv, a podfascikla i materijal ostaju ispod iste fascikle.
+    // prikazuje novi naziv, a podfascikla i materijal (US-05) ostaju ispod iste fascikle.
     [Test]
     public async Task HandleAsync_StructureShowsNewNameWithSameChildren()
     {
         var materials = new InMemoryMaterialRepository();
-        var material = new Material(Guid.NewGuid(), OfferingId, "Skripta", "");
-        await materials.AddAsync(material);
         var parent = await AddAsync("Vežbe");
+        var material = new Material(Guid.NewGuid(), OfferingId, "Skripta", "", parent.Id);
+        await materials.AddAsync(material);
         var child = await AddAsync("Vežba 1", parentId: parent.Id);
 
         await _handler.HandleAsync(Command(parent, "Laboratorija"));
@@ -108,7 +108,8 @@ public sealed class RenameMaterialFolderHandlerTests
             Assert.That(renamed.Id, Is.EqualTo(parent.Id));
             Assert.That(renamed.Name, Is.EqualTo("Laboratorija"));
             Assert.That(renamed.Folders.Select(f => f.Id), Is.EqualTo(new[] { child.Id }));
-            Assert.That(structure.Value.Materials.Select(m => m.Id), Is.EqualTo(new[] { material.Id }));
+            Assert.That(renamed.Materials.Select(m => m.Id), Is.EqualTo(new[] { material.Id }));
+            Assert.That(structure.Value.Materials, Is.Empty);
         });
     }
 

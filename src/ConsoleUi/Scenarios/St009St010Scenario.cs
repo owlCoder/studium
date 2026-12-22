@@ -153,7 +153,8 @@ public static class St009St010Scenario
         }
 
         // ST-010, US-04: struktura fascikli i materijala izvođenja za nastavnika.
-        // Materijali su u korenu, jer smeštanje materijala u fasciklu (US-05) još nije urađeno.
+        // Materijal može da pripada fascikli (US-05), ali izbor fascikle pri kreiranju još nije urađen,
+        // pa su demonstracioni materijali u korenu.
         Console.WriteLine();
         await new StaffMaterialStructureForm(
             new GetMaterialStructureForStaffHandler(
