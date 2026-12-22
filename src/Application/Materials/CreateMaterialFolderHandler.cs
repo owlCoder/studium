@@ -44,9 +44,9 @@ public sealed class CreateMaterialFolderHandler
         if (!isStaff)
             return Failure("fascikla.pristup_odbijen", "Samo nastavno osoblje izvođenja može kreirati fasciklu.");
 
-        var validName = MaterialFolderNameRules.Validate(command.Name);
-        if (validName.IsFailure)
-            return Failure(validName.Error.Code, validName.Error.Message);
+        var nameCheck = MaterialFolderNameRules.Validate(command.Name);
+        if (nameCheck.IsFailure)
+            return Failure(nameCheck.Error.Code, nameCheck.Error.Message);
 
         if (command.ParentFolderId is Guid parentFolderId)
         {
