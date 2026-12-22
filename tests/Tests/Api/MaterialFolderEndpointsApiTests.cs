@@ -189,6 +189,29 @@ public sealed class MaterialFolderEndpointsApiTests
         Assert.That(structure.RootElement.GetProperty("folders").GetArrayLength(), Is.Zero);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task CreateFolder_ParentMissingOrFromOtherOffering_Returns404AndStructureStaysValid(
+        bool parentOnOtherOffering)
+    {
+        var parentId = Guid.NewGuid();
+        if (parentOnOtherOffering)
+        {
+            var folders = _factory.Services.GetRequiredService<IMaterialFolderRepository>();
+            var added = await folders.AddAsync(new MaterialFolder(parentId, OtherOfferingId, null, "Vežbe", 0));
+            Assert.That(added.IsSuccess, Is.True);
+        }
+
+        var response = await CreateAsync(
+            TeacherId, OfferingId, new { name = "Vežba 1", parentFolderId = parentId });
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        var structure = await GetStructureAsync(TeacherId, OfferingId);
+        Assert.That(structure.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var body = await ReadJsonAsync(structure);
+        Assert.That(body.RootElement.GetProperty("folders").GetArrayLength(), Is.Zero);
+    }
+
     // --- US-04: struktura za nastavnika ---
 
     [Test]

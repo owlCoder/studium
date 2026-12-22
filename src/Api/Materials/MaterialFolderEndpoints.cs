@@ -21,7 +21,8 @@ public static class MaterialFolderEndpoints
     }
 
     // 401 bez identiteta → 403 ako korisnik nije nastavno osoblje izvođenja (ST-005)
-    // → 400 za prazan naziv → 409 ako je naziv ili mesto u redosledu zauzeto → 201.
+    // → 400 za prazan naziv → 404 ako nadređena fascikla ne postoji na tom izvođenju
+    // → 409 ako je naziv ili mesto u redosledu zauzeto → 201.
     private static async Task<IResult> CreateFolderAsync(
         Guid offeringId,
         CreateMaterialFolderRequest request,
@@ -76,7 +77,7 @@ public static class MaterialFolderEndpoints
 
     /// <summary>
     /// Prevodi grešku slučaja upotrebe ST-010 u HTTP odgovor prema kodu:
-    /// <c>fascikla.pristup_odbijen</c> → 403, <c>fascikla.naziv_zauzet</c> i
+    /// <c>fascikla.nije_pronadjena</c> → 404, <c>fascikla.pristup_odbijen</c> → 403, <c>fascikla.naziv_zauzet</c> i
     /// <c>fascikla.redosled_zauzet</c> → 409 (zahtev je ispravan, ali se sukobljava sa postojećim
     /// stanjem), <c>struktura.neispravna</c> → 500 (neispravni su sačuvani podaci, a ne zahtev),
     /// svaki drugi kod → 400 sa porukom pod ključem <paramref name="validationKey"/>.
@@ -84,6 +85,7 @@ public static class MaterialFolderEndpoints
     private static IResult ToHttp(MaterialError error, string validationKey) =>
         error.Code switch
         {
+            "fascikla.nije_pronadjena" => Results.NotFound(),
             "fascikla.pristup_odbijen" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status403Forbidden),
             "fascikla.naziv_zauzet" or "fascikla.redosled_zauzet" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status409Conflict),
             "struktura.neispravna" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status500InternalServerError),

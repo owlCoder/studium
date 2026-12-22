@@ -6,11 +6,12 @@ namespace Application.Materials;
 /// Kreira fasciklu na izvođenju predmeta i postavlja je na kraj nivoa: u korenu (ST-010, US-01)
 /// ili u zadatoj nadređenoj fascikli (US-02).
 /// Redosled provera: otkazan zahtev, zatim pravo pristupa (korisnik mora pripadati nastavnom
-/// osoblju tog izvođenja, ST-005), zatim naziv (obavezan i slobodan na tom nivou), pa upis.
+/// osoblju tog izvođenja, ST-005), zatim obavezan naziv, zatim nadređena fascikla (ako je zadata,
+/// mora pripadati istom izvođenju), zatim da li je naziv slobodan na tom nivou, pa upis.
 /// Odbijen zahtev ne menja skladište.
 /// Greške se vraćaju kroz <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005):
 /// <c>zahtev.otkazan</c>, <c>fascikla.pristup_odbijen</c>, <c>fascikla.validacija</c>,
-/// <c>fascikla.naziv_zauzet</c> i greške repozitorijuma.
+/// <c>fascikla.nije_pronadjena</c>, <c>fascikla.naziv_zauzet</c> i greške repozitorijuma.
 /// </summary>
 public sealed class CreateMaterialFolderHandler
 {
@@ -44,6 +45,18 @@ public sealed class CreateMaterialFolderHandler
 
         if (string.IsNullOrWhiteSpace(command.Name))
             return Failure("fascikla.validacija", "Naziv fascikle je obavezan.");
+
+        if (command.ParentFolderId is Guid parentFolderId)
+        {
+            var offeringFolders = await _repository.ListByOfferingAsync(command.CourseOfferingId, cancellationToken);
+            if (offeringFolders.IsFailure)
+                return Failure(offeringFolders.Error.Code, offeringFolders.Error.Message);
+
+            // Ista greška za nepostojeću fasciklu i fasciklu drugog izvođenja, da odgovor
+            // ne otkriva da fascikla postoji na drugom izvođenju.
+            if (!offeringFolders.Value.Any(f => f.Id == parentFolderId))
+                return Failure("fascikla.nije_pronadjena", "Nadređena fascikla ne postoji.");
+        }
 
         var siblings = await _repository.ListByParentAsync(
             command.CourseOfferingId,

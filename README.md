@@ -631,7 +631,7 @@ Pojedinačni dijagrami su uklonjeni jer se na vežbama tražio zajednički dijag
 
 ## ST-009 i ST-010: Nastavni materijali i njihova organizacija
 
-Nastavno osoblje izvođenja kreira materijal, menja naziv i opis, prilaže datoteke, dodaje spoljne veze, objavljuje i povlači materijal i kreira fascikle u korenu izvođenja. Delimična in-memory implementacija; nisu kompletni ni ST-009 ni ST-010 (videti *Ograničenja*). Poslovni scenario, pravila i preostali rad: [poslovni-scenario.md](docs/st-009-st-010/poslovni-scenario.md).
+Nastavno osoblje izvođenja kreira materijal, menja naziv i opis, prilaže datoteke, dodaje spoljne veze, objavljuje i povlači materijal i kreira fascikle i podfascikle. Delimična in-memory implementacija; nisu kompletni ni ST-009 ni ST-010 (videti *Ograničenja*). Poslovni scenario, pravila i preostali rad: [poslovni-scenario.md](docs/st-009-st-010/poslovni-scenario.md).
 
 ### Pokretanje
 
@@ -663,7 +663,7 @@ Konzolni scenario radi sa sintetičkim nastavnikom i izvođenjem; prilozi se ču
 | `DELETE /materials/{materialId}/links/{linkId}` | uklanjanje spoljne veze | `204`; `400`; `403`; `404` |
 | `GET /offerings/{offeringId}/materials` | lista objavljenih materijala za studenta izvođenja | `200`; `403` nije aktivan student izvođenja |
 | `GET /materials/{materialId}/attachments/{attachmentId}` | preuzimanje priloga (osoblje ili student izvođenja) | `200`; `403`; `404`; `500` greška čitanja datoteke |
-| `POST /offerings/{offeringId}/material-folders` | ST-010: kreiranje fascikle u korenu izvođenja | `201`; `400` prazan naziv; `403` nije osoblje izvođenja; `409` naziv ili mesto već zauzeto |
+| `POST /offerings/{offeringId}/material-folders` | ST-010: kreiranje fascikle u korenu izvođenja ili, uz opcioni `parentFolderId`, u nadređenoj fascikli | `201`; `400` prazan naziv; `403` nije osoblje izvođenja; `404` nadređena fascikla ne postoji na tom izvođenju; `409` naziv ili mesto već zauzeto |
 | `GET /offerings/{offeringId}/material-folders` | ST-010: struktura fascikli i materijala za nastavnika, sa stanjem objave | `200`; `403` nije osoblje izvođenja; `500` neispravni podaci o fasciklama |
 
 Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje demo prijava tima ST-006 (samo Development), dok ST-002 ne doda pravu prijavu. Greške prevodi `MaterialEndpoints.ToHttp`, a za fascikle `MaterialFolderEndpoints.ToHttp`.
@@ -685,7 +685,7 @@ Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje dem
 | ST-002 prijava | ST-009 koristi | identitet korisnika (`ClaimTypes.NameIdentifier`) | privremeno demo prijava ST-006 |
 | ST-005 nastavnici i saradnici | ST-009 koristi | `IOfferingStaffChecker` | privremeni `InMemoryOfferingStaffChecker` |
 | ST-006 upis studenata | ST-009 koristi | članstvo studenta u izvođenju (`IMembershipReader` iz ST-018) | povezano u API-ju (`EnrollmentMembershipReader`) |
-| ST-010 organizacija materijala | ST-010 koristi ST-009 | `Material.Id` | planirano; urađeno kreiranje fascikle u korenu izvođenja (HTTP i ConsoleUi) i prikaz strukture za nastavnika (HTTP i ConsoleUi) |
+| ST-010 organizacija materijala | ST-010 koristi ST-009 | `Material.Id` | planirano; urađeno kreiranje fascikle u korenu izvođenja (HTTP i ConsoleUi), kreiranje podfascikle (HTTP) i prikaz strukture za nastavnika (HTTP i ConsoleUi) |
 
 ### Ograničenja
 
@@ -693,7 +693,7 @@ Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje dem
 - Detalji materijala za studenta nemaju HTTP endpoint; `MaterialDetailsView` i `AttachmentDownloadView` nisu uključeni u konzolni scenario.
 - U API-ju uređivanje materijala i fascikli za sada vraća `403`, jer privremeni `InMemoryOfferingStaffChecker` nema angažovanja (čeka ST-005).
 - ST-010: u strukturi su svi materijali u korenu, jer smeštanje materijala u fasciklu još nije implementirano.
-- ST-010: fascikla se pravi samo u korenu izvođenja; podfascikle, redosled, premeštanje i prikaz studentu nisu implementirani.
+- ST-010: podfascikla se pravi samo preko HTTP endpointa, jer opcija u konzolnom prikazu još nije urađena; promena redosleda, premeštanje i prikaz studentu nisu implementirani.
 - Podaci su u memoriji i gube se po zaustavljanju; datoteke priloga su na lokalnom disku.
 
 ### Dijagrami i dokumenti
