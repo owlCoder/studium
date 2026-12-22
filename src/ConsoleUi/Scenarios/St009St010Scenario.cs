@@ -153,6 +153,7 @@ public static class St009St010Scenario
         }
 
         // ST-010, US-06: akcija „Premesti u…” za demonstracioni materijal (fascikla ili koren).
+        // Izbor fascikle pri kreiranju (US-05) još nije urađen, pa je materijal na početku u korenu.
         // Struktura ispod prikazuje materijal na novom mestu, sa istim identifikatorom.
         var folderStaffChecker = new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)]);
         var structureHandler = new GetMaterialStructureForStaffHandler(materials, folders, folderStaffChecker);

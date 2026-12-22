@@ -66,7 +66,7 @@ Kod je string oblika `oblast.razlog`. Pozivalac odlučuje na osnovu koda, a kori
 | `veza.duplikat` | veza sa istim id već postoji | 400 |
 | `veza.nije_pronadjena` | US-07, veza ne postoji, već je uklonjena ili pripada drugom materijalu | 404 |
 | `veza.nije_uneta` | US-03, konzola: korisnik je pritisnuo Enter bez adrese | — (samo konzola) |
-| `fascikla.nije_pronadjena` | ST-010 US-03, fascikla ne postoji | 404 |
+| `fascikla.nije_pronadjena` | ST-010 US-03, fascikla ne postoji; US-02, nadređena fascikla ne postoji ili pripada drugom izvođenju | 404 |
 | `fascikla.pristup_odbijen` | ST-010 US-01, US-03 i US-04, korisnik nije nastavno osoblje izvođenja | 403 |
 | `fascikla.validacija` | ST-010 US-01 i US-03, naziv fascikle nije zadat ili ima samo razmake | 400 |
 | `fascikla.naziv_zauzet` | ST-010 US-01 i US-03, druga fascikla sa istim nazivom već postoji na istom nivou | 409 |
