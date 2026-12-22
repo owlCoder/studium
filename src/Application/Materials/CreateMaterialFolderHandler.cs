@@ -44,8 +44,9 @@ public sealed class CreateMaterialFolderHandler
         if (!isStaff)
             return Failure("fascikla.pristup_odbijen", "Samo nastavno osoblje izvođenja može kreirati fasciklu.");
 
-        if (string.IsNullOrWhiteSpace(command.Name))
-            return Failure("fascikla.validacija", "Naziv fascikle je obavezan.");
+        var nameCheck = MaterialFolderNameRules.Validate(command.Name);
+        if (nameCheck.IsFailure)
+            return Failure(nameCheck.Error.Code, nameCheck.Error.Message);
 
         var siblings = await _repository.ListByParentAsync(command.CourseOfferingId, RootLevel, cancellationToken);
         if (siblings.IsFailure)
