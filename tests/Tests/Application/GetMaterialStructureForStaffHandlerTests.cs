@@ -30,9 +30,9 @@ public sealed class GetMaterialStructureForStaffHandlerTests
     private static MaterialFolder Folder(string name, int order = 1, Guid? parentId = null) =>
         new(Guid.NewGuid(), OfferingId, parentId, name, order);
 
-    private async Task<Material> AddMaterialAsync(string name)
+    private async Task<Material> AddMaterialAsync(string name, Guid? folderId = null)
     {
-        var material = new Material(Guid.NewGuid(), OfferingId, name, "");
+        var material = new Material(Guid.NewGuid(), OfferingId, name, "", folderId);
         await _materials.AddAsync(material);
         return material;
     }
@@ -118,6 +118,30 @@ public sealed class GetMaterialStructureForStaffHandlerTests
         });
     }
 
+    // US-05: materijal je samo u svojoj fascikli, na bilo kom nivou, a bez fascikle je u korenu.
+    [Test]
+    public async Task HandleAsync_MaterialsInFolders_AreShownOnlyInTheirFolder()
+    {
+        var exercises = Folder("Vežbe");
+        var first = Folder("Vežba 1", parentId: exercises.Id);
+        await AddMaterialAsync("Plan rada");
+        await AddMaterialAsync("Uputstvo", exercises.Id);
+        await AddMaterialAsync("Zadaci", first.Id);
+        await AddMaterialAsync("Primeri", first.Id);
+
+        var result = await HandleAsync(exercises, first);
+
+        Assert.That(result.IsSuccess, Is.True);
+        var exercisesNode = result.Value.Folders.Single();
+        var firstNode = exercisesNode.Folders.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Value.Materials.Select(m => m.Name), Is.EqualTo(new[] { "Plan rada" }));
+            Assert.That(exercisesNode.Materials.Select(m => m.Name), Is.EqualTo(new[] { "Uputstvo" }));
+            Assert.That(firstNode.Materials.Select(m => m.Name), Is.EqualTo(new[] { "Primeri", "Zadaci" }));
+        });
+    }
+
     [Test]
     public async Task HandleAsync_FolderOfOtherOffering_IsNotShown()
     {
@@ -148,6 +172,17 @@ public sealed class GetMaterialStructureForStaffHandlerTests
     public async Task HandleAsync_FolderWithUnknownParent_ReturnsInvalidStructure()
     {
         var result = await HandleAsync(Folder("Vežba 1", parentId: Guid.NewGuid()));
+
+        AssertFailure(result, "struktura.neispravna");
+    }
+
+    // Materijal se ne prebacuje prećutno u koren, da se greška u podacima ne bi sakrila.
+    [Test]
+    public async Task HandleAsync_MaterialInUnknownFolder_ReturnsInvalidStructure()
+    {
+        await AddMaterialAsync("Zadaci", Guid.NewGuid());
+
+        var result = await HandleAsync(Folder("Vežbe"));
 
         AssertFailure(result, "struktura.neispravna");
     }
