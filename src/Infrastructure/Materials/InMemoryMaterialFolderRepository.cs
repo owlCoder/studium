@@ -51,6 +51,48 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
         return Task.FromResult(MaterialResult<Unit>.Success(new Unit()));
     }
 
+    public Task<MaterialResult<MaterialFolder>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromResult(FolderFailure("zahtev.otkazan", "Zahtev je otkazan."));
+
+        lock (_lock)
+        {
+            return Task.FromResult(_folders.TryGetValue(id, out var folder)
+                ? MaterialResult<MaterialFolder>.Success(folder)
+                : FolderFailure("fascikla.nije_pronadjena", "Fascikla ne postoji."));
+        }
+    }
+
+    public Task<MaterialResult<MaterialFolder>> RenameAsync(
+        Guid id,
+        string newName,
+        CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromResult(FolderFailure("zahtev.otkazan", "Zahtev je otkazan."));
+
+        lock (_lock)
+        {
+            if (!_folders.TryGetValue(id, out var folder))
+                return Task.FromResult(FolderFailure("fascikla.nije_pronadjena", "Fascikla ne postoji."));
+
+            // Sama fascikla se preskače: promena velikih i malih slova nije sukob sa samom sobom.
+            var nameTaken = OnLevel(folder.CourseOfferingId, folder.ParentFolderId)
+                .Any(f => f.Id != id && f.HasName(newName));
+            if (nameTaken)
+            {
+                return Task.FromResult(FolderFailure(
+                    "fascikla.naziv_zauzet",
+                    "Fascikla sa tim nazivom već postoji na ovom nivou."));
+            }
+
+            var renamed = folder.Renamed(newName);
+            _folders[id] = renamed;
+            return Task.FromResult(MaterialResult<MaterialFolder>.Success(renamed));
+        }
+    }
+
     public Task<MaterialResult<IReadOnlyList<MaterialFolder>>> ListByParentAsync(
         Guid courseOfferingId,
         Guid? parentFolderId,
@@ -89,6 +131,9 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
     private static MaterialResult<IReadOnlyList<MaterialFolder>> CancelledList() =>
         MaterialResult<IReadOnlyList<MaterialFolder>>.Failure(
             "zahtev.otkazan", "Zahtev je otkazan.", Array.Empty<MaterialFolder>());
+
+    private static MaterialResult<MaterialFolder> FolderFailure(string code, string message) =>
+        MaterialResult<MaterialFolder>.Failure(code, message, new MaterialFolder());
 
     private static MaterialResult<Unit> Failure(string code, string message) =>
         MaterialResult<Unit>.Failure(code, message, new Unit());
