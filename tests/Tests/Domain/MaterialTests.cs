@@ -46,6 +46,29 @@ public sealed class MaterialTests
         Assert.That(material.Name, Is.EqualTo("A"));
     }
 
+    // ST-010, US-05: veza materijal → fascikla
+
+    [Test]
+    public void Constructor_WithoutFolder_MaterialIsInRoot()
+    {
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", null);
+
+        Assert.That(material.FolderId, Is.Null);
+    }
+
+    [Test]
+    public void FolderId_StaysTheSameAfterEditPublishAndWithdraw()
+    {
+        var folderId = Guid.NewGuid();
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", null, folderId);
+
+        material.UpdateDetails("Predavanje 2", "Opis", EditTime);
+        material.Publish();
+        material.Withdraw();
+
+        Assert.That(material.FolderId, Is.EqualTo(folderId));
+    }
+
     // ST-009, US-02: izmena naziva i opisa i vreme poslednje izmene
 
     private static readonly DateTimeOffset EditTime =
