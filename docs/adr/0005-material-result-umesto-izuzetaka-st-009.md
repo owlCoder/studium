@@ -47,8 +47,8 @@ Kod je string oblika `oblast.razlog`. Pozivalac odlučuje na osnovu koda, a kori
 
 | Kod | Značenje | HTTP |
 | --- | --- | --- |
-| `materijal.nije_pronadjen` | materijal ne postoji (US-11, US-12: ili za studenta nije objavljen) | 404 |
-| `materijal.pristup_odbijen` | korisnik nije nastavno osoblje izvođenja (US-10, US-11: nije aktivan student izvođenja) | 403 |
+| `materijal.nije_pronadjen` | materijal ne postoji (US-11, US-12: ili za studenta nije objavljen; i ST-010 US-06) | 404 |
+| `materijal.pristup_odbijen` | korisnik nije nastavno osoblje izvođenja (US-10, US-11: nije aktivan student izvođenja; i ST-010 US-06) | 403 |
 | `materijal.validacija` | neispravni podaci materijala | 400 |
 | `materijal.nije_nacrt` | US-08, objava materijala koji je već objavljen (nacrt i povučen materijal smeju da se objave, US-09) | otvoreno pitanje (400/409) |
 | `materijal.nedostaju_datoteke` | US-08, objava odbijena jer nekom prilogu nedostaje sačuvana datoteka; poruka navodi nazive tih priloga | otvoreno pitanje (400/409) |
@@ -66,14 +66,14 @@ Kod je string oblika `oblast.razlog`. Pozivalac odlučuje na osnovu koda, a kori
 | `veza.duplikat` | veza sa istim id već postoji | 400 |
 | `veza.nije_pronadjena` | US-07, veza ne postoji, već je uklonjena ili pripada drugom materijalu | 404 |
 | `veza.nije_uneta` | US-03, konzola: korisnik je pritisnuo Enter bez adrese | — (samo konzola) |
-| `fascikla.nije_pronadjena` | ST-010 US-03, fascikla ne postoji; US-02, nadređena fascikla ne postoji ili pripada drugom izvođenju | 404 |
+| `fascikla.nije_pronadjena` | ST-010 US-03, fascikla ne postoji; US-02, nadređena fascikla ne postoji ili pripada drugom izvođenju; US-06, odredišna fascikla ne postoji ili pripada drugom izvođenju materijala | 404 |
 | `fascikla.pristup_odbijen` | ST-010 US-01, US-03 i US-04, korisnik nije nastavno osoblje izvođenja | 403 |
 | `fascikla.validacija` | ST-010 US-01 i US-03, naziv fascikle nije zadat ili ima samo razmake | 400 |
 | `fascikla.naziv_zauzet` | ST-010 US-01 i US-03, druga fascikla sa istim nazivom već postoji na istom nivou | 409 |
 | `fascikla.redosled_zauzet` | ST-010 US-01, istovremeni zahtev je zauzeo isto mesto na nivou | 409 |
 | `fascikla.duplikat` | ST-010, fascikla sa istim id već postoji | 400 |
 | `izbor.nije_unet` | US-07, konzola: korisnik je pritisnuo Enter bez izbora priloga ili veze | — (samo konzola) |
-| `unos.prekinut` | US-01, US-03, US-04, US-07 i ST-010 US-01 i US-03, konzola: kraj ulaza pre unosa naziva materijala ili fascikle, veze, izbora datoteka ili izbora stavke | — (samo konzola) |
+| `unos.prekinut` | US-01, US-03, US-04, US-07 i ST-010 US-01, US-03 i US-06, konzola: kraj ulaza pre unosa naziva materijala ili fascikle, veze, izbora datoteka ili izbora stavke (US-06: i prazan red pri izboru odredišta) | — (samo konzola) |
 | `struktura.neispravna` | ST-010 US-04, fascikla ne može da se poveže sa korenom strukture (nepostojeća nadređena fascikla, ciklus, ponovljen identifikator); US-05, materijal je u nepostojećoj fascikli | 500 |
 | `konfiguracija.neispravna` | neispravna podešavanja | greška pri pokretanju |
 | `zahtev.otkazan` | `CancellationToken` je otkazan | otvoreno pitanje (trenutno 400) |
