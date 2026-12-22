@@ -196,9 +196,9 @@ public sealed class CreateMaterialFolderHandlerTests
     {
         var repository = new Mock<IMaterialFolderRepository>();
         repository
-            .Setup(x => x.ListByOfferingAsync(OfferingId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(MaterialResult<IReadOnlyList<MaterialFolder>>.Failure(
-                "zahtev.otkazan", "Zahtev je otkazan.", []));
+            .Setup(x => x.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<MaterialFolder>.Failure(
+                "zahtev.otkazan", "Zahtev je otkazan.", new MaterialFolder()));
         var handler = new CreateMaterialFolderHandler(repository.Object, Staff());
 
         var result = await handler.HandleAsync(Command("Vežba 1") with { ParentFolderId = Guid.NewGuid() });

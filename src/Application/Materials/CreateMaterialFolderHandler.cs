@@ -6,8 +6,9 @@ namespace Application.Materials;
 /// Kreira fasciklu na izvođenju predmeta i postavlja je na kraj nivoa: u korenu (ST-010, US-01)
 /// ili u zadatoj nadređenoj fascikli (US-02).
 /// Redosled provera: otkazan zahtev, zatim pravo pristupa (korisnik mora pripadati nastavnom
-/// osoblju tog izvođenja, ST-005), zatim obavezan naziv, zatim nadređena fascikla (ako je zadata,
-/// mora pripadati istom izvođenju), zatim da li je naziv slobodan na tom nivou, pa upis.
+/// osoblju tog izvođenja, ST-005), zatim obavezan naziv (<see cref="MaterialFolderNameRules"/>),
+/// zatim nadređena fascikla (ako je zadata, mora pripadati istom izvođenju),
+/// zatim da li je naziv slobodan na tom nivou, pa upis.
 /// Odbijen zahtev ne menja skladište.
 /// Greške se vraćaju kroz <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005):
 /// <c>zahtev.otkazan</c>, <c>fascikla.pristup_odbijen</c>, <c>fascikla.validacija</c>,
@@ -43,18 +44,19 @@ public sealed class CreateMaterialFolderHandler
         if (!isStaff)
             return Failure("fascikla.pristup_odbijen", "Samo nastavno osoblje izvođenja može kreirati fasciklu.");
 
-        if (string.IsNullOrWhiteSpace(command.Name))
-            return Failure("fascikla.validacija", "Naziv fascikle je obavezan.");
+        var validName = MaterialFolderNameRules.Validate(command.Name);
+        if (validName.IsFailure)
+            return Failure(validName.Error.Code, validName.Error.Message);
 
         if (command.ParentFolderId is Guid parentFolderId)
         {
-            var offeringFolders = await _repository.ListByOfferingAsync(command.CourseOfferingId, cancellationToken);
-            if (offeringFolders.IsFailure)
-                return Failure(offeringFolders.Error.Code, offeringFolders.Error.Message);
+            var parent = await _repository.GetByIdAsync(parentFolderId, cancellationToken);
+            if (parent.IsFailure && parent.Error.Code != "fascikla.nije_pronadjena")
+                return Failure(parent.Error.Code, parent.Error.Message);
 
             // Ista greška za nepostojeću fasciklu i fasciklu drugog izvođenja, da odgovor
             // ne otkriva da fascikla postoji na drugom izvođenju.
-            if (!offeringFolders.Value.Any(f => f.Id == parentFolderId))
+            if (parent.IsFailure || parent.Value.CourseOfferingId != command.CourseOfferingId)
                 return Failure("fascikla.nije_pronadjena", "Nadređena fascikla ne postoji.");
         }
 
