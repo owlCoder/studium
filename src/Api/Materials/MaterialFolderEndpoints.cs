@@ -108,7 +108,8 @@ public static class MaterialFolderEndpoints
     }
 
     // 401 bez identiteta → 404 ako materijal ne postoji → 403 ako korisnik nije nastavno osoblje
-    // izvođenja materijala (ST-005) → 404 ako odredišna fascikla ne postoji → 204.
+    // izvođenja materijala (ST-005) → 404 ako odredišna fascikla ne postoji ili pripada drugom
+    // izvođenju (isti odgovor, da se ne otkrije tuđa fascikla) → 204.
     // Menja se samo fascikla materijala, pa identifikator, prilozi i veze ostaju isti.
     private static async Task<IResult> MoveMaterialAsync(
         Guid materialId,

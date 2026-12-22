@@ -32,9 +32,10 @@ public sealed class MoveMaterialToFolderHandlerTests
 
     private static InMemoryOfferingStaffChecker Staff() => new([(TeacherId, OfferingId)]);
 
-    private async Task<MaterialFolder> AddFolderAsync(string name, int sortOrder = 0, Guid? parentId = null)
+    private async Task<MaterialFolder> AddFolderAsync(
+        string name, int sortOrder = 0, Guid? parentId = null, Guid? offeringId = null)
     {
-        var folder = new MaterialFolder(Guid.NewGuid(), OfferingId, parentId, name, sortOrder);
+        var folder = new MaterialFolder(Guid.NewGuid(), offeringId ?? OfferingId, parentId, name, sortOrder);
         Assert.That((await _folders.AddAsync(folder)).IsSuccess, Is.True);
         return folder;
     }
@@ -158,8 +159,70 @@ public sealed class MoveMaterialToFolderHandlerTests
 
         var result = await _handler.HandleAsync(Command(material, Guid.NewGuid()));
 
-        AssertFailure(result, "fascikla.nije_pronadjena", "Fascikla ne postoji.");
+        AssertFailure(result, "fascikla.nije_pronadjena", "Odredišna fascikla ne postoji.");
         Assert.That(await FolderOfAsync(material), Is.EqualTo(from.Id));
+    }
+
+    // --- Fascikla drugog izvođenja (US-06, druga stavka) ---
+
+    // Greška je ista kao za nepostojeću fasciklu, da odgovor ne otkriva tuđu fasciklu (kao US-02).
+    [Test]
+    public async Task HandleAsync_FolderOfAnotherOffering_IsRejectedAndChangesNothing()
+    {
+        var from = await AddFolderAsync("Predavanja");
+        var foreign = await AddFolderAsync("Vežbe", offeringId: OtherOfferingId);
+        var material = await AddMaterialAsync(from.Id);
+
+        var result = await _handler.HandleAsync(Command(material, foreign.Id));
+
+        AssertFailure(result, "fascikla.nije_pronadjena", "Odredišna fascikla ne postoji.");
+        Assert.That(await FolderOfAsync(material), Is.EqualTo(from.Id));
+    }
+
+    // Granični slučaj: ni fascikla istog naziva i nivoa na drugom izvođenju nije dozvoljeno odredište.
+    [Test]
+    public async Task HandleAsync_SameNamedFolderOfAnotherOffering_IsRejected()
+    {
+        await AddFolderAsync("Vežbe");
+        var foreign = await AddFolderAsync("Vežbe", offeringId: OtherOfferingId);
+        var material = await AddMaterialAsync();
+
+        var result = await _handler.HandleAsync(Command(material, foreign.Id));
+
+        Assert.That(result.Error.Code, Is.EqualTo("fascikla.nije_pronadjena"));
+        Assert.That(await FolderOfAsync(material), Is.Null);
+    }
+
+    // Podfascikla drugog izvođenja se takođe odbija: proverava se izvođenje same odredišne fascikle.
+    [Test]
+    public async Task HandleAsync_SubfolderOfAnotherOffering_IsRejected()
+    {
+        var foreignParent = await AddFolderAsync("Vežbe", offeringId: OtherOfferingId);
+        var foreignChild = await AddFolderAsync("Vežba 1", parentId: foreignParent.Id, offeringId: OtherOfferingId);
+        var material = await AddMaterialAsync();
+
+        var result = await _handler.HandleAsync(Command(material, foreignChild.Id));
+
+        Assert.That(result.Error.Code, Is.EqualTo("fascikla.nije_pronadjena"));
+        Assert.That(await FolderOfAsync(material), Is.Null);
+    }
+
+    // Osoblje oba izvođenja i dalje ne može da premesti materijal u fasciklu drugog izvođenja:
+    // pravilo je o strukturi, ne o pravu korisnika.
+    [Test]
+    public async Task HandleAsync_StaffOfBothOfferings_StillCannotMoveToOtherOfferingFolder()
+    {
+        var foreign = await AddFolderAsync("Vežbe", offeringId: OtherOfferingId);
+        var material = await AddMaterialAsync();
+        var handler = new MoveMaterialToFolderHandler(
+            _materials,
+            _folders,
+            new InMemoryOfferingStaffChecker([(TeacherId, OfferingId), (TeacherId, OtherOfferingId)]));
+
+        var result = await handler.HandleAsync(Command(material, foreign.Id));
+
+        Assert.That(result.Error.Code, Is.EqualTo("fascikla.nije_pronadjena"));
+        Assert.That(await FolderOfAsync(material), Is.Null);
     }
 
     // Granični slučaj: prazan identifikator fascikle nije koren, nego nepostojeća fascikla.

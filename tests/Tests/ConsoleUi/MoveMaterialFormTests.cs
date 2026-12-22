@@ -152,7 +152,7 @@ public sealed class MoveMaterialFormTests
         var result = await form.RunAsync(TeacherId, OfferingId, _material.Id);
 
         Assert.That(result.Error.Code, Is.EqualTo("fascikla.nije_pronadjena"));
-        Assert.That(output.ToString(), Does.Contain("Materijal nije premešten: Fascikla ne postoji."));
+        Assert.That(output.ToString(), Does.Contain("Materijal nije premešten: Odredišna fascikla ne postoji."));
         Assert.That(await SavedFolderAsync(), Is.EqualTo(_lectures.Id));
     }
 }

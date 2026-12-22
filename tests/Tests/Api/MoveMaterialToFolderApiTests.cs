@@ -48,9 +48,9 @@ public sealed class MoveMaterialToFolderApiTests
 
     private IMaterialRepository Materials => _factory.Services.GetRequiredService<IMaterialRepository>();
 
-    private async Task<MaterialFolder> AddFolderAsync(string name, int sortOrder = 0)
+    private async Task<MaterialFolder> AddFolderAsync(string name, int sortOrder = 0, Guid? offeringId = null)
     {
-        var folder = new MaterialFolder(Guid.NewGuid(), OfferingId, null, name, sortOrder);
+        var folder = new MaterialFolder(Guid.NewGuid(), offeringId ?? OfferingId, null, name, sortOrder);
         Assert.That((await Folders.AddAsync(folder)).IsSuccess, Is.True);
         return folder;
     }
@@ -189,6 +189,21 @@ public sealed class MoveMaterialToFolderApiTests
         var material = await AddMaterialAsync(from.Id);
 
         var response = await MoveAsync(TeacherId, material.Id, new { folderId = Guid.NewGuid() });
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(await FolderOfAsync(material), Is.EqualTo(from.Id));
+    }
+
+    // US-06, druga stavka: fascikla drugog izvođenja se odbija istim odgovorom kao nepostojeća,
+    // pa direktan API poziv ne otkriva da tuđa fascikla postoji.
+    [Test]
+    public async Task Move_ToFolderOfAnotherOffering_Returns404AndChangesNothing()
+    {
+        var from = await AddFolderAsync("Predavanja");
+        var foreign = await AddFolderAsync("Vežbe", offeringId: OtherOfferingId);
+        var material = await AddMaterialAsync(from.Id);
+
+        var response = await MoveAsync(TeacherId, material.Id, new { folderId = foreign.Id });
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That(await FolderOfAsync(material), Is.EqualTo(from.Id));
