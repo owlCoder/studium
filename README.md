@@ -692,7 +692,7 @@ Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje dem
 - Izmena, objava i povlačenje materijala i dodavanje spoljne veze imaju samo konzolni ulaz (nema HTTP endpointa).
 - Detalji materijala za studenta nemaju HTTP endpoint; `MaterialDetailsView` i `AttachmentDownloadView` nisu uključeni u konzolni scenario.
 - U API-ju uređivanje materijala i fascikli za sada vraća `403`, jer privremeni `InMemoryOfferingStaffChecker` nema angažovanja (čeka ST-005).
-- ST-010: u strukturi su svi materijali u korenu, jer smeštanje materijala u fasciklu još nije implementirano.
+- ST-010: materijal može da pripada fascikli i prikaz strukture ga prikazuje u njoj, ali izbor fascikle pri kreiranju još nije implementiran, pa novi materijal ide u koren.
 - ST-010: podfascikla se pravi samo preko HTTP endpointa, jer opcija u konzolnom prikazu još nije urađena; promena redosleda, premeštanje i prikaz studentu nisu implementirani.
 - Podaci su u memoriji i gube se po zaustavljanju; datoteke priloga su na lokalnom disku.
 

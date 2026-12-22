@@ -19,6 +19,12 @@ public sealed class Material
     /// </summary>
     public Guid CourseOfferingId { get; }
 
+    /// <summary>
+    /// Identifikator fascikle u kojoj je materijal (ST-010, US-05).
+    /// <c>null</c> znači da je materijal u korenu izvođenja.
+    /// </summary>
+    public Guid? FolderId { get; }
+
     public string Name { get; private set; } = string.Empty;
     public string Description { get; private set; } = string.Empty;
     public MaterialPublicationState PublicationState { get; private set; }
@@ -39,10 +45,12 @@ public sealed class Material
     /// Novi materijal je uvek nacrt. Pravila (identifikator, izvođenje i naziv su obavezni)
     /// proverava <c>CreateMaterialHandler</c> pre poziva (ADR-0005).
     /// </summary>
-    public Material(Guid id, Guid courseOfferingId, string name, string? description)
+    /// <param name="folderId">Fascikla materijala; bez nje je materijal u korenu izvođenja (ST-010, US-05).</param>
+    public Material(Guid id, Guid courseOfferingId, string name, string? description, Guid? folderId = null)
     {
         Id = id;
         CourseOfferingId = courseOfferingId;
+        FolderId = folderId;
         Name = name.Trim();
         Description = description?.Trim() ?? string.Empty;
         PublicationState = MaterialPublicationState.Draft;

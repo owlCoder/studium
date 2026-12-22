@@ -5,33 +5,33 @@ namespace Application.Materials;
 /// <summary>
 /// Sastavlja stablo od fascikli i materijala jednog izvođenja (ST-010, US-04).
 /// Na svakom nivou fascikle idu po redosledu, pa po nazivu, a materijali po nazivu.
-/// Svi materijali su u korenu dok se ne uradi smeštanje materijala u fasciklu (US-05).
+/// Materijal je u svojoj fascikli, a bez fascikle je u korenu (US-05).
 /// </summary>
 public static class MaterialStructureTree
 {
     /// <summary>
     /// Vraća koren stabla. Neuspeh <c>struktura.neispravna</c>: neka fascikla ne može
-    /// da se poveže sa korenom (nepostojeća nadređena fascikla, ciklus, ponovljen identifikator).
+    /// da se poveže sa korenom (nepostojeća nadređena fascikla, ciklus, ponovljen identifikator)
+    /// ili je materijal u fascikli koje nema među zadatim fasciklama.
     /// Tada se ništa ne prikazuje, da sadržaj ne bi nestao bez objašnjenja.
     /// </summary>
     public static MaterialResult<MaterialFolderNode> Build(
         IReadOnlyList<MaterialFolder> folders,
-        IReadOnlyList<StaffMaterialListItem> materials)
+        IReadOnlyList<Material> materials)
     {
         // Jedinstveni identifikatori garantuju da se rekurzija završava i kada podaci sadrže ciklus.
         var folderIds = folders.Select(f => f.Id).ToHashSet();
         if (folderIds.Count != folders.Count || folderIds.Contains(Guid.Empty))
             return Invalid();
 
-        // Koren ima identifikator Guid.Empty; fascikle bez nadređene su u njemu.
+        // Koren ima identifikator Guid.Empty; u njemu su fascikle bez nadređene i materijali bez fascikle.
         var foldersByParent = folders.ToLookup(f => f.ParentFolderId ?? Guid.Empty);
-        var root = BuildNode(Guid.Empty, string.Empty, foldersByParent) with
-        {
-            Materials = materials
-                .OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(m => m.Id)
-                .ToArray()
-        };
+        var materialsByFolder = materials.ToLookup(m => m.FolderId ?? Guid.Empty);
+
+        if (materialsByFolder.Any(group => group.Key != Guid.Empty && !folderIds.Contains(group.Key)))
+            return Invalid();
+
+        var root = BuildNode(Guid.Empty, string.Empty, foldersByParent, materialsByFolder);
 
         // Fascikla koja nije dostupna iz korena (nepoznata nadređena ili ciklus) nije ušla u stablo.
         return CountFolders(root) == folders.Count
@@ -42,7 +42,8 @@ public static class MaterialStructureTree
     private static MaterialFolderNode BuildNode(
         Guid id,
         string name,
-        ILookup<Guid, MaterialFolder> foldersByParent) =>
+        ILookup<Guid, MaterialFolder> foldersByParent,
+        ILookup<Guid, Material> materialsByFolder) =>
         new(
             id,
             name,
@@ -50,9 +51,13 @@ public static class MaterialStructureTree
                 .OrderBy(f => f.SortOrder)
                 .ThenBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(f => f.Id)
-                .Select(f => BuildNode(f.Id, f.Name, foldersByParent))
+                .Select(f => BuildNode(f.Id, f.Name, foldersByParent, materialsByFolder))
                 .ToArray(),
-            []);
+            materialsByFolder[id]
+                .OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(m => m.Id)
+                .Select(m => new StaffMaterialListItem(m.Id, m.Name, m.PublicationState))
+                .ToArray());
 
     private static int CountFolders(MaterialFolderNode node) =>
         node.Folders.Sum(f => 1 + CountFolders(f));

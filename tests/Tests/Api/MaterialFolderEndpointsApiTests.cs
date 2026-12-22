@@ -222,6 +222,7 @@ public sealed class MaterialFolderEndpointsApiTests
         await AddFolderAsync(Guid.NewGuid(), exercisesId, "Vežba 1");
         var materials = _factory.Services.GetRequiredService<IMaterialRepository>();
         await materials.AddAsync(new Material(Guid.NewGuid(), OfferingId, "Plan rada", ""));
+        await materials.AddAsync(new Material(Guid.NewGuid(), OfferingId, "Uputstvo", "", exercisesId));
 
         var response = await GetStructureAsync(TeacherId, OfferingId);
 
@@ -234,6 +235,8 @@ public sealed class MaterialFolderEndpointsApiTests
             Assert.That(folder.GetProperty("id").GetGuid(), Is.EqualTo(exercisesId));
             Assert.That(folder.GetProperty("name").GetString(), Is.EqualTo("Vežbe"));
             Assert.That(folder.GetProperty("folders")[0].GetProperty("name").GetString(), Is.EqualTo("Vežba 1"));
+            Assert.That(folder.GetProperty("materials")[0].GetProperty("name").GetString(), Is.EqualTo("Uputstvo"));
+            Assert.That(body.RootElement.GetProperty("materials").GetArrayLength(), Is.EqualTo(1));
             Assert.That(material.GetProperty("name").GetString(), Is.EqualTo("Plan rada"));
             Assert.That(material.GetProperty("publicationState").GetString(), Is.EqualTo("Draft"));
         });
