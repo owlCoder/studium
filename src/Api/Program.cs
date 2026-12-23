@@ -24,6 +24,7 @@ using Domain.Staff;
 using Infrastructure.Assignments;
 using Infrastructure.Demo;
 using Infrastructure.Enrollments;
+using Infrastructure.Engagements;
 using Infrastructure.Users;
 using Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication;
@@ -182,7 +183,10 @@ builder.Services.AddSingleton<IStudentOfferingsReader>(sp => new NonArchivedStud
 builder.Services.AddScoped<ListStudentOfferingsHandler>();
 
 // US-7.2: izvođenja na kojima je korisnik angažovan, uz listu upisa iz US-7.1
-builder.Services.AddSingleton<IStaffOfferingsReader>(_ => DemoData.CreateStaffOfferingsReader());
+// Angažovanja su trajno u JSON fajlu; ako fajla nema, pravi se pri pokretanju sa početnim podacima.
+var staffOfferingsFile = builder.Configuration["StaffOfferings:JsonFilePath"] is string staffPath ? staffPath : "App_Data/st-007/angazovanja.json";
+StaffOfferingsJsonFile.EnsureCreated(staffOfferingsFile, DemoData.CreateStaffOfferingsData());
+builder.Services.AddSingleton<IStaffOfferingsReader>(_ => new JsonStaffOfferingsReader(staffOfferingsFile));
 builder.Services.AddScoped<IMyOfferingsQuery, ListMyOfferingsHandler>();
 
 // US-7.3: pravo pravilo otvorene aktivnosti
