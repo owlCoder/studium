@@ -6,16 +6,40 @@ namespace Application.Materials;
 /// <summary>
 /// Zahtev za preuzimanje jednog priloga materijala (ST-009, zaštita pristupa, tačka 1).
 /// </summary>
-public sealed record DownloadMaterialAttachmentCommand(
-    Guid RequestingUserId,
-    Guid MaterialId,
-    Guid AttachmentId);
+public sealed class DownloadMaterialAttachmentCommand
+{
+    public DownloadMaterialAttachmentCommand(
+        Guid requestingUserId,
+        Guid materialId,
+        Guid attachmentId)
+    {
+        RequestingUserId = requestingUserId;
+        MaterialId = materialId;
+        AttachmentId = attachmentId;
+    }
+
+    public Guid RequestingUserId { get; }
+    public Guid MaterialId { get; }
+    public Guid AttachmentId { get; }
+}
 
 /// <summary>
 /// Preuzet prilog: zapis priloga i otvoren sadržaj datoteke; pozivalac zatvara tok.
 /// Kod neuspeha rezultat nosi prazan prilog i <see cref="Stream.Null"/>.
 /// </summary>
-public sealed record DownloadedAttachment(MaterialAttachment Attachment, Stream Content);
+public sealed class DownloadedAttachment
+{
+    public DownloadedAttachment(
+        MaterialAttachment attachment,
+        Stream content)
+    {
+        Attachment = attachment;
+        Content = content;
+    }
+
+    public MaterialAttachment Attachment { get; }
+    public Stream Content { get; }
+}
 
 /// <summary>
 /// Slučaj upotrebe: preuzimanje priloga materijala (ST-009, priča „Zaštita pristupa
