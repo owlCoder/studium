@@ -259,7 +259,7 @@ public sealed class AssignmentDraftFlowTests
     {
         var id = await Create();
         _factory.Services.GetRequiredService<JsonActivityStore>()
-    .AddActivity(new Activity(id, _offering, "assignment", true, _clock.GetUtcNow().AddDays(1)));
+                .AddActivity(new Activity(id, _offering, "assignment", true, _clock.GetUtcNow().AddDays(1)));
         var home = await _studentClient.GetFromJsonAsync<JsonElement>("/pocetna");
         Assert.That(home.GetProperty("enrolled")[0].GetProperty("openActivities").GetInt32(), Is.Zero);
         Assert.That(home.GetProperty("enrolled")[0].GetProperty("openTasks").GetArrayLength(), Is.Zero);
