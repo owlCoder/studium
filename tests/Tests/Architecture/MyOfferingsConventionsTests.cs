@@ -25,6 +25,8 @@ public sealed class MyOfferingsConventionsTests
         "src/Application/Engagements/TeachingOfferingDto.cs",
         "src/Application/Home/RoleLabels.cs",
         "src/Infrastructure/Engagements/InMemoryStaffOfferingsReader.cs",
+                "src/Infrastructure/Engagements/StaffOfferingsJsonFile.cs",
+        "src/Infrastructure/Engagements/JsonStaffOfferingsReader.cs",
         "src/Infrastructure/Demo/DemoSession.cs",
         "src/Api/wwwroot/js/home-sections.js"
     };
