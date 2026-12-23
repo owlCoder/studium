@@ -19,9 +19,9 @@ public sealed class ListMyOfferingsHandlerTests
     private readonly Guid _oib = Guid.NewGuid();
     private readonly Guid _bp = Guid.NewGuid();
 
-    private Mock<IStaffOfferingsReader> _staff = null!;
-    private Mock<IStudentOfferingsReader> _student = null!;
-    private ListMyOfferingsHandler _handler = null!;
+    private Mock<IStaffOfferingsReader> _staff = new();
+    private Mock<IStudentOfferingsReader> _student = new();
+    private ListMyOfferingsHandler _handler = new(new Mock<IStaffOfferingsReader>().Object, new Mock<IStudentOfferingsReader>().Object);
 
     [SetUp]
     public void SetUp()
