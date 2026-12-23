@@ -30,7 +30,12 @@ public sealed class JsonActivityStore : IActivityReader, IActivitySubmissionRead
 
         lock (_lock)
         {
-            var content = ActivitiesJsonFile.Read(_path);
+            var loaded = ActivitiesJsonFile.Load(_path);
+            if (!loaded.CanWrite)
+            {
+                return Result.Failure(OpenActivityErrorCodes.StorageUnavailable);
+            }
+            var content = loaded.Content;
             content.Activities.Add(ActivitiesJsonFile.ToRow(activity));
             ActivitiesJsonFile.Write(_path, content);
         }
@@ -47,7 +52,12 @@ public sealed class JsonActivityStore : IActivityReader, IActivitySubmissionRead
 
         lock (_lock)
         {
-            var content = ActivitiesJsonFile.Read(_path);
+            var loaded = ActivitiesJsonFile.Load(_path);
+            if (!loaded.CanWrite)
+            {
+                return Result.Failure(OpenActivityErrorCodes.StorageUnavailable);
+            }
+            var content = loaded.Content;
             if (content.Activities.All(a => a.Id != submission.ActivityId))
             {
                 return Result.Failure(OpenActivityErrorCodes.ActivityNotFound);
@@ -69,7 +79,12 @@ public sealed class JsonActivityStore : IActivityReader, IActivitySubmissionRead
 
         lock (_lock)
         {
-            var content = ActivitiesJsonFile.Read(_path);
+            var loaded = ActivitiesJsonFile.Load(_path);
+            if (!loaded.CanWrite)
+            {
+                return Result.Failure(OpenActivityErrorCodes.StorageUnavailable);
+            }
+            var content = loaded.Content;
             if (content.Activities.All(a => a.Id != deadline.ActivityId))
             {
                 return Result.Failure(OpenActivityErrorCodes.ActivityNotFound);
@@ -85,7 +100,7 @@ public sealed class JsonActivityStore : IActivityReader, IActivitySubmissionRead
     {
         lock (_lock)
         {
-            IReadOnlyList<Activity> result = ActivitiesOf(ActivitiesJsonFile.Read(_path), offeringId);
+            IReadOnlyList<Activity> result = ActivitiesOf(ActivitiesJsonFile.Load(_path).Content, offeringId);
             return Task.FromResult(result);
         }
     }
@@ -94,7 +109,7 @@ public sealed class JsonActivityStore : IActivityReader, IActivitySubmissionRead
     {
         lock (_lock)
         {
-            var content = ActivitiesJsonFile.Read(_path);
+            var content = ActivitiesJsonFile.Load(_path).Content;
             var activityIds = ActivitiesOf(content, offeringId).Select(a => a.Id).ToHashSet();
 
             IReadOnlyList<ActivitySubmission> result = content.Submissions
@@ -109,7 +124,7 @@ public sealed class JsonActivityStore : IActivityReader, IActivitySubmissionRead
     {
         lock (_lock)
         {
-            var content = ActivitiesJsonFile.Read(_path);
+            var content = ActivitiesJsonFile.Load(_path).Content;
             var activityIds = ActivitiesOf(content, offeringId).Select(a => a.Id).ToHashSet();
 
             IReadOnlyList<IndividualDeadline> result = content.IndividualDeadlines

@@ -90,16 +90,36 @@ public static class ActivitiesJsonFile
         Write(path, seed);
     }
 
-    // Čita tabele. Nema fajla ili je druga verzija → prazne tabele.
-    public static Content Read(string path)
+    public sealed class Loaded
+    {
+        public Loaded(Content content, bool canWrite)
+        {
+            Content = content;
+            CanWrite = canWrite;
+        }
+
+        public Content Content { get; }
+        public bool CanWrite { get; }
+    }
+
+    // Čita tabele. Nema fajla → prazne tabele, upis dozvoljen.
+    // Druga verzija ili tabela koja nedostaje → podaci se ne čitaju i upis se odbija,
+    // da se fajl koji ne razumemo ne bi prepisao i tiho izgubio.
+    public static Loaded Load(string path)
     {
         if (!File.Exists(path))
         {
-            return new Content();
+            return new Loaded(new Content(), true);
         }
 
         var content = JsonSerializer.Deserialize<Content>(File.ReadAllText(path), Options) is Content read ? read : new Content();
-        return content.Version == CurrentVersion ? content : new Content();
+        var hasAllTables = content.Activities is List<ActivityRow>
+            && content.Submissions is List<SubmissionRow>
+            && content.IndividualDeadlines is List<IndividualDeadlineRow>;
+
+        return content.Version == CurrentVersion && hasAllTables
+            ? new Loaded(content, true)
+            : new Loaded(new Content(), false);
     }
 
     // Upis ide u privremeni fajl, pa se zamenjuje ciljni, da prekid ne ostavi poluzapisan fajl.
@@ -140,8 +160,9 @@ public static class ActivitiesJsonFile
         Deadline = deadline.Deadline
     };
 
+    // Red bez vrste (u fajlu "activity_type": null) postaje aktivnost bez vrste; Validate je odbije, pa se red preskače.
     public static Activity ToActivity(ActivityRow row) =>
-        new(row.Id, row.OfferingId, row.ActivityType, row.IsPublished, row.Deadline);
+        new(row.Id, row.OfferingId, row.ActivityType is string type ? type : string.Empty, row.IsPublished, row.Deadline);
 
     // Nepoznato stanje se čita kao povučena predaja: takva predaja ne zatvara aktivnost.
     public static ActivitySubmission ToSubmission(SubmissionRow row) =>
