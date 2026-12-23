@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace Tests.Infrastructure;
 
 /// <summary>
-/// Memorijski repozitorijum fascikli, ST-010 US-03: čitanje po identifikatoru i nedeljivo
+/// Memorijski repozitorijum fascikli, ST-010, preimenovanje foldera: čitanje po identifikatoru i nedeljivo
 /// preimenovanje (jedinstven naziv na nivou, greške kao MaterialResult, ADR-0005).
 /// </summary>
 [TestFixture]

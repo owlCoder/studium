@@ -4,7 +4,7 @@ using NUnit.Framework;
 namespace Tests.Domain;
 
 /// <summary>
-/// Preimenovanje fascikle u modelu (ST-010, US-03): menja se samo naziv, pa veze ka fascikli
+/// Preimenovanje fascikle u modelu (ST-010, preimenovanje foldera): menja se samo naziv, pa veze ka fascikli
 /// (identifikator, nadređena fascikla, redosled) ostaju iste.
 /// Odbijanje praznog naziva nije ovde: model ne proverava podatke (ADR-0005).
 /// </summary>

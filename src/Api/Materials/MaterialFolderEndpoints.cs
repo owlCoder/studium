@@ -17,7 +17,7 @@ public static class MaterialFolderEndpoints
         // US-04: struktura fascikli i materijala izvođenja za nastavno osoblje.
         app.MapGet("/offerings/{offeringId:guid}/material-folders", GetStructureAsync);
 
-        // US-03: preimenovanje fascikle. Fascikla se traži po identifikatoru, a izvođenje se
+        // Preimenovanje foldera. Fascikla se traži po identifikatoru, a izvođenje se
         // čita iz nje, pa adresa ne nosi izvođenje.
         app.MapPut("/material-folders/{folderId:guid}/name", RenameFolderAsync);
 
@@ -148,9 +148,32 @@ internal sealed class CreateMaterialFolderResponse
     public int SortOrder { get; }
 }
 
-internal sealed record RenameMaterialFolderRequest(string? Name);
+internal sealed class RenameMaterialFolderRequest
+{
+    public RenameMaterialFolderRequest(string? name)
+    {
+        Name = name;
+    }
 
-internal sealed record RenameMaterialFolderResponse(Guid Id, string Name, int SortOrder);
+    public string? Name { get; }
+}
+
+internal sealed class RenameMaterialFolderResponse
+{
+    public RenameMaterialFolderResponse(
+        Guid id,
+        string name,
+        int sortOrder)
+    {
+        Id = id;
+        Name = name;
+        SortOrder = sortOrder;
+    }
+
+    public Guid Id { get; }
+    public string Name { get; }
+    public int SortOrder { get; }
+}
 
 /// <summary>Koren strukture: fascikle i materijali koji nisu ni u jednoj fascikli (ST-010, US-04).</summary>
 internal sealed class MaterialStructureResponse
