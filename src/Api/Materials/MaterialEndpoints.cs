@@ -214,6 +214,26 @@ public static class MaterialEndpoints
         Results.ValidationProblem(new Dictionary<string, string[]> { [key] = [message] });
 }
 
-internal sealed record CreateMaterialRequest(string? Name, string? Description);
+internal sealed class CreateMaterialRequest
+{
+    public CreateMaterialRequest(string? name, string? description)
+    {
+        Name = name;
+        Description = description;
+    }
 
-internal sealed record CreateMaterialResponse(Guid Id, string PublicationState);
+    public string? Name { get; }
+    public string? Description { get; }
+}
+
+internal sealed class CreateMaterialResponse
+{
+    public CreateMaterialResponse(Guid id, string publicationState)
+    {
+        Id = id;
+        PublicationState = publicationState;
+    }
+
+    public Guid Id { get; }
+    public string PublicationState { get; }
+}
