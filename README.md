@@ -285,6 +285,10 @@ Obaveštenje na predmetu (`Announcement`) ima naslov, tekst, autora, izvođenje,
 
 Obaveštenja piše i menja samo osoblje aktivno angažovano na tom izvođenju (angažovanja iz US-7.2). Nastavnik i odgovorni nastavnik mogu i da objave, a asistent samo ako ima pravo objave iz ST-030 na tom izvođenju. Saradnik uklonjen sa izvođenja, osoblje drugog predmeta i student dobijaju 403 samo sa kodom `AnnouncementAccessDenied`, bez sadržaja obaveštenja. Ostale priče ST-008 pozivaju zajednički port `IAnnouncementAccess` (`CanWriteAsync`, `CanPublishAsync`), bez izuzetaka i `null` vrednosti. Kod: `src/Application/Announcements/StaffAnnouncementAccess.cs`, `src/Infrastructure/Announcements/InMemoryPublishRightStore.cs`. Testovi: `tests/Tests/Application/Announcements/StaffAnnouncementAccessTests.cs`. Detalji: [docs/2/us-8.4-ovlascenja-osoblja.md](docs/2/us-8.4-ovlascenja-osoblja.md).
 
+### Objava i povlačenje obaveštenja (ST-008, US-8.3 tim 2)
+
+Osoblje sa pravom objave (US-8.4) objavljuje nacrt i povlači objavljeno obaveštenje. Dozvoljeni prelazi su samo Nacrt → Objavljeno, uz zapis vremena objave, i Objavljeno → Povučeno, bez brisanja zapisa. Ponovljena objava već objavljenog obaveštenja ništa ne menja, pa ne nastaje duplikat. Ostali prelazi se odbijaju sa 409 i jasnom porukom (kodovi `OnlyDraftCanBePublished`, `OnlyPublishedCanBeWithdrawn`), bez izuzetaka i `null` vrednosti. Pravilo prelaza je na jednom mestu, u domenskom servisu `AnnouncementPublication`. Rute: `POST /api/obavestenja/{id}/objava` i `POST /api/obavestenja/{id}/povlacenje`. Kod: `src/Domain/Announcements/AnnouncementPublication.cs`, `src/Application/Announcements/PublishAnnouncementHandler.cs`, `WithdrawAnnouncementHandler.cs`, `src/Api/Announcements/AnnouncementPublicationEndpoints.cs`. Testovi: `tests/Tests/Domain/Announcements/AnnouncementPublicationTests.cs`, `tests/Tests/Application/Announcements/PublishAnnouncementHandlerTests.cs`, `WithdrawAnnouncementHandlerTests.cs`. Detalji: [docs/2/us-8.3-objava-i-povlacenje.md](docs/2/us-8.3-objava-i-povlacenje.md).
+
 
 ## ST-001: Korisnički nalozi
 
