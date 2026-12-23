@@ -1,13 +1,15 @@
 using Application.Materials;
 using ConsoleUi.Materials;
 using Domain.Materials;
+using Infrastructure.Access;
 using Infrastructure.Materials;
 
 namespace ConsoleUi.Scenarios;
 
 /// <summary>
 /// Demonstracija ST-009 (nastavni materijali) nad sintetičkim podacima u memoriji:
-/// kreiranje i izmena materijala, otpremanje priloga i spoljne veze.
+/// kreiranje i izmena materijala, otpremanje priloga, spoljne veze, objava materijala
+/// iz liste za nastavnika, lista materijala za studenta i povlačenje materijala sa potvrdom.
 /// Pokretanje: <c>dotnet run --project src/ConsoleUi -- st-009</c>.
 /// Stvarna provera osoblja (ST-005) i prijava (ST-002) još nisu integrisane.
 /// </summary>
@@ -43,9 +45,19 @@ public static class St009Scenario
         await createForm.RunAsync(demoTeacherId, demoOfferingId);
         Console.WriteLine();
 
+        // Forme ne čitaju repozitorijume, nego podatke materijala dobijaju kroz ovaj upit,
+        // koji prvo proverava pravo nastavnog osoblja (ADR-0005).
+        var attachments = new InMemoryMaterialAttachmentRepository();
+        var externalLinks = new InMemoryMaterialExternalLinkRepository();
+        var getMaterialForStaff = new GetMaterialForStaffHandler(
+            materials,
+            externalLinks,
+            attachments,
+            new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)]));
+
         // Sintetički nastavnik je angažovan na izvođenju demonstracionog materijala.
         var editForm = new EditMaterialDetailsForm(
-            materials,
+            getMaterialForStaff,
             new UpdateMaterialDetailsHandler(
                 materials,
                 new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)]),
@@ -59,7 +71,6 @@ public static class St009Scenario
         // demonstraciju. Prilozi se čuvaju u privremenom direktorijumu, a podaci o njima u memoriji.
         // Pravila tipa i veličine su ista kao u src/Api/appsettings.json (ADR-0002).
         Console.WriteLine();
-        var attachments = new InMemoryMaterialAttachmentRepository();
         var attachmentStorage = new LocalDiskAttachmentFileStorage(
             Path.Combine(Path.GetTempPath(), "studium-consoleui-attachments"));
         var attachmentPolicy = AttachmentUploadPolicy.Create(
@@ -72,7 +83,7 @@ public static class St009Scenario
                 new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)]),
                 attachmentPolicy,
                 new AttachFileToMaterialHandler(materials, attachments, attachmentStorage, attachmentPolicy)),
-            attachments,
+            getMaterialForStaff,
             attachmentPolicy,
             Console.In,
             Console.Out);
@@ -81,7 +92,6 @@ public static class St009Scenario
         // ST-009, US-03: unos spoljne veze u demonstracioni materijal i prikaz liste veza.
         // Veze se čuvaju samo u memoriji; sintetički nastavnik je angažovan na izvođenju materijala.
         Console.WriteLine();
-        var externalLinks = new InMemoryMaterialExternalLinkRepository();
         var addLinkHandler = new AddMaterialExternalLinkHandler(
             materials,
             externalLinks,
@@ -98,5 +108,71 @@ public static class St009Scenario
         new ExternalLinkListView(Console.Out).Show(
             demoMaterial.Id,
             await externalLinks.ListByMaterialAsync(demoMaterial.Id));
+
+        // ST-009, US-07: uklanjanje priloga ili spoljne veze uz potvrdu (podrazumevano „ne“).
+        // Uklanjanje priloga briše i njegovu datoteku iz skladišta.
+        Console.WriteLine();
+        var removeStaffChecker = new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)]);
+        var removeSourceForm = new RemoveMaterialSourceForm(
+            getMaterialForStaff,
+            new RemoveMaterialAttachmentHandler(materials, attachments, attachmentStorage, removeStaffChecker),
+            new RemoveMaterialExternalLinkHandler(materials, externalLinks, removeStaffChecker),
+            Console.In,
+            Console.Out);
+        await removeSourceForm.RunAsync(demoTeacherId, demoMaterial.Id);
+
+        // ST-009, US-08: lista materijala izvođenja za nastavnika sa oznakom stanja i dugmetom
+        // „Objavi” uz nacrt. Objava se odbija ako nekom prilogu nedostaje sačuvana datoteka.
+        // Sintetički nastavnik je angažovan na izvođenju demonstracionog materijala.
+        Console.WriteLine();
+        var demoStaffChecker = new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)]);
+        var staffMaterialList = new StaffMaterialListForm(
+            new ListMaterialsForStaffHandler(materials, demoStaffChecker),
+            new PublishMaterialHandler(materials, attachments, attachmentStorage, demoStaffChecker),
+            Console.In,
+            Console.Out);
+        await staffMaterialList.RunAsync(demoTeacherId, demoMaterial.CourseOfferingId);
+
+        // ST-009, US-10: lista materijala predmeta za studenta (naziv i kratak opis).
+        // Sintetički student je upisan na izvođenje demonstracionog materijala samo za ovu
+        // demonstraciju; stvarna članstva (ST-006) još nisu povezana. Prikazuje se samo
+        // objavljen materijal, pa se nacrt iz forme za kreiranje ne vidi.
+        // Ako nastavnik nije objavio materijal u listi iznad, demonstracija ga objavljuje ovde.
+        Console.WriteLine();
+        if (demoMaterial.PublicationState == MaterialPublicationState.Draft)
+        {
+            demoMaterial.Publish();
+            await materials.UpdateAsync(demoMaterial);
+        }
+        var demoStudentId = Guid.NewGuid();
+        // Drugo sintetičko izvođenje bez materijala prikazuje prazno stanje (US-10, tačka 3).
+        var demoEmptyOfferingId = Guid.NewGuid();
+        var studentMaterialList = new StudentMaterialListView(
+            new ListPublishedMaterialsForStudentHandler(
+                materials,
+                new InMemoryMembershipReader(
+                [
+                    new OfferingMembership(demoStudentId, demoMaterial.CourseOfferingId, MembershipKind.Student, true),
+                    new OfferingMembership(demoStudentId, demoEmptyOfferingId, MembershipKind.Student, true)
+                ])),
+            Console.Out);
+        await studentMaterialList.ShowAsync(demoStudentId, demoMaterial.CourseOfferingId);
+        await studentMaterialList.ShowAsync(demoStudentId, demoEmptyOfferingId);
+
+        // ST-009, US-09: nastavnik povlači objavljen materijal uz potvrdu; posle povlačenja
+        // student ga više ne vidi u listi. Sintetički nastavnik je angažovan na izvođenju materijala.
+        Console.WriteLine();
+        var withdrawForm = new WithdrawMaterialForm(
+            getMaterialForStaff,
+            new WithdrawMaterialHandler(
+                materials,
+                new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)])),
+            Console.In,
+            Console.Out);
+        if (await withdrawForm.RunAsync(demoTeacherId, demoMaterial.Id))
+        {
+            Console.WriteLine();
+            await studentMaterialList.ShowAsync(demoStudentId, demoMaterial.CourseOfferingId);
+        }
     }
 }

@@ -29,15 +29,37 @@ public sealed class InMemoryMaterialRepository : IMaterialRepository
         return Task.FromResult(MaterialResult<Unit>.Success(new Unit()));
     }
 
-    /// <summary>
-    /// Čitanje iz memorije je trenutno, pa se otkazivanje ovde ne proverava:
-    /// povratni tip <c>Material?</c> ne može da ga prijavi bez izuzetka, a <c>null</c>
-    /// bi pogrešno značio „ne postoji”.
-    /// </summary>
-    public Task<Material?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    public Task<MaterialResult<Material>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        _materials.TryGetValue(id, out var material);
-        return Task.FromResult(material);
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromResult(MaterialResult<Material>.Failure("zahtev.otkazan", "Zahtev je otkazan.", new Material()));
+
+        if (!_materials.TryGetValue(id, out var material))
+        {
+            return Task.FromResult(MaterialResult<Material>.Failure(
+                "materijal.nije_pronadjen",
+                "Materijal ne postoji.",
+                new Material()));
+        }
+
+        return Task.FromResult(MaterialResult<Material>.Success(material));
+    }
+
+    public Task<MaterialResult<IReadOnlyList<Material>>> ListByOfferingAsync(
+        Guid courseOfferingId,
+        CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromResult(MaterialResult<IReadOnlyList<Material>>.Failure(
+                "zahtev.otkazan", "Zahtev je otkazan.", Array.Empty<Material>()));
+        }
+
+        IReadOnlyList<Material> result = _materials.Values
+            .Where(m => m.CourseOfferingId == courseOfferingId)
+            .ToArray();
+
+        return Task.FromResult(MaterialResult<IReadOnlyList<Material>>.Success(result));
     }
 
     public Task<MaterialResult<Unit>> UpdateAsync(Material material, CancellationToken cancellationToken = default)

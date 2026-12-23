@@ -34,10 +34,10 @@ public sealed class TeachingAssignmentServiceTests
         {
             Assert.That(result.IsSuccess, Is.True);
             Assert.That(result.Error, Is.Empty);
-            Assert.That(result.Value!.Id, Is.EqualTo(assignment.Id));
-            Assert.That(result.Value!.IsActive, Is.False);
-            Assert.That(result.Value!.RemovedBy, Is.EqualTo(removedBy));
-            Assert.That(result.Value!.RemovedAt, Is.EqualTo(RemovedAt));
+            Assert.That(result.Value, Has.Property("Id").EqualTo(assignment.Id));
+            Assert.That(result.Value, Has.Property("IsActive").False);
+            Assert.That(result.Value, Has.Property("RemovedBy").EqualTo(removedBy));
+            Assert.That(result.Value, Has.Property("RemovedAt").EqualTo(RemovedAt));
             Assert.That(assignment.IsActive, Is.True);
         });
     }
@@ -46,7 +46,7 @@ public sealed class TeachingAssignmentServiceTests
     public void Remove_WhenAlreadyRemoved_ReturnsAlreadyRemoved()
     {
         // Arrange
-        var removed = _service.Remove(NewAssignment(), Guid.NewGuid(), RemovedAt).Value!;
+        var removed = ValueOf(_service.Remove(NewAssignment(), Guid.NewGuid(), RemovedAt));
 
         // Act
         var result = _service.Remove(removed, Guid.NewGuid(), RemovedAt.AddDays(1));
@@ -56,7 +56,7 @@ public sealed class TeachingAssignmentServiceTests
         {
             Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(TeachingAssignmentErrorCodes.AlreadyRemoved));
-            Assert.That(result.Value!.Id, Is.EqualTo(Guid.Empty));
+            Assert.That(result.Value, Has.Property("Id").EqualTo(Guid.Empty));
         });
 
 
@@ -87,7 +87,7 @@ public sealed class TeachingAssignmentServiceTests
         {
             Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(TeachingAssignmentErrorCodes.InvalidAssignment));
-            Assert.That(result.Value!.Id, Is.EqualTo(Guid.Empty));
+            Assert.That(result.Value, Has.Property("Id").EqualTo(Guid.Empty));
         });
 
     }
@@ -106,7 +106,7 @@ public sealed class TeachingAssignmentServiceTests
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
-            Assert.That(result.Value!.Responsibility, Is.EqualTo(Responsibility.ResponsibleTeacher));
+            Assert.That(result.Value, Has.Property("Responsibility").EqualTo(Responsibility.ResponsibleTeacher));
             Assert.That(assignment.Responsibility, Is.EqualTo(Responsibility.Assistant));
         });
     }
@@ -115,7 +115,7 @@ public sealed class TeachingAssignmentServiceTests
     public void PromoteToResponsible_WhenRemoved_ReturnsAlreadyRemoved()
     {
         // Arrange
-        var removed = _service.Remove(NewAssignment(), Guid.NewGuid(), RemovedAt).Value!;
+        var removed = ValueOf(_service.Remove(NewAssignment(), Guid.NewGuid(), RemovedAt));
 
         // Act
         var result = _service.PromoteToResponsible(removed);
@@ -128,4 +128,8 @@ public sealed class TeachingAssignmentServiceTests
         });
 
     }
+
+    // Vrednost uspešnog rezultata; ako je nema, prazno angažovanje (bez null).
+    private static TeachingAssignment ValueOf(global::Domain.Common.Result<TeachingAssignment> result) =>
+        result.Value is TeachingAssignment value ? value : new TeachingAssignment();
 }

@@ -128,8 +128,8 @@ public sealed class UploadMaterialAttachmentsHandlerTests
         Assert.That(result.IsSuccess, Is.True, result.Error.Message);
         var stored = (await _attachments.ListByMaterialAsync(_material.Id))
             .Single(a => a.Id == result.Value[0].Attachment!.Id);
-        await using var stream = await storage.OpenReadAsync(stored.StorageKey);
-        using var reader = new StreamReader(stream!);
+        await using var stream = (await storage.OpenReadAsync(stored.StorageKey)).Value;
+        using var reader = new StreamReader(stream);
         Assert.That(await reader.ReadToEndAsync(), Is.EqualTo("tekst priloga"));
     }
 

@@ -7,7 +7,7 @@ namespace Infrastructure.Materials;
 /// <summary>
 /// Memorijski adapter za spoljne veze materijala (ST-009, US-03); nema trajnog čuvanja podataka.
 /// Služi do uvođenja baze (zahteva ADR, videti docs/architecture.md i ADR-0003).
-/// Greške upisa se vraćaju kroz <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005).
+/// Greške se vraćaju kroz <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005).
 /// </summary>
 public sealed class InMemoryMaterialExternalLinkRepository : IMaterialExternalLinkRepository
 {
@@ -43,10 +43,21 @@ public sealed class InMemoryMaterialExternalLinkRepository : IMaterialExternalLi
         return Task.FromResult(result);
     }
 
-    public Task<MaterialExternalLink?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    public Task<MaterialResult<MaterialExternalLink>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        _links.TryGetValue(id, out var link);
-        return Task.FromResult(link);
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromResult(MaterialResult<MaterialExternalLink>.Failure(
+                "zahtev.otkazan", "Zahtev je otkazan.", new MaterialExternalLink()));
+        }
+
+        if (!_links.TryGetValue(id, out var link))
+        {
+            return Task.FromResult(MaterialResult<MaterialExternalLink>.Failure(
+                "veza.nije_pronadjena", "Veza ne postoji.", new MaterialExternalLink()));
+        }
+
+        return Task.FromResult(MaterialResult<MaterialExternalLink>.Success(link));
     }
 
     public Task<bool> RemoveAsync(Guid id, CancellationToken cancellationToken = default)

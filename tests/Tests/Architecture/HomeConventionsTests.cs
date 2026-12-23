@@ -57,12 +57,18 @@ public sealed class HomeConventionsTests
 
     private static string FindRepositoryRoot()
     {
-        var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Solution.sln")))
+        // Ide folder po folder nagore dok ne nađe Solution.sln (najviše 10 nivoa).
+        var directory = TestContext.CurrentContext.TestDirectory;
+        for (var level = 0; level < 10; level++)
         {
-            directory = directory.Parent;
+            if (File.Exists(Path.Combine(directory, "Solution.sln")))
+            {
+                return directory;
+            }
+
+            directory = Path.GetFullPath(Path.Combine(directory, ".."));
         }
 
-        return directory?.FullName ?? TestContext.CurrentContext.TestDirectory;
+        return TestContext.CurrentContext.TestDirectory;
     }
 }

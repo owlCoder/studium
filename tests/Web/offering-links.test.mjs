@@ -93,7 +93,7 @@ test("kartica bez veza nema blok sa vezama", () => {
 
   assert.equal(hasOfferingLinks({ ...ers, links: [], openTasks: [] }), false);
   assert.equal(hasOfferingLinks({ courseName: "Baze podataka" }), false);
-  assert.equal(card.byClass("offering-card__links"), null);
+  assert.equal(card.byClass("offering-card__links").exists, false);
 });
 
 test("neispravno izvođenje daje prazne liste veza, bez izuzetka", () => {
@@ -112,7 +112,7 @@ test("nacrt koji server ne pošalje ne pojavljuje se na kartici", () => {
   const hrefs = anchors(card).map(a => a.getAttribute("href"));
 
   assert.equal(hrefs.some(h => h.includes(TASK)), false);
-  assert.equal(card.byClass("offering-card__task-list"), null);
+  assert.equal(card.byClass("offering-card__task-list").exists, false);
 });
 
 test("isSafeRelativeHref prihvata samo putanje unutar aplikacije", () => {

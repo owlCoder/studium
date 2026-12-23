@@ -11,7 +11,6 @@ public sealed class InMemoryActivationCodeRepository : IActivationCodeRepository
 
     public Task SaveAsync(ActivationCode code, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(code);
 
         lock (_gate)
         {
