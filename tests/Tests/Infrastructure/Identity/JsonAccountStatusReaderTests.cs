@@ -1,6 +1,7 @@
 using Infrastructure.Identity;
 using NUnit.Framework;
 using Application.Identity;
+using Infrastructure.Users;
 
 namespace Tests.Infrastructure.Identity;
 
@@ -35,5 +36,19 @@ public sealed class JsonAccountStatusReaderTests
 
         Assert.That(reader.Activate(Guid.Empty).Error, Is.EqualTo(SessionErrorCodes.UserRequired));
         Assert.That(reader.Deactivate(Guid.Empty).Error, Is.EqualTo(SessionErrorCodes.UserRequired));
+    }
+
+    [Test]
+    public async Task StanjeNalogaOstajePoslePonovnogPokretanja()
+    {
+        var path = IdentityTestFiles.NewPath();
+        var users = new InMemoryUserRepository();
+        var userId = Guid.NewGuid();
+
+        new JsonAccountStatusReader(path, users).Activate(userId);
+        Assert.That(await new JsonAccountStatusReader(path, users).IsActiveAsync(userId), Is.True);
+
+        new JsonAccountStatusReader(path, users).Deactivate(userId);
+        Assert.That(await new JsonAccountStatusReader(path, users).IsActiveAsync(userId), Is.False);
     }
 }

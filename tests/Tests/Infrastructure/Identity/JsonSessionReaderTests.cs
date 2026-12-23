@@ -44,4 +44,26 @@ public sealed class JsonSessionReaderTests
         Assert.That(reader.Register(" ", Guid.NewGuid()).Error, Is.EqualTo(SessionErrorCodes.TokenRequired));
         Assert.That(reader.Register("token-a", Guid.Empty).Error, Is.EqualTo(SessionErrorCodes.UserRequired));
     }
+
+    [Test]
+    public async Task SesijaOstajePoslePonovnogPokretanja()
+    {
+        var path = IdentityTestFiles.NewPath();
+        var userId = Guid.NewGuid();
+        new JsonSessionReader(path).Register("token-a", userId);
+
+        var afterRestart = new JsonSessionReader(path);
+
+        Assert.That((await afterRestart.FindUserIdAsync("token-a")).Value, Is.EqualTo(userId));
+    }
+
+    [Test]
+    public void FajlCuvaHesTokena_ANeSamToken()
+    {
+        var path = IdentityTestFiles.NewPath();
+
+        new JsonSessionReader(path).Register("tajni-token", Guid.NewGuid());
+
+        Assert.That(File.ReadAllText(path), Does.Not.Contain("tajni-token"));
+    }
 }
