@@ -52,8 +52,8 @@ public sealed class JsonStorageApiTests
     {
         var token = "test-" + Guid.NewGuid().ToString("N");
         var teacher = Guid.NewGuid();
-        app.Services.GetRequiredService<InMemorySessionReader>().Register(token, teacher);
-        app.Services.GetRequiredService<InMemoryAccountStatusReader>().Activate(teacher);
+        app.Services.GetRequiredService<JsonSessionReader>().Register(token, teacher);
+        app.Services.GetRequiredService<JsonAccountStatusReader>().Activate(teacher);
         var client = app.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return client;
