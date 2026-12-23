@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
+using Tests.Infrastructure.Identity;
 
 namespace Tests.Api;
 
@@ -16,9 +17,9 @@ namespace Tests.Api;
 [TestFixture]
 public sealed class SessionIdentityEndpointTests
 {
-    private WebApplicationFactory<Program> _factory = null!;
-    private JsonSessionReader _sessions = null!;
-    private JsonAccountStatusReader _accounts = null!;
+    private WebApplicationFactory<Program> _factory = new();
+    private JsonSessionReader _sessions = IdentityTestFiles.Sessions();
+    private JsonAccountStatusReader _accounts = IdentityTestFiles.Accounts();
 
     [SetUp]
     public void SetUp()

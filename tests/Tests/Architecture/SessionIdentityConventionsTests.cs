@@ -45,11 +45,11 @@ public sealed class SessionIdentityConventionsTests
     private static string FindRepositoryRoot()
     {
         var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Solution.sln")))
+        while (!File.Exists(Path.Combine(directory.FullName, "Solution.sln")) && directory.Parent is DirectoryInfo parent)
         {
-            directory = directory.Parent;
+            directory = parent;
         }
 
-        return directory?.FullName ?? TestContext.CurrentContext.TestDirectory;
+        return directory.FullName;
     }
 }
