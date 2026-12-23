@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Tests.Api;
 
 /// <summary>
-/// ST-010, US-03: HTTP ugovor za preimenovanje fascikle, PUT /material-folders/{folderId}/name,
+/// ST-010, preimenovanje foldera: HTTP ugovor za preimenovanje fascikle, PUT /material-folders/{folderId}/name,
 /// preko celog API-ja sa demo prijavom tima ST-006. Provera osoblja (ST-005) zamenjena je
 /// testnim adapterom.
 /// </summary>

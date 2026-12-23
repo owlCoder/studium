@@ -4,7 +4,7 @@ using Domain.Materials;
 namespace ConsoleUi.Materials;
 
 /// <summary>
-/// Konzolna forma za unos novog naziva fascikle (ST-010, US-03).
+/// Konzolna forma za unos novog naziva fascikle (ST-010, preimenovanje foldera).
 /// Prazan ili zauzet naziv ponavlja pitanje, a kraj ulaza odustaje bez izmene.
 /// Forma je samo prezentacija: pravo pristupa (ST-005), jedinstvenost naziva na nivou i izmenu
 /// sprovodi <see cref="RenameMaterialFolderHandler"/>; pravilo o obaveznom nazivu je u

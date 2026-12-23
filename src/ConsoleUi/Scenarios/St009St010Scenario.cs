@@ -139,7 +139,7 @@ public static class St009St010Scenario
         await new CreateMaterialFolderForm(createFolderHandler, Console.In, Console.Out)
             .RunAsync(demoTeacherId, demoMaterial.CourseOfferingId);
 
-        // ST-010, US-03: preimenovanje fascikle „Predavanja”; struktura ispod prikazuje novi naziv.
+        // ST-010, preimenovanje foldera „Predavanja”; struktura ispod prikazuje novi naziv.
         if (demoFolder.IsSuccess)
         {
             Console.WriteLine();
