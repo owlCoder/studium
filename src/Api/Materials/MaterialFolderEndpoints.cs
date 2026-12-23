@@ -159,7 +159,15 @@ internal sealed record RenameMaterialFolderRequest(string? Name);
 internal sealed record RenameMaterialFolderResponse(Guid Id, string Name, int SortOrder);
 
 /// <summary>Odredište premeštanja materijala (US-06); <c>null</c> ili izostavljeno polje = koren izvođenja.</summary>
-internal sealed record MoveMaterialToFolderRequest(Guid? FolderId);
+internal sealed class MoveMaterialToFolderRequest
+{
+    public MoveMaterialToFolderRequest(Guid? folderId)
+    {
+        FolderId = folderId;
+    }
+
+    public Guid? FolderId { get; }
+}
 
 /// <summary>Koren strukture: fascikle i materijali koji nisu ni u jednoj fascikli (ST-010, US-04).</summary>
 internal sealed record MaterialStructureResponse(

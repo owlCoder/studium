@@ -106,5 +106,17 @@ public sealed class MoveMaterialForm
     }
 
     /// <summary>Odredište u listi; <c>FolderId</c> <c>null</c> je koren izvođenja.</summary>
-    private sealed record Destination(Guid? FolderId, string Name, string Label);
+    private sealed class Destination
+    {
+        public Destination(Guid? folderId, string name, string label)
+        {
+            FolderId = folderId;
+            Name = name;
+            Label = label;
+        }
+
+        public Guid? FolderId { get; }
+        public string Name { get; }
+        public string Label { get; }
+    }
 }
