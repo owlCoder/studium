@@ -29,6 +29,7 @@ public sealed class CreateMaterialFormTests
         var form = new CreateMaterialForm(
             new CreateMaterialHandler(
                 _repository,
+                new InMemoryMaterialFolderRepository(),
                 new InMemoryOfferingStaffChecker([(TeacherId, OfferingId)])),
             new StringReader(userInput),
             output);

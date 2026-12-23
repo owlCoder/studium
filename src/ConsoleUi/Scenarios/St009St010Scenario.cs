@@ -23,6 +23,7 @@ public static class St009St010Scenario
         Console.WriteLine("STUDIUM | ST-009 + ST-010: nastavni materijali i njihova organizacija (sintetički podaci u memoriji)");
 
         var materials = new InMemoryMaterialRepository();
+        var folders = new InMemoryMaterialFolderRepository();
         var demoMaterial = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", "Uvod u predmet");
         // IMaterialRepository.AddAsync vraća MaterialResult (ADR-0005); neuspeh se ne sme prećutati.
         var demoAdded = await materials.AddAsync(demoMaterial);
@@ -40,6 +41,7 @@ public static class St009St010Scenario
         var createForm = new CreateMaterialForm(
             new CreateMaterialHandler(
                 materials,
+                folders,
                 new InMemoryOfferingStaffChecker([(demoTeacherId, demoOfferingId)])),
             Console.In,
             Console.Out);
@@ -127,7 +129,6 @@ public static class St009St010Scenario
         // Sintetički nastavnik je angažovan na izvođenju demonstracionog materijala.
         Console.WriteLine();
         Console.WriteLine("ST-010: organizacija nastavnih materijala");
-        var folders = new InMemoryMaterialFolderRepository();
         var createFolderHandler = new CreateMaterialFolderHandler(
             folders,
             new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)]));

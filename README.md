@@ -657,7 +657,7 @@ Konzolni scenario radi sa sintetičkim nastavnikom i izvođenjem; prilozi se ču
 
 | Ruta | Namena | Ishodi |
 | --- | --- | --- |
-| `POST /offerings/{offeringId}/materials` | kreiranje materijala (nacrt) | `201`; `400` neispravan unos; `403` nije osoblje izvođenja |
+| `POST /offerings/{offeringId}/materials` | kreiranje materijala (nacrt) u korenu ili u fascikli (`folderId`, ST-010) | `201`; `400` neispravan unos; `403` nije osoblje izvođenja; `404` fascikla ne postoji na tom izvođenju |
 | `POST /materials/{materialId}/attachments` | otpremanje jedne ili više datoteka | `201`; `200` ako deo datoteka nije sačuvan; `400`; `403`; `404` |
 | `DELETE /materials/{materialId}/attachments/{attachmentId}` | uklanjanje priloga | `204`; `400`; `403`; `404` |
 | `DELETE /materials/{materialId}/links/{linkId}` | uklanjanje spoljne veze | `204`; `400`; `403`; `404` |
@@ -693,7 +693,7 @@ Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje dem
 - Izmena, objava i povlačenje materijala i dodavanje spoljne veze imaju samo konzolni ulaz (nema HTTP endpointa).
 - Detalji materijala za studenta nemaju HTTP endpoint; `MaterialDetailsView` i `AttachmentDownloadView` nisu uključeni u konzolni scenario.
 - U API-ju uređivanje materijala i fascikli za sada vraća `403`, jer privremeni `InMemoryOfferingStaffChecker` nema angažovanja (čeka ST-005).
-- ST-010: materijal može da pripada fascikli i prikaz strukture ga prikazuje u njoj, ali izbor fascikle pri kreiranju još nije implementiran, pa novi materijal ide u koren.
+- ST-010: fascikla materijala se pri kreiranju zadaje samo kroz HTTP (`folderId`); izbor fascikle u konzolnoj formi još nije implementiran, pa iz nje materijal ide u koren.
 - ST-010: podfascikla se pravi samo preko HTTP endpointa, jer opcija u konzolnom prikazu još nije urađena; promena redosleda, premeštanje i prikaz studentu nisu implementirani. Preimenovanje menja samo naziv fascikle, ne i njeno mesto.
 - Podaci su u memoriji i gube se po zaustavljanju; datoteke priloga su na lokalnom disku.
 

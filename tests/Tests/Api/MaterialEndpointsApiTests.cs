@@ -134,6 +134,39 @@ public sealed class MaterialEndpointsApiTests
         Assert.That(await ValidationErrorAsync(response, "name"), Is.EqualTo("Naziv materijala je obavezan."));
     }
 
+    // ST-010, US-05: opciona fascikla materijala
+    private async Task<(HttpStatusCode Status, IReadOnlyList<Material> Saved, Guid FolderId)> CreateInFolderAsync(
+        Guid folderOfferingId)
+    {
+        var folder = new MaterialFolder(Guid.NewGuid(), folderOfferingId, null, "Vežbe", 0);
+        await _factory.Services.GetRequiredService<IMaterialFolderRepository>().AddAsync(folder);
+
+        var response = await _client.SendAsync(Request(
+            HttpMethod.Post, $"/offerings/{OfferingId}/materials", TeacherId,
+            JsonContent.Create(new { name = "Zadaci", folderId = folder.Id })));
+
+        var saved = await _factory.Services.GetRequiredService<IMaterialRepository>().ListByOfferingAsync(OfferingId);
+        return (response.StatusCode, saved.Value, folder.Id);
+    }
+
+    [Test]
+    public async Task CreateMaterial_FolderOfSameOffering_Returns201AndSavesFolder()
+    {
+        var (status, saved, folderId) = await CreateInFolderAsync(OfferingId);
+
+        Assert.That(status, Is.EqualTo(HttpStatusCode.Created));
+        Assert.That(saved.Single().FolderId, Is.EqualTo(folderId));
+    }
+
+    [Test]
+    public async Task CreateMaterial_FolderOfOtherOffering_Returns404AndSavesNothing()
+    {
+        var (status, saved, _) = await CreateInFolderAsync(OtherOfferingId);
+
+        Assert.That(status, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(saved, Is.Empty);
+    }
+
     [Test]
     public async Task CreateMaterial_Staff_Returns201WithDraftAndLocation()
     {
