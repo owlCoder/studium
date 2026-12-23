@@ -18,19 +18,15 @@ public sealed class StudentOfferingsConventionsTests
         "src/Application/Enrollments/IStudentOfferingsReader.cs",
         "src/Application/Enrollments/ListStudentOfferingsHandler.cs",
         "src/Application/Enrollments/StudentOfferingErrorCodes.cs",
-<<<<<<< HEAD
-        "src/Infrastructure/Enrollments/InMemoryStudentOfferingsReader.cs",
+        "src/Application/Enrollments/NonArchivedStudentOfferingsReader.cs",
+        "src/Infrastructure/Enrollments/JsonStudentOfferingsReader.cs",
+        "src/Infrastructure/Enrollments/StudentOfferingsJsonFile.cs",
         // US-8.1: model i tabela obaveštenja
         "src/Domain/Announcements/Announcement.cs",
         "src/Application/Announcements/IAnnouncementRepository.cs",
         "src/Infrastructure/Announcements/AnnouncementJsonFile.cs",
         "src/Infrastructure/Announcements/JsonAnnouncementRepository.cs",
         "src/Infrastructure/Demo/AnnouncementDemoData.cs"
-=======
-        "src/Application/Enrollments/NonArchivedStudentOfferingsReader.cs",
-        "src/Infrastructure/Enrollments/JsonStudentOfferingsReader.cs",
-        "src/Infrastructure/Enrollments/StudentOfferingsJsonFile.cs"
->>>>>>> origin/main
     };
 
     [Test]
