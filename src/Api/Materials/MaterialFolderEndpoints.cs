@@ -153,16 +153,39 @@ internal sealed record RenameMaterialFolderRequest(string? Name);
 internal sealed record RenameMaterialFolderResponse(Guid Id, string Name, int SortOrder);
 
 /// <summary>Koren strukture: fascikle i materijali koji nisu ni u jednoj fascikli (ST-010, US-04).</summary>
-internal sealed record MaterialStructureResponse(
-    IReadOnlyList<MaterialFolderResponse> Folders,
-    IReadOnlyList<StructureMaterialResponse> Materials);
-
-internal sealed record MaterialFolderResponse(
-    Guid Id,
-    string Name,
-    IReadOnlyList<MaterialFolderResponse> Folders,
-    IReadOnlyList<StructureMaterialResponse> Materials)
+internal sealed class MaterialStructureResponse
 {
+    public MaterialStructureResponse(
+        IReadOnlyList<MaterialFolderResponse> folders,
+        IReadOnlyList<StructureMaterialResponse> materials)
+    {
+        Folders = folders;
+        Materials = materials;
+    }
+
+    public IReadOnlyList<MaterialFolderResponse> Folders { get; }
+    public IReadOnlyList<StructureMaterialResponse> Materials { get; }
+}
+
+internal sealed class MaterialFolderResponse
+{
+    public MaterialFolderResponse(
+        Guid id,
+        string name,
+        IReadOnlyList<MaterialFolderResponse> folders,
+        IReadOnlyList<StructureMaterialResponse> materials)
+    {
+        Id = id;
+        Name = name;
+        Folders = folders;
+        Materials = materials;
+    }
+
+    public Guid Id { get; }
+    public string Name { get; }
+    public IReadOnlyList<MaterialFolderResponse> Folders { get; }
+    public IReadOnlyList<StructureMaterialResponse> Materials { get; }
+
     public static MaterialFolderResponse From(MaterialFolderNode folder) =>
         new(
             folder.Id,
@@ -172,8 +195,19 @@ internal sealed record MaterialFolderResponse(
 }
 
 /// <summary>Stanje je tekst (<c>Draft</c>, <c>Published</c>, <c>Withdrawn</c>), kao kod kreiranja materijala.</summary>
-internal sealed record StructureMaterialResponse(Guid Id, string Name, string PublicationState)
+internal sealed class StructureMaterialResponse
 {
+    public StructureMaterialResponse(Guid id, string name, string publicationState)
+    {
+        Id = id;
+        Name = name;
+        PublicationState = publicationState;
+    }
+
+    public Guid Id { get; }
+    public string Name { get; }
+    public string PublicationState { get; }
+
     public static StructureMaterialResponse From(StaffMaterialListItem material) =>
         new(material.Id, material.Name, material.PublicationState.ToString());
 }
