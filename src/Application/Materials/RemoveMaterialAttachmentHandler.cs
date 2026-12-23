@@ -5,10 +5,19 @@ namespace Application.Materials;
 /// <summary>
 /// Zahtev za uklanjanje jednog priloga iz materijala (ST-009, US-07).
 /// </summary>
-public sealed record RemoveMaterialAttachmentCommand(
-    Guid RequestingUserId,
-    Guid MaterialId,
-    Guid AttachmentId);
+public sealed class RemoveMaterialAttachmentCommand
+{
+    public RemoveMaterialAttachmentCommand(Guid requestingUserId, Guid materialId, Guid attachmentId)
+    {
+        RequestingUserId = requestingUserId;
+        MaterialId = materialId;
+        AttachmentId = attachmentId;
+    }
+
+    public Guid RequestingUserId { get; }
+    public Guid MaterialId { get; }
+    public Guid AttachmentId { get; }
+}
 
 /// <summary>
 /// Slučaj upotrebe: nastavnik uklanja prilog iz materijala (ST-009, US-07, tačke 1 i 2).

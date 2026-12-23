@@ -2,12 +2,31 @@ namespace Application.Materials;
 
 /// <summary>
 /// Zahtev za kreiranje fascikle na izvođenju predmeta (ST-010, US-01 i US-02).
-/// <paramref name="RequestingUserId"/> je identitet prijavljenog korisnika;
-/// mora pripadati nastavnom osoblju izvođenja (ST-005).
-/// <paramref name="ParentFolderId"/> je nadređena fascikla; <c>null</c> znači koren izvođenja.
 /// </summary>
-public sealed record CreateMaterialFolderCommand(
-    Guid RequestingUserId,
-    Guid CourseOfferingId,
-    string Name,
-    Guid? ParentFolderId = null);
+public sealed class CreateMaterialFolderCommand
+{
+    public CreateMaterialFolderCommand(
+        Guid requestingUserId,
+        Guid courseOfferingId,
+        string name,
+        Guid? parentFolderId = null)
+    {
+        RequestingUserId = requestingUserId;
+        CourseOfferingId = courseOfferingId;
+        Name = name;
+        ParentFolderId = parentFolderId;
+    }
+
+    /// <summary>
+    /// Identitet prijavljenog korisnika; mora pripadati nastavnom osoblju izvođenja (ST-005).
+    /// </summary>
+    public Guid RequestingUserId { get; }
+
+    public Guid CourseOfferingId { get; }
+    public string Name { get; }
+
+    /// <summary>
+    /// Nadređena fascikla; <c>null</c> znači koren izvođenja.
+    /// </summary>
+    public Guid? ParentFolderId { get; }
+}
