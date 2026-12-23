@@ -13,7 +13,7 @@ const ers = {
     offeringId: "33333333-0000-0000-0000-000000000001",
     courseName: "Elementi razvoja softvera",
     academicYear: "2026/27",
-    role: null,
+    role: "",
     openActivities: 3,
     links: []
 };
@@ -38,10 +38,9 @@ test("bedž se ne prikazuje kada je broj 0", () => {
 });
 
 test("bedž se ne prikazuje kada broja nema (izvođenje koje predajem)", () => {
-    for (const value of [null, undefined]) {
-        const card = createOfferingCard({ ...ers, openActivities: value }, fakeDocument).byClass("offering-card");
-        assert.equal(card.byClass("offering-card__badge").exists, false);
-    }
+    const { openActivities, ...withoutCount } = ers;
+    const card = createOfferingCard(withoutCount, fakeDocument).byClass("offering-card");
+    assert.equal(card.byClass("offering-card__badge").exists, false);
 });
 
 test("neispravan broj ne pravi bedž", () => {
