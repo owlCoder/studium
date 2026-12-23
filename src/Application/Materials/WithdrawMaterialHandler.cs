@@ -5,7 +5,17 @@ namespace Application.Materials;
 /// <summary>
 /// Zahtev za povlačenje materijala (ST-009, US-09).
 /// </summary>
-public sealed record WithdrawMaterialCommand(Guid RequestingUserId, Guid MaterialId);
+public sealed class WithdrawMaterialCommand
+{
+    public WithdrawMaterialCommand(Guid requestingUserId, Guid materialId)
+    {
+        RequestingUserId = requestingUserId;
+        MaterialId = materialId;
+    }
+
+    public Guid RequestingUserId { get; }
+    public Guid MaterialId { get; }
+}
 
 /// <summary>
 /// Slučaj upotrebe: nastavnik povlači objavljen materijal (ST-009, US-09, tačka 1).
