@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Application.Materials;
 
 namespace Api.Materials;
@@ -22,7 +23,7 @@ public static class MaterialFolderEndpoints
         app.MapPut("/material-folders/{folderId:guid}/name", RenameFolderAsync);
 
         // US-06: premeštanje materijala u drugu fasciklu ili u koren izvođenja (folderId = null).
-        // Izvođenje se čita iz materijala, pa adresa ne nosi izvođenje.
+        // Izostavljen folderId se odbija. Izvođenje se čita iz materijala, pa adresa ne nosi izvođenje.
         app.MapPut("/materials/{materialId:guid}/folder", MoveMaterialAsync);
 
         return app;
@@ -107,7 +108,7 @@ public static class MaterialFolderEndpoints
         return Results.Ok(new RenameMaterialFolderResponse(folder.Id, folder.Name, folder.SortOrder));
     }
 
-    // 401 bez identiteta → 404 ako materijal ne postoji → 403 ako korisnik nije nastavno osoblje
+    // 401 bez identiteta → 400 ako folderId nije poslat → 404 ako materijal ne postoji → 403 ako korisnik nije nastavno osoblje
     // izvođenja materijala (ST-005) → 404 ako odredišna fascikla ne postoji ili pripada drugom
     // izvođenju (isti odgovor, da se ne otkrije tuđa fascikla) → 204.
     // Menja se samo fascikla materijala, pa identifikator, prilozi i veze ostaju isti.
@@ -120,6 +121,13 @@ public static class MaterialFolderEndpoints
     {
         if (!MaterialEndpoints.TryGetUserId(httpContext, out var userId))
             return Results.Unauthorized();
+
+        // Koren se bira samo izričitim null, da pogrešno ime polja ne bi premestilo materijal u koren.
+        if (!request.IsFolderIdProvided)
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["folderId"] = ["Odredišna fascikla nije zadata. Za koren izvođenja pošalji null."]
+            });
 
         var result = await handler.HandleAsync(
             new MoveMaterialToFolderCommand(userId, materialId, request.FolderId),
@@ -158,15 +166,27 @@ internal sealed record RenameMaterialFolderRequest(string? Name);
 
 internal sealed record RenameMaterialFolderResponse(Guid Id, string Name, int SortOrder);
 
-/// <summary>Odredište premeštanja materijala (US-06); <c>null</c> ili izostavljeno polje = koren izvođenja.</summary>
+/// <summary>
+/// Odredište premeštanja materijala (US-06); <c>null</c> = koren izvođenja. JSON čitač postavlja
+/// <see cref="FolderId"/> samo kad polje postoji u telu zahteva, pa se izostavljeno polje
+/// razlikuje od izričitog <c>null</c>.
+/// </summary>
 internal sealed class MoveMaterialToFolderRequest
 {
-    public MoveMaterialToFolderRequest(Guid? folderId)
+    private readonly Guid? _folderId;
+
+    public Guid? FolderId
     {
-        FolderId = folderId;
+        get => _folderId;
+        init
+        {
+            _folderId = value;
+            IsFolderIdProvided = true;
+        }
     }
 
-    public Guid? FolderId { get; }
+    [JsonIgnore]
+    public bool IsFolderIdProvided { get; private init; }
 }
 
 /// <summary>Koren strukture: fascikle i materijali koji nisu ni u jednoj fascikli (ST-010, US-04).</summary>

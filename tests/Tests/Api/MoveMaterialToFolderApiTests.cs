@@ -121,20 +121,36 @@ public sealed class MoveMaterialToFolderApiTests
         Assert.That(await FolderOfAsync(material), Is.Null);
     }
 
-    // Izostavljeno polje je isto što i null: materijal ide u koren izvođenja.
+    // --- Odbijeni zahtevi ne menjaju fasciklu materijala ---
+
+    // Koren se bira samo izričitim null; izostavljeno polje je neispravan zahtev.
     [Test]
-    public async Task Move_WithoutFolderField_MovesMaterialToRoot()
+    public async Task Move_WithoutFolderField_Returns400AndChangesNothing()
     {
         var from = await AddFolderAsync("Vežbe");
         var material = await AddMaterialAsync(from.Id);
 
         var response = await MoveAsync(TeacherId, material.Id, new { });
 
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
-        Assert.That(await FolderOfAsync(material), Is.Null);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(body.RootElement.GetProperty("errors").GetProperty("folderId")[0].GetString(),
+            Is.EqualTo("Odredišna fascikla nije zadata. Za koren izvođenja pošalji null."));
+        Assert.That(await FolderOfAsync(material), Is.EqualTo(from.Id));
     }
 
-    // --- Odbijeni zahtevi ne menjaju fasciklu materijala ---
+    [Test]
+    public async Task Move_WithMisspelledFolderField_Returns400AndChangesNothing()
+    {
+        var from = await AddFolderAsync("Predavanja", 0);
+        var to = await AddFolderAsync("Vežbe", 1);
+        var material = await AddMaterialAsync(from.Id);
+
+        var response = await MoveAsync(TeacherId, material.Id, new { folder = to.Id });
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(await FolderOfAsync(material), Is.EqualTo(from.Id));
+    }
 
     [Test]
     public async Task Move_WithoutUser_Returns401AndChangesNothing()
