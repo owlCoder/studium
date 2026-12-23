@@ -30,8 +30,12 @@ public sealed class CreateMaterialFolderHandlerTests
     private static InMemoryOfferingStaffChecker Staff() =>
         new([(TeacherId, OfferingId), (TeacherId, SecondOfferingId)]);
 
-    private static CreateMaterialFolderCommand Command(string name, Guid? userId = null, Guid? offeringId = null) =>
-        new(userId ?? TeacherId, offeringId ?? OfferingId, name);
+    private static CreateMaterialFolderCommand Command(
+        string name,
+        Guid? userId = null,
+        Guid? offeringId = null,
+        Guid? parentFolderId = null) =>
+        new(userId ?? TeacherId, offeringId ?? OfferingId, name, parentFolderId);
 
     private async Task<IReadOnlyList<MaterialFolder>> RootFoldersAsync(Guid offeringId) =>
         (await _repository.ListByParentAsync(offeringId, null)).Value;
@@ -92,7 +96,7 @@ public sealed class CreateMaterialFolderHandlerTests
     {
         var parent = (await _handler.HandleAsync(Command("Vežbe"))).Value;
 
-        var result = await _handler.HandleAsync(Command("Vežba 1") with { ParentFolderId = parent.Id });
+        var result = await _handler.HandleAsync(Command("Vežba 1", parentFolderId: parent.Id));
 
         Assert.That(result.IsSuccess, Is.True);
         var saved = (await _repository.ListByParentAsync(OfferingId, parent.Id)).Value.Single();
@@ -110,9 +114,9 @@ public sealed class CreateMaterialFolderHandlerTests
     public async Task HandleAsync_AllowsMoreThanTwoLevels()
     {
         var first = (await _handler.HandleAsync(Command("Vežbe"))).Value;
-        var second = (await _handler.HandleAsync(Command("Vežba 1") with { ParentFolderId = first.Id })).Value;
+        var second = (await _handler.HandleAsync(Command("Vežba 1", parentFolderId: first.Id))).Value;
 
-        var third = await _handler.HandleAsync(Command("Rešenja") with { ParentFolderId = second.Id });
+        var third = await _handler.HandleAsync(Command("Rešenja", parentFolderId: second.Id));
 
         Assert.That(third.IsSuccess, Is.True);
         Assert.That(third.Value.ParentFolderId, Is.EqualTo(second.Id));
@@ -126,9 +130,9 @@ public sealed class CreateMaterialFolderHandlerTests
         // Veći redosled u korenu ne sme da utiče na redosled u nadređenoj fascikli.
         await _repository.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Predavanja", 9));
 
-        var first = await _handler.HandleAsync(Command("Vežba 1") with { ParentFolderId = parentId });
+        var first = await _handler.HandleAsync(Command("Vežba 1", parentFolderId: parentId));
         await _repository.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, parentId, "Vežba 2", 5));
-        var last = await _handler.HandleAsync(Command("Vežba 3") with { ParentFolderId = parentId });
+        var last = await _handler.HandleAsync(Command("Vežba 3", parentFolderId: parentId));
 
         Assert.Multiple(() =>
         {
@@ -144,10 +148,10 @@ public sealed class CreateMaterialFolderHandlerTests
     {
         var exercises = (await _handler.HandleAsync(Command("Vežbe"))).Value;
         var lectures = (await _handler.HandleAsync(Command("Predavanja"))).Value;
-        await _handler.HandleAsync(Command("Prva nedelja") with { ParentFolderId = exercises.Id });
+        await _handler.HandleAsync(Command("Prva nedelja", parentFolderId: exercises.Id));
 
-        var sameParent = await _handler.HandleAsync(Command(" prva nedelja ") with { ParentFolderId = exercises.Id });
-        var otherParent = await _handler.HandleAsync(Command("Prva nedelja") with { ParentFolderId = lectures.Id });
+        var sameParent = await _handler.HandleAsync(Command(" prva nedelja ", parentFolderId: exercises.Id));
+        var otherParent = await _handler.HandleAsync(Command("Prva nedelja", parentFolderId: lectures.Id));
 
         AssertFailure(sameParent, "fascikla.naziv_zauzet", "Fascikla sa tim nazivom već postoji na ovom nivou.");
         Assert.That(otherParent.IsSuccess, Is.True);
@@ -163,7 +167,7 @@ public sealed class CreateMaterialFolderHandlerTests
     {
         await _handler.HandleAsync(Command("Vežbe"));
 
-        var result = await _handler.HandleAsync(Command("Vežba 1") with { ParentFolderId = parentId });
+        var result = await _handler.HandleAsync(Command("Vežba 1", parentFolderId: parentId));
 
         AssertFailure(result, "fascikla.nije_pronadjena", "Nadređena fascikla ne postoji.");
         Assert.That((await _repository.ListByOfferingAsync(OfferingId)).Value, Has.Count.EqualTo(1));
@@ -175,7 +179,7 @@ public sealed class CreateMaterialFolderHandlerTests
     {
         var foreignParent = (await _handler.HandleAsync(Command("Vežbe", offeringId: SecondOfferingId))).Value;
 
-        var result = await _handler.HandleAsync(Command("Vežba 1") with { ParentFolderId = foreignParent.Id });
+        var result = await _handler.HandleAsync(Command("Vežba 1", parentFolderId: foreignParent.Id));
 
         AssertFailure(result, "fascikla.nije_pronadjena", "Nadređena fascikla ne postoji.");
         Assert.That((await _repository.ListByOfferingAsync(OfferingId)).Value, Is.Empty);
@@ -186,7 +190,7 @@ public sealed class CreateMaterialFolderHandlerTests
     public async Task HandleAsync_ChecksAccessBeforeParentFolder()
     {
         var result = await _handler.HandleAsync(
-            Command("Vežba 1", userId: Guid.NewGuid()) with { ParentFolderId = Guid.NewGuid() });
+            Command("Vežba 1", userId: Guid.NewGuid(), parentFolderId: Guid.NewGuid()));
 
         Assert.That(result.Error.Code, Is.EqualTo("fascikla.pristup_odbijen"));
     }
@@ -201,7 +205,7 @@ public sealed class CreateMaterialFolderHandlerTests
                 "zahtev.otkazan", "Zahtev je otkazan.", new MaterialFolder()));
         var handler = new CreateMaterialFolderHandler(repository.Object, Staff());
 
-        var result = await handler.HandleAsync(Command("Vežba 1") with { ParentFolderId = Guid.NewGuid() });
+        var result = await handler.HandleAsync(Command("Vežba 1", parentFolderId: Guid.NewGuid()));
 
         AssertFailure(result, "zahtev.otkazan", "Zahtev je otkazan.");
         repository.Verify(x => x.AddAsync(
