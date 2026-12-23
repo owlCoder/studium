@@ -16,6 +16,7 @@ using Domain.Dashboard;
 using Infrastructure.Dashboard;
 using Application.Engagements;
 using Application.Enrollments;
+using Api.Announcements;
 using Application.Announcements;
 using Infrastructure.Announcements;
 using Application.Identity;
@@ -209,6 +210,22 @@ builder.Services.AddScoped<CheckContentAccessHandler>();
 // US-8.1: tabela obaveštenja, trajno u JSON fajlu (putanja u appsettings.json).
 var announcementsFile = builder.Configuration["Announcements:JsonFilePath"] is string configuredPath ? configuredPath : "App_Data/st-008/obavestenja.json";
 builder.Services.AddSingleton<IAnnouncementRepository>(_ => new JsonAnnouncementRepository(announcementsFile, AnnouncementDemoData.Create()));
+
+// US-8.6: objavljena obaveštenja za studenta.
+builder.Services.AddScoped<ListStudentAnnouncementsHandler>();
+builder.Services.AddScoped<EditAnnouncementHandler>();
+
+// US-8.2: čuvanje nacrta obaveštenja.
+builder.Services.AddScoped<ICreateAnnouncementDraft, CreateAnnouncementDraftHandler>();
+
+// US-8.3: objava i povlačenje obaveštenja.
+builder.Services.AddScoped<PublishAnnouncementHandler>();
+builder.Services.AddScoped<WithdrawAnnouncementHandler>();
+
+
+// US-8.4: ovlašćenja osoblja po izvođenju (angažovanje i pravo objave iz ST-030).
+builder.Services.AddSingleton<IPublishRightReader, InMemoryPublishRightStore>();
+builder.Services.AddScoped<IAnnouncementAccess, StaffAnnouncementAccess>();
 
 // US-7.5: identitet iz sesije. Privremeni memorijski adapteri dok se ne integrišu ST-001 i ST-002;
 // tada se samo ove dve registracije porta preusmere na njihove evidencije.
@@ -449,6 +466,9 @@ app.MapCourseEndpoints();
 
 // ST-007: endpointi početnog pregleda (US-7.1, 7.2, 7.4, 7.5, 7.6, 7.10) su u src/Api/Home/HomeEndpoints.cs.
 app.MapHomeEndpoints();
+app.MapEditAnnouncementEndpoint();
+app.MapCreateAnnouncementDraftEndpoint();
+app.MapAnnouncementPublicationEndpoints();
 app.MapStudentAssignmentEndpoints();
 
 
