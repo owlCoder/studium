@@ -40,6 +40,15 @@ sequenceDiagram
 - **Šta se nadovezuje:** US-7.4 (broj u `GET /pocetna`, Tamara), US-7.10 (veze ka otvorenim zadacima koriste isto pravilo, Tamara), US-7.12 (testovi prihvatanja, Milena).
 - Zadaci i predaje dolaze iz adaptera ST-011 i ST-012 (`AssignmentActivityReader`, `AssignmentActivitySubmissionReader`, Uroš), registrovanih u `Program.cs`. Ostale aktivnosti, predaje i pojedinačni rokovi (ST-015) čuvaju se trajno u JSON fajlu `src/Api/App_Data/st-007/aktivnosti.json` (`JsonActivityStore`, `ActivitiesJsonFile`); ako fajla nema, pravi se pri pokretanju Api-ja. Brojač i pravilo nisu menjani ni pri priključivanju adaptera ni pri prelasku na JSON.
 
+## Trajno skladište (JSON)
+
+- Fajl `src/Api/App_Data/st-007/aktivnosti.json` ima tri tabele: `activities`, `submissions` i `individual_deadlines`. Putanja se može promeniti podešavanjem `Activities:JsonFilePath` (testovi koriste privremeni fajl).
+- Migracija: ako fajla nema, pri pokretanju Api-ja pravi se fajl verzije 1 sa praznim tabelama. Postojeći fajl se ne dira.
+- Fajl se čita pri svakom zahtevu, pa nema keša. Upis ide u privremeni fajl koji zatim zamenjuje ciljni.
+- Fajl druge verzije ili bez neke od tabela se ne čita, a upis se odbija kodom `ActivitiesStorageUnavailable`, da se podaci koje skladište ne razume ne bi tiho prepisali. Red koji nije ispravan (npr. bez vrste aktivnosti) se preskače pri čitanju, ali ostaje u fajlu.
+- Sintaksno oštećen JSON se, kao i u skladištima US-7.1 i ST-008, ne hvata (`try/catch` nije dozvoljen po pravilu tima, ADR-0006); takav fajl treba popraviti ili obrisati, pa se pri sledećem pokretanju pravi nov.
+- Trenutno stanje: u aplikaciji je ovo skladište prazno, jer zadaci i predaje dolaze iz ST-011 i ST-012. Pojedinačni rok se može upisati samo za aktivnost koja postoji u ovom fajlu, pa za zadatke iz ST-011 produžen rok počinje da važi kada ST-015 uđe u `main` i njegov adapter se registruje za `IIndividualDeadlineReader`. Pravilo (`OpenActivityRule.EffectiveDeadline`) je za to već spremno i pokriveno testovima.
+
 ## Pokretanje demonstracije
 
 ```bash
