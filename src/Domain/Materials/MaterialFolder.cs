@@ -54,7 +54,7 @@ public sealed class MaterialFolder
     }
 
     /// <summary>
-    /// Vraća fasciklu sa novim nazivom (ST-010, US-03). Model je nepromenljiv, pa se pravi nova
+    /// Vraća fasciklu sa novim nazivom (ST-010, preimenovanje foldera). Model je nepromenljiv, pa se pravi nova
     /// vrednost; identifikator, izvođenje, nadređena fascikla i redosled ostaju isti, zato veze
     /// ka fascikli (podfascikle, materijali) ostaju ispravne. Naziv se ne proverava (ADR-0005):
     /// to radi handler.
