@@ -11,4 +11,6 @@ public static class AnnouncementErrorCodes
     public const string StateInvalid = "StateInvalid";
     public const string PublishedAtInvalid = "PublishedAtInvalid";
     public const string TimesInvalid = "TimesInvalid";
+    public const string OnlyDraftCanBePublished = "OnlyDraftCanBePublished";
+    public const string OnlyPublishedCanBeWithdrawn = "OnlyPublishedCanBeWithdrawn";
 }
