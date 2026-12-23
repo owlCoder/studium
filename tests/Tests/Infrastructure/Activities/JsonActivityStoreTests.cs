@@ -245,6 +245,48 @@ public sealed class JsonActivityStoreTests
             Assert.That(File.ReadAllText(_path), Does.Contain(withoutType.ToString()));
         });
     }
+    [TestCase("{ ovo nije json")]
+    [TestCase("")]
+    public async Task ListForOfferingAsync_WhenFileIsDamaged_ReturnsEmptyAndRefusesWrite(string original)
+    {
+        // Arrange
+        File.WriteAllText(_path, original);
+        var store = new JsonActivityStore(_path);
+
+        // Act
+        var read = await store.ListForOfferingAsync(_offering);
+        var write = store.AddActivity(Task(_offering));
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(read, Is.Empty);
+            Assert.That(write.Error, Is.EqualTo(OpenActivityErrorCodes.StorageUnavailable));
+            Assert.That(File.ReadAllText(_path), Is.EqualTo(original));
+        });
+    }
+
+    [Test] // Prazan red u tabeli ([null]) se preskače, ostali redovi se čitaju
+    public async Task ListForOfferingAsync_WhenTableHasEmptyRow_SkipsIt()
+    {
+        // Arrange
+        var store = new JsonActivityStore(_path);
+        var activity = Task(_offering);
+        store.AddActivity(activity);
+        File.WriteAllText(_path, File.ReadAllText(_path).Replace("\"activities\": [", "\"activities\": [ null,"));
+
+        // Act
+        var read = await new JsonActivityStore(_path).ListForOfferingAsync(_offering);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(read, Has.Count.EqualTo(1));
+            Assert.That(read[0].Id, Is.EqualTo(activity.Id));
+        });
+    }
+
+
 
     private string FileWithRowWithoutType(Guid withoutType, Guid valid) => $$"""
         {

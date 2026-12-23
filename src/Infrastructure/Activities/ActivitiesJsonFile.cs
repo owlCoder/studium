@@ -112,14 +112,31 @@ public static class ActivitiesJsonFile
             return new Loaded(new Content(), true);
         }
 
-        var content = JsonSerializer.Deserialize<Content>(File.ReadAllText(path), Options) is Content read ? read : new Content();
+        // Granica prema fajlu (kao ADR-0005): oštećen ili prazan JSON se ne propušta kao izuzetak,
+        // nego se fajl ne čita i upis se odbija, pa podaci ostaju netaknuti.
+        Content content;
+        try
+        {
+            content = JsonSerializer.Deserialize<Content>(File.ReadAllText(path), Options) is Content read ? read : new Content();
+        }
+        catch (JsonException)
+        {
+            return new Loaded(new Content(), false);
+        }
         var hasAllTables = content.Activities is List<ActivityRow>
             && content.Submissions is List<SubmissionRow>
             && content.IndividualDeadlines is List<IndividualDeadlineRow>;
 
-        return content.Version == CurrentVersion && hasAllTables
-            ? new Loaded(content, true)
-            : new Loaded(new Content(), false);
+        if (content.Version != CurrentVersion || !hasAllTables)
+        {
+            return new Loaded(new Content(), false);
+        }
+
+        // Prazan red ([null]) nema podataka: izbacuje se, da ga ostatak koda ne bi čitao.
+        content.Activities.RemoveAll(row => row is not ActivityRow);
+        content.Submissions.RemoveAll(row => row is not SubmissionRow);
+        content.IndividualDeadlines.RemoveAll(row => row is not IndividualDeadlineRow);
+        return new Loaded(content, true);
     }
 
     // Upis ide u privremeni fajl, pa se zamenjuje ciljni, da prekid ne ostavi poluzapisan fajl.
