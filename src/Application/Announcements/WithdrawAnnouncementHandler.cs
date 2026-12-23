@@ -36,11 +36,11 @@ public sealed class WithdrawAnnouncementHandler
         }
 
         var withdrawn = _publication.Withdraw(current, _time.GetUtcNow());
-        if (!withdrawn.IsSuccess)
+        if (withdrawn.IsFailure || withdrawn.Value is not Announcement announcement)
         {
             return Result.Failure(withdrawn.Error);
         }
 
-        return await _announcements.UpdateAsync(withdrawn.Value!, cancellationToken);
+        return await _announcements.UpdateAsync(announcement, cancellationToken);
     }
 }

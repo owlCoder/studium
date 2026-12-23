@@ -37,11 +37,11 @@ public sealed class PublishAnnouncementHandler
         }
 
         var published = _publication.Publish(current, _time.GetUtcNow());
-        if (!published.IsSuccess)
+        if (published.IsFailure || published.Value is not Announcement announcement)
         {
             return Result.Failure(published.Error);
         }
 
-        return await _announcements.UpdateAsync(published.Value!, cancellationToken);
+        return await _announcements.UpdateAsync(announcement, cancellationToken);
     }
 }

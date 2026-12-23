@@ -28,7 +28,7 @@ public sealed class AnnouncementPublicationTests
         var result = Publication.Publish(draft, Now);
 
         // Assert
-        var published = result.Value!;
+        var published = result.Value is Announcement value ? value : new Announcement();
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
@@ -52,8 +52,8 @@ public sealed class AnnouncementPublicationTests
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
-            Assert.That(result.Value!.Id, Is.EqualTo(published.Id));
-            Assert.That(result.Value!.PublishedAt, Is.EqualTo(PublishedAt));
+            Assert.That(result.Value is Announcement kept && kept.Id == published.Id, Is.True);
+            Assert.That(result.Value is Announcement same && same.PublishedAt == PublishedAt, Is.True);
         });
     }
 
@@ -85,7 +85,7 @@ public sealed class AnnouncementPublicationTests
         var result = Publication.Withdraw(published, Now);
 
         // Assert
-        var withdrawn = result.Value!;
+        var withdrawn = result.Value is Announcement value ? value : new Announcement();
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
