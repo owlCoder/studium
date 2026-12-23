@@ -220,7 +220,30 @@ public static class MaterialEndpoints
         Results.ValidationProblem(new Dictionary<string, string[]> { [key] = [message] });
 }
 
-/// <summary>Bez <c>FolderId</c> materijal ide u koren izvođenja (ST-010, US-05).</summary>
-internal sealed record CreateMaterialRequest(string? Name, string? Description, Guid? FolderId);
+internal sealed class CreateMaterialRequest
+{
+    public CreateMaterialRequest(string? name, string? description, Guid? folderId)
+    {
+        Name = name;
+        Description = description;
+        FolderId = folderId;
+    }
 
-internal sealed record CreateMaterialResponse(Guid Id, string PublicationState);
+    public string? Name { get; }
+    public string? Description { get; }
+
+    /// <summary>Bez fascikle materijal ide u koren izvođenja (ST-010, US-05).</summary>
+    public Guid? FolderId { get; }
+}
+
+internal sealed class CreateMaterialResponse
+{
+    public CreateMaterialResponse(Guid id, string publicationState)
+    {
+        Id = id;
+        PublicationState = publicationState;
+    }
+
+    public Guid Id { get; }
+    public string PublicationState { get; }
+}

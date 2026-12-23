@@ -122,9 +122,31 @@ public static class MaterialFolderEndpoints
 }
 
 /// <summary>Bez <c>ParentFolderId</c> fascikla se pravi u korenu izvođenja (ST-010, US-02).</summary>
-internal sealed record CreateMaterialFolderRequest(string? Name, Guid? ParentFolderId);
+internal sealed class CreateMaterialFolderRequest
+{
+    public CreateMaterialFolderRequest(string? name, Guid? parentFolderId)
+    {
+        Name = name;
+        ParentFolderId = parentFolderId;
+    }
 
-internal sealed record CreateMaterialFolderResponse(Guid Id, string Name, int SortOrder);
+    public string? Name { get; }
+    public Guid? ParentFolderId { get; }
+}
+
+internal sealed class CreateMaterialFolderResponse
+{
+    public CreateMaterialFolderResponse(Guid id, string name, int sortOrder)
+    {
+        Id = id;
+        Name = name;
+        SortOrder = sortOrder;
+    }
+
+    public Guid Id { get; }
+    public string Name { get; }
+    public int SortOrder { get; }
+}
 
 internal sealed record RenameMaterialFolderRequest(string? Name);
 
