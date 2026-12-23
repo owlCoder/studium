@@ -8,7 +8,7 @@ Student za svako izvođenje na koje je upisan vidi koliko ima otvorenih obaveza,
 | Broj otvorenih aktivnosti po izvođenju, bez keša (svaki zahtev ponovo čita izvore) | `src/Application/Activities/OpenActivityCounter.cs` | `OpenActivityCounterTests.cs` (predaja menja broj sa 1 na 0, drugi poziv ponovo čita izvor) |
 | Pojedinačni (produžen) rok studenta važi umesto zajedničkog (ST-015) | `OpenActivityRule.EffectiveDeadline`, `IIndividualDeadlineReader` | `IndividualDeadlineRuleTests.cs`, `OpenActivityCounterIndividualDeadlineTests.cs` (produžen rok vraća zadatak u otvorene) |
 | Bedž sa brojem i ispravnim oblikom reči; bez bedža kada je broj 0 | `src/Api/wwwroot/js/offering-card.js` (`openActivitiesLabel`, `badgeCount`), `css/pocetna.css` | `tests/Web/offering-card-badge.test.mjs` |
-| Očekivani neuspeh bez izuzetaka i bez `null` | brojač vraća `Result<int>` sa kodom iz `OpenActivityErrorCodes`; memorijsko skladište vraća `Result` | `CountOpenAsync_When...`, `InMemoryActivityStoreTests.cs`, `tests/Tests/Architecture/OpenActivitiesConventionsTests.cs` |
+| Očekivani neuspeh bez izuzetaka i bez `null` | brojač vraća `Result<int>` sa kodom iz `OpenActivityErrorCodes`; skladište (`JsonActivityStore`, u testovima i `InMemoryActivityStore`) vraća `Result` | `CountOpenAsync_When...`, `JsonActivityStoreTests.cs`, `InMemoryActivityStoreTests.cs`, `tests/Tests/Architecture/OpenActivitiesConventionsTests.cs` |
 
 ## Tok podataka
 
@@ -38,7 +38,7 @@ sequenceDiagram
 
 - **Na šta se US-7.3 i US-7.9 (Svetislav) oslanjaju:** US-7.6 (registar podržanih vrsta, Milena), zajednički `Result` iz `src/Domain/Common` (ADR-0006), kartica izvođenja US-7.7 (Mateja).
 - **Šta se nadovezuje:** US-7.4 (broj u `GET /pocetna`, Tamara), US-7.10 (veze ka otvorenim zadacima koriste isto pravilo, Tamara), US-7.12 (testovi prihvatanja, Milena).
-- Dok ST-011, ST-012 i ST-015 nisu spojeni, aktivnosti, predaje i pojedinačni rokovi dolaze iz memorijskog adaptera `InMemoryActivityStore`. Posle spajanja se priključuju njihovi adapteri, a pravilo se ne menja.
+- Zadaci i predaje dolaze iz adaptera ST-011 i ST-012 (`AssignmentActivityReader`, `AssignmentActivitySubmissionReader`, Uroš), registrovanih u `Program.cs`. Ostale aktivnosti, predaje i pojedinačni rokovi (ST-015) čuvaju se trajno u JSON fajlu `src/Api/App_Data/st-007/aktivnosti.json` (`JsonActivityStore`, `ActivitiesJsonFile`); ako fajla nema, pravi se pri pokretanju Api-ja. Brojač i pravilo nisu menjani ni pri priključivanju adaptera ni pri prelasku na JSON.
 
 ## Pokretanje demonstracije
 

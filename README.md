@@ -257,7 +257,7 @@ Početna strana je podeljena na sekcije „Predajem” i „Upisan sam”; sekci
 
 ### Otvorene aktivnosti i bedž (ST-007, US-7.3 i US-7.9 tim 2)
 
-Za svako izvođenje na koje je student upisan sistem broji otvorene aktivnosti (objavljene, podržane u registru US-7.6, sa rokom u budućnosti i bez važeće predaje) i prikazuje ih kao bedž na kartici; kada je broj 0, bedža nema. Pojedinačni produžen rok studenta (ST-015) važi umesto zajedničkog. Pravilo postoji na jednom mestu (`OpenActivityRule`), broj se ne kešira, a očekivani neuspeh se vraća kao `Result` sa kodom, bez izuzetaka i `null` vrednosti. Kod: `src/Domain/Activities`, `src/Application/Activities`, `src/Infrastructure/Activities`, bedž u `src/Api/wwwroot/js/offering-card.js`. Detalji, dijagram toka i testovi: [docs/2/us-7.3-7.9-otvorene-aktivnosti.md](docs/2/us-7.3-7.9-otvorene-aktivnosti.md).
+Za svako izvođenje na koje je student upisan sistem broji otvorene aktivnosti (objavljene, podržane u registru US-7.6, sa rokom u budućnosti i bez važeće predaje) i prikazuje ih kao bedž na kartici; kada je broj 0, bedža nema. Pojedinačni produžen rok studenta (ST-015) važi umesto zajedničkog. Pravilo postoji na jednom mestu (`OpenActivityRule`), aktivnosti, predaje i pojedinačni rokovi čuvaju se trajno u JSON fajlu `src/Api/App_Data/st-007/aktivnosti.json` (pravi se pri prvom pokretanju), broj se ne kešira, a očekivani neuspeh se vraća kao `Result` sa kodom, bez izuzetaka i `null` vrednosti. Kod: `src/Domain/Activities`, `src/Application/Activities`, `src/Infrastructure/Activities`, bedž u `src/Api/wwwroot/js/offering-card.js`. Detalji, dijagram toka i testovi: [docs/2/us-7.3-7.9-otvorene-aktivnosti.md](docs/2/us-7.3-7.9-otvorene-aktivnosti.md).
 
 ### Registar podržanih funkcija (ST-007, US-7.6 tim 2)
 

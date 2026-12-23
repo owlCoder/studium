@@ -186,15 +186,18 @@ builder.Services.AddSingleton<IStaffOfferingsReader>(_ => DemoData.CreateStaffOf
 builder.Services.AddScoped<IMyOfferingsQuery, ListMyOfferingsHandler>();
 
 // US-7.3: pravo pravilo otvorene aktivnosti
-builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton<InMemoryActivityStore>();
+// US-7.3, US-7.9: aktivnosti, predaje i pojedinačni rokovi trajno u JSON fajlu.
+// Migracija: ako fajla nema, pravi se odmah pri pokretanju (prazne tabele; zadaci i predaje dolaze iz ST-011 i ST-012).
+var activitiesFile = builder.Configuration["Activities:JsonFilePath"] is string activitiesPath ? activitiesPath : "App_Data/st-007/aktivnosti.json";
+ActivitiesJsonFile.EnsureCreated(activitiesFile, new ActivitiesJsonFile.Content());
+builder.Services.AddSingleton(new JsonActivityStore(activitiesFile));
 builder.Services.AddSingleton<IActivityReader>(sp => new AssignmentActivityReader(
-    sp.GetRequiredService<IStudentAssignmentReader>(), sp.GetRequiredService<InMemoryActivityStore>()));
+    sp.GetRequiredService<IStudentAssignmentReader>(), sp.GetRequiredService<JsonActivityStore>()));
 builder.Services.AddSingleton<IActivitySubmissionReader>(sp => new AssignmentActivitySubmissionReader(
     sp.GetRequiredService<IStudentAssignmentReader>(), sp.GetRequiredService<ISubmissionRepository>(),
-    sp.GetRequiredService<InMemoryActivityStore>(), sp.GetRequiredService<InMemoryActivityStore>()));
+    sp.GetRequiredService<JsonActivityStore>(), sp.GetRequiredService<JsonActivityStore>()));
 // US-7.9: pojedinačni rokovi (ST-015); kad ST-015 uđe u main, ovde ide adapter nad njihovim IRokoviRepository.
-builder.Services.AddSingleton<IIndividualDeadlineReader>(sp => sp.GetRequiredService<InMemoryActivityStore>());
+builder.Services.AddSingleton<IIndividualDeadlineReader>(sp => sp.GetRequiredService<JsonActivityStore>());
 builder.Services.AddSingleton<IOpenActivityCounter, OpenActivityCounter>();
 
 // US-7.4: servis početnog pregleda (spaja US-7.1, US-7.2 i US-7.3; veze prema US-7.6)
