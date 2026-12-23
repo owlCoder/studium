@@ -169,4 +169,92 @@ public sealed class JsonActivityStoreTests
         // Assert
         Assert.That(read, Is.Empty);
     }
+
+    [Test] // Fajl druge verzije se ne prepisuje, pa nema tihog gubitka podataka
+    public void AddActivity_WhenFileHasOtherVersion_ReturnsStorageUnavailableAndKeepsFile()
+    {
+        // Arrange
+        const string original = "{ \"version\": 2, \"activities\": [], \"submissions\": [], \"individual_deadlines\": [] }";
+        File.WriteAllText(_path, original);
+        var store = new JsonActivityStore(_path);
+
+        // Act
+        var result = store.AddActivity(Task(_offering));
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error, Is.EqualTo(OpenActivityErrorCodes.StorageUnavailable));
+            Assert.That(File.ReadAllText(_path), Is.EqualTo(original));
+        });
+    }
+
+    [Test] // Tabela null: čitanje ne pada, a upis se odbija
+    public async Task ListForOfferingAsync_WhenTableIsNull_ReturnsEmptyAndRefusesWrite()
+    {
+        // Arrange
+        const string original = "{ \"version\": 1, \"activities\": null, \"submissions\": [], \"individual_deadlines\": [] }";
+        File.WriteAllText(_path, original);
+        var store = new JsonActivityStore(_path);
+
+        // Act
+        var read = await store.ListForOfferingAsync(_offering);
+        var write = store.AddActivity(Task(_offering));
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(read, Is.Empty);
+            Assert.That(write.Error, Is.EqualTo(OpenActivityErrorCodes.StorageUnavailable));
+            Assert.That(File.ReadAllText(_path), Is.EqualTo(original));
+        });
+    }
+
+    [Test] // Red bez vrste ("activity_type": null) se preskače, ostali redovi se čitaju
+    public async Task ListForOfferingAsync_WhenActivityTypeIsNull_SkipsOnlyThatRow()
+    {
+        // Arrange
+        var valid = Guid.NewGuid();
+        File.WriteAllText(_path, FileWithRowWithoutType(Guid.NewGuid(), valid));
+
+        // Act
+        var read = await new JsonActivityStore(_path).ListForOfferingAsync(_offering);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(read, Has.Count.EqualTo(1));
+            Assert.That(read[0].Id, Is.EqualTo(valid));
+        });
+    }
+
+    [Test] // Upis ne briše red koji skladište ne razume
+    public void AddActivity_WhenFileHasRowWithoutType_KeepsThatRowInFile()
+    {
+        // Arrange
+        var withoutType = Guid.NewGuid();
+        File.WriteAllText(_path, FileWithRowWithoutType(withoutType, Guid.NewGuid()));
+
+        // Act
+        var result = new JsonActivityStore(_path).AddActivity(Task(_offering));
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(File.ReadAllText(_path), Does.Contain(withoutType.ToString()));
+        });
+    }
+
+    private string FileWithRowWithoutType(Guid withoutType, Guid valid) => $$"""
+        {
+          "version": 1,
+          "activities": [
+            { "id": "{{withoutType}}", "offering_id": "{{_offering}}", "activity_type": null, "is_published": true, "deadline": "2026-12-08T10:00:00+00:00" },
+            { "id": "{{valid}}", "offering_id": "{{_offering}}", "activity_type": "assignment", "is_published": true, "deadline": "2026-12-08T10:00:00+00:00" }
+          ],
+          "submissions": [],
+          "individual_deadlines": []
+        }
+        """;
 }

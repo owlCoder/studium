@@ -28,7 +28,9 @@ public sealed class OpenActivitiesConventionsTests
         "src/Application/Activities/IOpenActivityCounter.cs",
         "src/Application/Activities/OpenActivityCounter.cs",
         "src/Application/Activities/OpenActivityErrorCodes.cs",
-        "src/Infrastructure/Activities/InMemoryActivityStore.cs"
+        "src/Infrastructure/Activities/InMemoryActivityStore.cs",
+        "src/Infrastructure/Activities/JsonActivityStore.cs",
+        "src/Infrastructure/Activities/ActivitiesJsonFile.cs"
     };
 
     [Test]
