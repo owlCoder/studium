@@ -5,12 +5,12 @@ using Application.Identity;
 namespace Tests.Infrastructure.Identity;
 
 [TestFixture]
-public sealed class InMemoryAccountStatusReaderTests
+public sealed class JsonAccountStatusReaderTests
 {
     [Test]
     public async Task NepoznatNalog_NijeAktivan()
     {
-        var reader = new InMemoryAccountStatusReader();
+        var reader = IdentityTestFiles.Accounts();
 
         Assert.That(await reader.IsActiveAsync(Guid.NewGuid()), Is.False);
     }
@@ -18,7 +18,7 @@ public sealed class InMemoryAccountStatusReaderTests
     [Test]
     public async Task AktiviranPaDeaktiviranNalog_ViseNijeAktivan()
     {
-        var reader = new InMemoryAccountStatusReader();
+        var reader = IdentityTestFiles.Accounts();
         var userId = Guid.NewGuid();
 
         reader.Activate(userId);
@@ -31,7 +31,7 @@ public sealed class InMemoryAccountStatusReaderTests
     [Test]
     public void Activate_OdbijaPrazanId()
     {
-        var reader = new InMemoryAccountStatusReader();
+        var reader = IdentityTestFiles.Accounts();
 
         Assert.That(reader.Activate(Guid.Empty).Error, Is.EqualTo(SessionErrorCodes.UserRequired));
         Assert.That(reader.Deactivate(Guid.Empty).Error, Is.EqualTo(SessionErrorCodes.UserRequired));

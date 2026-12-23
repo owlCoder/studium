@@ -10,15 +10,15 @@ namespace Infrastructure.Demo;
 /// </summary>
 public static class DemoSession
 {
-    public static string StartForDemoStudent(InMemorySessionReader sessions, InMemoryAccountStatusReader accounts) => StartFor(DemoData.DemoStudentId, sessions, accounts);
+    public static string StartForDemoStudent(JsonSessionReader sessions, JsonAccountStatusReader accounts) => StartFor(DemoData.DemoStudentId, sessions, accounts);
 
     /// <summary>US-7.8: sesija demo nastavnika (odgovorni nastavnik na ERS, nastavnik na OIB).</summary>
-    public static string StartForDemoTeacher(InMemorySessionReader sessions, InMemoryAccountStatusReader accounts) => StartFor(DemoData.DemoTeacherId, sessions, accounts);
+    public static string StartForDemoTeacher(JsonSessionReader sessions, JsonAccountStatusReader accounts) => StartFor(DemoData.DemoTeacherId, sessions, accounts);
 
     /// <summary>US-7.8: sesija demo asistentkinje (asistent na OIB, uklonjena sa ERS).</summary>
-    public static string StartForDemoAssistant(InMemorySessionReader sessions, InMemoryAccountStatusReader accounts) => StartFor(DemoData.DemoAssistantId, sessions, accounts);
+    public static string StartForDemoAssistant(JsonSessionReader sessions, JsonAccountStatusReader accounts) => StartFor(DemoData.DemoAssistantId, sessions, accounts);
 
-    private static string StartFor(Guid userId, InMemorySessionReader sessions, InMemoryAccountStatusReader accounts)
+    private static string StartFor(Guid userId, JsonSessionReader sessions, JsonAccountStatusReader accounts)
     {
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 

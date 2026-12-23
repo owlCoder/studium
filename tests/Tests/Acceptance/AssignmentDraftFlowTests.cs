@@ -97,8 +97,8 @@ public sealed class AssignmentDraftFlowTests
         var client = _factory.CreateClient();
         // Kreirana testna sesija; ne čitaju se niti ispisuju postojeći tokeni.
         var session = $"synthetic-test-{Guid.NewGuid():N}";
-        _factory.Services.GetRequiredService<InMemoryAccountStatusReader>().Activate(userId);
-        _factory.Services.GetRequiredService<InMemorySessionReader>().Register(session, userId);
+        _factory.Services.GetRequiredService<JsonAccountStatusReader>().Activate(userId);
+        _factory.Services.GetRequiredService<JsonSessionReader>().Register(session, userId);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session);
         _clients.Add(client);
         return client;

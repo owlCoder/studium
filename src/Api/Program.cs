@@ -212,16 +212,16 @@ builder.Services.AddScoped<GetHomeOverviewHandler>();
 builder.Services.AddSingleton<IOpenTaskLinkReader, OpenTaskLinkReader>();
 builder.Services.AddScoped<CheckContentAccessHandler>();
 
-// US-7.5: identitet iz sesije. Privremeni memorijski adapteri dok se ne integrišu ST-001 i ST-002;
-// tada se samo ove dve registracije porta preusmere na njihove evidencije.
-builder.Services.AddSingleton<InMemorySessionReader>();
-builder.Services.AddSingleton<ISessionReader>(sp => sp.GetRequiredService<InMemorySessionReader>());
-builder.Services.AddSingleton<InMemoryAccountStatusReader>(sp =>
-    new InMemoryAccountStatusReader(
-        sp.GetRequiredService<IUserRepository>()));
+// US-7.5: identitet iz sesije; sesije i stanje naloga trajno u JSON fajlu..
+var identityFile = builder.Configuration["Identity:JsonFilePath"] is string identityPath ? identityPath : "App_Data/st-007/identitet.json";
+builder.Services.AddSingleton(new JsonSessionReader(identityFile));
+builder.Services.AddSingleton<ISessionReader>(sp => sp.GetRequiredService<JsonSessionReader>());
+builder.Services.AddSingleton<JsonAccountStatusReader>(sp =>
+    new JsonAccountStatusReader(
+        identityFile, sp.GetRequiredService<IUserRepository>()));
 
 builder.Services.AddSingleton<IAccountStatusReader>(sp =>
-    sp.GetRequiredService<InMemoryAccountStatusReader>());
+    sp.GetRequiredService<JsonAccountStatusReader>());
 builder.Services.AddScoped<ResolveSessionUserHandler>();
 
 // Integracija ST-007 i main: u aplikaciji postoje dve prijave.
@@ -382,14 +382,14 @@ app.UseStaticFiles();
 if (app.Environment.IsDevelopment())
 {
     var demoToken = DemoSession.StartForDemoStudent(
-        app.Services.GetRequiredService<InMemorySessionReader>(),
-        app.Services.GetRequiredService<InMemoryAccountStatusReader>());
+        app.Services.GetRequiredService<JsonSessionReader>(),
+        app.Services.GetRequiredService<JsonAccountStatusReader>());
     app.Logger.LogInformation("Demo token sesije studenta (samo Development): {DemoToken}", demoToken);
 
 
     // US-7.8: demo nastavnik i asistentkinja, da se vidi sekcija „Predajem” sa oznakom uloge.
-    var sessions = app.Services.GetRequiredService<InMemorySessionReader>();
-    var accounts = app.Services.GetRequiredService<InMemoryAccountStatusReader>();
+    var sessions = app.Services.GetRequiredService<JsonSessionReader>();
+    var accounts = app.Services.GetRequiredService<JsonAccountStatusReader>();
     app.Logger.LogInformation("Demo token sesije nastavnika (samo Development): {DemoToken}",
         DemoSession.StartForDemoTeacher(sessions, accounts));
     app.Logger.LogInformation("Demo token sesije asistentkinje (samo Development): {DemoToken}",

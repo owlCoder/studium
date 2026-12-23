@@ -42,8 +42,8 @@ public sealed class CorruptJsonFileApiTests
 
         var token = "test-" + Guid.NewGuid().ToString("N");
         var teacher = Guid.NewGuid();
-        _app.Services.GetRequiredService<InMemorySessionReader>().Register(token, teacher);
-        _app.Services.GetRequiredService<InMemoryAccountStatusReader>().Activate(teacher);
+        _app.Services.GetRequiredService<JsonSessionReader>().Register(token, teacher);
+        _app.Services.GetRequiredService<JsonAccountStatusReader>().Activate(teacher);
         _client = _app.CreateClient();
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
     }

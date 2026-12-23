@@ -11,8 +11,9 @@ public sealed class SessionIdentityConventionsTests
         "src/Application/Identity/IAccountStatusReader.cs",
         "src/Application/Identity/ResolveSessionUserHandler.cs",
         "src/Application/Identity/SessionErrorCodes.cs",
-        "src/Infrastructure/Identity/InMemorySessionReader.cs",
-        "src/Infrastructure/Identity/InMemoryAccountStatusReader.cs",
+        "src/Infrastructure/Identity/JsonSessionReader.cs",
+        "src/Infrastructure/Identity/JsonAccountStatusReader.cs",
+        "src/Infrastructure/Identity/IdentityJsonFile.cs",
         "src/Api/Identity/SessionAuthenticationHandler.cs",
         "src/Api/Identity/SessionUserExtensions.cs"
     };

@@ -5,12 +5,12 @@ using Application.Identity;
 namespace Tests.Infrastructure.Identity;
 
 [TestFixture]
-public sealed class InMemorySessionReaderTests
+public sealed class JsonSessionReaderTests
 {
     [Test]
     public async Task RegistrovanToken_VracaKorisnika()
     {
-        var reader = new InMemorySessionReader();
+        var reader = IdentityTestFiles.Sessions();
         var userId = Guid.NewGuid();
         reader.Register("token-a", userId);
 
@@ -18,9 +18,9 @@ public sealed class InMemorySessionReaderTests
     }
 
     [Test]
-    public async Task NepoznatToken_VracaNull()
+    public async Task NepoznatToken_VracaSessionNotFound()
     {
-        var reader = new InMemorySessionReader();
+        var reader = IdentityTestFiles.Sessions();
         reader.Register("token-a", Guid.NewGuid());
 
         Assert.That((await reader.FindUserIdAsync("token-b")).Error, Is.EqualTo(SessionErrorCodes.SessionNotFound));
@@ -29,7 +29,7 @@ public sealed class InMemorySessionReaderTests
     [Test]
     public async Task OpozvanaSesija_ViseNeVazi()
     {
-        var reader = new InMemorySessionReader();
+        var reader = IdentityTestFiles.Sessions();
         reader.Register("token-a", Guid.NewGuid());
 
         Assert.That(reader.Revoke("token-a"), Is.True);
@@ -39,7 +39,7 @@ public sealed class InMemorySessionReaderTests
     [Test]
     public void Register_OdbijaPrazanTokenIPrazanId()
     {
-        var reader = new InMemorySessionReader();
+        var reader = IdentityTestFiles.Sessions();
 
         Assert.That(reader.Register(" ", Guid.NewGuid()).Error, Is.EqualTo(SessionErrorCodes.TokenRequired));
         Assert.That(reader.Register("token-a", Guid.Empty).Error, Is.EqualTo(SessionErrorCodes.UserRequired));
