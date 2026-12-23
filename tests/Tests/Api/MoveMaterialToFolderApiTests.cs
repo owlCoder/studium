@@ -151,13 +151,15 @@ public sealed class MoveMaterialToFolderApiTests
     [Test]
     public async Task Move_UserNotStaffOfOffering_Returns403AndChangesNothing()
     {
-        var material = await AddMaterialAsync(offeringId: OtherOfferingId);
+        var from = await AddFolderAsync("Vežbe", offeringId: OtherOfferingId);
+        var material = await AddMaterialAsync(from.Id, OtherOfferingId);
 
         var response = await MoveAsync(TeacherId, material.Id, new { folderId = (Guid?)null });
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         Assert.That(await DetailAsync(response),
             Is.EqualTo("Samo nastavno osoblje izvođenja može premestiti materijal."));
+        Assert.That(await FolderOfAsync(material), Is.EqualTo(from.Id));
     }
 
     [Test]
