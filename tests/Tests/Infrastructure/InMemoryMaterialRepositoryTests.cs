@@ -13,7 +13,7 @@ public sealed class InMemoryMaterialRepositoryTests
     // --- Dodavanje ---
 
     [Test]
-    public async Task AddAsync_ThenGetByIdAsync_ReturnsSameDraftMaterial()
+    public async Task AddAsync_ThenGetByIdAsync_ReturnsDraftWithSameData()
     {
         var repository = new InMemoryMaterialRepository();
         var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", "Opis");
@@ -24,7 +24,10 @@ public sealed class InMemoryMaterialRepositoryTests
         Assert.Multiple(() =>
         {
             Assert.That(added.IsSuccess, Is.True);
-            Assert.That(loaded, Is.SameAs(material));
+            Assert.That(loaded.Id, Is.EqualTo(material.Id));
+            Assert.That(loaded.CourseOfferingId, Is.EqualTo(material.CourseOfferingId));
+            Assert.That(loaded.Name, Is.EqualTo("Predavanje 1"));
+            Assert.That(loaded.Description, Is.EqualTo("Opis"));
             Assert.That(loaded.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
         });
     }
@@ -99,6 +102,81 @@ public sealed class InMemoryMaterialRepositoryTests
             Assert.That(loaded.IsFailure, Is.True);
             Assert.That(loaded.Error.Code, Is.EqualTo("zahtev.otkazan"));
         });
+    }
+
+    // --- Skladište čuva i vraća kopije: izmena važi tek posle UpdateAsync ---
+
+    [Test]
+    public async Task AddAsync_LaterChangeOfAddedMaterial_DoesNotChangeStoredMaterial()
+    {
+        var repository = new InMemoryMaterialRepository();
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", null);
+        await repository.AddAsync(material);
+
+        material.Publish();
+
+        var stored = (await repository.GetByIdAsync(material.Id)).Value;
+        Assert.That(stored.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
+    }
+
+    [Test]
+    public async Task GetByIdAsync_ChangeOfLoadedMaterial_DoesNotChangeStoredMaterial()
+    {
+        var repository = new InMemoryMaterialRepository();
+        var id = Guid.NewGuid();
+        await repository.AddAsync(new Material(id, Guid.NewGuid(), "Naziv", null));
+
+        (await repository.GetByIdAsync(id)).Value.Publish();
+
+        var stored = (await repository.GetByIdAsync(id)).Value;
+        Assert.That(stored.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
+    }
+
+    [Test]
+    public async Task ListByOfferingAsync_ChangeOfListedMaterial_DoesNotChangeStoredMaterial()
+    {
+        var repository = new InMemoryMaterialRepository();
+        var offeringId = Guid.NewGuid();
+        await repository.AddAsync(new Material(Guid.NewGuid(), offeringId, "Naziv", null));
+
+        (await repository.ListByOfferingAsync(offeringId)).Value.Single().Publish();
+
+        var stored = (await repository.ListByOfferingAsync(offeringId)).Value.Single();
+        Assert.That(stored.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
+    }
+
+    [Test]
+    public async Task UpdateAsync_LaterChangeOfSavedMaterial_DoesNotChangeStoredMaterial()
+    {
+        var repository = new InMemoryMaterialRepository();
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", null);
+        await repository.AddAsync(material);
+        material.Publish();
+        await repository.UpdateAsync(material);
+
+        material.Withdraw();
+
+        var stored = (await repository.GetByIdAsync(material.Id)).Value;
+        Assert.That(stored.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
+    }
+
+    // Istovremeno čuvanje istog materijala ne sme da se prijavi kao nepostojeći materijal.
+    [Test]
+    public async Task UpdateAsync_ConcurrentUpdatesOfSameMaterial_AllSucceed()
+    {
+        var repository = new InMemoryMaterialRepository();
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", null);
+        await repository.AddAsync(material);
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(async () =>
+        {
+            var allSucceeded = true;
+            for (var i = 0; i < 2000; i++)
+                allSucceeded &= (await repository.UpdateAsync(material)).IsSuccess;
+            return allSucceeded;
+        })));
+
+        Assert.That(results, Is.All.True);
     }
 
     // --- ST-009, US-02: čuvanje izmena ---

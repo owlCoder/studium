@@ -83,6 +83,7 @@ public sealed class GetMaterialStructureForStaffHandlerTests
         var plan = await AddMaterialAsync("Plan rada");
         var tasks = await AddMaterialAsync("Zadaci");
         tasks.Publish();
+        await _materials.UpdateAsync(tasks);
 
         var result = await HandleAsync(first, exercises);
 

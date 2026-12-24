@@ -96,4 +96,11 @@ public sealed class Material
     /// </summary>
     /// <param name="folderId">Odredišna fascikla; <c>null</c> znači koren izvođenja.</param>
     public void MoveToFolder(Guid? folderId) => FolderId = folderId;
+
+    /// <summary>
+    /// Nezavisna kopija sa istim podacima i istim identifikatorom: izmena kopije ne menja original.
+    /// Koristi je memorijsko skladište, da izmena važi tek posle uspešnog čuvanja.
+    /// Plitka kopija je dovoljna jer su sva polja nepromenljive vrednosti.
+    /// </summary>
+    public Material Copy() => (Material)MemberwiseClone();
 }

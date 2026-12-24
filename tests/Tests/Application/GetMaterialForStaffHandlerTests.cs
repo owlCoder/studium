@@ -75,6 +75,7 @@ public sealed class GetMaterialForStaffHandlerTests
     {
         var material = await AddMaterialAsync();
         material.UpdateDetails("Vežbe 2", "Novi opis", ModifiedAt);
+        await _materials.UpdateAsync(material);
         await AddLinkAsync(material.Id, "https://example.org/video");
         await AddAttachmentAsync(material.Id, "skripta.pdf");
 
@@ -106,6 +107,7 @@ public sealed class GetMaterialForStaffHandlerTests
             material.Publish();
         if (state == MaterialPublicationState.Withdrawn)
             material.Withdraw();
+        await _materials.UpdateAsync(material);
 
         var result = await CreateHandler().HandleAsync(new GetMaterialForStaffQuery(Teacher, material.Id));
 

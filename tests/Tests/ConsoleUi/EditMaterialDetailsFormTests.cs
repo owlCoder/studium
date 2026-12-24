@@ -28,6 +28,8 @@ public sealed class EditMaterialDetailsFormTests
         await _repository.AddAsync(_material);
     }
 
+    private async Task<Material> StoredAsync() => (await _repository.GetByIdAsync(_material.Id)).Value;
+
     private async Task<(bool Saved, string Output)> RunFormAsync(
         string userInput,
         Guid? materialId = null,
@@ -60,6 +62,7 @@ public sealed class EditMaterialDetailsFormTests
     {
         var (saved, output) = await RunFormAsync("Novi naziv\n\n", userId: OtherUserId);
 
+        var stored = await StoredAsync();
         Assert.Multiple(() =>
         {
             Assert.That(saved, Is.False);
@@ -67,8 +70,8 @@ public sealed class EditMaterialDetailsFormTests
                 "Izmena nije sačuvana: Podatke materijala vidi samo nastavno osoblje izvođenja."));
             Assert.That(output, Does.Not.Contain("Predavanje 1"));
             Assert.That(output, Does.Not.Contain("Uvod"));
-            Assert.That(_material.Name, Is.EqualTo("Predavanje 1"));
-            Assert.That(_material.LastModifiedAt, Is.Null);
+            Assert.That(stored.Name, Is.EqualTo("Predavanje 1"));
+            Assert.That(stored.LastModifiedAt, Is.Null);
         });
     }
 
@@ -78,11 +81,12 @@ public sealed class EditMaterialDetailsFormTests
         var (saved, output) = await RunFormAsync(
             "Novi naziv\n\n", cancellationToken: new CancellationToken(canceled: true));
 
+        var stored = await StoredAsync();
         Assert.Multiple(() =>
         {
             Assert.That(saved, Is.False);
             Assert.That(output.Trim(), Is.EqualTo("Izmena nije sačuvana: Zahtev je otkazan."));
-            Assert.That(_material.LastModifiedAt, Is.Null);
+            Assert.That(stored.LastModifiedAt, Is.Null);
         });
     }
 
@@ -99,10 +103,11 @@ public sealed class EditMaterialDetailsFormTests
 
         var (saved, output) = await RunFormAsync("Predavanje 2\n\n", readStaff: readStaff.Object);
 
+        var stored = await StoredAsync();
         Assert.Multiple(() =>
         {
             Assert.That(saved, Is.True);
-            Assert.That(_material.Name, Is.EqualTo("Predavanje 2"));
+            Assert.That(stored.Name, Is.EqualTo("Predavanje 2"));
             Assert.That(output, Does.Contain("Izmena je sačuvana."));
             Assert.That(output, Does.Contain(
                 "Izmenjeni podaci nisu prikazani: Podatke materijala vidi samo nastavno osoblje izvođenja."));
@@ -146,12 +151,13 @@ public sealed class EditMaterialDetailsFormTests
     {
         var (saved, output) = await RunFormAsync("Predavanje 2\nNovi opis\n");
 
+        var stored = await StoredAsync();
         Assert.Multiple(() =>
         {
             Assert.That(saved, Is.True);
-            Assert.That(_material.Name, Is.EqualTo("Predavanje 2"));
-            Assert.That(_material.Description, Is.EqualTo("Novi opis"));
-            Assert.That(_material.LastModifiedAt, Is.EqualTo(Now));
+            Assert.That(stored.Name, Is.EqualTo("Predavanje 2"));
+            Assert.That(stored.Description, Is.EqualTo("Novi opis"));
+            Assert.That(stored.LastModifiedAt, Is.EqualTo(Now));
             Assert.That(output, Does.Contain("Izmena je sačuvana."));
             Assert.That(output, Does.Contain("Poslednja izmena: 10.11.2026. 10:00:00 UTC"));
         });
@@ -162,11 +168,12 @@ public sealed class EditMaterialDetailsFormTests
     {
         var (saved, _) = await RunFormAsync("\nNovi opis\n");
 
+        var stored = await StoredAsync();
         Assert.Multiple(() =>
         {
             Assert.That(saved, Is.True);
-            Assert.That(_material.Name, Is.EqualTo("Predavanje 1"));
-            Assert.That(_material.Description, Is.EqualTo("Novi opis"));
+            Assert.That(stored.Name, Is.EqualTo("Predavanje 1"));
+            Assert.That(stored.Description, Is.EqualTo("Novi opis"));
         });
     }
 
@@ -175,10 +182,11 @@ public sealed class EditMaterialDetailsFormTests
     {
         var (saved, _) = await RunFormAsync($"\n{EditMaterialDetailsForm.ClearDescriptionMarker}\n");
 
+        var stored = await StoredAsync();
         Assert.Multiple(() =>
         {
             Assert.That(saved, Is.True);
-            Assert.That(_material.Description, Is.Empty);
+            Assert.That(stored.Description, Is.Empty);
         });
     }
 
@@ -190,11 +198,12 @@ public sealed class EditMaterialDetailsFormTests
     {
         var (saved, output) = await RunFormAsync(userInput);
 
+        var stored = await StoredAsync();
         Assert.Multiple(() =>
         {
             Assert.That(saved, Is.False);
             Assert.That(output, Does.Contain("Nema izmena."));
-            Assert.That(_material.LastModifiedAt, Is.Null);
+            Assert.That(stored.LastModifiedAt, Is.Null);
         });
     }
 
