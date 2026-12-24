@@ -8,6 +8,7 @@ namespace Tests.ConsoleUi;
 
 /// <summary>
 /// ST-009: konzolna forma za unos naziva i opisa novog materijala.
+/// ST-010, US-05: izbor fascikle u istoj formi.
 /// </summary>
 [TestFixture]
 public sealed class CreateMaterialFormTests
@@ -16,21 +17,22 @@ public sealed class CreateMaterialFormTests
     private static readonly Guid OfferingId = Guid.NewGuid();
 
     private InMemoryMaterialRepository _repository = null!;
+    private InMemoryMaterialFolderRepository _folders = null!;
 
     [SetUp]
     public void SetUp()
     {
         _repository = new InMemoryMaterialRepository();
+        _folders = new InMemoryMaterialFolderRepository();
     }
 
     private async Task<(MaterialResult<Guid> Result, string Output)> RunFormAsync(string userInput, Guid? userId = null)
     {
         var output = new StringWriter();
+        var staff = new InMemoryOfferingStaffChecker([(TeacherId, OfferingId)]);
         var form = new CreateMaterialForm(
-            new CreateMaterialHandler(
-                _repository,
-                new InMemoryMaterialFolderRepository(),
-                new InMemoryOfferingStaffChecker([(TeacherId, OfferingId)])),
+            new GetMaterialStructureForStaffHandler(_repository, _folders, staff),
+            new CreateMaterialHandler(_repository, _folders, staff),
             new StringReader(userInput),
             output);
 
@@ -123,7 +125,7 @@ public sealed class CreateMaterialFormTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
+            Assert.That(result.Error.Code, Is.EqualTo("fascikla.pristup_odbijen"));
             Assert.That(output, Does.Contain("Materijal nije kreiran:"));
             Assert.That(output, Does.Not.Contain("sačuvan"));
         });
@@ -135,6 +137,116 @@ public sealed class CreateMaterialFormTests
         var (result, _) = await RunFormAsync("A\n\n");
 
         Assert.That((await _repository.GetByIdAsync(result.Value)).Value.Name, Is.EqualTo("A"));
+    }
+
+    // --- Izbor fascikle (ST-010, US-05) ---
+
+    private const string FolderPrompt = "Redni broj fascikle (Enter = koren izvođenja): ";
+
+    // Lista: 0. Koren izvođenja, 1. Vežbe, 2. Vežba 1 (u Vežbama).
+    private async Task<(MaterialFolder Exercises, MaterialFolder First)> AddFoldersAsync()
+    {
+        var exercises = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 0);
+        var first = new MaterialFolder(Guid.NewGuid(), OfferingId, exercises.Id, "Vežba 1", 0);
+        await _folders.AddAsync(exercises);
+        await _folders.AddAsync(first);
+        return (exercises, first);
+    }
+
+    private async Task<Guid?> SavedFolderAsync(MaterialResult<Guid> result) =>
+        (await _repository.GetByIdAsync(result.Value)).Value.FolderId;
+
+    [Test]
+    public async Task RunAsync_NoFolders_SavesInRootWithoutAskingForFolder()
+    {
+        var (result, output) = await RunFormAsync("Zadaci\n\n");
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(await SavedFolderAsync(result), Is.Null);
+        Assert.That(output, Does.Not.Contain(FolderPrompt));
+        Assert.That(output, Does.Contain("  Fascikla: Koren izvođenja"));
+    }
+
+    [Test]
+    public async Task RunAsync_ListsRootAndFoldersOfThisOfferingOnly()
+    {
+        await AddFoldersAsync();
+        await _folders.AddAsync(new MaterialFolder(Guid.NewGuid(), Guid.NewGuid(), null, "Tuđa fascikla", 0));
+
+        var (_, output) = await RunFormAsync("Zadaci\n\n\n");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(output, Does.Contain("  0. Koren izvođenja"));
+            Assert.That(output, Does.Contain("  1. Vežbe"));
+            Assert.That(output, Does.Contain("  2.     Vežba 1"));
+            Assert.That(output, Does.Not.Contain("Tuđa fascikla"));
+        });
+    }
+
+    [TestCase("1", "Vežbe")]
+    [TestCase(" 2 ", "Vežba 1")]
+    public async Task RunAsync_ChosenFolder_SavesMaterialInIt(string choice, string expectedFolder)
+    {
+        var (exercises, first) = await AddFoldersAsync();
+
+        var (result, output) = await RunFormAsync($"Zadaci\n\n{choice}\n");
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(await SavedFolderAsync(result), Is.EqualTo(expectedFolder == "Vežbe" ? exercises.Id : first.Id));
+        Assert.That(output, Does.Contain($"  Fascikla: {expectedFolder}"));
+    }
+
+    [TestCase("\n")]
+    [TestCase("0\n")]
+    [TestCase("")]
+    public async Task RunAsync_EmptyChoiceZeroOrEndOfInput_SavesInRoot(string choice)
+    {
+        await AddFoldersAsync();
+
+        var (result, _) = await RunFormAsync($"Zadaci\n\n{choice}");
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(await SavedFolderAsync(result), Is.Null);
+    }
+
+    [TestCase("-1")]
+    [TestCase("3")]
+    [TestCase("abc")]
+    public async Task RunAsync_InvalidChoice_AsksAgainThenSaves(string invalid)
+    {
+        var (exercises, _) = await AddFoldersAsync();
+
+        var (result, output) = await RunFormAsync($"Zadaci\n\n{invalid}\n1\n");
+
+        Assert.That(await SavedFolderAsync(result), Is.EqualTo(exercises.Id));
+        Assert.That(output, Does.Contain("Neispravan izbor."));
+        Assert.That(CountOccurrences(output, FolderPrompt), Is.EqualTo(2));
+    }
+
+    // Korisnik bez prava ne sme da vidi nazive fascikli.
+    [Test]
+    public async Task RunAsync_UserNotStaff_DoesNotSeeFolders()
+    {
+        await AddFoldersAsync();
+
+        var (result, output) = await RunFormAsync("Zadaci\n\n1\n", userId: Guid.NewGuid());
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(output, Does.Not.Contain("Vežbe"));
+        Assert.That((await _repository.ListByOfferingAsync(OfferingId)).Value, Is.Empty);
+    }
+
+    [Test]
+    public async Task RunAsync_StructureCannotBeRead_SavesNothing()
+    {
+        await _folders.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, Guid.NewGuid(), "Bez nadređene", 0));
+
+        var (result, output) = await RunFormAsync("Zadaci\n\n\n");
+
+        Assert.That(result.Error.Code, Is.EqualTo("struktura.neispravna"));
+        Assert.That(output, Does.Contain("Materijal nije kreiran: Struktura fascikli je neispravna."));
+        Assert.That((await _repository.ListByOfferingAsync(OfferingId)).Value, Is.Empty);
     }
 
     // Constructor_RejectsMissingDependencies je obrisan zajedno sa ThrowIfNull čuvarima (ADR-0005).

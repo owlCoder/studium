@@ -11,8 +11,6 @@ namespace ConsoleUi.Materials;
 /// </summary>
 public sealed class MoveMaterialForm
 {
-    private const string RootLabel = "Koren izvođenja";
-
     private readonly GetMaterialStructureForStaffHandler _structureHandler;
     private readonly MoveMaterialToFolderHandler _moveHandler;
     private readonly TextReader _input;
@@ -52,7 +50,7 @@ public sealed class MoveMaterialForm
             return MaterialResult<Unit>.Failure(structure.Error.Code, structure.Error.Message, new Unit());
         }
 
-        var destinations = Destinations(structure.Value);
+        var destinations = MaterialFolderDestination.ListFrom(structure.Value);
         for (var i = 0; i < destinations.Count; i++)
             _output.WriteLine($"  {i}. {destinations[i].Label}");
 
@@ -86,37 +84,5 @@ public sealed class MoveMaterialForm
                 : $"Materijal nije premešten: {result.Error.Message}");
             return result;
         }
-    }
-
-    // Koren je uvek prvi (redni broj 0); fascikle idu redom kao u prikazu strukture (US-04).
-    private static List<Destination> Destinations(MaterialFolderNode root)
-    {
-        var destinations = new List<Destination> { new(null, RootLabel, RootLabel) };
-        AddFolders(root, string.Empty, destinations);
-        return destinations;
-    }
-
-    private static void AddFolders(MaterialFolderNode node, string indent, List<Destination> destinations)
-    {
-        foreach (var folder in node.Folders)
-        {
-            destinations.Add(new Destination(folder.Id, folder.Name, indent + folder.Name));
-            AddFolders(folder, indent + "    ", destinations);
-        }
-    }
-
-    /// <summary>Odredište u listi; <c>FolderId</c> <c>null</c> je koren izvođenja.</summary>
-    private sealed class Destination
-    {
-        public Destination(Guid? folderId, string name, string label)
-        {
-            FolderId = folderId;
-            Name = name;
-            Label = label;
-        }
-
-        public Guid? FolderId { get; }
-        public string Name { get; }
-        public string Label { get; }
     }
 }
