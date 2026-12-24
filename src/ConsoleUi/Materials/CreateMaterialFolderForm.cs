@@ -4,10 +4,11 @@ using Domain.Materials;
 namespace ConsoleUi.Materials;
 
 /// <summary>
-/// Konzolna forma za unos naziva nove fascikle u korenu izvođenja (ST-010, US-01).
+/// Konzolna forma za unos naziva nove fascikle u korenu izvođenja (ST-010, US-01)
+/// ili u izabranoj fascikli (US-02).
 /// Prazan ili zauzet naziv ponavlja pitanje, a kraj ulaza odustaje bez upisa.
-/// Forma je samo prezentacija: pravo pristupa (ST-005), jedinstvenost naziva i redosled
-/// sprovodi <see cref="CreateMaterialFolderHandler"/>.
+/// Forma je samo prezentacija: pravo pristupa (ST-005), nadređenu fasciklu, jedinstvenost
+/// naziva i redosled sprovodi <see cref="CreateMaterialFolderHandler"/>.
 /// </summary>
 public sealed class CreateMaterialFolderForm
 {
@@ -26,16 +27,38 @@ public sealed class CreateMaterialFolderForm
     }
 
     /// <summary>
-    /// Vraća kreiranu fasciklu. Ako ništa nije sačuvano, vraća neuspeh: <c>unos.prekinut</c>
+    /// Pravi fasciklu u korenu izvođenja i vraća je. Ako ništa nije sačuvano, vraća neuspeh: <c>unos.prekinut</c>
     /// za kraj ulaza, a inače grešku iz <see cref="CreateMaterialFolderHandler"/>.
     /// </summary>
-    public async Task<MaterialResult<MaterialFolder>> RunAsync(
+    public Task<MaterialResult<MaterialFolder>> RunAsync(
         Guid requestingUserId,
         Guid courseOfferingId,
         CancellationToken cancellationToken = default)
     {
         _output.WriteLine("Nova fascikla (u korenu izvođenja)");
+        return CreateAsync(requestingUserId, courseOfferingId, parentFolderId: null, cancellationToken);
+    }
 
+    /// <summary>
+    /// Pravi podfasciklu u fascikli <paramref name="parent"/> (US-02). Unos i ishodi su isti
+    /// kao kod kreiranja u korenu.
+    /// </summary>
+    public Task<MaterialResult<MaterialFolder>> RunInFolderAsync(
+        Guid requestingUserId,
+        Guid courseOfferingId,
+        MaterialFolderNode parent,
+        CancellationToken cancellationToken = default)
+    {
+        _output.WriteLine($"Nova podfascikla (u fascikli „{parent.Name}”)");
+        return CreateAsync(requestingUserId, courseOfferingId, parent.Id, cancellationToken);
+    }
+
+    private async Task<MaterialResult<MaterialFolder>> CreateAsync(
+        Guid requestingUserId,
+        Guid courseOfferingId,
+        Guid? parentFolderId,
+        CancellationToken cancellationToken)
+    {
         while (true)
         {
             _output.Write("Naziv (obavezno): ");
@@ -57,7 +80,7 @@ public sealed class CreateMaterialFolderForm
             }
 
             var result = await _handler.HandleAsync(
-                new CreateMaterialFolderCommand(requestingUserId, courseOfferingId, name),
+                new CreateMaterialFolderCommand(requestingUserId, courseOfferingId, name, parentFolderId),
                 cancellationToken);
 
             if (result.IsSuccess)

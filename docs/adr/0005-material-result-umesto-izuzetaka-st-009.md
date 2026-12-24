@@ -72,8 +72,8 @@ Kod je string oblika `oblast.razlog`. Pozivalac odlučuje na osnovu koda, a kori
 | `fascikla.naziv_zauzet` | ST-010 US-01 i US-03, druga fascikla sa istim nazivom već postoji na istom nivou | 409 |
 | `fascikla.redosled_zauzet` | ST-010 US-01, istovremeni zahtev je zauzeo isto mesto na nivou | 409 |
 | `fascikla.duplikat` | ST-010, fascikla sa istim id već postoji | 400 |
-| `izbor.nije_unet` | US-07, konzola: korisnik je pritisnuo Enter bez izbora priloga ili veze | — (samo konzola) |
-| `unos.prekinut` | US-01, US-03, US-04, US-07 i ST-010 US-01, US-03 i US-06, konzola: kraj ulaza pre unosa naziva materijala ili fascikle, veze, izbora datoteka ili izbora stavke (US-06: i prazan red pri izboru odredišta) | — (samo konzola) |
+| `izbor.nije_unet` | US-07, konzola: korisnik je pritisnuo Enter bez izbora priloga ili veze; ST-010 US-02, konzola: kraj pregleda strukture bez izbora fascikle za novu podfasciklu | — (samo konzola) |
+| `unos.prekinut` | US-01, US-03, US-04, US-07 i ST-010 US-01, US-02, US-03 i US-06, konzola: kraj ulaza pre unosa naziva materijala ili fascikle, veze, izbora datoteka ili izbora stavke (US-06: i prazan red pri izboru odredišta) | — (samo konzola) |
 | `struktura.neispravna` | ST-010 US-04, fascikla ne može da se poveže sa korenom strukture (nepostojeća nadređena fascikla, ciklus, ponovljen identifikator); US-05, materijal je u nepostojećoj fascikli | 500 |
 | `konfiguracija.neispravna` | neispravna podešavanja | greška pri pokretanju |
 | `zahtev.otkazan` | `CancellationToken` je otkazan | otvoreno pitanje (trenutno 400) |
