@@ -153,5 +153,44 @@ public sealed class JsonStaffOfferingsReaderTests
         });
     }
 
+
+
+    [TestCase("{ ovo nije json")]
+    [TestCase("{\"version\":1,\"courses\":null,\"offerings\":null,\"assignments\":null}")]
+    [TestCase("{\"version\":99,\"courses\":[],\"offerings\":[],\"assignments\":[]}")]
+    public async Task ListActive_WhenFileIsDamaged_ReturnsEmptyList(string json)
+    {
+        File.WriteAllText(_path, json);
+        var reader = new JsonStaffOfferingsReader(_path);
+
+        var result = await reader.ListActiveForUserAsync(Teacher);
+
+        Assert.That(result, Is.Empty);
+    }
+
+    [Test] 
+    public void EnsureCreated_WhenFileIsDamaged_DoesNotOverwriteIt()
+    {
+        File.WriteAllText(_path, "{ ovo nije json");
+
+        Reader(Assign(Teacher, ErsOffering, Responsibility.Teacher));
+
+        Assert.That(File.ReadAllText(_path), Is.EqualTo("{ ovo nije json"));
+    }
+
+    [Test] 
+    public async Task ListActive_WhenTableHasNullRow_SkipsItAndReturnsTheRest()
+    {
+        Reader(Assign(Teacher, ErsOffering, Responsibility.Teacher));
+        File.WriteAllText(_path, File.ReadAllText(_path).Replace("\"assignments\": [", "\"assignments\": [ null,"));
+        var reader = new JsonStaffOfferingsReader(_path);
+
+        var result = await reader.ListActiveForUserAsync(Teacher);
+
+        Assert.That(result.Select(row => row.OfferingId), Is.EqualTo(new[] { ErsOffering.Id }));
+    }
+
+
+
 }
 

@@ -112,15 +112,33 @@ public static class StaffOfferingsJsonFile
             return new Content();
         }
 
-        var content = JsonSerializer.Deserialize<Content>(File.ReadAllText(path), Options) is Content read ? read : new Content();
+        Content content;
+        try
+        {
+            content = JsonSerializer.Deserialize<Content>(File.ReadAllText(path), Options) is Content read ? read : new Content();
+        }
+        catch (JsonException)
+        {
+            
+            return new Content();
+        }
+
         var hasAllTables = content.Courses is List<CourseRow>
             && content.Offerings is List<OfferingRow>
             && content.Assignments is List<AssignmentRow>;
+        if (content.Version != CurrentVersion || !hasAllTables)
+        {
+            return new Content();
+        }
 
-        return content.Version == CurrentVersion && hasAllTables ? content : new Content();
+        
+        content.Courses.RemoveAll(row => row is not CourseRow);
+        content.Offerings.RemoveAll(row => row is not OfferingRow);
+        content.Assignments.RemoveAll(row => row is not AssignmentRow);
+        return content;
     }
 
-    
+
     public static Content FromDomain(IEnumerable<Course> courses, IEnumerable<Offering> offerings, IEnumerable<TeachingAssignment> assignments) => new()
     {
         Version = CurrentVersion,

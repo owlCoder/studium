@@ -10,6 +10,8 @@ using Infrastructure.Courses;
 using Infrastructure.Engagements;
 using Infrastructure.Enrollments;
 using Infrastructure.Repositories;
+// Integracija ST-007 i main: Enrollment postoji i u Domain.Entities (ovde) i u Domain.Enrollments (ST-006),
+// pa se ovim alijasom jasno bira onaj koji koristi CreateEnrollments.
 using Enrollment = Domain.Entities.Enrollment;
 
 namespace Infrastructure.Demo;
@@ -36,8 +38,6 @@ public static class DemoData
         }
 
         return store;
-
-
     }
 
     private static Course[] CreateDemoCourses() => new[]
@@ -56,14 +56,12 @@ public static class DemoData
 
     public static IEnumerable<Enrollment> CreateEnrollments()
     {
-
         var prekinut = new Enrollment
         {
             OfferingId = ErsId,
             StudentId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000003")
         };
         prekinut.Terminate();
-
 
         return new List<Enrollment>
         {
@@ -87,15 +85,13 @@ public static class DemoData
             },
             prekinut
         };
-
-
     }
 
-    
+    // ---------------- ST-007 (US-7.1, US-7.2) ----------------
 
     public static readonly Guid DemoStudentId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
 
-
+    // Početni podaci JSON fajla izvođenja (migracija US-7.1).
     public static StudentOfferingsJsonFile.Content CreateStudentOfferingsData()
     {
 
@@ -107,7 +103,6 @@ public static class DemoData
         var ersOffering = new Offering(Guid.Parse("33333333-0000-0000-0000-000000000001"), ers.Id, "2026/27");
         var oibOffering = new Offering(Guid.Parse("33333333-0000-0000-0000-000000000002"), oib.Id, "2026/27");
         var ersPrevious = new Offering(Guid.Parse("33333333-0000-0000-0000-000000000003"), ers.Id, "2025/26");
-
 
         return StudentOfferingsJsonFile.FromDomain(
             new[] { ers, oib },
@@ -123,17 +118,15 @@ public static class DemoData
     }
 
 
-
+    // US-7.2: sintetički nastavnik i asistentkinja, bez stvarnih osoba.
     public static readonly Guid DemoTeacherId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000002");
     public static readonly Guid DemoAssistantId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000003");
 
-
-
-    // US-7.2: memorijski čitač sa istim početnim podacima (koriste ga testovi drugih celina).
+    // Memorijski čitač sa istim početnim podacima (koriste ga testovi drugih celina).
     public static IStaffOfferingsReader CreateStaffOfferingsReader() =>
         new InMemoryStaffOfferingsReader(StaffCourses(), StaffOfferings(), StaffAssignments());
 
-    // US-7.2: početni podaci JSON fajla angažovanja (migracija).
+    // Početni podaci JSON fajla angažovanja (migracija US-7.2).
     public static StaffOfferingsJsonFile.Content CreateStaffOfferingsData() =>
         StaffOfferingsJsonFile.FromDomain(StaffCourses(), StaffOfferings(), StaffAssignments());
 
@@ -158,4 +151,3 @@ public static class DemoData
         new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000004"), Guid.Parse("33333333-0000-0000-0000-000000000001"), DemoAssistantId, Responsibility.Assistant, DemoTeacherId, new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero))
     };
 }
-
