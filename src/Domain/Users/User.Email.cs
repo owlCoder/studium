@@ -1,27 +1,29 @@
+using Domain.Common;
+
 namespace Domain.Users;
 
 public sealed partial class User
 {
     public bool IsEmailConfirmed { get; private set; }
 
-    public void UpdateEmail(string? email)
+    /// <summary>
+    /// Postavlja (normalizovanu) adresu e-pošte bez izuzetaka. Neispravan format vraća
+    /// UserErrorCodes.EmailInvalid, a postojeća adresa ostaje nepromenjena.
+    /// </summary>
+    public Result TryUpdateEmail(string? email)
     {
         if (string.IsNullOrWhiteSpace(email))
         {
             Email = null;
             IsEmailConfirmed = false;
-            return;
+            return Result.Success();
         }
 
         var trimmed = email.Trim().ToLowerInvariant();
 
-        if (!trimmed.Contains('@') ||
-            trimmed.StartsWith('@') ||
-            trimmed.EndsWith('@') ||
-            trimmed.Count(c => c == '@') != 1 ||
-            trimmed.Any(char.IsWhiteSpace))
+        if (!EmailFormat.IsValid(trimmed))
         {
-            throw new ArgumentException("Email nije u ispravnom formatu.", nameof(email));
+            return Result.Failure(UserErrorCodes.EmailInvalid);
         }
 
         // Svaka promjena email adrese zahtijeva novu potvrdu
@@ -29,6 +31,21 @@ public sealed partial class User
         {
             Email = trimmed;
             IsEmailConfirmed = false;
+        }
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Zadržano zbog postojećeg pozivaoca (SetUserEmailHandler) koji očekuje izuzetak.
+    /// Novi kod koristi TryUpdateEmail.
+    /// </summary>
+    public void UpdateEmail(string? email)
+    {
+        var result = TryUpdateEmail(email);
+        if (result.IsFailure)
+        {
+            throw new ArgumentException("Email nije u ispravnom formatu.", nameof(email));
         }
     }
 
