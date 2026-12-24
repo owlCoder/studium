@@ -202,7 +202,8 @@ public static class MaterialEndpoints
     /// Prevodi grešku slučaja upotrebe ST-009 (<see cref="MaterialError"/>) u HTTP odgovor
     /// prema kodu greške: <c>materijal.nije_pronadjen</c>, <c>prilog.nije_pronadjen</c>,
     /// <c>prilog.sadrzaj_nedostaje</c>, <c>veza.nije_pronadjena</c> i <c>fascikla.nije_pronadjena</c> → 404,
-    /// <c>materijal.pristup_odbijen</c> → 403 sa porukom, <c>prilog.citanje_neuspesno</c> → 500
+    /// <c>materijal.pristup_odbijen</c> → 403 sa porukom, <c>materijal.zastarela_verzija</c> → 409 sa
+    /// porukom, <c>prilog.citanje_neuspesno</c> → 500
     /// (greška skladišta, a ne zahteva), svaki drugi kod → 400 sa porukom
     /// pod ključem <paramref name="validationKey"/>.
     /// </summary>
@@ -212,6 +213,7 @@ public static class MaterialEndpoints
         {
             "materijal.nije_pronadjen" or "prilog.nije_pronadjen" or "prilog.sadrzaj_nedostaje" or "veza.nije_pronadjena" or "fascikla.nije_pronadjena" => Results.NotFound(),
             "materijal.pristup_odbijen" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status403Forbidden),
+            "materijal.zastarela_verzija" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status409Conflict),
             "prilog.citanje_neuspesno" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status500InternalServerError),
             _ => ValidationProblem(validationKey, error.Message),
         };

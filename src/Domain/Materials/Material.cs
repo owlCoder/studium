@@ -37,6 +37,13 @@ public sealed class Material
     public DateTimeOffset? LastModifiedAt { get; private set; }
 
     /// <summary>
+    /// Broj sačuvane verzije: 0 za nov materijal, a skladište ga povećava pri svakom čuvanju izmene.
+    /// Po njemu skladište prepoznaje kopiju koja je u međuvremenu zastarela, pa je odbija umesto
+    /// da pregazi tuđu izmenu. Izmene modela (npr. <see cref="Publish"/>) ga ne menjaju.
+    /// </summary>
+    public int Version { get; private set; }
+
+    /// <summary>
     /// Prazan materijal, za vrednost <c>fallback</c> kod neuspešnog <c>MaterialResult</c> (ADR-0005).
     /// Nije pravi materijal: nema identifikator ni izvođenje.
     /// </summary>
@@ -103,4 +110,15 @@ public sealed class Material
     /// Plitka kopija je dovoljna jer su sva polja nepromenljive vrednosti.
     /// </summary>
     public Material Copy() => (Material)MemberwiseClone();
+
+    /// <summary>
+    /// Kopija sa sledećim brojem verzije (<see cref="Version"/>). Koristi je samo skladište pri čuvanju
+    /// izmene; original zadržava svoju verziju, pa se za novu izmenu materijal ponovo učitava.
+    /// </summary>
+    public Material CopyWithNextVersion()
+    {
+        var copy = Copy();
+        copy.Version++;
+        return copy;
+    }
 }

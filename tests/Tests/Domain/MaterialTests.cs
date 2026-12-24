@@ -282,6 +282,40 @@ public sealed class MaterialTests
         });
     }
 
+    // --- Broj verzije (za istovremene izmene) ---
+
+    [Test]
+    public void Version_NewMaterial_IsZeroAndModelChangesKeepIt()
+    {
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", null);
+
+        material.UpdateDetails("Drugo", null, EditTime);
+        material.Publish();
+        material.Withdraw();
+        material.MoveToFolder(Guid.NewGuid());
+
+        Assert.That(material.Version, Is.Zero);
+    }
+
+    [Test]
+    public void CopyWithNextVersion_IncreasesVersionOfCopyOnly()
+    {
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", "Opis");
+
+        var next = material.CopyWithNextVersion();
+        var afterNext = next.CopyWithNextVersion();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(material.Version, Is.Zero);
+            Assert.That(next.Version, Is.EqualTo(1));
+            Assert.That(afterNext.Version, Is.EqualTo(2));
+            Assert.That(afterNext.Copy().Version, Is.EqualTo(2));
+            Assert.That(afterNext.Id, Is.EqualTo(material.Id));
+            Assert.That(afterNext.Name, Is.EqualTo("Naziv"));
+        });
+    }
+
     // --- Kopija (za memorijsko skladište) ---
 
     [Test]

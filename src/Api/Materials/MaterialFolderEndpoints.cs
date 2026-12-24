@@ -110,7 +110,8 @@ public static class MaterialFolderEndpoints
 
     // 401 bez identiteta → 400 ako folderId nije poslat → 404 ako materijal ne postoji → 403 ako korisnik nije nastavno osoblje
     // izvođenja materijala (ST-005) → 404 ako odredišna fascikla ne postoji ili pripada drugom
-    // izvođenju (isti odgovor, da se ne otkrije tuđa fascikla) → 204.
+    // izvođenju (isti odgovor, da se ne otkrije tuđa fascikla) → 409 ako je drugi zahtev u
+    // međuvremenu izmenio materijal → 204.
     // Menja se samo fascikla materijala, pa identifikator, prilozi i veze ostaju isti.
     private static async Task<IResult> MoveMaterialAsync(
         Guid materialId,
@@ -142,8 +143,8 @@ public static class MaterialFolderEndpoints
     /// Prevodi grešku slučaja upotrebe ST-010 u HTTP odgovor prema kodu:
     /// <c>fascikla.nije_pronadjena</c> i <c>materijal.nije_pronadjen</c> → 404,
     /// <c>fascikla.pristup_odbijen</c> i <c>materijal.pristup_odbijen</c> → 403, <c>fascikla.naziv_zauzet</c> i
-    /// <c>fascikla.redosled_zauzet</c> → 409 (zahtev je ispravan, ali se sukobljava sa postojećim
-    /// stanjem), <c>struktura.neispravna</c> → 500 (neispravni su sačuvani podaci, a ne zahtev),
+    /// <c>fascikla.redosled_zauzet</c> i <c>materijal.zastarela_verzija</c> → 409 (zahtev je ispravan, ali
+    /// se sukobljava sa postojećim stanjem), <c>struktura.neispravna</c> → 500 (neispravni su sačuvani podaci, a ne zahtev),
     /// svaki drugi kod → 400 sa porukom pod ključem <paramref name="validationKey"/>.
     /// </summary>
     private static IResult ToHttp(MaterialError error, string validationKey) =>
@@ -151,7 +152,7 @@ public static class MaterialFolderEndpoints
         {
             "fascikla.nije_pronadjena" or "materijal.nije_pronadjen" => Results.NotFound(),
             "fascikla.pristup_odbijen" or "materijal.pristup_odbijen" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status403Forbidden),
-            "fascikla.naziv_zauzet" or "fascikla.redosled_zauzet" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status409Conflict),
+            "fascikla.naziv_zauzet" or "fascikla.redosled_zauzet" or "materijal.zastarela_verzija" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status409Conflict),
             "struktura.neispravna" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status500InternalServerError),
             _ => Results.ValidationProblem(new Dictionary<string, string[]> { [validationKey] = [error.Message] }),
         };

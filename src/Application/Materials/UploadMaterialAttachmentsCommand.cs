@@ -48,6 +48,11 @@ public sealed class UploadedFile
 /// </summary>
 public sealed class UploadedAttachment
 {
+    /// <summary>
+    /// Prazan prilog, za datoteku koja nije sačuvana (ADR-0005): nije pravi prilog, nema identifikator.
+    /// </summary>
+    public UploadedAttachment() { }
+
     public UploadedAttachment(Guid id, string originalFileName, string contentType, long sizeInBytes)
     {
         Id = id;
@@ -57,7 +62,7 @@ public sealed class UploadedAttachment
     }
 
     public Guid Id { get; }
-    public string OriginalFileName { get; }
-    public string ContentType { get; }
+    public string OriginalFileName { get; } = string.Empty;
+    public string ContentType { get; } = string.Empty;
     public long SizeInBytes { get; }
 }

@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using Application.Materials;
 using Domain.Materials;
 using Infrastructure.Materials;
 
@@ -160,23 +161,108 @@ public sealed class InMemoryMaterialRepositoryTests
         Assert.That(stored.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
     }
 
-    // Istovremeno čuvanje istog materijala ne sme da se prijavi kao nepostojeći materijal.
+    // --- Istovremene izmene: zastarela kopija se odbija, da ne poništi tuđu izmenu ---
+
     [Test]
-    public async Task UpdateAsync_ConcurrentUpdatesOfSameMaterial_AllSucceed()
+    public async Task UpdateAsync_MaterialWithdrawnAfterLoading_RejectsStaleCopyAndStaysWithdrawn()
+    {
+        var repository = new InMemoryMaterialRepository();
+        var folderId = Guid.NewGuid();
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", null, folderId);
+        material.Publish();
+        await repository.AddAsync(material);
+        var loadedByA = (await repository.GetByIdAsync(material.Id)).Value;
+        var loadedByB = (await repository.GetByIdAsync(material.Id)).Value;
+
+        loadedByB.Withdraw();
+        var savedByB = await repository.UpdateAsync(loadedByB);
+        loadedByA.MoveToFolder(null);
+        var savedByA = await repository.UpdateAsync(loadedByA);
+
+        var stored = (await repository.GetByIdAsync(material.Id)).Value;
+        Assert.Multiple(() =>
+        {
+            Assert.That(savedByB.IsSuccess, Is.True);
+            Assert.That(savedByA.IsFailure, Is.True);
+            Assert.That(savedByA.Error.Code, Is.EqualTo("materijal.zastarela_verzija"));
+            Assert.That(savedByA.Error.Message,
+                Is.EqualTo("Materijal je u međuvremenu izmenjen. Učitajte ga ponovo, pa ponovite izmenu."));
+            Assert.That(stored.PublicationState, Is.EqualTo(MaterialPublicationState.Withdrawn));
+            Assert.That(stored.FolderId, Is.EqualTo(folderId));
+        });
+    }
+
+    [Test]
+    public async Task UpdateAsync_AfterRejection_ReloadedMaterialIsSavedWithBothChanges()
+    {
+        var repository = new InMemoryMaterialRepository();
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", null, Guid.NewGuid());
+        material.Publish();
+        await repository.AddAsync(material);
+        var stale = (await repository.GetByIdAsync(material.Id)).Value;
+        var withdrawn = (await repository.GetByIdAsync(material.Id)).Value;
+        withdrawn.Withdraw();
+        await repository.UpdateAsync(withdrawn);
+        await repository.UpdateAsync(stale);
+
+        var reloaded = (await repository.GetByIdAsync(material.Id)).Value;
+        reloaded.MoveToFolder(null);
+        var result = await repository.UpdateAsync(reloaded);
+
+        var stored = (await repository.GetByIdAsync(material.Id)).Value;
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(stored.PublicationState, Is.EqualTo(MaterialPublicationState.Withdrawn));
+            Assert.That(stored.FolderId, Is.Null);
+        });
+    }
+
+    // Granični slučaj: i sopstvena kopija je zastarela posle uspešnog čuvanja.
+    [Test]
+    public async Task UpdateAsync_SameCopySavedTwice_SecondSaveIsRejected()
     {
         var repository = new InMemoryMaterialRepository();
         var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", null);
         await repository.AddAsync(material);
 
+        var first = await repository.UpdateAsync(material);
+        var second = await repository.UpdateAsync(material);
+
+        var stored = (await repository.GetByIdAsync(material.Id)).Value;
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.IsSuccess, Is.True);
+            Assert.That(second.Error.Code, Is.EqualTo("materijal.zastarela_verzija"));
+            Assert.That(stored.Version, Is.EqualTo(1));
+        });
+    }
+
+    // Svaku verziju zamenjuje tačno jedno uspešno čuvanje, pa je broj uspeha jednak broju verzije.
+    // Ostala čuvanja se prijavljuju kao zastarela kopija, a ne kao nepostojeći materijal.
+    [Test]
+    public async Task UpdateAsync_ConcurrentUpdatesOfSameMaterial_NoSavedChangeIsLost()
+    {
+        var repository = new InMemoryMaterialRepository();
+        var id = Guid.NewGuid();
+        await repository.AddAsync(new Material(id, Guid.NewGuid(), "Naziv", null));
+
         var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(async () =>
         {
-            var allSucceeded = true;
+            var saved = new List<MaterialResult<Unit>>();
             for (var i = 0; i < 2000; i++)
-                allSucceeded &= (await repository.UpdateAsync(material)).IsSuccess;
-            return allSucceeded;
+                saved.Add(await repository.UpdateAsync((await repository.GetByIdAsync(id)).Value));
+            return saved;
         })));
 
-        Assert.That(results, Is.All.True);
+        var all = results.SelectMany(r => r).ToArray();
+        var stored = (await repository.GetByIdAsync(id)).Value;
+        Assert.Multiple(() =>
+        {
+            Assert.That(stored.Version, Is.EqualTo(all.Count(r => r.IsSuccess)));
+            Assert.That(all.Where(r => r.IsFailure).Select(r => r.Error.Code).Distinct(),
+                Is.All.EqualTo("materijal.zastarela_verzija"));
+        });
     }
 
     // --- ST-009, US-02: čuvanje izmena ---

@@ -10,6 +10,7 @@ using Infrastructure.Materials;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
 using NUnit.Framework;
 
 namespace Tests.Api;
@@ -253,6 +254,40 @@ public sealed class MaterialEndpointsApiTests
                 Is.EqualTo(new[] { "1.pdf", "2.pdf" }));
             Assert.That(results.All(r => r.GetProperty("saved").GetBoolean()), Is.True);
             Assert.That(results[1].GetProperty("attachment").GetProperty("sizeInBytes").GetInt64(), Is.EqualTo(2));
+        });
+    }
+
+    // Nesačuvana datoteka u JSON-u ima prazan prilog, a ne null (ADR-0005); ishod se čita iz "saved".
+    [Test]
+    public async Task Upload_StorageFails_Returns200WithEmptyAttachmentInsteadOfNull()
+    {
+        var storage = new Mock<IAttachmentFileStorage>();
+        storage
+            .Setup(s => s.SaveAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<string>.Failure(
+                "prilog.cuvanje_neuspesno", "Disk je pun.", string.Empty));
+        await using var factory = _factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton(storage.Object)));
+        using var client = factory.CreateClient();
+        var material = new Material(Guid.NewGuid(), OfferingId, "Predavanje 1", null);
+        await factory.Services.GetRequiredService<IMaterialRepository>().AddAsync(material);
+
+        var response = await client.SendAsync(Request(
+            HttpMethod.Post, $"/materials/{material.Id}/attachments", TeacherId, Files(("a.pdf", "x"))));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var body = await ReadJsonAsync(response);
+        var result = body.RootElement.EnumerateArray().Single();
+        var attachment = result.GetProperty("attachment");
+        Assert.That(attachment.ValueKind, Is.EqualTo(JsonValueKind.Object));
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.GetProperty("saved").GetBoolean(), Is.False);
+            Assert.That(result.GetProperty("originalFileName").GetString(), Is.EqualTo("a.pdf"));
+            Assert.That(attachment.GetProperty("id").GetGuid(), Is.EqualTo(Guid.Empty));
+            Assert.That(attachment.GetProperty("originalFileName").GetString(), Is.Empty);
+            Assert.That(attachment.GetProperty("contentType").GetString(), Is.Empty);
+            Assert.That(attachment.GetProperty("sizeInBytes").GetInt64(), Is.Zero);
         });
     }
 

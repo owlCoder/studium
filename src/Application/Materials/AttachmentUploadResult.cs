@@ -11,7 +11,7 @@ public sealed class AttachmentUploadResult
         string originalFileName,
         bool saved,
         string message,
-        UploadedAttachment? attachment)
+        UploadedAttachment attachment)
     {
         OriginalFileName = originalFileName;
         Saved = saved;
@@ -28,13 +28,16 @@ public sealed class AttachmentUploadResult
     /// <summary>Poruka za korisnika o ishodu za ovu datoteku.</summary>
     public string Message { get; }
 
-    /// <summary>Sačuvani prilog; <c>null</c> kada datoteka nije sačuvana.</summary>
-    public UploadedAttachment? Attachment { get; }
+    /// <summary>
+    /// Sačuvani prilog; prazan prilog (<see cref="Guid.Empty"/>) kada datoteka nije sačuvana.
+    /// Da li je datoteka sačuvana određuje <see cref="Saved"/>.
+    /// </summary>
+    public UploadedAttachment Attachment { get; }
 
     public static AttachmentUploadResult Success(UploadedAttachment attachment) =>
         new(attachment.OriginalFileName, true,
             $"Datoteka '{attachment.OriginalFileName}' je sačuvana.", attachment);
 
     public static AttachmentUploadResult Failure(string originalFileName, string message) =>
-        new(originalFileName, false, message, null);
+        new(originalFileName, false, message, new UploadedAttachment());
 }
