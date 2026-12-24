@@ -164,7 +164,14 @@ public static class St009St010Scenario
         var folderStaffChecker = new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)]);
         var structureHandler = new GetMaterialStructureForStaffHandler(materials, folders, folderStaffChecker);
         Console.WriteLine();
-        Console.WriteLine($"Premeštanje materijala „{demoMaterial.Name}”.");
+        // Skladište vraća kopije, pa se materijal ponovo učitava da bi se video naziv posle izmene.
+        var materialToMove = await materials.GetByIdAsync(demoMaterial.Id);
+        if (materialToMove.IsFailure)
+        {
+            Console.WriteLine($"Demonstracioni materijal nije učitan: {materialToMove.Error.Message}");
+            return;
+        }
+        Console.WriteLine($"Premeštanje materijala „{materialToMove.Value.Name}”.");
         await new MoveMaterialForm(
             structureHandler,
             new MoveMaterialToFolderHandler(materials, folders, folderStaffChecker),
@@ -196,10 +203,22 @@ public static class St009St010Scenario
         // objavljen materijal, pa se nacrt iz forme za kreiranje ne vidi.
         // Ako nastavnik nije objavio materijal u listi iznad, demonstracija ga objavljuje ovde.
         Console.WriteLine();
-        if (demoMaterial.PublicationState == MaterialPublicationState.Draft)
+        // Materijal se ponovo učitava, da objava ne pregazi izmene naziva, opisa i fascikle.
+        var materialToPublish = await materials.GetByIdAsync(demoMaterial.Id);
+        if (materialToPublish.IsFailure)
         {
-            demoMaterial.Publish();
-            await materials.UpdateAsync(demoMaterial);
+            Console.WriteLine($"Demonstracioni materijal nije učitan: {materialToPublish.Error.Message}");
+            return;
+        }
+        if (materialToPublish.Value.PublicationState == MaterialPublicationState.Draft)
+        {
+            materialToPublish.Value.Publish();
+            var demoPublished = await materials.UpdateAsync(materialToPublish.Value);
+            if (demoPublished.IsFailure)
+            {
+                Console.WriteLine($"Demonstracioni materijal nije objavljen: {demoPublished.Error.Message}");
+                return;
+            }
         }
         var demoStudentId = Guid.NewGuid();
         // Drugo sintetičko izvođenje bez materijala prikazuje prazno stanje (US-10, tačka 3).
