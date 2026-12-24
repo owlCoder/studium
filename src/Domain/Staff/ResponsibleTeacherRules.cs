@@ -15,13 +15,10 @@ public static class ResponsibleTeacherRules
     /// (projektna odluka tima; nije eksplicitno u specifikaciji).
     /// </summary>
     public static Result CheckAssignment(
-        IEnumerable<TeachingAssignment>? offeringAssignments,
+        IEnumerable<TeachingAssignment> offeringAssignments,
         Guid offeringId,
         Guid userId)
     {
-        if (offeringAssignments is null)
-            return Result.Failure(ResponsibleTeacherErrorCodes.AssignmentsRequired);
-
         bool alreadyAssigned = offeringAssignments.Any(a =>
             a.IsActive && a.OfferingId == offeringId && a.UserId == userId);
 
@@ -36,14 +33,10 @@ public static class ResponsibleTeacherRules
     /// dok nije određen drugi.
     /// </summary>
     public static Result CheckRemoval(
-        IEnumerable<TeachingAssignment>? offeringAssignments,
-        TeachingAssignment? toRemove,
+        IEnumerable<TeachingAssignment> offeringAssignments,
+        TeachingAssignment toRemove,
         bool offeringIsActive)
     {
-        if (offeringAssignments is null)
-            return Result.Failure(ResponsibleTeacherErrorCodes.AssignmentsRequired);
-        if (toRemove is null)
-            return Result.Failure(ResponsibleTeacherErrorCodes.AssignmentRequired);
         if (!toRemove.IsActive)
             return Result.Failure(ResponsibleTeacherErrorCodes.AssignmentNotActive);
 
@@ -68,14 +61,14 @@ public static class ResponsibleTeacherRules
     /// upućeno njemu (šta treba da uradi), a ne opšte objašnjenje za administratora.
     /// </summary>
     public static Result CheckRemoval(
-        IEnumerable<TeachingAssignment>? offeringAssignments,
-        TeachingAssignment? toRemove,
+        IEnumerable<TeachingAssignment> offeringAssignments,
+        TeachingAssignment toRemove,
         bool offeringIsActive,
         Guid requestedBy)
     {
         var result = CheckRemoval(offeringAssignments, toRemove, offeringIsActive);
 
-        bool removingSelf = toRemove is not null && toRemove.UserId == requestedBy;
+        bool removingSelf = toRemove.UserId == requestedBy;
         return result.IsFailure && removingSelf && result.Error == ResponsibleTeacherErrorCodes.LastResponsibleTeacher
             ? Result.Failure(ResponsibleTeacherErrorCodes.CannotRemoveSelf)
             : result;

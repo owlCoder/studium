@@ -48,6 +48,7 @@ using Api.CourseEnrollments;
 using Application.Submissions;
 using Infrastructure.Submissions;
 using Api.Submissions;
+using Api.Academic;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -86,6 +87,10 @@ builder.Services.AddSingleton<Domain.Courses.ICourseOfferingLookup>(sp =>
 builder.Services.AddSingleton<Application.Academic.IOfferingStatusReader>(sp =>
     sp.GetRequiredService<
         Infrastructure.Academic.InMemoryCourseOfferingRepository>());
+
+
+// ST-004: veb ulaz za stanje izvođenja (GET /offerings/statuses, samo administrator).
+builder.Services.AddScoped<Application.Academic.GetOfferingStatusesHandler>();
 
 // Iz main (ST-006): upisi i pristup izvođenju preko kontrolera.
 builder.Services.AddControllers();
@@ -361,6 +366,10 @@ builder.Services.AddScoped<CreateUserHandler>();
 
 builder.Services.AddScoped<SetUserEmailHandler>();
 builder.Services.AddScoped<ConfirmUserEmailHandler>();
+// ST-001: aktivacija naloga kodom
+builder.Services.AddSingleton<IActivationCodeRepository, InMemoryActivationCodeRepository>();
+builder.Services.AddScoped<IssueActivationCodeHandler>();
+builder.Services.AddScoped<ActivateWithCodeHandler>();
 
 // ST-031 i ST-032: termini nastave i evidencija prisustva (src/Api/TeachingSessions).
 // Skladište (memorija ili JSON) i demo podaci se biraju u sekciji "TeachingSessions" (ADR-0006).
@@ -424,7 +433,6 @@ app.MapControllers();
 // ST001 endpoint za korisnika je u src/Api/Users/UserEndpoints.cs
 app.MapUserEndpoints();
 
-
 // ST-006: endpoint za upis studenta je u src/Api/CourseEnrollments/EnrollmentEndpoints.cs.
 app.MapEnrollmentEndpoints();
 
@@ -437,10 +445,12 @@ app.MapGet("/demo/courses", async (
     var courses = await handler.HandleAsync(cancellationToken);
     return Results.Ok(courses);
 });
+app.MapActivationEndpoints();
 
 
 // ST-003: endpointi pretrage i prikaza predmeta su u src/Api/Courses/CourseEndpoints.cs.
 app.MapCourseEndpoints();
+app.MapOfferingStatusEndpoints();
 
 // ST-007: endpointi početnog pregleda (US-7.1, 7.2, 7.4, 7.5, 7.6, 7.10) su u src/Api/Home/HomeEndpoints.cs.
 app.MapHomeEndpoints();
@@ -471,7 +481,9 @@ if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
         : Domain.Results.Result.Failure(demoSubmission.Error);
 
     if (!seeded.IsSuccess)
+    {
         app.Logger.LogError("Demo predaja nije sačuvana ({Code}). {Message}", seeded.Error.Code, seeded.Error.Message);
+    }
 }
 
 app.Run();

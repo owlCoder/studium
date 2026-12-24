@@ -2,14 +2,32 @@ namespace Application.Materials;
 
 /// <summary>
 /// Zahtev za kreiranje nastavnog materijala kao nacrta (ST-009).
-/// <paramref name="RequestingUserId"/> je identitet prijavljenog korisnika
+/// <see cref="RequestingUserId"/> je identitet prijavljenog korisnika
 /// koji kreira materijal; mora pripadati nastavnom osoblju izvođenja (ST-005).
-/// <paramref name="FolderId"/> je fascikla u koju materijal ide (ST-010, US-05);
-/// <c>null</c> znači koren izvođenja.
 /// </summary>
-public sealed record CreateMaterialCommand(
-    Guid RequestingUserId,
-    Guid CourseOfferingId,
-    string Name,
-    string? Description,
-    Guid? FolderId = null);
+public sealed class CreateMaterialCommand
+{
+    public CreateMaterialCommand(
+        Guid requestingUserId,
+        Guid courseOfferingId,
+        string name,
+        string? description,
+        Guid? folderId = null)
+    {
+        RequestingUserId = requestingUserId;
+        CourseOfferingId = courseOfferingId;
+        Name = name;
+        Description = description;
+        FolderId = folderId;
+    }
+
+    public Guid RequestingUserId { get; }
+    public Guid CourseOfferingId { get; }
+    public string Name { get; }
+    public string? Description { get; }
+
+    /// <summary>
+    /// Fascikla u koju materijal ide (ST-010, US-05); <c>null</c> znači koren izvođenja.
+    /// </summary>
+    public Guid? FolderId { get; }
+}

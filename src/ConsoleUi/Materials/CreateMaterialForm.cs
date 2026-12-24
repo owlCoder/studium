@@ -72,7 +72,9 @@ public sealed class CreateMaterialForm
         var structure = await _structureHandler.HandleAsync(
             new GetMaterialStructureForStaffQuery(requestingUserId, courseOfferingId),
             cancellationToken);
-        if (structure.IsFailure)
+        // Izuzetak je korisnik bez prava: struktura je tada prazna, pa ne vidi fascikle, a
+        // kreiranje odbija CreateMaterialHandler svojom porukom.
+        if (structure.IsFailure && structure.Error.Code != "fascikla.pristup_odbijen")
         {
             _output.WriteLine($"Materijal nije kreiran: {structure.Error.Message}");
             return MaterialResult<Guid>.Failure(structure.Error.Code, structure.Error.Message, Guid.Empty);

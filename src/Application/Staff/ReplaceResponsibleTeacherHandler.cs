@@ -9,14 +9,14 @@ namespace Application.Staff;
 /// <summary>ST-005 (odgovorni nastavnik): administrator mijenja odgovornog nastavnika drugim nastavnikom.</summary>
 public sealed class ReplaceResponsibleTeacherHandler
 {
-    private readonly ICourseOfferingRepository _offerings;
+    private readonly IOfferingStatusReader _offerings;
     private readonly ITeachingAssignmentRepository _assignments;
     private readonly IUserDirectory _users;
     private readonly TimeProvider _time;
     private readonly TeachingAssignmentService _service = new();
 
     public ReplaceResponsibleTeacherHandler(
-        ICourseOfferingRepository offerings,
+        IOfferingStatusReader offerings,
         ITeachingAssignmentRepository assignments,
         IUserDirectory users,
         TimeProvider time)
@@ -32,29 +32,32 @@ public sealed class ReplaceResponsibleTeacherHandler
         CancellationToken cancellationToken = default)
     {
         // 1. Ko traži: samo prijavljen administrator.
-        if (command?.RequestedBy is not { IsValid: true, Role: UserRole.Administrator })
+        if (!command.RequestedBy.IsValid || command.RequestedBy.Role != UserRole.Administrator)
             return Fail(ResponsibleTeacherErrorCodes.NotAdministrator);
 
-        // 2. Izvođenje mora postojati i još primati izmjene.
-        var offering = await _offerings.GetByIdAsync(command.OfferingId, cancellationToken);
-        if (offering is null)
+        // 2. Izvođenje mora postojati i još primati izmjene. Prazna lista znači da ne postoji.
+        var offerings = await _offerings.ListStatusesAsync(new[] { command.OfferingId }, cancellationToken);
+        if (offerings.Count == 0)
             return Fail(ResponsibleTeacherErrorCodes.OfferingNotFound);
 
+        var offering = offerings[0];
         if (offering.IsArchived || offering.State == OfferingState.Completed)
             return Fail(ResponsibleTeacherErrorCodes.OfferingClosed);
 
         // 3. Osoba koju mijenjamo mora trenutno biti odgovorni nastavnik na ovom izvođenju.
         var active = await _assignments.ListActiveByOfferingAsync(command.OfferingId, cancellationToken);
-        var current = active.FirstOrDefault(a =>
-            a.UserId == command.CurrentUserId && a.Responsibility == Responsibility.ResponsibleTeacher);
-        if (current is null)
+        var current = active
+            .Where(a => a.UserId == command.CurrentUserId && a.Responsibility == Responsibility.ResponsibleTeacher)
+            .ToList();
+        if (current.Count == 0)
             return Fail(ResponsibleTeacherErrorCodes.CurrentResponsibleNotFound);
 
         // 4. Novi korisnik mora postojati, biti aktivan i imati ulogu nastavnika.
-        var newUser = await _users.GetByIdAsync(command.NewUserId, cancellationToken);
-        if (newUser is null)
+        var newUsers = await _users.ListByIdAsync(command.NewUserId, cancellationToken);
+        if (newUsers.Count == 0)
             return Fail(ResponsibleTeacherErrorCodes.UserNotFound);
 
+        var newUser = newUsers[0];
         if (!newUser.IsActive)
             return Fail(ResponsibleTeacherErrorCodes.UserInactive);
 
@@ -62,24 +65,24 @@ public sealed class ReplaceResponsibleTeacherHandler
             return Fail(ResponsibleTeacherErrorCodes.UserNotTeacher);
 
         // 5. Ko je već na izvođenju, unapređuje se; ko nije, dodaje se kao odgovorni.
-        var existing = active.FirstOrDefault(a => a.UserId == command.NewUserId);
-        if (existing is not null && existing.Responsibility == Responsibility.ResponsibleTeacher)
+        var existing = active.Where(a => a.UserId == command.NewUserId).ToList();
+        if (existing.Any(a => a.Responsibility == Responsibility.ResponsibleTeacher))
             return Fail(ResponsibleTeacherErrorCodes.AlreadyResponsible);
 
-        var newResponsible = existing is null
+        var newResponsible = existing.Count == 0
             ? Result<TeachingAssignment>.Success(new TeachingAssignment(
                 Guid.NewGuid(), command.OfferingId, command.NewUserId, Responsibility.ResponsibleTeacher))
-            : _service.PromoteToResponsible(existing);
-        if (newResponsible.IsFailure || newResponsible.Value is null)
+            : _service.PromoteToResponsible(existing[0]);
+        if (newResponsible.IsFailure)
             return Fail(newResponsible.Error);
 
         // 6. Stari zapis se ne briše, nego se pamti ko ga je i kada uklonio.
-        var removal = _service.Remove(current, command.RequestedBy.UserId, _time.GetUtcNow());
-        if (removal.IsFailure || removal.Value is null)
+        var removal = _service.Remove(current[0], command.RequestedBy.UserId, _time.GetUtcNow());
+        if (removal.IsFailure)
             return Fail(removal.Error);
 
         // 7. Uklanjanje i upis idu zajedno. False znači da je neko u međuvremenu promijenio osoblje.
-        return await _assignments.ReplaceAsync(removal.Value, newResponsible.Value, cancellationToken)
+        return await _assignments.ReplaceAsync(removal.Value!, newResponsible.Value!, cancellationToken)
             ? Result.Success()
             : Fail(ResponsibleTeacherErrorCodes.CurrentResponsibleNotFound);
     }

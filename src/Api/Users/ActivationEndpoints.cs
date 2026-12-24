@@ -16,32 +16,25 @@ public static class ActivationEndpoints
             {
                 return Results.Unauthorized();
             }
-            try
+            var result = await handler.HandleAsync(actorId, userId, ct);
+            if (!result.IsSuccess)
             {
-                var code = await handler.HandleAsync(actorId, userId, ct);
-                return Results.Created($"/users/{userId}", new { code = code.Code, expiresAtUtc = code.ExpiresAtUtc });
+                return ActivationErrorResults.From(result.Error.Code);
             }
-            catch (ActorNotAuthenticatedException) { return Results.Unauthorized(); }
-            catch (ActorNotAuthorizedException ex)
-            {
-                return Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status403Forbidden);
-            }
-            catch (KeyNotFoundException ex) { return Results.NotFound(new { error = ex.Message }); }
-            catch (InvalidOperationException ex) { return Results.Conflict(new { error = ex.Message }); }
+            var code = result.Value;
+            return Results.Created($"/users/{userId}", new { code = code.Code, expiresAtUtc = code.ExpiresAtUtc });
         });
 
-        // Korisnik aktivira nalog kodom (javno: sam kod je dokaz).
         app.MapPost("/users/activate", async (
             ActivateRequest request, ActivateWithCodeHandler handler, CancellationToken ct) =>
         {
-            try
+            var result = await handler.HandleAsync(request.Code, ct);
+            if (!result.IsSuccess)
             {
-                var user = await handler.HandleAsync(request.Code, ct);
-                return Results.Ok(new { user.Id, user.Username, user.IsActivated });
+                return ActivationErrorResults.From(result.Error.Code);
             }
-            catch (ArgumentException ex) { return Results.BadRequest(new { error = ex.Message }); }
-            catch (KeyNotFoundException ex) { return Results.NotFound(new { error = ex.Message }); }
-            catch (InvalidOperationException ex) { return Results.Conflict(new { error = ex.Message }); }
+            var user = result.Value;
+            return Results.Ok(new { user.Id, user.Username, user.IsActivated });
         });
 
         return app;
