@@ -6,40 +6,72 @@ namespace Tests.Domain;
 public class UserTests
 {
     [Test]
-    public void Constructor_NormalizesUsername_AndTrimsNames()
+    public void Create_NormalizesUsername_AndTrimsNames()
     {
-        var user = new User(Guid.NewGuid(), "  Ana ", " Anić  ", "  ANA.Anic ", UserRole.Student);
+        var result = User.Create(Guid.NewGuid(), "  Ana ", " Anić  ", "  ANA.Anic ", UserRole.Student);
 
-        Assert.That(user.FirstName, Is.EqualTo("Ana"));
-        Assert.That(user.LastName, Is.EqualTo("Anić"));
-        Assert.That(user.Username, Is.EqualTo("ana.anic"));
-        Assert.That(user.Role, Is.EqualTo(UserRole.Student));
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.Value!.FirstName, Is.EqualTo("Ana"));
+        Assert.That(result.Value.LastName, Is.EqualTo("Anić"));
+        Assert.That(result.Value.Username, Is.EqualTo("ana.anic"));
+        Assert.That(result.Value.Role, Is.EqualTo(UserRole.Student));
     }
 
     [Test]
-    public void Constructor_RejectsEmptyId()
+    public void Create_RejectsEmptyId()
     {
-        Assert.Throws<ArgumentException>(
-            () => new User(Guid.Empty, "Ana", "Anić", "ana", UserRole.Student));
+        var result = User.Create(Guid.Empty, "Ana", "Anić", "ana", UserRole.Student);
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error, Is.EqualTo(UserErrorCodes.UserIdRequired));
     }
 
-    [TestCase("", "Anić", "ana")]
-    [TestCase("  ", "Anić", "ana")]
-    [TestCase("Ana", "", "ana")]
-    [TestCase("Ana", "   ", "ana")]
-    [TestCase("Ana", "Anić", "")]
-    [TestCase("Ana", "Anić", "   ")]
-    public void Constructor_RejectsBlankFields(string firstName, string lastName, string username)
+    [TestCase("", "Anić", "ana", UserErrorCodes.FirstNameRequired)]
+    [TestCase("  ", "Anić", "ana", UserErrorCodes.FirstNameRequired)]
+    [TestCase("Ana", "", "ana", UserErrorCodes.LastNameRequired)]
+    [TestCase("Ana", "   ", "ana", UserErrorCodes.LastNameRequired)]
+    [TestCase("Ana", "Anić", "", UserErrorCodes.UsernameRequired)]
+    [TestCase("Ana", "Anić", "   ", UserErrorCodes.UsernameRequired)]
+    public void Create_RejectsBlankFields(string firstName, string lastName, string username, string expectedCode)
     {
-        Assert.Throws<ArgumentException>(
-            () => new User(Guid.NewGuid(), firstName, lastName, username, UserRole.Student));
+        var result = User.Create(Guid.NewGuid(), firstName, lastName, username, UserRole.Student);
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error, Is.EqualTo(expectedCode));
+    }
+
+    [Test]
+    public void Create_RejectsUndefinedRole()
+    {
+        var result = User.Create(Guid.NewGuid(), "Ana", "Anić", "ana", (UserRole)99);
+
+        Assert.That(result.Error, Is.EqualTo(UserErrorCodes.RoleInvalid));
+    }
+
+    [TestCase("nije-email")]
+    [TestCase("@primer.com")]
+    [TestCase("ana@")]
+    [TestCase("a@@b.com")]
+    public void Create_RejectsInvalidEmail(string email)
+    {
+        var result = User.Create(Guid.NewGuid(), "Ana", "Anić", "ana", UserRole.Student, email);
+
+        Assert.That(result.Error, Is.EqualTo(UserErrorCodes.EmailInvalid));
+    }
+
+    [Test]
+    public void Create_NormalizesEmail()
+    {
+        var result = User.Create(Guid.NewGuid(), "Ana", "Anić", "ana", UserRole.Student, "  Ana@Primer.com ");
+
+        Assert.That(result.Value!.Email, Is.EqualTo("ana@primer.com"));
     }
 
     [Test]
     public void Email_IsNullByDefault()
     {
-        var user = new User(Guid.NewGuid(), "Ana", "Anić", "ana", UserRole.Student);
+        var result = User.Create(Guid.NewGuid(), "Ana", "Anić", "ana", UserRole.Student);
 
-        Assert.That(user.Email, Is.Null);
+        Assert.That(result.Value!.Email, Is.Null);
     }
 }

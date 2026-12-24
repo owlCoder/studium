@@ -49,7 +49,11 @@ public sealed class ActivateWithCodeHandler
         {
             return Result<User>.Failure(activated.Error);
         }
-        await _users.UpdateAsync(user, cancellationToken);
+        var saved = await _users.UpdateAsync(user, cancellationToken);
+        if (!saved.IsSuccess)
+        {
+            return Result<User>.Failure(new Error(ActivationErrorCodes.UserNotFound, "Korisnik ne postoji."));
+        }
         return Result<User>.Success(user);
     }
 }

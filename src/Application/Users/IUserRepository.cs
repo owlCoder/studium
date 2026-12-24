@@ -16,11 +16,11 @@ public interface IUserRepository
         string username,
         CancellationToken cancellationToken = default);
 
-    Task AddAsync(
+    Task<Result> AddAsync(
         User user,
         CancellationToken cancellationToken = default);
 
-    Task UpdateAsync(
+    Task<Result> UpdateAsync(
         User user,
         CancellationToken cancellationToken = default);
 
