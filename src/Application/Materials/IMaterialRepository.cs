@@ -6,6 +6,8 @@ namespace Application.Materials;
 /// Port za čuvanje nastavnih materijala (ST-009).
 /// Trajna implementacija (baza) dodaje se tek nakon ADR odluke o skladištu.
 /// Greške se vraćaju kroz <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005).
+/// Izmena učitanog ili dodatog materijala važi tek posle uspešnog <see cref="UpdateAsync"/>; do tada
+/// sačuvan materijal ostaje isti. To važi za svaku implementaciju, i memorijsku i buduću sa bazom.
 /// </summary>
 public interface IMaterialRepository
 {
