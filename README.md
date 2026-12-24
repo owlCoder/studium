@@ -466,6 +466,10 @@ Akademske godine i izvođenja predmeta (ST-004), te nastavnici i saradnici na
 predmetu (ST-005).Plan, pravila i zavisnosti: [plan](docs/tim5/plan.md).
 Dijagrami: [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podataka](docs/tim5/dijagram-toka-podataka.drawio.png).
 
+**Automatska provera pravila tima.** `Tim5ConventionsTests` (tests/Tests/Architecture) pri svakom zahtevu za spajanje proverava da u kodu tima 5 nema `throw`, `ThrowIf`, `try` ni `catch` (greške idu kroz `Result`, ADR-0006) i da slojevi zavise samo ka unutra (Domain ni od koga, Application samo od Domain). Novi fajl u folderima tima automatski ulazi u proveru. Lokalno:
+
+    dotnet test Solution.sln --filter "FullyQualifiedName~Tim5ConventionsTests"
+
 ## ST-004: akademske godine i izvođenja predmeta (tim 5)
 
 Implementacija sa memorijskim i trajnim (SQLite) skladištem, videti *Trajno čuvanje*. Nije kompletan ST-004 (videti *Ograničenja*).
