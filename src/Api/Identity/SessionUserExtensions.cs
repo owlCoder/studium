@@ -12,8 +12,9 @@ public static class SessionUserExtensions
     {
         userId = Guid.Empty;
 
-        if (user.Identity?.IsAuthenticated != true
-            || user.Identity.AuthenticationType != SessionAuthenticationHandler.SchemeName)
+        if (user.Identity is not ClaimsIdentity identity
+            || !identity.IsAuthenticated
+            || identity.AuthenticationType != SessionAuthenticationHandler.SchemeName)
         {
             return false;
         }

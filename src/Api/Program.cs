@@ -24,6 +24,7 @@ using Domain.Staff;
 using Infrastructure.Assignments;
 using Infrastructure.Demo;
 using Infrastructure.Enrollments;
+using Infrastructure.Engagements;
 using Infrastructure.Users;
 using Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication;
@@ -187,19 +188,26 @@ builder.Services.AddSingleton<IStudentOfferingsReader>(sp => new NonArchivedStud
 builder.Services.AddScoped<ListStudentOfferingsHandler>();
 
 // US-7.2: izvođenja na kojima je korisnik angažovan, uz listu upisa iz US-7.1
-builder.Services.AddSingleton<IStaffOfferingsReader>(_ => DemoData.CreateStaffOfferingsReader());
+// Angažovanja su trajno u JSON fajlu; ako fajla nema, pravi se pri pokretanju sa početnim podacima.
+var staffOfferingsFile = builder.Configuration["StaffOfferings:JsonFilePath"] is string staffPath ? staffPath : "App_Data/st-007/angazovanja.json";
+StaffOfferingsJsonFile.EnsureCreated(staffOfferingsFile, DemoData.CreateStaffOfferingsData());
+builder.Services.AddSingleton<IStaffOfferingsReader>(_ => new JsonStaffOfferingsReader(staffOfferingsFile));
 builder.Services.AddScoped<IMyOfferingsQuery, ListMyOfferingsHandler>();
 
 // US-7.3: pravo pravilo otvorene aktivnosti
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton<InMemoryActivityStore>();
+// US-7.3, US-7.9: aktivnosti, predaje i pojedinačni rokovi trajno u JSON fajlu.
+// Migracija: ako fajla nema, pravi se odmah pri pokretanju (prazne tabele; zadaci i predaje dolaze iz ST-011 i ST-012).
+var activitiesFile = builder.Configuration["Activities:JsonFilePath"] is string activitiesPath ? activitiesPath : "App_Data/st-007/aktivnosti.json";
+ActivitiesJsonFile.EnsureCreated(activitiesFile, new ActivitiesJsonFile.Content());
+builder.Services.AddSingleton(new JsonActivityStore(activitiesFile));
 builder.Services.AddSingleton<IActivityReader>(sp => new AssignmentActivityReader(
-    sp.GetRequiredService<IStudentAssignmentReader>(), sp.GetRequiredService<InMemoryActivityStore>()));
+    sp.GetRequiredService<IStudentAssignmentReader>(), sp.GetRequiredService<JsonActivityStore>()));
 builder.Services.AddSingleton<IActivitySubmissionReader>(sp => new AssignmentActivitySubmissionReader(
     sp.GetRequiredService<IStudentAssignmentReader>(), sp.GetRequiredService<ISubmissionRepository>(),
-    sp.GetRequiredService<InMemoryActivityStore>(), sp.GetRequiredService<InMemoryActivityStore>()));
+    sp.GetRequiredService<JsonActivityStore>(), sp.GetRequiredService<JsonActivityStore>()));
 // US-7.9: pojedinačni rokovi (ST-015); kad ST-015 uđe u main, ovde ide adapter nad njihovim IRokoviRepository.
-builder.Services.AddSingleton<IIndividualDeadlineReader>(sp => sp.GetRequiredService<InMemoryActivityStore>());
+builder.Services.AddSingleton<IIndividualDeadlineReader>(sp => sp.GetRequiredService<JsonActivityStore>());
 builder.Services.AddSingleton<IOpenActivityCounter, OpenActivityCounter>();
 
 // US-7.4: servis početnog pregleda (spaja US-7.1, US-7.2 i US-7.3; veze prema US-7.6)
@@ -209,16 +217,15 @@ builder.Services.AddScoped<GetHomeOverviewHandler>();
 builder.Services.AddSingleton<IOpenTaskLinkReader, OpenTaskLinkReader>();
 builder.Services.AddScoped<CheckContentAccessHandler>();
 
-// US-7.5: identitet iz sesije. Privremeni memorijski adapteri dok se ne integrišu ST-001 i ST-002;
-// tada se samo ove dve registracije porta preusmere na njihove evidencije.
-builder.Services.AddSingleton<InMemorySessionReader>();
-builder.Services.AddSingleton<ISessionReader>(sp => sp.GetRequiredService<InMemorySessionReader>());
-builder.Services.AddSingleton<InMemoryAccountStatusReader>(sp =>
-    new InMemoryAccountStatusReader(
-        sp.GetRequiredService<IUserRepository>()));
+// US-7.5: identitet iz sesije; sesije i stanje naloga trajno u JSON fajlu..
+var identityFile = builder.Configuration["Identity:JsonFilePath"] is string identityPath ? identityPath : "App_Data/st-007/identitet.json";
+builder.Services.AddSingleton(new JsonSessionReader(identityFile, TimeProvider.System)); builder.Services.AddSingleton<ISessionReader>(sp => sp.GetRequiredService<JsonSessionReader>());
+builder.Services.AddSingleton<JsonAccountStatusReader>(sp =>
+    new JsonAccountStatusReader(
+        identityFile, sp.GetRequiredService<IUserRepository>()));
 
 builder.Services.AddSingleton<IAccountStatusReader>(sp =>
-    sp.GetRequiredService<InMemoryAccountStatusReader>());
+    sp.GetRequiredService<JsonAccountStatusReader>());
 builder.Services.AddScoped<ResolveSessionUserHandler>();
 
 // Integracija ST-007 i main: u aplikaciji postoje dve prijave.
@@ -379,14 +386,14 @@ app.UseStaticFiles();
 if (app.Environment.IsDevelopment())
 {
     var demoToken = DemoSession.StartForDemoStudent(
-        app.Services.GetRequiredService<InMemorySessionReader>(),
-        app.Services.GetRequiredService<InMemoryAccountStatusReader>());
+        app.Services.GetRequiredService<JsonSessionReader>(),
+        app.Services.GetRequiredService<JsonAccountStatusReader>());
     app.Logger.LogInformation("Demo token sesije studenta (samo Development): {DemoToken}", demoToken);
 
 
     // US-7.8: demo nastavnik i asistentkinja, da se vidi sekcija „Predajem” sa oznakom uloge.
-    var sessions = app.Services.GetRequiredService<InMemorySessionReader>();
-    var accounts = app.Services.GetRequiredService<InMemoryAccountStatusReader>();
+    var sessions = app.Services.GetRequiredService<JsonSessionReader>();
+    var accounts = app.Services.GetRequiredService<JsonAccountStatusReader>();
     app.Logger.LogInformation("Demo token sesije nastavnika (samo Development): {DemoToken}",
         DemoSession.StartForDemoTeacher(sessions, accounts));
     app.Logger.LogInformation("Demo token sesije asistentkinje (samo Development): {DemoToken}",
