@@ -12,12 +12,23 @@ public static class DemoUsers
 
     public static IEnumerable<User> Seed()
     {
-        var admin = new User(AdminId, "Demo", "Administrator", "admin", UserRole.Administrator);
-        var student = new User(StudentId, "Demo", "Student", "student", UserRole.Student);
+        var users = new List<User>();
+        AddActivated(users, AdminId, "Demo", "Administrator", "admin", UserRole.Administrator);
+        AddActivated(users, StudentId, "Demo", "Student", "student", UserRole.Student);
+        return users;
+    }
 
-        admin.Activate(SeedActivatedAtUtc);
-        student.Activate(SeedActivatedAtUtc);
+    private static void AddActivated(
+        List<User> users, Guid id, string firstName, string lastName, string username, UserRole role)
+    {
+        var created = User.Create(id, firstName, lastName, username, role);
 
-        return new[] { admin, student };
+        if (!created.IsSuccess || created.Value is null)
+        {
+            return;
+        }
+
+        created.Value.Activate(SeedActivatedAtUtc);
+        users.Add(created.Value);
     }
 }

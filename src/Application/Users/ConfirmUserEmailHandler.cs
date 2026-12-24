@@ -29,7 +29,11 @@ public sealed class ConfirmUserEmailHandler
         }
 
         user.ConfirmEmail();
-        await _userRepository.UpdateAsync(user, cancellationToken);
+        var saved = await _userRepository.UpdateAsync(user, cancellationToken);
+        if (saved is { IsSuccess: false })
+        {
+            throw new InvalidOperationException(saved.Error);
+        }
 
         return user;
     }

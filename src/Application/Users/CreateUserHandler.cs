@@ -18,7 +18,7 @@ public sealed class CreateUserHandler
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        var user = new User(
+        var created = User.Create(
             Guid.NewGuid(),
             command.FirstName,
             command.LastName,
@@ -26,6 +26,12 @@ public sealed class CreateUserHandler
             command.Role,
             command.Email
         );
+        if (!created.IsSuccess || created.Value is null)
+        {
+      
+            throw new ArgumentException(created.Error);
+        }
+        var user = created.Value;
 
         var existingUser = await _userRepository.GetByUsernameAsync(user.Username, cancellationToken);
         if (existingUser != null)
@@ -33,7 +39,11 @@ public sealed class CreateUserHandler
             throw new InvalidOperationException($"Unos {command.Username} se odbija kao duplikat naloga.");
         }
 
-        await _userRepository.AddAsync(user, cancellationToken);
+        var added = await _userRepository.AddAsync(user, cancellationToken);
+        if (added is { IsSuccess: false })
+        {
+            throw new InvalidOperationException($"Unos {command.Username} se odbija kao duplikat naloga.");
+        }
         return user;
     }
 }
