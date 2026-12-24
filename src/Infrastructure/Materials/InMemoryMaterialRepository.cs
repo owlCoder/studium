@@ -7,6 +7,8 @@ namespace Infrastructure.Materials;
 /// <summary>
 /// Memorijski adapter za materijale; nema trajnog čuvanja podataka.
 /// Služi do uvođenja baze (zahteva ADR, videti docs/architecture.md).
+/// Čuva i vraća kopije, kao što bi radila baza: izmena učitanog materijala ne menja skladište
+/// dok <see cref="UpdateAsync"/> ne uspe (npr. kada je zahtev u međuvremenu otkazan).
 /// Greške vraća kao <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005).
 /// </summary>
 public sealed class InMemoryMaterialRepository : IMaterialRepository
@@ -18,7 +20,7 @@ public sealed class InMemoryMaterialRepository : IMaterialRepository
         if (cancellationToken.IsCancellationRequested)
             return Task.FromResult(Cancelled());
 
-        if (!_materials.TryAdd(material.Id, material))
+        if (!_materials.TryAdd(material.Id, material.Copy()))
         {
             return Task.FromResult(MaterialResult<Unit>.Failure(
                 "materijal.duplikat",
@@ -42,7 +44,7 @@ public sealed class InMemoryMaterialRepository : IMaterialRepository
                 new Material()));
         }
 
-        return Task.FromResult(MaterialResult<Material>.Success(material));
+        return Task.FromResult(MaterialResult<Material>.Success(material.Copy()));
     }
 
     public Task<MaterialResult<IReadOnlyList<Material>>> ListByOfferingAsync(
@@ -57,6 +59,7 @@ public sealed class InMemoryMaterialRepository : IMaterialRepository
 
         IReadOnlyList<Material> result = _materials.Values
             .Where(m => m.CourseOfferingId == courseOfferingId)
+            .Select(m => m.Copy())
             .ToArray();
 
         return Task.FromResult(MaterialResult<IReadOnlyList<Material>>.Success(result));
@@ -67,16 +70,19 @@ public sealed class InMemoryMaterialRepository : IMaterialRepository
         if (cancellationToken.IsCancellationRequested)
             return Task.FromResult(Cancelled());
 
-        if (!_materials.TryGetValue(material.Id, out var existing)
-            || !_materials.TryUpdate(material.Id, material, existing))
+        // TryUpdate ne uspeva i kada je drugi zahtev u međuvremenu sačuvao isti materijal;
+        // tada se pokušava ponovo, da se to ne prijavi kao nepostojeći materijal.
+        var copy = material.Copy();
+        while (_materials.TryGetValue(material.Id, out var existing))
         {
-            return Task.FromResult(MaterialResult<Unit>.Failure(
-                "materijal.nije_pronadjen",
-                $"Materijal sa identifikatorom '{material.Id}' ne postoji.",
-                new Unit()));
+            if (_materials.TryUpdate(material.Id, copy, existing))
+                return Task.FromResult(MaterialResult<Unit>.Success(new Unit()));
         }
 
-        return Task.FromResult(MaterialResult<Unit>.Success(new Unit()));
+        return Task.FromResult(MaterialResult<Unit>.Failure(
+            "materijal.nije_pronadjen",
+            $"Materijal sa identifikatorom '{material.Id}' ne postoji.",
+            new Unit()));
     }
 
     private static MaterialResult<Unit> Cancelled() =>

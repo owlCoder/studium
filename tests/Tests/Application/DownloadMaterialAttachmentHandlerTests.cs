@@ -287,6 +287,7 @@ public sealed class DownloadMaterialAttachmentHandlerTests
 
         var before = await handler.HandleAsync(Command(StudentId, attachment.Id, draft.Id));
         draft.Publish();
+        await _materials.UpdateAsync(draft);
         var after = await handler.HandleAsync(Command(StudentId, attachment.Id, draft.Id));
         after.Value.Content.Dispose();
 

@@ -281,4 +281,31 @@ public sealed class MaterialTests
             Assert.That(material.LastModifiedAt, Is.Null);
         });
     }
+
+    // --- Kopija (za memorijsko skladište) ---
+
+    [Test]
+    public void Copy_HasSameDataAndDoesNotShareChanges()
+    {
+        var folderId = Guid.NewGuid();
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", "Opis", folderId);
+        material.UpdateDetails("Naziv", "Opis", EditTime);
+        material.Publish();
+
+        var copy = material.Copy();
+        material.UpdateDetails("Drugo", null, EditTime.AddDays(1));
+        material.Withdraw();
+        material.MoveToFolder(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(copy.Id, Is.EqualTo(material.Id));
+            Assert.That(copy.CourseOfferingId, Is.EqualTo(material.CourseOfferingId));
+            Assert.That(copy.Name, Is.EqualTo("Naziv"));
+            Assert.That(copy.Description, Is.EqualTo("Opis"));
+            Assert.That(copy.LastModifiedAt, Is.EqualTo(EditTime));
+            Assert.That(copy.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
+            Assert.That(copy.FolderId, Is.EqualTo(folderId));
+        });
+    }
 }
