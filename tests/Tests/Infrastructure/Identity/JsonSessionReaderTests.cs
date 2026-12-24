@@ -1,6 +1,7 @@
 using Infrastructure.Identity;
 using NUnit.Framework;
 using Application.Identity;
+using Tests.Application.Activities;
 
 namespace Tests.Infrastructure.Identity;
 
@@ -65,5 +66,34 @@ public sealed class JsonSessionReaderTests
         new JsonSessionReader(path, TimeProvider.System).Register("tajni-token", Guid.NewGuid());
 
         Assert.That(File.ReadAllText(path), Does.Not.Contain("tajni-token"));
+    }
+
+    [TestCase("{ ovo nije json")]
+    [TestCase("{\"version\":1,\"sessions\":null,\"accounts\":null}")]
+    [TestCase("{\"version\":2,\"sessions\":[],\"accounts\":[]}")]
+    public async Task NeispravanFajl_SesijaSeNeNalazi_IFajlSeNePrepisuje(string fileContent)
+    {
+        var path = IdentityTestFiles.NewPath();
+        File.WriteAllText(path, fileContent);
+        var reader = new JsonSessionReader(path, TimeProvider.System);
+
+        var found = await reader.FindUserIdAsync("token-a");
+        var registered = reader.Register("token-a", Guid.NewGuid());
+
+        Assert.That(found.Error, Is.EqualTo(SessionErrorCodes.SessionNotFound));
+        Assert.That(registered.Error, Is.EqualTo(SessionErrorCodes.StorageUnavailable));
+        Assert.That(File.ReadAllText(path), Is.EqualTo(fileContent));
+    }
+
+    [Test]
+    public async Task IsteklaSesija_SeNeNalazi()
+    {
+        var path = IdentityTestFiles.NewPath();
+        var start = new DateTimeOffset(2026, 12, 24, 8, 0, 0, TimeSpan.Zero);
+        new JsonSessionReader(path, new FixedTimeProvider(start)).Register("token-a", Guid.NewGuid());
+
+        var later = new JsonSessionReader(path, new FixedTimeProvider(start + JsonSessionReader.Lifetime));
+
+        Assert.That((await later.FindUserIdAsync("token-a")).Error, Is.EqualTo(SessionErrorCodes.SessionNotFound));
     }
 }
