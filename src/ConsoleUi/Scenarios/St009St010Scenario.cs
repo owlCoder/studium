@@ -9,7 +9,7 @@ namespace ConsoleUi.Scenarios;
 /// <summary>
 /// Demonstracija ST-009 (nastavni materijali) i ST-010 (organizacija nastavnih materijala)
 /// nad sintetičkim podacima u memoriji: kreiranje i izmena materijala, otpremanje priloga,
-/// spoljne veze, kreiranje fascikle u korenu izvođenja, struktura fascikli i materijala, objava materijala iz liste za nastavnika,
+/// spoljne veze, kreiranje fascikle u korenu izvođenja, kreiranje materijala u izabranoj fascikli, struktura fascikli i materijala, objava materijala iz liste za nastavnika,
 /// lista materijala za studenta i povlačenje materijala sa potvrdom.
 /// Pokretanje: <c>dotnet run --project src/ConsoleUi -- st-009-010</c>.
 /// Stvarna provera osoblja (ST-005) i prijava (ST-002) još nisu integrisane.
@@ -23,6 +23,7 @@ public static class St009St010Scenario
         Console.WriteLine("STUDIUM | ST-009 + ST-010: nastavni materijali i njihova organizacija (sintetički podaci u memoriji)");
 
         var materials = new InMemoryMaterialRepository();
+        var folders = new InMemoryMaterialFolderRepository();
         var demoMaterial = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", "Uvod u predmet");
         // IMaterialRepository.AddAsync vraća MaterialResult (ADR-0005); neuspeh se ne sme prećutati.
         var demoAdded = await materials.AddAsync(demoMaterial);
@@ -37,10 +38,11 @@ public static class St009St010Scenario
         // stvarna provera osoblja (ST-005) i prijava (ST-002) još nisu integrisane.
         var demoTeacherId = Guid.NewGuid();
         var demoOfferingId = Guid.NewGuid();
+        var createStaffChecker = new InMemoryOfferingStaffChecker(
+            [(demoTeacherId, demoOfferingId), (demoTeacherId, demoMaterial.CourseOfferingId)]);
         var createForm = new CreateMaterialForm(
-            new CreateMaterialHandler(
-                materials,
-                new InMemoryOfferingStaffChecker([(demoTeacherId, demoOfferingId)])),
+            new GetMaterialStructureForStaffHandler(materials, folders, createStaffChecker),
+            new CreateMaterialHandler(materials, folders, createStaffChecker),
             Console.In,
             Console.Out);
         await createForm.RunAsync(demoTeacherId, demoOfferingId);
@@ -127,7 +129,6 @@ public static class St009St010Scenario
         // Sintetički nastavnik je angažovan na izvođenju demonstracionog materijala.
         Console.WriteLine();
         Console.WriteLine("ST-010: organizacija nastavnih materijala");
-        var folders = new InMemoryMaterialFolderRepository();
         var createFolderHandler = new CreateMaterialFolderHandler(
             folders,
             new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)]));
@@ -152,8 +153,13 @@ public static class St009St010Scenario
                 .RunAsync(demoTeacherId, demoFolder.Value.Id);
         }
 
+        // ST-010, US-05: ista forma za kreiranje, sada na izvođenju koje ima fascikle, pa nudi
+        // i izbor fascikle. Novi materijal se vidi u izabranoj fascikli u strukturi ispod.
+        Console.WriteLine();
+        await createForm.RunAsync(demoTeacherId, demoMaterial.CourseOfferingId);
+
         // ST-010, US-06: akcija „Premesti u…” za demonstracioni materijal (fascikla ili koren).
-        // Izbor fascikle pri kreiranju (US-05) još nije urađen, pa je materijal na početku u korenu.
+        // Demonstracioni materijal je napravljen bez fascikle, pa je na početku u korenu.
         // Struktura ispod prikazuje materijal na novom mestu, sa istim identifikatorom.
         var folderStaffChecker = new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)]);
         var structureHandler = new GetMaterialStructureForStaffHandler(materials, folders, folderStaffChecker);
