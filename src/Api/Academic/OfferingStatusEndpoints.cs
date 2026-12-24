@@ -44,7 +44,7 @@ public static class OfferingStatusEndpoints
         var query = new GetOfferingStatusesQuery(new UserContext(userId, UserRole.Administrator), ids);
         var result = await handler.HandleAsync(query, cancellationToken);
 
-        if (result.IsFailure || result.Value is not { } statuses)
+        if (result.IsFailure || result.Value is not IReadOnlyList<OfferingStatus> statuses)
         {
             return Results.BadRequest(new { error = result.Error });
         }
