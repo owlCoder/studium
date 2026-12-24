@@ -20,8 +20,10 @@ public sealed class Tim5ConventionsTests
         "src/Application/Staff",
         "src/Infrastructure/Academic",
         "src/Infrastructure/Staff",
-        "src/Infrastructure/Persistance"
+        "src/Infrastructure/Persistance",
+        "src/Api/Academic"
     };
+
 
     // Pojedinačni fajlovi tima 5 u zajedničkim folderima.
     private static readonly string[] Files =
@@ -92,13 +94,17 @@ public sealed class Tim5ConventionsTests
     [Test]
     public void ProjectReferences_WhenRead_PointOnlyInward()
     {
-        // Arrange
-        var root = FindRepositoryRoot();
-        var domainProject = File.ReadAllText(Path.Combine(root, "src/Domain/Domain.csproj"));
-        var applicationProject = File.ReadAllText(Path.Combine(root, "src/Application/Application.csproj"));
+    // Arrange
+    var root = FindRepositoryRoot();
+    var domainPath = Path.Combine(root, "src/Domain/Domain.csproj");
+    var applicationPath = Path.Combine(root, "src/Application/Application.csproj");
+    Assert.That(File.Exists(domainPath), Is.True, "Nije pronađen Domain.csproj.");
+    Assert.That(File.Exists(applicationPath), Is.True, "Nije pronađen Application.csproj.");
+    var domainProject = File.ReadAllText(domainPath);
+    var applicationProject = File.ReadAllText(applicationPath);
 
-        // Act + Assert
-        Assert.Multiple(() =>
+    // Act + Assert
+    Assert.Multiple(() =>
         {
             Assert.That(domainProject, Does.Not.Contain("ProjectReference"),
                 "Domain ne sme da referencira nijedan drugi projekat.");
