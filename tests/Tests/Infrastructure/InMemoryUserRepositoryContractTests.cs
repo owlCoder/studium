@@ -28,23 +28,25 @@ public class InMemoryUserRepositoryContractTests
     }
 
     [Test]
-    public async Task AddAsync_DuplicateId_Throws()
+    public async Task AddAsync_DuplicateId_ReturnsUserIdTaken()
     {
         var repo = new InMemoryUserRepository();
         var id = Guid.NewGuid();
         await repo.AddAsync(NewUser("marko", id));
 
-        Assert.ThrowsAsync<InvalidOperationException>(
-            () => repo.AddAsync(NewUser("petar", id)));
+        var result = await repo.AddAsync(NewUser("petar", id));
+
+        Assert.That(result.Error, Is.EqualTo(UserErrorCodes.UserIdTaken));
     }
 
     [Test]
-    public void UpdateAsync_UnknownUser_Throws()
+    public async Task UpdateAsync_UnknownUser_ReturnsUserNotFound()
     {
         var repo = new InMemoryUserRepository();
 
-        Assert.ThrowsAsync<InvalidOperationException>(
-            () => repo.UpdateAsync(NewUser("marko")));
+        var result = await repo.UpdateAsync(NewUser("marko"));
+
+        Assert.That(result.Error, Is.EqualTo(UserErrorCodes.UserNotFound));
     }
 
     [Test]
@@ -54,17 +56,22 @@ public class InMemoryUserRepositoryContractTests
         var user = NewUser("marko");
         await repo.AddAsync(user);
 
-        await repo.UpdateAsync(user);
+        var result = await repo.UpdateAsync(user);
 
+        Assert.That(result.IsSuccess, Is.True);
         Assert.That(await repo.GetByIdAsync(user.Id), Is.EqualTo(user));
         Assert.That(await repo.GetByUsernameAsync("marko"), Is.EqualTo(user));
     }
 
     [Test]
-    public void Constructor_RejectsDuplicateUsernamesInSeed()
+    public async Task Constructor_SkipsDuplicateUsernamesInSeed_FirstOneWins()
     {
-        var seed = new[] { NewUser("marko"), NewUser("MARKO") };
+        var first = NewUser("marko");
+        var second = NewUser("MARKO");
 
-        Assert.Throws<InvalidOperationException>(() => new InMemoryUserRepository(seed));
+        var repo = new InMemoryUserRepository(new[] { first, second });
+
+        Assert.That(await repo.GetByUsernameAsync("marko"), Is.EqualTo(first));
+        Assert.That(await repo.GetByIdAsync(second.Id), Is.Null);
     }
 }

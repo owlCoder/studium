@@ -20,6 +20,7 @@ za čitanje i provjeru. Ostale izmjene sam unosila i commitovala sama u Visual S
 - Predlog koda: kodovi grešaka i poruke, `AssignResponsibleTeacherHandler`, `ReplaceResponsibleTeacherHandler`,
   `ReplaceAsync` (u memoriji i SQLite transakcija) i demo `st-005-zamjena`.
 - Predlog testova: pozitivni i negativni slučajevi, čuvanje poslije ponovnog pokretanja, poništavanje transakcije.
+- Predlog izmjena kojima je iz pravila, handlera, demoa i testova uklonjen `null` (pretraga preko listi), i poruke na ekavici.
 - Predlog teksta dokumentacije, uključujući i ovaj dokument.
 - Pregled grane i izmjena prije commita.
 
@@ -33,6 +34,8 @@ za čitanje i provjeru. Ostale izmjene sam unosila i commitovala sama u Visual S
   (Stefan Duka) promijenjeno je: takav nastavnik se unapređuje preko `PromoteToResponsible`.
 - AI je pogrešno naveo koliko testova ima klasa `SqlitePersistenceTests`, jer Test Explorer prikazuje zbir pokrenutih testova.
 - AI nije mogao pokrenuti cijeli projekat kod sebe, pa su mjerodavni build i testovi pokrenuti na mom računaru.
+- Prva verzija predloženog koda koristila je `null` provjere, što nije u skladu sa pravilom asistentkinje. Na to je ukazala
+  Iva, pa je kod prepravljen po uzoru na njeno rješenje.
 
 ## Pravila koja poštujem
 - Za kod koji predajem treba da mogu samostalno objasniti šta radi i zašto.

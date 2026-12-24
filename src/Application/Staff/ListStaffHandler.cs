@@ -6,13 +6,13 @@ namespace Application.Staff;
 /// <summary>ST-005 (saradnici): pregled nastavnog osoblja izvođenja (vide ga samo članovi osoblja).</summary>
 public sealed class ListStaffHandler
 {
-    private readonly ICourseOfferingRepository _offerings;
+    private readonly IOfferingStatusReader _offerings;
     private readonly ITeachingAssignmentRepository _assignments;
     private readonly IUserDirectory _users;
     private readonly ITeachingStaffQueries _staff;
 
     public ListStaffHandler(
-        ICourseOfferingRepository offerings,
+        IOfferingStatusReader offerings,
         ITeachingAssignmentRepository assignments,
         IUserDirectory users,
         ITeachingStaffQueries staff)
@@ -23,26 +23,24 @@ public sealed class ListStaffHandler
         _staff = staff;
     }
 
+    // vraća spisak aktivnih članova osoblja izvođenja, samo ako ga traži član osoblja
     public async Task<Result<IReadOnlyList<StaffMemberDto>>> HandleAsync(
         ListStaffQuery query,
         CancellationToken cancellationToken = default)
     {
-        if (query is null)
-        {
-            return Result<IReadOnlyList<StaffMemberDto>>.Failure("Zahtev nije zadat.");
-        }
-
         if (query.ActorId == Guid.Empty || query.OfferingId == Guid.Empty)
         {
             return Result<IReadOnlyList<StaffMemberDto>>.Failure("Izvršilac i izvođenje moraju biti zadati.");
         }
 
-        var offering = await _offerings.GetByIdAsync(query.OfferingId, cancellationToken);
-        if (offering is null)
+        // izvođenje tražim kroz listu, prazna lista znači da ga nema
+        var statuses = await _offerings.ListStatusesAsync(new[] { query.OfferingId }, cancellationToken);
+        if (statuses.Count == 0)
         {
             return Result<IReadOnlyList<StaffMemberDto>>.Failure("Izvođenje ne postoji.");
         }
 
+        // spisak sme da vidi samo član osoblja tog izvođenja
         if (!await _staff.IsStaffOnOfferingAsync(query.ActorId, query.OfferingId, cancellationToken))
         {
             return Result<IReadOnlyList<StaffMemberDto>>.Failure(
@@ -54,11 +52,14 @@ public sealed class ListStaffHandler
         var members = new List<StaffMemberDto>();
         foreach (var assignment in active)
         {
-            var user = await _users.GetByIdAsync(assignment.UserId, cancellationToken);
-            if (user is null)
+            // ako naloga nema u imeniku, preskačem tu osobu
+            var users = await _users.ListByIdAsync(assignment.UserId, cancellationToken);
+            if (users.Count == 0)
             {
                 continue;
             }
+
+            var user = users[0];
 
             members.Add(new StaffMemberDto(
                 user.Id, user.Username, user.FirstName, user.LastName, assignment.Responsibility));

@@ -63,13 +63,6 @@ public sealed class ResponsibleTeacherRulesTests
         Assert.That(result.IsSuccess, Is.True);
     }
 
-    [Test]
-    public void CheckAssignment_AssignmentsNotGiven_RejectsWithoutException()
-    {
-        var result = ResponsibleTeacherRules.CheckAssignment(null, Guid.NewGuid(), Guid.NewGuid());
-
-        AssertRejected(result, ResponsibleTeacherErrorCodes.AssignmentsRequired);
-    }
 
     // --- Uklanjanje: aktivno izvođenje mora imati bar jednog odgovornog ---
 
@@ -150,24 +143,6 @@ public sealed class ResponsibleTeacherRulesTests
         var result = ResponsibleTeacherRules.CheckRemoval(new[] { removed }, removed, true);
 
         AssertRejected(result, ResponsibleTeacherErrorCodes.AssignmentNotActive);
-    }
-
-    [Test]
-    public void CheckRemoval_AssignmentNotGiven_RejectsWithoutException()
-    {
-        var result = ResponsibleTeacherRules.CheckRemoval(Array.Empty<TeachingAssignment>(), null, true);
-
-        AssertRejected(result, ResponsibleTeacherErrorCodes.AssignmentRequired);
-    }
-
-    [Test]
-    public void CheckRemoval_AssignmentsNotGiven_RejectsWithoutException()
-    {
-        var responsible = Assign(Guid.NewGuid());
-
-        var result = ResponsibleTeacherRules.CheckRemoval(null, responsible, true);
-
-        AssertRejected(result, ResponsibleTeacherErrorCodes.AssignmentsRequired);
     }
 
     // --- Pravilo: odgovorni nastavnik ne može ukloniti sebe ---
