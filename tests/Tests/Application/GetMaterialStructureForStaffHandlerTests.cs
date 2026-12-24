@@ -95,10 +95,10 @@ public sealed class GetMaterialStructureForStaffHandlerTests
             Assert.That(exercisesNode.Materials, Is.Empty);
             Assert.That(firstNode.Name, Is.EqualTo("Vežba 1"));
             Assert.That(firstNode.IsEmpty, Is.True);
-            Assert.That(result.Value.Materials, Is.EqualTo(new[]
+            Assert.That(result.Value.Materials.Select(m => (m.Id, m.Name, m.PublicationState)), Is.EqualTo(new[]
             {
-                new StaffMaterialListItem(plan.Id, "Plan rada", MaterialPublicationState.Draft),
-                new StaffMaterialListItem(tasks.Id, "Zadaci", MaterialPublicationState.Published)
+                (plan.Id, "Plan rada", MaterialPublicationState.Draft),
+                (tasks.Id, "Zadaci", MaterialPublicationState.Published)
             }));
         });
     }
