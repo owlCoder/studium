@@ -30,6 +30,11 @@ public sealed class JsonAccountStatusReader : IAccountStatusReader
         Guid userId,
         CancellationToken cancellationToken = default)
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+
         if (await _users.GetByIdAsync(userId, cancellationToken) is User user)
         {
             return user.IsActivated && user.IsActive;
@@ -45,11 +50,11 @@ public sealed class JsonAccountStatusReader : IAccountStatusReader
             return Result.Failure(SessionErrorCodes.UserRequired);
         }
 
-        IdentityJsonFile.Change(_path, content =>
+        var saved = IdentityJsonFile.Change(_path, content =>
         {
             content.Accounts.RemoveAll(row => row.UserId == userId);
             content.Accounts.Add(new IdentityJsonFile.AccountRow { UserId = userId, IsActive = isActive });
         });
-        return Result.Success();
+        return saved ? Result.Success() : Result.Failure(SessionErrorCodes.StorageUnavailable);
     }
 }

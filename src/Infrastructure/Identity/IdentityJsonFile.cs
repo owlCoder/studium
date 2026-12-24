@@ -35,6 +35,10 @@ public static class IdentityJsonFile
 
         [JsonPropertyName("user_id")]
         public Guid UserId { get; set; }
+
+
+        [JsonPropertyName("expires_at")]
+        public DateTimeOffset ExpiresAt { get; set; }
     }
 
     public sealed class AccountRow
@@ -50,29 +54,53 @@ public static class IdentityJsonFile
     {
         lock (Gate)
         {
-            return Load(path);
+            TryLoad(path, out var content);
+            return content;
         }
     }
 
-    public static void Change(string path, Action<Content> change)
+    public static bool Change(string path, Action<Content> change)
     {
         lock (Gate)
         {
-            var content = Load(path);
+            if (!TryLoad(path, out var content))
+            {
+                return false;
+            }
+
             change(content);
             Save(path, content);
+            return true;
         }
     }
 
-    private static Content Load(string path)
+    private static bool TryLoad(string path, out Content content)
     {
+        content = new Content();
         if (!File.Exists(path))
         {
-            return new Content();
+            return true;
         }
 
-        var content = JsonSerializer.Deserialize<Content>(File.ReadAllText(path), Options) is Content read ? read : new Content();
-        return content.Version == CurrentVersion ? content : new Content();
+        Content read;
+        try
+        {
+            read = JsonSerializer.Deserialize<Content>(File.ReadAllText(path), Options) is Content parsed ? parsed : new Content();
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+
+        if (read.Version != CurrentVersion || read.Sessions is not List<SessionRow> || read.Accounts is not List<AccountRow>)
+        {
+            return false;
+        }
+
+        read.Sessions.RemoveAll(row => row is not SessionRow);
+        read.Accounts.RemoveAll(row => row is not AccountRow);
+        content = read;
+        return true;
     }
 
     private static void Save(string path, Content content)

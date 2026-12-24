@@ -219,8 +219,7 @@ builder.Services.AddScoped<CheckContentAccessHandler>();
 
 // US-7.5: identitet iz sesije; sesije i stanje naloga trajno u JSON fajlu..
 var identityFile = builder.Configuration["Identity:JsonFilePath"] is string identityPath ? identityPath : "App_Data/st-007/identitet.json";
-builder.Services.AddSingleton(new JsonSessionReader(identityFile));
-builder.Services.AddSingleton<ISessionReader>(sp => sp.GetRequiredService<JsonSessionReader>());
+builder.Services.AddSingleton(new JsonSessionReader(identityFile, TimeProvider.System)); builder.Services.AddSingleton<ISessionReader>(sp => sp.GetRequiredService<JsonSessionReader>());
 builder.Services.AddSingleton<JsonAccountStatusReader>(sp =>
     new JsonAccountStatusReader(
         identityFile, sp.GetRequiredService<IUserRepository>()));

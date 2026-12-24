@@ -50,9 +50,9 @@ public sealed class JsonSessionReaderTests
     {
         var path = IdentityTestFiles.NewPath();
         var userId = Guid.NewGuid();
-        new JsonSessionReader(path).Register("token-a", userId);
+        new JsonSessionReader(path, TimeProvider.System).Register("token-a", userId);
 
-        var afterRestart = new JsonSessionReader(path);
+        var afterRestart = new JsonSessionReader(path, TimeProvider.System);
 
         Assert.That((await afterRestart.FindUserIdAsync("token-a")).Value, Is.EqualTo(userId));
     }
@@ -62,7 +62,7 @@ public sealed class JsonSessionReaderTests
     {
         var path = IdentityTestFiles.NewPath();
 
-        new JsonSessionReader(path).Register("tajni-token", Guid.NewGuid());
+        new JsonSessionReader(path, TimeProvider.System).Register("tajni-token", Guid.NewGuid());
 
         Assert.That(File.ReadAllText(path), Does.Not.Contain("tajni-token"));
     }
