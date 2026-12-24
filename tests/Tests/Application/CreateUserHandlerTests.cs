@@ -1,6 +1,7 @@
 using Moq;
 using NUnit.Framework;
 using Application.Users;
+using Domain.Common;
 using Domain.Users;
 using Infrastructure.Users;
 
@@ -9,8 +10,10 @@ namespace Tests.Application;
 [TestFixture]
 public sealed class CreateUserHandlerTests
 {
+    // ---------- CreateAsync: Result umesto izuzetaka ----------
+
     [Test]
-    public async Task HandleAsync_CreatesUser_WhenDataIsValid()
+    public async Task CreateAsync_CreatesUser_WhenDataIsValid()
     {
         // Arrange
         var repoMock = new Mock<IUserRepository>();
@@ -20,9 +23,12 @@ public sealed class CreateUserHandlerTests
         var command = new CreateUserCommand("Ana", "Petrović", "Ana.Petrovic", UserRole.Student);
 
         // Act
-        var user = await handler.HandleAsync(command);
+        var result = await handler.CreateAsync(command);
 
         // Assert
+        Assert.That(result.IsSuccess, Is.True);
+
+        var user = result.Value!;
         Assert.That(user, Is.Not.Null);
         Assert.That(user.Id, Is.Not.EqualTo(Guid.Empty));
         Assert.That(user.FirstName, Is.EqualTo("Ana"));
@@ -35,7 +41,7 @@ public sealed class CreateUserHandlerTests
     }
 
     [Test]
-    public async Task HandleAsync_NormalizesUsername_BeforeCheckingRepository()
+    public async Task CreateAsync_NormalizesUsername_BeforeCheckingRepository()
     {
         // Arrange
         var repoMock = new Mock<IUserRepository>();
@@ -43,31 +49,95 @@ public sealed class CreateUserHandlerTests
         var command = new CreateUserCommand("Ana", "Petrović", "  Ana.Petrovic  ", UserRole.Student);
 
         // Act
-        await handler.HandleAsync(command);
+        await handler.CreateAsync(command);
 
         // Assert
         // Proveravamo da li je repozitorijum dobio već normalizovan username
         repoMock.Verify(x => x.GetByUsernameAsync("ana.petrovic", It.IsAny<CancellationToken>()), Times.Once);
     }
 
-    [TestCase("", "Petrović", "ana")]
-    [TestCase("Ana", "", "ana")]
-    [TestCase("Ana", "Petrović", "")]
-    [TestCase("  ", "Petrović", "ana")]
-    public async Task HandleAsync_ThrowsArgumentException_WhenFieldsAreEmpty(
-        string firstName, string lastName, string username)
+    [Test]
+    public async Task CreateAsync_StoresNormalizedEmail_WhenEmailIsValid()
+    {
+        var repoMock = new Mock<IUserRepository>();
+        var handler = new CreateUserHandler(repoMock.Object);
+        var command = new CreateUserCommand("Ana", "Petrović", "ana", UserRole.Student, "  Ana@Example.com ");
+
+        var result = await handler.CreateAsync(command);
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.Value!.Email, Is.EqualTo("ana@example.com"));
+        Assert.That(result.Value.IsEmailConfirmed, Is.False);
+    }
+
+    [TestCase("", "Petrović", "ana", UserErrorCodes.FirstNameRequired)]
+    [TestCase("Ana", "", "ana", UserErrorCodes.LastNameRequired)]
+    [TestCase("Ana", "Petrović", "", UserErrorCodes.UsernameRequired)]
+    [TestCase("  ", "Petrović", "ana", UserErrorCodes.FirstNameRequired)]
+    public async Task CreateAsync_ReturnsFailure_WhenFieldsAreEmpty(
+        string firstName, string lastName, string username, string expectedError)
     {
         // Arrange
         var repoMock = new Mock<IUserRepository>();
         var handler = new CreateUserHandler(repoMock.Object);
         var command = new CreateUserCommand(firstName, lastName, username, UserRole.Student);
 
-        // Act & Assert
-        Assert.ThrowsAsync<ArgumentException>(async () => await handler.HandleAsync(command));
+        // Act
+        var result = await handler.CreateAsync(command);
+
+        // Assert
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(expectedError));
+
+        // Neispravan unos ne sme da dotakne repozitorijum
+        repoMock.Verify(x => x.GetByUsernameAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        repoMock.Verify(x => x.AddAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [TestCase("bez-monkeya")]
+    [TestCase("@pocetak.com")]
+    [TestCase("kraj@")]
+    [TestCase("dva@@monkeya.com")]
+    [TestCase("ima razmak@example.com")]
+    public async Task CreateAsync_ReturnsFailure_WhenEmailFormatIsInvalid(string email)
+    {
+        var repoMock = new Mock<IUserRepository>();
+        var handler = new CreateUserHandler(repoMock.Object);
+        var command = new CreateUserCommand("Ana", "Petrović", "ana", UserRole.Student, email);
+
+        var result = await handler.CreateAsync(command);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(UserErrorCodes.EmailInvalid));
+        repoMock.Verify(x => x.AddAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]
-    public async Task HandleAsync_ThrowsInvalidOperationException_WhenUsernameIsDuplicate()
+    public async Task CreateAsync_ReturnsFailure_WhenRoleIsUnknown()
+    {
+        var repoMock = new Mock<IUserRepository>();
+        var handler = new CreateUserHandler(repoMock.Object);
+        var command = new CreateUserCommand("Ana", "Petrović", "ana", (UserRole)999);
+
+        var result = await handler.CreateAsync(command);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(UserErrorCodes.RoleInvalid));
+    }
+
+    [Test]
+    public async Task CreateAsync_ReturnsFailure_WhenCommandIsNull()
+    {
+        var handler = new CreateUserHandler(new Mock<IUserRepository>().Object);
+
+        var result = await handler.CreateAsync(null!);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(CreateUserHandler.CommandRequiredError));
+    }
+
+    [Test]
+    public async Task CreateAsync_ReturnsUsernameTaken_WhenUsernameIsDuplicate()
     {
         // Arrange
         var repoMock = new Mock<IUserRepository>();
@@ -80,17 +150,36 @@ public sealed class CreateUserHandlerTests
         var handler = new CreateUserHandler(repoMock.Object);
         var command = new CreateUserCommand("Ana", "Petrović", "Ana.Petrovic", UserRole.Student);
 
-        // Act & Assert
-        var ex = Assert.ThrowsAsync<InvalidOperationException>(async () => await handler.HandleAsync(command));
-        Assert.That(ex, Is.Not.Null);
-        Assert.That(ex.Message, Does.Contain("duplikat").IgnoreCase);
+        // Act
+        var result = await handler.CreateAsync(command);
 
-        // Proveravamo da AddAsync NIJE pozvan jer je bacio grešku pre toga
+        // Assert
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(UserErrorCodes.UsernameTaken));
+
+        // Proveravamo da AddAsync NIJE pozvan jer je duplikat odbijen pre upisa
         repoMock.Verify(x => x.AddAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]
-    public async Task HandleAsync_OnlyOneUserCreated_WhenParallelRequestsHaveSameUsername()
+    public async Task CreateAsync_PassesThroughRepositoryError_WhenAddIsRejected()
+    {
+        // Trka: provera je prošla, ali je drugi zahtev u međuvremenu upisao isto korisničko ime.
+        var repoMock = new Mock<IUserRepository>();
+        repoMock.Setup(x => x.AddAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Result.Failure(UserErrorCodes.UsernameTaken));
+
+        var handler = new CreateUserHandler(repoMock.Object);
+        var command = new CreateUserCommand("Ana", "Petrović", "ana", UserRole.Student);
+
+        var result = await handler.CreateAsync(command);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(UserErrorCodes.UsernameTaken));
+    }
+
+    [Test]
+    public async Task CreateAsync_OnlyOneUserCreated_WhenParallelRequestsHaveSameUsername()
     {
         // Arrange
         // Ovde koristimo PRAVI InMemoryUserRepository jer Moq ne može da testira thread-safety
@@ -105,15 +194,8 @@ public sealed class CreateUserHandlerTests
         var tasks = Enumerable.Range(0, parallelCount).Select(_ => Task.Run(async () =>
         {
             barrier.SignalAndWait();
-            try
-            {
-                await handler.HandleAsync(new CreateUserCommand("Test", "User", username, UserRole.Student));
-                return true; // Uspešno
-            }
-            catch (InvalidOperationException)
-            {
-                return false; // Odbijen
-            }
+            var result = await handler.CreateAsync(new CreateUserCommand("Test", "User", username, UserRole.Student));
+            return result.IsSuccess; // true = uspešno, false = odbijen kao duplikat
         }));
 
         // Act
@@ -121,7 +203,109 @@ public sealed class CreateUserHandlerTests
 
         // Assert
         // Očekujemo da je TAČNO JEDAN task uspeo.
-        // Ako repozitorijum nije atomaran, više njih će uspeti i test će pasti.
         Assert.That(results.Count(success => success), Is.EqualTo(1));
+    }
+
+    // ---------- HandleAsync: prelazni omotač za postojeće pozivaoce ----------
+
+    [Test]
+    public async Task HandleAsync_ReturnsUser_WhenDataIsValid()
+    {
+        var handler = new CreateUserHandler(new Mock<IUserRepository>().Object);
+
+        var user = await handler.HandleAsync(new CreateUserCommand("Ana", "Petrović", "Ana.Petrovic", UserRole.Student));
+
+        Assert.That(user.Username, Is.EqualTo("ana.petrovic"));
+    }
+
+    [Test]
+    public void HandleAsync_ThrowsArgumentException_WhenFieldsAreEmpty()
+    {
+        var handler = new CreateUserHandler(new Mock<IUserRepository>().Object);
+
+        Assert.ThrowsAsync<ArgumentException>(async () =>
+            await handler.HandleAsync(new CreateUserCommand("", "Petrović", "ana", UserRole.Student)));
+    }
+
+    [Test]
+    public void HandleAsync_ThrowsInvalidOperationException_WhenUsernameIsDuplicate()
+    {
+        var repoMock = new Mock<IUserRepository>();
+        var existing = new User(Guid.NewGuid(), "Postojeći", "Korisnik", "ana.petrovic", UserRole.Student);
+        repoMock.Setup(x => x.GetByUsernameAsync("ana.petrovic", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(existing);
+        var handler = new CreateUserHandler(repoMock.Object);
+
+        var ex = Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await handler.HandleAsync(new CreateUserCommand("Ana", "Petrović", "Ana.Petrovic", UserRole.Student)));
+
+        Assert.That(ex!.Message, Does.Contain("duplikat").IgnoreCase);
+    }
+
+    // ---------- User.TryUpdateEmail (izmena u User.Email.cs) ----------
+
+    private static User NewUser() => new(Guid.NewGuid(), "Ana", "Petrović", "ana", UserRole.Student);
+
+    [Test]
+    public void TryUpdateEmail_NormalizesAndStores_WhenFormatIsValid()
+    {
+        var user = NewUser();
+
+        var result = user.TryUpdateEmail("  Ana@Example.COM ");
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(user.Email, Is.EqualTo("ana@example.com"));
+    }
+
+    [TestCase("bez-monkeya")]
+    [TestCase("@pocetak.com")]
+    [TestCase("kraj@")]
+    [TestCase("dva@@monkeya.com")]
+    [TestCase("ima razmak@example.com")]
+    public void TryUpdateEmail_ReturnsFailure_AndKeepsPreviousEmail_WhenFormatIsInvalid(string invalid)
+    {
+        var user = NewUser();
+        user.TryUpdateEmail("ana@example.com");
+
+        var result = user.TryUpdateEmail(invalid);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(UserErrorCodes.EmailInvalid));
+        Assert.That(user.Email, Is.EqualTo("ana@example.com"));
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("   ")]
+    public void TryUpdateEmail_ClearsEmail_WhenValueIsBlank(string? blank)
+    {
+        var user = NewUser();
+        user.TryUpdateEmail("ana@example.com");
+
+        var result = user.TryUpdateEmail(blank);
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(user.Email, Is.Null);
+    }
+
+    [Test]
+    public void TryUpdateEmail_ResetsConfirmation_WhenAddressChanges()
+    {
+        var user = NewUser();
+        user.TryUpdateEmail("ana@example.com");
+        user.ConfirmEmail();
+        Assert.That(user.IsEmailConfirmed, Is.True);
+
+        user.TryUpdateEmail("druga@example.com");
+
+        Assert.That(user.IsEmailConfirmed, Is.False);
+    }
+
+    [Test]
+    public void UpdateEmail_StillThrowsArgumentException_ForLegacyCallers()
+    {
+        var user = NewUser();
+
+        Assert.Throws<ArgumentException>(() => user.UpdateEmail("bez-monkeya"));
     }
 }
