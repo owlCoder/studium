@@ -466,6 +466,10 @@ Akademske godine i izvođenja predmeta (ST-004), te nastavnici i saradnici na
 predmetu (ST-005).Plan, pravila i zavisnosti: [plan](docs/tim5/plan.md).
 Dijagrami: [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podataka](docs/tim5/dijagram-toka-podataka.drawio.png).
 
+**Automatska provera pravila tima.** `Tim5ConventionsTests` (tests/Tests/Architecture) pri svakom zahtevu za spajanje proverava da u kodu tima 5 nema `throw`, `ThrowIf`, `try` ni `catch` (greške idu kroz `Result`, ADR-0006) i da slojevi zavise samo ka unutra (Domain ni od koga, Application samo od Domain). Novi fajl u folderima tima automatski ulazi u proveru. Lokalno:
+
+    dotnet test Solution.sln --filter "FullyQualifiedName~Tim5ConventionsTests"
+
 ## ST-004: akademske godine i izvođenja predmeta (tim 5)
 
 Implementacija sa memorijskim i trajnim (SQLite) skladištem, videti *Trajno čuvanje*. Nije kompletan ST-004 (videti *Ograničenja*).
@@ -484,6 +488,21 @@ dotnet run --project src/ConsoleUi -- st-005-zamjena # dodela i zamena odgovorno
 `--demo-godine` ispisuje korake 1–7; odbijeni unosi se prikazuju kao `ODBIJENO - ...`, a neočekivan ishod kao `[GRESKA DEMOA]`.
 
 U Visual Studio-u: desni klik na `ConsoleUi` → *Properties* → *Debug* → *Command line arguments* (npr. `--demo-st004`).
+
+### Veb ulaz: stanje izvođenja
+
+`GET /offerings/statuses?ids={id1}&ids={id2}` vraća za svako postojeće izvođenje stanje (U pripremi, Aktivno, Završeno) i da li je arhivirano. Korisnik se uzima iz sesije (`Authorization: Bearer ...`), a stanje vidi samo administrator (`AdministratorGuard`).
+
+| Odgovor | Kada |
+| --- | --- |
+| 200 | lista `{ offeringId, state, isArchived }`; nepostojeća izvođenja se preskaču |
+| 400 | prazan spisak, neispravan identifikator ili više od 100 izvođenja |
+| 401 | korisnik nije prijavljen |
+| 403 | korisnik nije administrator |
+
+Pravila su u `GetOfferingStatusesHandler` (Application), koji čita podatke preko ugovora `IOfferingStatusReader`. Testovi:
+
+    dotnet test Solution.sln --filter "FullyQualifiedName~OfferingStatusesHandlerTests"
 
 ### Urađeno
 

@@ -49,6 +49,7 @@ using Api.CourseEnrollments;
 using Application.Submissions;
 using Infrastructure.Submissions;
 using Api.Submissions;
+using Api.Academic;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -87,6 +88,10 @@ builder.Services.AddSingleton<Domain.Courses.ICourseOfferingLookup>(sp =>
 builder.Services.AddSingleton<Application.Academic.IOfferingStatusReader>(sp =>
     sp.GetRequiredService<
         Infrastructure.Academic.InMemoryCourseOfferingRepository>());
+
+
+// ST-004: veb ulaz za stanje izvođenja (GET /offerings/statuses, samo administrator).
+builder.Services.AddScoped<Application.Academic.GetOfferingStatusesHandler>();
 
 // Iz main (ST-006): upisi i pristup izvođenju preko kontrolera.
 builder.Services.AddControllers();
@@ -445,6 +450,7 @@ app.MapActivationEndpoints();
 
 // ST-003: endpointi pretrage i prikaza predmeta su u src/Api/Courses/CourseEndpoints.cs.
 app.MapCourseEndpoints();
+app.MapOfferingStatusEndpoints();
 
 // ST-007: endpointi početnog pregleda (US-7.1, 7.2, 7.4, 7.5, 7.6, 7.10) su u src/Api/Home/HomeEndpoints.cs.
 app.MapHomeEndpoints();

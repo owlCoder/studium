@@ -53,38 +53,41 @@ public sealed class InMemoryUserRepository : IUserRepository
         }
     }
 
-    public Task AddAsync(User user, CancellationToken cancellationToken = default)
+    public Task<Result> AddAsync(User user, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(user);
+        if (user is null)
+        {
+            return Task.FromResult(Result.Failure(UserErrorCodes.UserRequired));
+        }
 
         lock (_gate)
         {
-            AddCore(user);
+            return Task.FromResult(AddCore(user));
         }
-
-        return Task.CompletedTask;
     }
 
-    public Task UpdateAsync(User user, CancellationToken cancellationToken = default)
+    public Task<Result> UpdateAsync(User user, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(user);
+        if (user is null)
+        {
+            return Task.FromResult(Result.Failure(UserErrorCodes.UserRequired));
+        }
 
         lock (_gate)
         {
             if (!_usersById.TryGetValue(user.Id, out var existing))
             {
-                throw new InvalidOperationException("Korisnik ne postoji.");
+                return Task.FromResult(Result.Failure(UserErrorCodes.UserNotFound));
             }
             if (_idsByUsername.TryGetValue(user.Username, out var ownerId) && ownerId != user.Id)
             {
-                throw new InvalidOperationException("Korisničko ime je već zauzeto.");
+                return Task.FromResult(Result.Failure(UserErrorCodes.UsernameTaken));
             }
             _idsByUsername.Remove(existing.Username);
             _usersById[user.Id] = user;
             _idsByUsername[user.Username] = user.Id;
+            return Task.FromResult(Result.Success());
         }
-
-        return Task.CompletedTask;
     }
 
     public Task<Result> TryDeactivateAsync(
@@ -106,8 +109,6 @@ public sealed class InMemoryUserRepository : IUserRepository
                     Result.Failure(UserErrors.RequestCancelled));
             }
 
-            // Provera aktera se namerno ponavlja unutar lock (_gate) bloka radi atomičnosti
-            // i sprečavanja race condition-a između provere u AdministratorGuard i same deaktivacije.
             if (actorId == Guid.Empty ||
                 !_usersById.TryGetValue(actorId, out var actor))
             {
@@ -157,17 +158,18 @@ public sealed class InMemoryUserRepository : IUserRepository
         }
     }
 
-    private void AddCore(User user)
+    private Result AddCore(User user)
     {
         if (_usersById.ContainsKey(user.Id))
         {
-            throw new InvalidOperationException("Korisnik sa istim ID-em već postoji.");
+            return Result.Failure(UserErrorCodes.UserIdTaken);
         }
         if (_idsByUsername.ContainsKey(user.Username))
         {
-            throw new InvalidOperationException("Korisničko ime je već zauzeto.");
+            return Result.Failure(UserErrorCodes.UsernameTaken);
         }
         _usersById[user.Id] = user;
         _idsByUsername[user.Username] = user.Id;
+        return Result.Success();
     }
 }

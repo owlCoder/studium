@@ -34,7 +34,11 @@ public sealed class SetUserEmailHandler
         }
 
         user.UpdateEmail(command.Email);
-        await _userRepository.UpdateAsync(user, cancellationToken);
+        var saved = await _userRepository.UpdateAsync(user, cancellationToken);
+        if (saved is { IsSuccess: false })
+        {
+            throw new InvalidOperationException(saved.Error);
+        }
 
         return user;
     }
