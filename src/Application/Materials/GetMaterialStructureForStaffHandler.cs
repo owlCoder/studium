@@ -1,9 +1,17 @@
 namespace Application.Materials;
 
 /// <summary>Zahtev nastavnika za strukturu fascikli i materijala jednog izvođenja (ST-010, US-04).</summary>
-public sealed record GetMaterialStructureForStaffQuery(
-    Guid RequestingUserId,
-    Guid CourseOfferingId);
+public sealed class GetMaterialStructureForStaffQuery
+{
+    public GetMaterialStructureForStaffQuery(Guid requestingUserId, Guid courseOfferingId)
+    {
+        RequestingUserId = requestingUserId;
+        CourseOfferingId = courseOfferingId;
+    }
+
+    public Guid RequestingUserId { get; }
+    public Guid CourseOfferingId { get; }
+}
 
 /// <summary>
 /// Slučaj upotrebe: nastavnik vidi celu strukturu fascikli i materijala svog izvođenja (ST-010, US-04).

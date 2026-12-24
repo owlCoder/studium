@@ -21,7 +21,7 @@ public interface IMaterialFolderRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Vraća fasciklu po identifikatoru (ST-010, US-03).
+    /// Vraća fasciklu po identifikatoru (ST-010, preimenovanje foldera).
     /// Neuspeh (vrednost je prazna fascikla bez identifikatora): <c>fascikla.nije_pronadjena</c>
     /// ako ne postoji, <c>zahtev.otkazan</c> ako je zahtev otkazan.
     /// </summary>
@@ -30,7 +30,7 @@ public interface IMaterialFolderRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Menja naziv fascikle i vraća izmenjenu fasciklu (ST-010, US-03). Provera da naziv nije
+    /// Menja naziv fascikle i vraća izmenjenu fasciklu (ST-010, preimenovanje foldera). Provera da naziv nije
     /// zauzet i izmena su jedna nedeljiva operacija, kao kod <see cref="AddAsync"/>, pa dve
     /// istovremene izmene ne mogu da naprave isti naziv na istom nivou. Sama fascikla se pri
     /// proveri zanemaruje, pa promena samo velikih i malih slova ili ponovljen isti naziv nisu sukob.

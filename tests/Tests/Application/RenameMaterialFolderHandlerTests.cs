@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Tests.Application;
 
 /// <summary>
-/// Preimenovanje fascikle (ST-010, US-03): naziv, pravo pristupa (ST-005), veze koje ostaju
+/// Preimenovanje fascikle (ST-010, preimenovanje foldera): naziv, pravo pristupa (ST-005), veze koje ostaju
 /// ispravne i greške kao MaterialResult (ADR-0005). Odbijen zahtev ništa ne menja.
 /// </summary>
 [TestFixture]

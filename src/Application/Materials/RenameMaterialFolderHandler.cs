@@ -3,7 +3,7 @@ using Domain.Materials;
 namespace Application.Materials;
 
 /// <summary>
-/// Preimenuje fasciklu (ST-010, US-03). Menja se samo naziv: identifikator, nadređena fascikla
+/// Preimenuje fasciklu (ST-010, preimenovanje foldera). Menja se samo naziv: identifikator, nadređena fascikla
 /// i redosled ostaju isti, pa podfascikle i materijali koji upućuju na fasciklu ostaju ispravno
 /// vezani.
 /// Redosled provera: otkazan zahtev, zatim fascikla mora postojati, zatim pravo pristupa

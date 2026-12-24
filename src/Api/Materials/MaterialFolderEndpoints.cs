@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Application.Materials;
 
 namespace Api.Materials;
@@ -17,9 +18,13 @@ public static class MaterialFolderEndpoints
         // US-04: struktura fascikli i materijala izvođenja za nastavno osoblje.
         app.MapGet("/offerings/{offeringId:guid}/material-folders", GetStructureAsync);
 
-        // US-03: preimenovanje fascikle. Fascikla se traži po identifikatoru, a izvođenje se
+        // Preimenovanje foldera. Fascikla se traži po identifikatoru, a izvođenje se
         // čita iz nje, pa adresa ne nosi izvođenje.
         app.MapPut("/material-folders/{folderId:guid}/name", RenameFolderAsync);
+
+        // US-06: premeštanje materijala u drugu fasciklu ili u koren izvođenja (folderId = null).
+        // Izostavljen folderId se odbija. Izvođenje se čita iz materijala, pa adresa ne nosi izvođenje.
+        app.MapPut("/materials/{materialId:guid}/folder", MoveMaterialAsync);
 
         return app;
     }
@@ -103,9 +108,40 @@ public static class MaterialFolderEndpoints
         return Results.Ok(new RenameMaterialFolderResponse(folder.Id, folder.Name, folder.SortOrder));
     }
 
+    // 401 bez identiteta → 400 ako folderId nije poslat → 404 ako materijal ne postoji → 403 ako korisnik nije nastavno osoblje
+    // izvođenja materijala (ST-005) → 404 ako odredišna fascikla ne postoji ili pripada drugom
+    // izvođenju (isti odgovor, da se ne otkrije tuđa fascikla) → 204.
+    // Menja se samo fascikla materijala, pa identifikator, prilozi i veze ostaju isti.
+    private static async Task<IResult> MoveMaterialAsync(
+        Guid materialId,
+        MoveMaterialToFolderRequest request,
+        HttpContext httpContext,
+        MoveMaterialToFolderHandler handler,
+        CancellationToken cancellationToken)
+    {
+        if (!MaterialEndpoints.TryGetUserId(httpContext, out var userId))
+            return Results.Unauthorized();
+
+        // Koren se bira samo izričitim null, da pogrešno ime polja ne bi premestilo materijal u koren.
+        if (!request.IsFolderIdProvided)
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["folderId"] = ["Odredišna fascikla nije zadata. Za koren izvođenja pošalji null."]
+            });
+
+        var result = await handler.HandleAsync(
+            new MoveMaterialToFolderCommand(userId, materialId, request.FolderId),
+            cancellationToken);
+
+        return result.IsFailure
+            ? ToHttp(result.Error, validationKey: "folderId")
+            : Results.NoContent();
+    }
+
     /// <summary>
     /// Prevodi grešku slučaja upotrebe ST-010 u HTTP odgovor prema kodu:
-    /// <c>fascikla.nije_pronadjena</c> → 404, <c>fascikla.pristup_odbijen</c> → 403, <c>fascikla.naziv_zauzet</c> i
+    /// <c>fascikla.nije_pronadjena</c> i <c>materijal.nije_pronadjen</c> → 404,
+    /// <c>fascikla.pristup_odbijen</c> i <c>materijal.pristup_odbijen</c> → 403, <c>fascikla.naziv_zauzet</c> i
     /// <c>fascikla.redosled_zauzet</c> → 409 (zahtev je ispravan, ali se sukobljava sa postojećim
     /// stanjem), <c>struktura.neispravna</c> → 500 (neispravni su sačuvani podaci, a ne zahtev),
     /// svaki drugi kod → 400 sa porukom pod ključem <paramref name="validationKey"/>.
@@ -113,8 +149,8 @@ public static class MaterialFolderEndpoints
     private static IResult ToHttp(MaterialError error, string validationKey) =>
         error.Code switch
         {
-            "fascikla.nije_pronadjena" => Results.NotFound(),
-            "fascikla.pristup_odbijen" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status403Forbidden),
+            "fascikla.nije_pronadjena" or "materijal.nije_pronadjen" => Results.NotFound(),
+            "fascikla.pristup_odbijen" or "materijal.pristup_odbijen" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status403Forbidden),
             "fascikla.naziv_zauzet" or "fascikla.redosled_zauzet" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status409Conflict),
             "struktura.neispravna" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status500InternalServerError),
             _ => Results.ValidationProblem(new Dictionary<string, string[]> { [validationKey] = [error.Message] }),
@@ -148,21 +184,90 @@ internal sealed class CreateMaterialFolderResponse
     public int SortOrder { get; }
 }
 
-internal sealed record RenameMaterialFolderRequest(string? Name);
+internal sealed class RenameMaterialFolderRequest
+{
+    public RenameMaterialFolderRequest(string? name)
+    {
+        Name = name;
+    }
 
-internal sealed record RenameMaterialFolderResponse(Guid Id, string Name, int SortOrder);
+    public string? Name { get; }
+}
+
+internal sealed class RenameMaterialFolderResponse
+{
+    public RenameMaterialFolderResponse(
+        Guid id,
+        string name,
+        int sortOrder)
+    {
+        Id = id;
+        Name = name;
+        SortOrder = sortOrder;
+    }
+
+    public Guid Id { get; }
+    public string Name { get; }
+    public int SortOrder { get; }
+}
+
+/// <summary>
+/// Odredište premeštanja materijala (US-06); <c>null</c> = koren izvođenja. JSON čitač postavlja
+/// <see cref="FolderId"/> samo kad polje postoji u telu zahteva, pa se izostavljeno polje
+/// razlikuje od izričitog <c>null</c>.
+/// </summary>
+internal sealed class MoveMaterialToFolderRequest
+{
+    private readonly Guid? _folderId;
+
+    public Guid? FolderId
+    {
+        get => _folderId;
+        init
+        {
+            _folderId = value;
+            IsFolderIdProvided = true;
+        }
+    }
+
+    [JsonIgnore]
+    public bool IsFolderIdProvided { get; private init; }
+}
 
 /// <summary>Koren strukture: fascikle i materijali koji nisu ni u jednoj fascikli (ST-010, US-04).</summary>
-internal sealed record MaterialStructureResponse(
-    IReadOnlyList<MaterialFolderResponse> Folders,
-    IReadOnlyList<StructureMaterialResponse> Materials);
-
-internal sealed record MaterialFolderResponse(
-    Guid Id,
-    string Name,
-    IReadOnlyList<MaterialFolderResponse> Folders,
-    IReadOnlyList<StructureMaterialResponse> Materials)
+internal sealed class MaterialStructureResponse
 {
+    public MaterialStructureResponse(
+        IReadOnlyList<MaterialFolderResponse> folders,
+        IReadOnlyList<StructureMaterialResponse> materials)
+    {
+        Folders = folders;
+        Materials = materials;
+    }
+
+    public IReadOnlyList<MaterialFolderResponse> Folders { get; }
+    public IReadOnlyList<StructureMaterialResponse> Materials { get; }
+}
+
+internal sealed class MaterialFolderResponse
+{
+    public MaterialFolderResponse(
+        Guid id,
+        string name,
+        IReadOnlyList<MaterialFolderResponse> folders,
+        IReadOnlyList<StructureMaterialResponse> materials)
+    {
+        Id = id;
+        Name = name;
+        Folders = folders;
+        Materials = materials;
+    }
+
+    public Guid Id { get; }
+    public string Name { get; }
+    public IReadOnlyList<MaterialFolderResponse> Folders { get; }
+    public IReadOnlyList<StructureMaterialResponse> Materials { get; }
+
     public static MaterialFolderResponse From(MaterialFolderNode folder) =>
         new(
             folder.Id,
@@ -172,8 +277,19 @@ internal sealed record MaterialFolderResponse(
 }
 
 /// <summary>Stanje je tekst (<c>Draft</c>, <c>Published</c>, <c>Withdrawn</c>), kao kod kreiranja materijala.</summary>
-internal sealed record StructureMaterialResponse(Guid Id, string Name, string PublicationState)
+internal sealed class StructureMaterialResponse
 {
+    public StructureMaterialResponse(Guid id, string name, string publicationState)
+    {
+        Id = id;
+        Name = name;
+        PublicationState = publicationState;
+    }
+
+    public Guid Id { get; }
+    public string Name { get; }
+    public string PublicationState { get; }
+
     public static StructureMaterialResponse From(StaffMaterialListItem material) =>
         new(material.Id, material.Name, material.PublicationState.ToString());
 }

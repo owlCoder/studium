@@ -140,7 +140,7 @@ public static class St009St010Scenario
         await new CreateMaterialFolderForm(createFolderHandler, Console.In, Console.Out)
             .RunAsync(demoTeacherId, demoMaterial.CourseOfferingId);
 
-        // ST-010, US-03: preimenovanje fascikle „Predavanja”; struktura ispod prikazuje novi naziv.
+        // ST-010, preimenovanje foldera „Predavanja”; struktura ispod prikazuje novi naziv.
         if (demoFolder.IsSuccess)
         {
             Console.WriteLine();
@@ -153,17 +153,23 @@ public static class St009St010Scenario
                 .RunAsync(demoTeacherId, demoFolder.Value.Id);
         }
 
-        // ST-010, US-04: struktura fascikli i materijala izvođenja za nastavnika.
-        // Materijal može da pripada fascikli (US-05), ali izbor fascikle pri kreiranju još nije urađen,
-        // pa su demonstracioni materijali u korenu.
+        // ST-010, US-06: akcija „Premesti u…” za demonstracioni materijal (fascikla ili koren).
+        // Izbor fascikle pri kreiranju (US-05) još nije urađen, pa je materijal na početku u korenu.
+        // Struktura ispod prikazuje materijal na novom mestu, sa istim identifikatorom.
+        var folderStaffChecker = new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)]);
+        var structureHandler = new GetMaterialStructureForStaffHandler(materials, folders, folderStaffChecker);
         Console.WriteLine();
-        await new StaffMaterialStructureForm(
-            new GetMaterialStructureForStaffHandler(
-                materials,
-                folders,
-                new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)])),
+        Console.WriteLine($"Premeštanje materijala „{demoMaterial.Name}”.");
+        await new MoveMaterialForm(
+            structureHandler,
+            new MoveMaterialToFolderHandler(materials, folders, folderStaffChecker),
             Console.In,
             Console.Out)
+            .RunAsync(demoTeacherId, demoMaterial.CourseOfferingId, demoMaterial.Id);
+
+        // ST-010, US-04: struktura fascikli i materijala izvođenja za nastavnika.
+        Console.WriteLine();
+        await new StaffMaterialStructureForm(structureHandler, Console.In, Console.Out)
             .RunAsync(demoTeacherId, demoMaterial.CourseOfferingId);
 
         // ST-009, US-08: lista materijala izvođenja za nastavnika sa oznakom stanja i dugmetom

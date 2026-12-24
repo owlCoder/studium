@@ -273,6 +273,7 @@ builder.Services.AddSingleton<IOfferingStaffChecker>(_ => new InMemoryOfferingSt
 builder.Services.AddSingleton<IMaterialFolderRepository, InMemoryMaterialFolderRepository>();
 builder.Services.AddScoped<CreateMaterialFolderHandler>();
 builder.Services.AddScoped<RenameMaterialFolderHandler>();
+builder.Services.AddScoped<MoveMaterialToFolderHandler>();
 builder.Services.AddScoped<GetMaterialStructureForStaffHandler>();
 
 // ST-009 (US-10): lista objavljenih materijala za upisanog studenta (ST-006).

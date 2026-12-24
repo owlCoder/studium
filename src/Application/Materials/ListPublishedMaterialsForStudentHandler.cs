@@ -6,14 +6,34 @@ namespace Application.Materials;
 /// <summary>
 /// Zahtev studenta za listu materijala jednog izvođenja predmeta (ST-009, US-10).
 /// </summary>
-public sealed record ListPublishedMaterialsForStudentQuery(
-    Guid RequestingUserId,
-    Guid CourseOfferingId);
+public sealed class ListPublishedMaterialsForStudentQuery
+{
+    public ListPublishedMaterialsForStudentQuery(Guid requestingUserId, Guid courseOfferingId)
+    {
+        RequestingUserId = requestingUserId;
+        CourseOfferingId = courseOfferingId;
+    }
+
+    public Guid RequestingUserId { get; }
+    public Guid CourseOfferingId { get; }
+}
 
 /// <summary>
 /// Jedna stavka liste materijala koju vidi student: identifikator, naziv i opis.
 /// </summary>
-public sealed record StudentMaterialListItem(Guid Id, string Name, string Description);
+public sealed class StudentMaterialListItem
+{
+    public StudentMaterialListItem(Guid id, string name, string description)
+    {
+        Id = id;
+        Name = name;
+        Description = description;
+    }
+
+    public Guid Id { get; }
+    public string Name { get; }
+    public string Description { get; }
+}
 
 /// <summary>
 /// Slučaj upotrebe: student vidi listu objavljenih materijala izvođenja predmeta

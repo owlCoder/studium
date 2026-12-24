@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Tests.ConsoleUi;
 
 /// <summary>
-/// ST-010, US-03: konzolna forma za unos novog naziva fascikle.
+/// ST-010, preimenovanje foldera: konzolna forma za unos novog naziva fascikle.
 /// </summary>
 [TestFixture]
 public sealed class RenameMaterialFolderFormTests
