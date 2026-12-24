@@ -26,7 +26,7 @@ public sealed class Activity
     {
         Id = id;
         OfferingId = offeringId;
-        ActivityType = activityType?.Trim().ToLowerInvariant() ?? string.Empty;
+        ActivityType = activityType.Trim().ToLowerInvariant();
         IsPublished = isPublished;
         Deadline = deadline;
     }

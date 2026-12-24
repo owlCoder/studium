@@ -245,7 +245,7 @@ Prijavljeni student dobija listu izvođenja na koja je aktivno upisan (naziv pre
 
 ### Angažovanja nastavnog osoblja (ST-007, US-7.2 tim 2)
 
-Prijavljeni korisnik dobija dve liste preko zaštićenog `GET /api/moja-izvodjenja`: „Predajem” (izvođenja na kojima je aktivno angažovan, sa ulogom) i „Upisan sam” (izvođenja iz US-7.1). ID korisnika se uzima isključivo iz sesije (US-7.5). Ako korisnik ima više uloga na istom izvođenju, prikazuje se najviša (odgovorni nastavnik, pa nastavnik, pa asistent), a izvođenje na kom predaje ne ponavlja se u „Upisan sam”. Uklonjen saradnik se ne briše: domenski servis `TeachingAssignmentService` zapisuje ko ga je i kada uklonio, i to izvođenje mu se više ne vraća. Očekivani neuspeh se ne prijavljuje izuzetkom ni `null` vrednošću: slučaj upotrebe vraća `Result` sa kodom (`UserRequired` → 401, `RequestCancelled` → 499), a US-7.4 i US-7.10 zavise od interfejsa `IMyOfferingsQuery`. Kod: `src/Domain/Staff`, `src/Application/Engagements`, `src/Infrastructure/Engagements`. Testovi: `tests/Tests/Domain/Staff`, `tests/Tests/Application/Engagements`, `tests/Tests/Infrastructure/Engagements`, `tests/Tests/Architecture/MyOfferingsConventionsTests.cs`. Detalji i dijagram toka: [docs/2/us-7.2-7.8-angazovanja-i-uloge.md](docs/2/us-7.2-7.8-angazovanja-i-uloge.md).
+Prijavljeni korisnik dobija dve liste preko zaštićenog `GET /api/moja-izvodjenja`: „Predajem” (izvođenja na kojima je aktivno angažovan, sa ulogom) i „Upisan sam” (izvođenja iz US-7.1). ID korisnika se uzima isključivo iz sesije (US-7.5). Ako korisnik ima više uloga na istom izvođenju, prikazuje se najviša (odgovorni nastavnik, pa nastavnik, pa asistent), a izvođenje na kom predaje ne ponavlja se u „Upisan sam”. Uklonjen saradnik se ne briše: domenski servis `TeachingAssignmentService` zapisuje ko ga je i kada uklonio, i to izvođenje mu se više ne vraća. Očekivani neuspeh se ne prijavljuje izuzetkom ni `null` vrednošću: slučaj upotrebe vraća `Result` sa kodom (`UserRequired` → 401, `RequestCancelled` → 499), a US-7.4 i US-7.10 zavise od interfejsa `IMyOfferingsQuery`. Predmeti, izvođenja i angažovanja čuvaju se trajno u JSON fajlu `src/Api/App_Data/st-007/angazovanja.json`; ako fajla nema, pri pokretanju Api-ja pravi se sa početnim podacima. Uklonjeno angažovanje ostaje u fajlu (`removed_by`, `removed_at`), ali se ne prikazuje. Kod: `src/Domain/Staff`, `src/Application/Engagements`, `src/Infrastructure/Engagements`. Testovi: `tests/Tests/Domain/Staff`, `tests/Tests/Application/Engagements`, `tests/Tests/Infrastructure/Engagements`, `tests/Tests/Architecture/MyOfferingsConventionsTests.cs`. Detalji i dijagram toka: [docs/2/us-7.2-7.8-angazovanja-i-uloge.md](docs/2/us-7.2-7.8-angazovanja-i-uloge.md).
 
 ### Početna strana sa karticama predmeta (ST-007, US-7.7 tim 2)
 
@@ -257,7 +257,7 @@ Početna strana je podeljena na sekcije „Predajem” i „Upisan sam”; sekci
 
 ### Otvorene aktivnosti i bedž (ST-007, US-7.3 i US-7.9 tim 2)
 
-Za svako izvođenje na koje je student upisan sistem broji otvorene aktivnosti (objavljene, podržane u registru US-7.6, sa rokom u budućnosti i bez važeće predaje) i prikazuje ih kao bedž na kartici; kada je broj 0, bedža nema. Pojedinačni produžen rok studenta (ST-015) važi umesto zajedničkog. Pravilo postoji na jednom mestu (`OpenActivityRule`), broj se ne kešira, a očekivani neuspeh se vraća kao `Result` sa kodom, bez izuzetaka i `null` vrednosti. Kod: `src/Domain/Activities`, `src/Application/Activities`, `src/Infrastructure/Activities`, bedž u `src/Api/wwwroot/js/offering-card.js`. Detalji, dijagram toka i testovi: [docs/2/us-7.3-7.9-otvorene-aktivnosti.md](docs/2/us-7.3-7.9-otvorene-aktivnosti.md).
+Za svako izvođenje na koje je student upisan sistem broji otvorene aktivnosti (objavljene, podržane u registru US-7.6, sa rokom u budućnosti i bez važeće predaje) i prikazuje ih kao bedž na kartici; kada je broj 0, bedža nema. Pojedinačni produžen rok studenta važi umesto zajedničkog; pravilo je spremno, a rokovi za zadatke iz ST-011 počinju da važe kada ST-015 uđe u `main`. Pravilo postoji na jednom mestu (`OpenActivityRule`), aktivnosti, predaje i pojedinačni rokovi čuvaju se trajno u JSON fajlu `src/Api/App_Data/st-007/aktivnosti.json` (pravi se pri prvom pokretanju), broj se ne kešira, a očekivani neuspeh se vraća kao `Result` sa kodom, bez izuzetaka i `null` vrednosti. Kod: `src/Domain/Activities`, `src/Application/Activities`, `src/Infrastructure/Activities`, bedž u `src/Api/wwwroot/js/offering-card.js`. Detalji, dijagram toka i testovi: [docs/2/us-7.3-7.9-otvorene-aktivnosti.md](docs/2/us-7.3-7.9-otvorene-aktivnosti.md).
 
 ### Registar podržanih funkcija (ST-007, US-7.6 tim 2)
 
@@ -269,7 +269,7 @@ Jedan servis, `GetHomeOverviewHandler`, sastavlja ceo početni pregled iz izvorn
 
 ### Identitet iz sesije (ST-007, US-7.5 tim 2)
 
-Početni pregled vidi samo prijavljen, aktivan nalog. Iz zahteva se čita isključivo token iz zaglavlja `Authorization: Bearer …`; ID korisnika daje sesija, nikad query, ruta ili telo zahteva. Bez važeće sesije ili sa deaktiviranim nalogom svi endpointi početnog pregleda vraćaju 401, i to već pri sledećem zahtevu, jer se stanje naloga proverava pri svakom zahtevu. Očekivani neuspeh se ne prijavljuje izuzetkom ni `null` vrednošću: `ResolveSessionUserHandler` vraća `Result` sa kodom (`TokenRequired`, `SessionNotFound`, `AccountInactive`). Sesije i stanje naloga su privremeno u memoriji dok se ne integrišu ST-001 i ST-002. Kod: `src/Application/Identity`, `src/Infrastructure/Identity`, `src/Api/Identity`. Testovi: `tests/Tests/Application/Identity`, `tests/Tests/Infrastructure/Identity`, `tests/Tests/Api/SessionIdentityEndpointTests.cs` (deaktiviran nalog dobija 401 pri sledećem zahtevu) i `tests/Tests/Architecture/SessionIdentityConventionsTests.cs`.
+Početni pregled vidi samo prijavljen, aktivan nalog. Iz zahteva se čita isključivo token iz zaglavlja `Authorization: Bearer …`; ID korisnika daje sesija, nikad query, ruta ili telo zahteva. Bez važeće sesije ili sa deaktiviranim nalogom svi endpointi početnog pregleda vraćaju 401, i to već pri sledećem zahtevu, jer se stanje naloga proverava pri svakom zahtevu. Očekivani neuspeh se ne prijavljuje izuzetkom ni `null` vrednošću: `ResolveSessionUserHandler` vraća `Result` sa kodom (`TokenRequired`, `SessionNotFound`, `AccountInactive`). Sesije (samo SHA-256 heš tokena, nikad sam token) i stanje naloga čuvaju se trajno u JSON fajlu `App_Data/st-007/identitet.json`, pa važe i posle ponovnog pokretanja; za korisnika iz ST-001 važi njegovo stanje naloga (aktiviran i aktivan). Kod: `src/Application/Identity`, `src/Infrastructure/Identity`, `src/Api/Identity`. Testovi: `tests/Tests/Application/Identity`, `tests/Tests/Infrastructure/Identity`, `tests/Tests/Api/SessionIdentityEndpointTests.cs` (deaktiviran nalog dobija 401 pri sledećem zahtevu) i `tests/Tests/Architecture/SessionIdentityConventionsTests.cs`.
 
 ### Veze ka sadržaju i obavezama (ST-007, US-7.10 tim 2)
 
@@ -480,6 +480,10 @@ Akademske godine i izvođenja predmeta (ST-004), te nastavnici i saradnici na
 predmetu (ST-005).Plan, pravila i zavisnosti: [plan](docs/tim5/plan.md).
 Dijagrami: [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podataka](docs/tim5/dijagram-toka-podataka.drawio.png).
 
+**Automatska provera pravila tima.** `Tim5ConventionsTests` (tests/Tests/Architecture) pri svakom zahtevu za spajanje proverava da u kodu tima 5 nema `throw`, `ThrowIf`, `try` ni `catch` (greške idu kroz `Result`, ADR-0006) i da slojevi zavise samo ka unutra (Domain ni od koga, Application samo od Domain). Novi fajl u folderima tima automatski ulazi u proveru. Lokalno:
+
+    dotnet test Solution.sln --filter "FullyQualifiedName~Tim5ConventionsTests"
+
 ## ST-004: akademske godine i izvođenja predmeta (tim 5)
 
 Implementacija sa memorijskim i trajnim (SQLite) skladištem, videti *Trajno čuvanje*. Nije kompletan ST-004 (videti *Ograničenja*).
@@ -498,6 +502,21 @@ dotnet run --project src/ConsoleUi -- st-005-zamjena # dodela i zamena odgovorno
 `--demo-godine` ispisuje korake 1–7; odbijeni unosi se prikazuju kao `ODBIJENO - ...`, a neočekivan ishod kao `[GRESKA DEMOA]`.
 
 U Visual Studio-u: desni klik na `ConsoleUi` → *Properties* → *Debug* → *Command line arguments* (npr. `--demo-st004`).
+
+### Veb ulaz: stanje izvođenja
+
+`GET /offerings/statuses?ids={id1}&ids={id2}` vraća za svako postojeće izvođenje stanje (U pripremi, Aktivno, Završeno) i da li je arhivirano. Korisnik se uzima iz sesije (`Authorization: Bearer ...`), a stanje vidi samo administrator (`AdministratorGuard`).
+
+| Odgovor | Kada |
+| --- | --- |
+| 200 | lista `{ offeringId, state, isArchived }`; nepostojeća izvođenja se preskaču |
+| 400 | prazan spisak, neispravan identifikator ili više od 100 izvođenja |
+| 401 | korisnik nije prijavljen |
+| 403 | korisnik nije administrator |
+
+Pravila su u `GetOfferingStatusesHandler` (Application), koji čita podatke preko ugovora `IOfferingStatusReader`. Testovi:
+
+    dotnet test Solution.sln --filter "FullyQualifiedName~OfferingStatusesHandlerTests"
 
 ### Urađeno
 

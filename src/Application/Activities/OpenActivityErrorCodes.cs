@@ -21,4 +21,6 @@ public static class OpenActivityErrorCodes
     public const string SubmissionRequired = ActivityErrorCodes.SubmissionRequired;
     public const string ActivityNotFound = "ActivityNotFound";
     public const string RequestCancelled = "RequestCancelled";
+
+    public const string StorageUnavailable = "ActivitiesStorageUnavailable";
 }
