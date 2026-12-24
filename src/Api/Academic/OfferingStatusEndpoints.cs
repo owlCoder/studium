@@ -2,6 +2,7 @@ using Api.Identity;
 using Application.Academic;
 using Application.Access;
 using Application.Users;
+using UserErrors = Domain.Users.UserErrors;
 
 namespace Api.Academic;
 
@@ -35,7 +36,7 @@ public static class OfferingStatusEndpoints
         var admin = await administratorGuard.AuthorizeAdministratorAsync(userId, cancellationToken);
         if (admin.IsFailure)
         {
-            return admin.Error == Domain.Users.UserErrors.ActorNotAuthenticated
+            return admin.Error == UserErrors.ActorNotAuthenticated
                 ? Results.Unauthorized()
                 : Results.Forbid();
         }
