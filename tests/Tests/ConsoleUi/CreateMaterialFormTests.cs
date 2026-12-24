@@ -125,7 +125,7 @@ public sealed class CreateMaterialFormTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(result.Error.Code, Is.EqualTo("fascikla.pristup_odbijen"));
+            Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
             Assert.That(output, Does.Contain("Materijal nije kreiran:"));
             Assert.That(output, Does.Not.Contain("sačuvan"));
         });
@@ -232,8 +232,11 @@ public sealed class CreateMaterialFormTests
 
         var (result, output) = await RunFormAsync("Zadaci\n\n1\n", userId: Guid.NewGuid());
 
-        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
+        Assert.That(output, Does.Contain(
+            "Materijal nije kreiran: Samo nastavno osoblje izvođenja može kreirati materijal."));
         Assert.That(output, Does.Not.Contain("Vežbe"));
+        Assert.That(output, Does.Not.Contain(FolderPrompt));
         Assert.That((await _repository.ListByOfferingAsync(OfferingId)).Value, Is.Empty);
     }
 
