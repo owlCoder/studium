@@ -236,7 +236,8 @@ builder.Services.AddScoped<WithdrawAnnouncementHandler>();
 
 
 // US-8.4: ovlašćenja osoblja po izvođenju (angažovanje i pravo objave iz ST-030).
-builder.Services.AddSingleton<IPublishRightReader, InMemoryPublishRightStore>();
+var publishRightsFile = builder.Configuration["Announcements:PublishRightsFilePath"] is string rightsPath ? rightsPath : "App_Data/st-008/prava-objave.json";
+builder.Services.AddSingleton<IPublishRightReader>(_ => new JsonPublishRightStore(publishRightsFile));
 builder.Services.AddScoped<IAnnouncementAccess, StaffAnnouncementAccess>();
 
 // US-7.5: identitet iz sesije; sesije i stanje naloga trajno u JSON fajlu..
