@@ -24,8 +24,11 @@ public sealed class OpenActivityRuleTests
         new SupportedActivityType("assignment", FunctionalArea.Assignments, "/offerings/{offeringId}/assignments/{itemId}")
     }));
 
-    private static Activity NewActivity(bool published = true, DateTimeOffset? deadline = null, string type = "assignment") =>
-        new(Guid.NewGuid(), Offering, type, published, deadline ?? Now.AddDays(3));
+    private static Activity NewActivity(bool published = true, string type = "assignment") =>
+    NewActivity(Now.AddDays(3), published, type);
+
+    private static Activity NewActivity(DateTimeOffset deadline, bool published = true, string type = "assignment") =>
+        new(Guid.NewGuid(), Offering, type, published, deadline);
 
     [Test]
     public void IsOpen_WhenPublishedWithFutureDeadlineAndNoSubmission_ReturnsTrue()

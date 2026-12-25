@@ -22,8 +22,8 @@ public sealed class SubmissionReviewEndpointTests
     private static readonly string ReviewUrl = $"/api/zadaci/{SubmissionReviewDemo.TaskId}/pregled-predaja";
 
     private WebApplicationFactory<Program> _factory = null!;
-    private InMemorySessionReader _sessions = null!;
-    private InMemoryAccountStatusReader _accounts = null!;
+    private JsonSessionReader _sessions = null!;
+    private JsonAccountStatusReader _accounts = null!;
     private InMemorySubmissionReviewStore _store = null!;
 
     [SetUp]
@@ -31,8 +31,8 @@ public sealed class SubmissionReviewEndpointTests
     {
         _factory = new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder => builder.UseEnvironment("Testing"));
-        _sessions = _factory.Services.GetRequiredService<InMemorySessionReader>();
-        _accounts = _factory.Services.GetRequiredService<InMemoryAccountStatusReader>();
+        _sessions = _factory.Services.GetRequiredService<JsonSessionReader>();
+        _accounts = _factory.Services.GetRequiredService<JsonAccountStatusReader>();
         _store = _factory.Services.GetRequiredService<InMemorySubmissionReviewStore>();
         SubmissionReviewDemo.Seed(_store, DemoActivities.ErsOfferingId);
     }

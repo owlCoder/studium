@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
+using Tests.Infrastructure.Identity;
 
 namespace Tests.Api;
 
@@ -16,9 +17,9 @@ namespace Tests.Api;
 [TestFixture]
 public sealed class SessionIdentityEndpointTests
 {
-    private WebApplicationFactory<Program> _factory = null!;
-    private InMemorySessionReader _sessions = null!;
-    private InMemoryAccountStatusReader _accounts = null!;
+    private WebApplicationFactory<Program> _factory = new();
+    private JsonSessionReader _sessions = IdentityTestFiles.Sessions();
+    private JsonAccountStatusReader _accounts = IdentityTestFiles.Accounts();
 
     [SetUp]
     public void SetUp()
@@ -27,8 +28,8 @@ public sealed class SessionIdentityEndpointTests
         // od toga da li su servisi ostalih storyja (US-7.1–7.4) već registrovani.
         _factory = new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder => builder.UseEnvironment("Testing"));
-        _sessions = _factory.Services.GetRequiredService<InMemorySessionReader>();
-        _accounts = _factory.Services.GetRequiredService<InMemoryAccountStatusReader>();
+        _sessions = _factory.Services.GetRequiredService<JsonSessionReader>();
+        _accounts = _factory.Services.GetRequiredService<JsonAccountStatusReader>();
     }
 
     [TearDown]

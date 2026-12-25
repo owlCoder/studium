@@ -19,13 +19,13 @@ public sealed class InMemoryMaterialRepositoryTests
         var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", "Opis");
 
         var added = await repository.AddAsync(material);
-        var loaded = await repository.GetByIdAsync(material.Id);
+        var loaded = (await repository.GetByIdAsync(material.Id)).Value;
 
         Assert.Multiple(() =>
         {
             Assert.That(added.IsSuccess, Is.True);
             Assert.That(loaded, Is.SameAs(material));
-            Assert.That(loaded!.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
+            Assert.That(loaded.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
         });
     }
 
@@ -39,14 +39,14 @@ public sealed class InMemoryMaterialRepositoryTests
         await repository.AddAsync(original);
 
         var result = await repository.AddAsync(duplicate);
-        var stored = await repository.GetByIdAsync(id);
+        var stored = (await repository.GetByIdAsync(id)).Value;
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsFailure, Is.True);
             Assert.That(result.Error.Code, Is.EqualTo("materijal.duplikat"));
             Assert.That(result.Error.Message, Is.EqualTo($"Materijal sa identifikatorom '{id}' već postoji."));
-            Assert.That(stored!.Name, Is.EqualTo("Original"));
+            Assert.That(stored.Name, Is.EqualTo("Original"));
         });
     }
 
@@ -63,20 +63,42 @@ public sealed class InMemoryMaterialRepositoryTests
         {
             Assert.That(result.IsFailure, Is.True);
             Assert.That(result.Error.Code, Is.EqualTo("zahtev.otkazan"));
-            Assert.That(stored, Is.Null);
+            Assert.That(stored.Error.Code, Is.EqualTo("materijal.nije_pronadjen"));
         });
     }
 
     // --- Čitanje ---
 
     [Test]
-    public async Task GetByIdAsync_ReturnsNullForUnknownId()
+    public async Task GetByIdAsync_UnknownId_ReturnsNotFoundWithEmptyMaterial()
     {
         var repository = new InMemoryMaterialRepository();
 
         var loaded = await repository.GetByIdAsync(Guid.NewGuid());
 
-        Assert.That(loaded, Is.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(loaded.IsFailure, Is.True);
+            Assert.That(loaded.Error.Code, Is.EqualTo("materijal.nije_pronadjen"));
+            Assert.That(loaded.Error.Message, Is.EqualTo("Materijal ne postoji."));
+            Assert.That(loaded.Value.Id, Is.EqualTo(Guid.Empty));
+        });
+    }
+
+    [Test]
+    public async Task GetByIdAsync_CancelledRequest_ReturnsCancelledEvenForExistingMaterial()
+    {
+        var repository = new InMemoryMaterialRepository();
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", null);
+        await repository.AddAsync(material);
+
+        var loaded = await repository.GetByIdAsync(material.Id, new CancellationToken(canceled: true));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(loaded.IsFailure, Is.True);
+            Assert.That(loaded.Error.Code, Is.EqualTo("zahtev.otkazan"));
+        });
     }
 
     // --- ST-009, US-02: čuvanje izmena ---
@@ -90,12 +112,12 @@ public sealed class InMemoryMaterialRepositoryTests
 
         material.UpdateDetails("Novo", "Novi opis", DateTimeOffset.UtcNow);
         var result = await repository.UpdateAsync(material);
-        var loaded = await repository.GetByIdAsync(material.Id);
+        var loaded = (await repository.GetByIdAsync(material.Id)).Value;
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
-            Assert.That(loaded!.Name, Is.EqualTo("Novo"));
+            Assert.That(loaded.Name, Is.EqualTo("Novo"));
         });
     }
 
@@ -113,7 +135,7 @@ public sealed class InMemoryMaterialRepositoryTests
             Assert.That(result.IsFailure, Is.True);
             Assert.That(result.Error.Code, Is.EqualTo("materijal.nije_pronadjen"));
             Assert.That(result.Error.Message, Is.EqualTo($"Materijal sa identifikatorom '{material.Id}' ne postoji."));
-            Assert.That(stored, Is.Null);
+            Assert.That(stored.Error.Code, Is.EqualTo("materijal.nije_pronadjen"));
         });
     }
 
@@ -126,13 +148,13 @@ public sealed class InMemoryMaterialRepositoryTests
         var changed = new Material(id, Guid.NewGuid(), "Novo", null);
 
         var result = await repository.UpdateAsync(changed, new CancellationToken(canceled: true));
-        var stored = await repository.GetByIdAsync(id);
+        var stored = (await repository.GetByIdAsync(id)).Value;
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsFailure, Is.True);
             Assert.That(result.Error.Code, Is.EqualTo("zahtev.otkazan"));
-            Assert.That(stored!.Name, Is.EqualTo("Staro"));
+            Assert.That(stored.Name, Is.EqualTo("Staro"));
         });
     }
 }

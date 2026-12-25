@@ -9,10 +9,11 @@ namespace Infrastructure.Academic;
 /// Implementira i ugovore za druge timove:
 /// - ICourseOfferingLookup (ST-003): da li predmet ima aktivna izvođenja
 /// - IOfferingStateReader (ST-006 i ostali): stanje izvođenja
+/// - IOfferingStatusReader (ST-007 i ostali): stanje i arhiviranost više izvođenja odjednom
 /// Operacije upisa vraćaju true/false umesto izuzetka.
 /// </summary>
 public sealed class InMemoryCourseOfferingRepository
-    : ICourseOfferingRepository, ICourseOfferingLookup, IOfferingStateReader
+    : ICourseOfferingRepository, ICourseOfferingLookup, IOfferingStateReader, IOfferingStatusReader
 {
     private readonly List<CourseOffering> _offerings = new();
     private readonly object _lock = new();
@@ -32,6 +33,25 @@ public sealed class InMemoryCourseOfferingRepository
         lock (_lock)
         {
             return Task.FromResult(_offerings.FirstOrDefault(o => o.Id == id));
+        }
+    }
+
+    public Task<IReadOnlyList<CourseOffering>> ListByYearAsync(Guid academicYearId, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            IReadOnlyList<CourseOffering> result = _offerings.Where(o => o.AcademicYearId == academicYearId).ToList();
+            return Task.FromResult(result);
+        }
+    }
+    public Task<IReadOnlyList<CourseOffering>> ListByStateAsync(OfferingState state, bool includeArchived, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            IReadOnlyList<CourseOffering> result = _offerings
+                .Where(o => o.State == state && (includeArchived || !o.IsArchived))
+                .ToList();
+            return Task.FromResult(result);
         }
     }
 
@@ -83,6 +103,24 @@ public sealed class InMemoryCourseOfferingRepository
         {
             var offering = _offerings.FirstOrDefault(o => o.Id == offeringId);
             return Task.FromResult(offering?.State);
+        }
+    }
+
+
+    // ST-007 i ostali: stanje i arhiviranost traženih izvođenja.
+    // Nepostojeća izvođenja se preskaču, pa je rezultat uvek lista (nikad null).
+    public Task<IReadOnlyList<OfferingStatus>> ListStatusesAsync(
+        IReadOnlyCollection<Guid> offeringIds,
+        CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            IReadOnlyList<OfferingStatus> statuses = _offerings
+                .Where(o => offeringIds.Contains(o.Id))
+                .Select(o => new OfferingStatus(o.Id, o.State, o.IsArchived))
+                .ToList();
+
+            return Task.FromResult(statuses);
         }
     }
 }

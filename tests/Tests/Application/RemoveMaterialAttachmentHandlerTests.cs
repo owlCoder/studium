@@ -62,8 +62,9 @@ public sealed class RemoveMaterialAttachmentHandlerTests
 
     private async Task<bool> ContentExistsAsync(MaterialAttachment attachment)
     {
-        await using var stream = await _storage.OpenReadAsync(attachment.StorageKey);
-        return stream is not null;
+        var opened = await _storage.OpenReadAsync(attachment.StorageKey);
+        await using var stream = opened.Value;
+        return opened.IsSuccess;
     }
 
     // Neuspeh sa očekivanim kodom; poruka se proverava posebno tamo gde je bitna.
@@ -71,6 +72,22 @@ public sealed class RemoveMaterialAttachmentHandlerTests
     {
         Assert.That(result.IsFailure, Is.True, $"Očekivan neuspeh sa kodom '{expectedCode}'.");
         Assert.That(result.Error.Code, Is.EqualTo(expectedCode));
+    }
+
+    // Otkazivanje
+
+    [Test]
+    public async Task HandleAsync_CancelledRequest_ReturnsCancelledAndKeepsAttachment()
+    {
+        var attachment = await AddAttachmentAsync(_material.Id);
+
+        var result = await CreateHandler().HandleAsync(
+            new RemoveMaterialAttachmentCommand(TeacherId, _material.Id, attachment.Id),
+            new CancellationToken(canceled: true));
+
+        AssertFailure(result, "zahtev.otkazan");
+        Assert.That((await _attachments.GetByIdAsync(attachment.Id)).IsSuccess, Is.True);
+        Assert.That(await ContentExistsAsync(attachment), Is.True);
     }
 
     // Pozitivno ponašanje
@@ -162,7 +179,7 @@ public sealed class RemoveMaterialAttachmentHandlerTests
         await CreateHandler().HandleAsync(
             new RemoveMaterialAttachmentCommand(TeacherId, _material.Id, attachment.Id));
 
-        Assert.That(await _materials.GetByIdAsync(_material.Id), Is.Not.Null);
+        Assert.That((await _materials.GetByIdAsync(_material.Id)).IsSuccess, Is.True);
         Assert.That(await _attachments.ListByMaterialAsync(_material.Id), Is.Empty);
     }
 

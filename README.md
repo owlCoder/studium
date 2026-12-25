@@ -224,13 +224,28 @@ Dodati su aplikacioni, infrastrukturni i API testovi:
 
 API testovi proveravaju ispravnost mapiranja grešaka postojećih GET operacija i nove PUT operacije na odgovarajuće HTTP status kodove.
 
+### Pokretanje i početni podaci (ST-007 i ST-008, tim 2)
+
+Podaci za ST-007 i ST-008 čuvaju se trajno u JSON fajlovima u `src/Api/App_Data`. Pri prvom pokretanju Api-ja fajlovi se sami prave i pune početnim podacima.
+
+Iz korena repozitorijuma:
+
+```powershell
+dotnet build Solution.sln
+dotnet test Solution.sln
+node --test "tests/Web/*.test.mjs"
+powershell -ExecutionPolicy Bypass -File scripts/seed-st007-st008.ps1
+```
+
+Seed skripta briše postojeće podatke i pokreće Api, koji ih ponovo upisuje. U Development okruženju Api ispisuje demo tokene studenta, nastavnika i asistenta, a na adresi koju ispiše otvara se početna strana, gde se unosi token.
+
 ### Izvođenja studenta (ST-007, US-7.1 tim 2)
 
-Prijavljeni student dobija listu izvođenja na koja je aktivno upisan (naziv predmeta i akademska godina) preko zaštićenog `GET /api/student/izvodjenja`. ID studenta se uzima isključivo iz sesije (US-7.5), nikad iz zahtjeva. Prekinuto članstvo se ne briše, već dobija status `Terminated` i ne prikazuje se, pa istorija ostaje sačuvana. Isto izvođenje se vraća samo jednom, sortirano po akademskoj godini pa po nazivu. Očekivani neuspjeh se ne prijavljuje izuzetkom ni `null` vrijednošću: slučaj upotrebe vraća `Result` sa kodom (`StudentRequired` → 401, `RequestCancelled` → 499). Kod: `src/Domain/Offerings`, `src/Domain/Enrollments`, `src/Domain/Common`, `src/Application/Enrollments`, `src/Infrastructure/Enrollments`. Testovi: `tests/Tests/Domain/Enrollments`, `tests/Tests/Domain/Common`, `tests/Tests/Application/Enrollments`, `tests/Tests/Infrastructure/Enrollments`, `tests/Tests/Architecture/StudentOfferingsConventionsTests.cs`.
+Prijavljeni student dobija listu izvođenja na koja je aktivno upisan (naziv predmeta i akademska godina) preko zaštićenog `GET /api/student/izvodjenja`. ID studenta se uzima isključivo iz sesije (US-7.5), nikad iz zahtjeva. Prekinuto članstvo se ne briše, već dobija status `Terminated` i ne prikazuje se, pa istorija ostaje sačuvana. Isto izvođenje se vraća samo jednom, sortirano po akademskoj godini pa po nazivu. Predmeti, izvođenja i članstva čuvaju se trajno u JSON fajlu `src/Api/App_Data/st-007/izvodjenja.json`; ako fajla nema, pri pokretanju Api-ja pravi se sa početnim podacima, a fajl se čita pri svakom zahtevu, pa nema keša. Arhivirana izvođenja se ne prikazuju: stanje i arhiviranost daje ST-004 preko `IOfferingStatusReader` (`NonArchivedStudentOfferingsReader`), a izvođenje koje ST-004 ne poznaje i završeno, ali nearhivirano izvođenje ostaju vidljivi. Očekivani neuspjeh se ne prijavljuje izuzetkom ni `null` vrijednošću: slučaj upotrebe vraća `Result` sa kodom (`StudentRequired` → 401, `RequestCancelled` → 499). Kod: `src/Domain/Offerings`, `src/Domain/Enrollments`, `src/Domain/Common`, `src/Application/Enrollments`, `src/Infrastructure/Enrollments`. Testovi: `tests/Tests/Domain/Enrollments`, `tests/Tests/Domain/Common`, `tests/Tests/Application/Enrollments`, `tests/Tests/Infrastructure/Enrollments`, `tests/Tests/Architecture/StudentOfferingsConventionsTests.cs`.
 
 ### Angažovanja nastavnog osoblja (ST-007, US-7.2 tim 2)
 
-Prijavljeni korisnik dobija dve liste preko zaštićenog `GET /api/moja-izvodjenja`: „Predajem” (izvođenja na kojima je aktivno angažovan, sa ulogom) i „Upisan sam” (izvođenja iz US-7.1). ID korisnika se uzima isključivo iz sesije (US-7.5). Ako korisnik ima više uloga na istom izvođenju, prikazuje se najviša (odgovorni nastavnik, pa nastavnik, pa asistent), a izvođenje na kom predaje ne ponavlja se u „Upisan sam”. Uklonjen saradnik se ne briše: domenski servis `TeachingAssignmentService` zapisuje ko ga je i kada uklonio, i to izvođenje mu se više ne vraća. Očekivani neuspeh se ne prijavljuje izuzetkom ni `null` vrednošću: slučaj upotrebe vraća `Result` sa kodom (`UserRequired` → 401, `RequestCancelled` → 499), a US-7.4 i US-7.10 zavise od interfejsa `IMyOfferingsQuery`. Kod: `src/Domain/Staff`, `src/Application/Engagements`, `src/Infrastructure/Engagements`. Testovi: `tests/Tests/Domain/Staff`, `tests/Tests/Application/Engagements`, `tests/Tests/Infrastructure/Engagements`, `tests/Tests/Architecture/MyOfferingsConventionsTests.cs`. Detalji i dijagram toka: [docs/2/us-7.2-7.8-angazovanja-i-uloge.md](docs/2/us-7.2-7.8-angazovanja-i-uloge.md).
+Prijavljeni korisnik dobija dve liste preko zaštićenog `GET /api/moja-izvodjenja`: „Predajem” (izvođenja na kojima je aktivno angažovan, sa ulogom) i „Upisan sam” (izvođenja iz US-7.1). ID korisnika se uzima isključivo iz sesije (US-7.5). Ako korisnik ima više uloga na istom izvođenju, prikazuje se najviša (odgovorni nastavnik, pa nastavnik, pa asistent), a izvođenje na kom predaje ne ponavlja se u „Upisan sam”. Uklonjen saradnik se ne briše: domenski servis `TeachingAssignmentService` zapisuje ko ga je i kada uklonio, i to izvođenje mu se više ne vraća. Očekivani neuspeh se ne prijavljuje izuzetkom ni `null` vrednošću: slučaj upotrebe vraća `Result` sa kodom (`UserRequired` → 401, `RequestCancelled` → 499), a US-7.4 i US-7.10 zavise od interfejsa `IMyOfferingsQuery`. Predmeti, izvođenja i angažovanja čuvaju se trajno u JSON fajlu `src/Api/App_Data/st-007/angazovanja.json`; ako fajla nema, pri pokretanju Api-ja pravi se sa početnim podacima. Uklonjeno angažovanje ostaje u fajlu (`removed_by`, `removed_at`), ali se ne prikazuje. Kod: `src/Domain/Staff`, `src/Application/Engagements`, `src/Infrastructure/Engagements`. Testovi: `tests/Tests/Domain/Staff`, `tests/Tests/Application/Engagements`, `tests/Tests/Infrastructure/Engagements`, `tests/Tests/Architecture/MyOfferingsConventionsTests.cs`. Detalji i dijagram toka: [docs/2/us-7.2-7.8-angazovanja-i-uloge.md](docs/2/us-7.2-7.8-angazovanja-i-uloge.md).
 
 ### Početna strana sa karticama predmeta (ST-007, US-7.7 tim 2)
 
@@ -242,7 +257,7 @@ Početna strana je podeljena na sekcije „Predajem” i „Upisan sam”; sekci
 
 ### Otvorene aktivnosti i bedž (ST-007, US-7.3 i US-7.9 tim 2)
 
-Za svako izvođenje na koje je student upisan sistem broji otvorene aktivnosti (objavljene, podržane u registru US-7.6, sa rokom u budućnosti i bez važeće predaje) i prikazuje ih kao bedž na kartici; kada je broj 0, bedža nema. Pojedinačni produžen rok studenta (ST-015) važi umesto zajedničkog. Pravilo postoji na jednom mestu (`OpenActivityRule`), broj se ne kešira, a očekivani neuspeh se vraća kao `Result` sa kodom, bez izuzetaka i `null` vrednosti. Kod: `src/Domain/Activities`, `src/Application/Activities`, `src/Infrastructure/Activities`, bedž u `src/Api/wwwroot/js/offering-card.js`. Detalji, dijagram toka i testovi: [docs/2/us-7.3-7.9-otvorene-aktivnosti.md](docs/2/us-7.3-7.9-otvorene-aktivnosti.md).
+Za svako izvođenje na koje je student upisan sistem broji otvorene aktivnosti (objavljene, podržane u registru US-7.6, sa rokom u budućnosti i bez važeće predaje) i prikazuje ih kao bedž na kartici; kada je broj 0, bedža nema. Pojedinačni produžen rok studenta važi umesto zajedničkog; pravilo je spremno, a rokovi za zadatke iz ST-011 počinju da važe kada ST-015 uđe u `main`. Pravilo postoji na jednom mestu (`OpenActivityRule`), aktivnosti, predaje i pojedinačni rokovi čuvaju se trajno u JSON fajlu `src/Api/App_Data/st-007/aktivnosti.json` (pravi se pri prvom pokretanju), broj se ne kešira, a očekivani neuspeh se vraća kao `Result` sa kodom, bez izuzetaka i `null` vrednosti. Kod: `src/Domain/Activities`, `src/Application/Activities`, `src/Infrastructure/Activities`, bedž u `src/Api/wwwroot/js/offering-card.js`. Detalji, dijagram toka i testovi: [docs/2/us-7.3-7.9-otvorene-aktivnosti.md](docs/2/us-7.3-7.9-otvorene-aktivnosti.md).
 
 ### Registar podržanih funkcija (ST-007, US-7.6 tim 2)
 
@@ -254,7 +269,7 @@ Jedan servis, `GetHomeOverviewHandler`, sastavlja ceo početni pregled iz izvorn
 
 ### Identitet iz sesije (ST-007, US-7.5 tim 2)
 
-Početni pregled vidi samo prijavljen, aktivan nalog. Iz zahteva se čita isključivo token iz zaglavlja `Authorization: Bearer …`; ID korisnika daje sesija, nikad query, ruta ili telo zahteva. Bez važeće sesije ili sa deaktiviranim nalogom svi endpointi početnog pregleda vraćaju 401, i to već pri sledećem zahtevu, jer se stanje naloga proverava pri svakom zahtevu. Očekivani neuspeh se ne prijavljuje izuzetkom ni `null` vrednošću: `ResolveSessionUserHandler` vraća `Result` sa kodom (`TokenRequired`, `SessionNotFound`, `AccountInactive`). Sesije i stanje naloga su privremeno u memoriji dok se ne integrišu ST-001 i ST-002. Kod: `src/Application/Identity`, `src/Infrastructure/Identity`, `src/Api/Identity`. Testovi: `tests/Tests/Application/Identity`, `tests/Tests/Infrastructure/Identity`, `tests/Tests/Api/SessionIdentityEndpointTests.cs` (deaktiviran nalog dobija 401 pri sledećem zahtevu) i `tests/Tests/Architecture/SessionIdentityConventionsTests.cs`.
+Početni pregled vidi samo prijavljen, aktivan nalog. Iz zahteva se čita isključivo token iz zaglavlja `Authorization: Bearer …`; ID korisnika daje sesija, nikad query, ruta ili telo zahteva. Bez važeće sesije ili sa deaktiviranim nalogom svi endpointi početnog pregleda vraćaju 401, i to već pri sledećem zahtevu, jer se stanje naloga proverava pri svakom zahtevu. Očekivani neuspeh se ne prijavljuje izuzetkom ni `null` vrednošću: `ResolveSessionUserHandler` vraća `Result` sa kodom (`TokenRequired`, `SessionNotFound`, `AccountInactive`). Sesije (samo SHA-256 heš tokena, nikad sam token) i stanje naloga čuvaju se trajno u JSON fajlu `App_Data/st-007/identitet.json`, pa važe i posle ponovnog pokretanja; za korisnika iz ST-001 važi njegovo stanje naloga (aktiviran i aktivan). Kod: `src/Application/Identity`, `src/Infrastructure/Identity`, `src/Api/Identity`. Testovi: `tests/Tests/Application/Identity`, `tests/Tests/Infrastructure/Identity`, `tests/Tests/Api/SessionIdentityEndpointTests.cs` (deaktiviran nalog dobija 401 pri sledećem zahtevu) i `tests/Tests/Architecture/SessionIdentityConventionsTests.cs`.
 
 ### Veze ka sadržaju i obavezama (ST-007, US-7.10 tim 2)
 
@@ -281,6 +296,21 @@ Rezultati izvršavanja i merenja: [docs/2/us-7.12-testovi-prihvatanja.md](docs/2
 
 Obaveštenje na predmetu (`Announcement`) ima naslov, tekst, autora, izvođenje, stanje i vremena `created_at`, `published_at` i `updated_at`. Stanje je samo Nacrt, Objavljeno ili Povučeno, nacrt nema vreme objave, a nijedno vreme nije pre nastanka. Obaveštenja se čuvaju trajno u JSON fajlu `src/Api/App_Data/st-008/obavestenja.json` (putanja u `appsettings.json`, folder je u `.gitignore`). Pri pokretanju Api-ja, ako fajla nema, migracija pravi fajl verzije 1 sa početnim testnim podacima za ERS 2026/27. Ostale priče ST-008 koriste samo port `IAnnouncementRepository`: upis i izmena vraćaju `Result`, a nepostojeće obaveštenje je prazan objekat (`Id == Guid.Empty`), bez izuzetaka i `null` vrednosti. Kod: `src/Domain/Announcements`, `src/Application/Announcements`, `src/Infrastructure/Announcements`, `src/Infrastructure/Demo/AnnouncementDemoData.cs`. Testovi: `tests/Tests/Domain/Announcements`, `tests/Tests/Infrastructure/Announcements`, `tests/Tests/Architecture/StudentOfferingsConventionsTests.cs`. Detalji: [docs/2/us-8.1-model-obavestenja.md](docs/2/us-8.1-model-obavestenja.md), odluka: [ADR-0008](docs/adr/0008-st-008-obavestenja-json.md).
 
+### Čuvanje nacrta obaveštenja (ST-008, US-8.2 tim 2)
+
+Nastavno osoblje angažovano na izvođenju čuva nacrt obaveštenja sa naslovom i tekstom preko `POST /api/izvodjenja/{offeringId}/obavestenja`. Naslov i tekst ne smeju biti prazni ni samo razmaci (pravilo modela iz US-8.1), autor je korisnik iz sesije, a vreme nastanka daje `TimeProvider`. Nacrt dobija stanje Nacrt i čuva se u JSON fajlu obaveštenja (US-8.1). Odgovor je 201 sa nacrtom; student ili osoblje drugog predmeta dobijaju 403 `AnnouncementAccessDenied`, a prazan naslov ili tekst 400, bez izuzetaka i `null` vrednosti. Kod: `src/Application/Announcements/CreateAnnouncementDraftHandler.cs`, `ICreateAnnouncementDraft.cs`, `AnnouncementDraftDto.cs`, `src/Api/Announcements/CreateAnnouncementDraftEndpoint.cs`. Testovi: `tests/Tests/Application/Announcements/CreateAnnouncementDraftHandlerTests.cs`, `tests/Tests/Architecture/AnnouncementDraftConventionsTests.cs`. Detalji: [docs/2/us-8.2-cuvanje-nacrta.md](docs/2/us-8.2-cuvanje-nacrta.md).
+
+### Ovlašćenja osoblja po izvođenju (ST-008, US-8.4 tim 2)
+
+Obaveštenja piše i menja samo osoblje aktivno angažovano na tom izvođenju (angažovanja iz US-7.2). Nastavnik i odgovorni nastavnik mogu i da objave, a asistent samo ako ima pravo objave iz ST-030 na tom izvođenju. Saradnik uklonjen sa izvođenja, osoblje drugog predmeta i student dobijaju 403 samo sa kodom `AnnouncementAccessDenied`, bez sadržaja obaveštenja. Ostale priče ST-008 pozivaju zajednički port `IAnnouncementAccess` (`CanWriteAsync`, `CanPublishAsync`), bez izuzetaka i `null` vrednosti. Kod: `src/Application/Announcements/StaffAnnouncementAccess.cs`, `src/Infrastructure/Announcements/InMemoryPublishRightStore.cs`. Testovi: `tests/Tests/Application/Announcements/StaffAnnouncementAccessTests.cs`. Detalji: [docs/2/us-8.4-ovlascenja-osoblja.md](docs/2/us-8.4-ovlascenja-osoblja.md).
+
+### Objava i povlačenje obaveštenja (ST-008, US-8.3 tim 2)
+
+Osoblje sa pravom objave (US-8.4) objavljuje nacrt i povlači objavljeno obaveštenje. Dozvoljeni prelazi su samo Nacrt → Objavljeno, uz zapis vremena objave, i Objavljeno → Povučeno, bez brisanja zapisa. Ponovljena objava već objavljenog obaveštenja ništa ne menja, pa ne nastaje duplikat. Ostali prelazi se odbijaju sa 409 i jasnom porukom (kodovi `OnlyDraftCanBePublished`, `OnlyPublishedCanBeWithdrawn`), bez izuzetaka i `null` vrednosti. Pravilo prelaza je na jednom mestu, u domenskom servisu `AnnouncementPublication`. Rute: `POST /api/obavestenja/{id}/objava` i `POST /api/obavestenja/{id}/povlacenje`. Kod: `src/Domain/Announcements/AnnouncementPublication.cs`, `src/Application/Announcements/PublishAnnouncementHandler.cs`, `WithdrawAnnouncementHandler.cs`, `src/Api/Announcements/AnnouncementPublicationEndpoints.cs`. Testovi: `tests/Tests/Domain/Announcements/AnnouncementPublicationTests.cs`, `tests/Tests/Application/Announcements/PublishAnnouncementHandlerTests.cs`, `WithdrawAnnouncementHandlerTests.cs`. Detalji: [docs/2/us-8.3-objava-i-povlacenje.md](docs/2/us-8.3-objava-i-povlacenje.md).
+
+### Lista obaveštenja za studenta (ST-008, US-8.6 tim 2)
+
+Student preko `GET /api/obavestenja` dobija samo objavljena obaveštenja izvođenja na kojima ima aktivno članstvo (US-7.1), poređana po vremenu objave, najnovija prvo. Nacrt i povučeno obaveštenje se ne vraćaju, arhivirana izvođenja (ST-004) se ne vide, a student bez aktivnog članstva dobija praznu listu. Student se uzima iz sesije, bez izuzetaka i `null` vrednosti. Kod: `src/Application/Announcements/ListStudentAnnouncementsHandler.cs`, `StudentAnnouncementDto.cs`, `src/Api/Announcements/StudentAnnouncementsEndpoint.cs`. Test: `tests/Tests/Application/Announcements/ListStudentAnnouncementsHandlerTests.cs`. Detalji: [docs/2/us-8.6-lista-za-studenta.md](docs/2/us-8.6-lista-za-studenta.md).
 
 ## ST-001: Korisnički nalozi
 
@@ -457,9 +487,13 @@ Akademske godine i izvođenja predmeta (ST-004), te nastavnici i saradnici na
 predmetu (ST-005).Plan, pravila i zavisnosti: [plan](docs/tim5/plan.md).
 Dijagrami: [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podataka](docs/tim5/dijagram-toka-podataka.drawio.png).
 
+**Automatska provera pravila tima.** `Tim5ConventionsTests` (tests/Tests/Architecture) pri svakom zahtevu za spajanje proverava da u kodu tima 5 nema `throw`, `ThrowIf`, `try` ni `catch` (greške idu kroz `Result`, ADR-0006) i da slojevi zavise samo ka unutra (Domain ni od koga, Application samo od Domain). Novi fajl u folderima tima automatski ulazi u proveru. Lokalno:
+
+    dotnet test Solution.sln --filter "FullyQualifiedName~Tim5ConventionsTests"
+
 ## ST-004: akademske godine i izvođenja predmeta (tim 5)
 
-Delimična in-memory implementacija. Nije kompletan ST-004 (videti *Ograničenja*).
+Implementacija sa memorijskim i trajnim (SQLite) skladištem, videti *Trajno čuvanje*. Nije kompletan ST-004 (videti *Ograničenja*).
 
 ### Pokretanje ST-004 demoa
 
@@ -467,12 +501,29 @@ Delimična in-memory implementacija. Nije kompletan ST-004 (videti *Ograničenja
 dotnet run --project src/ConsoleUi -- --demo-st004  # godina, izvođenje i odbijeni pokušaji
 dotnet run --project src/ConsoleUi -- --demo-godine # akademske godine
 dotnet run --project src/ConsoleUi -- --sve         # oba scenarija
-dotnet run --project src/ConsoleUi -- --tok         # ceo tok: godina → izvođenje → odgovorni → saradnici
+dotnet run --project src/ConsoleUi -- --tok         # ceo tok sa SQLite bazom i početnim podacima (pokrenuti dvaput)
+dotnet run --project src/ConsoleUi -- --demo-pretraga # pretraga izvođenja po stanju
+dotnet run --project src/ConsoleUi -- st-005-zamjena # dodela i zamena odgovornog nastavnika (SQLite)
 ```
 
 `--demo-godine` ispisuje korake 1–7; odbijeni unosi se prikazuju kao `ODBIJENO - ...`, a neočekivan ishod kao `[GRESKA DEMOA]`.
 
 U Visual Studio-u: desni klik na `ConsoleUi` → *Properties* → *Debug* → *Command line arguments* (npr. `--demo-st004`).
+
+### Veb ulaz: stanje izvođenja
+
+`GET /offerings/statuses?ids={id1}&ids={id2}` vraća za svako postojeće izvođenje stanje (U pripremi, Aktivno, Završeno) i da li je arhivirano. Korisnik se uzima iz sesije (`Authorization: Bearer ...`), a stanje vidi samo administrator (`AdministratorGuard`).
+
+| Odgovor | Kada |
+| --- | --- |
+| 200 | lista `{ offeringId, state, isArchived }`; nepostojeća izvođenja se preskaču |
+| 400 | prazan spisak, neispravan identifikator ili više od 100 izvođenja |
+| 401 | korisnik nije prijavljen |
+| 403 | korisnik nije administrator |
+
+Pravila su u `GetOfferingStatusesHandler` (Application), koji čita podatke preko ugovora `IOfferingStatusReader`. Testovi:
+
+    dotnet test Solution.sln --filter "FullyQualifiedName~OfferingStatusesHandlerTests"
 
 ### Urađeno
 
@@ -510,11 +561,12 @@ U Visual Studio-u: desni klik na `ConsoleUi` → *Properties* → *Debug* → *C
 | ST-003 katalog predmeta | ST-004 koristi | `ICourseReader` (postojanje i `IsActive` predmeta) | povezano |
 | ST-003 katalog predmeta | ST-003 koristi ST-004 | `ICourseOfferingLookup` (ima li aktivnih izvođenja) | povezano |
 | ST-006 upis studenata | ST-006 koristi ST-004 | `IOfferingStateReader` (stanje izvođenja) | povezano |
+| ST-007 početni pregled | ST-007 koristi ST-004 | `IOfferingStatusReader` (stanje i arhiviranost više izvođenja) | povezano: ST-007 US-7.1 (`NonArchivedStudentOfferingsReader`) ne prikazuje arhivirana izvođenja |
 | ST-005 nastavnici | ST-005 koristi ST-004 | `CourseOffering.Id` | u toku |
 
 ### Ograničenja
 
-- Pregled izvođenja (P4) je planiran, još nije implementiran.
+- Pregled izvođenja po akademskoj godini i pretraga izvođenja po stanju su urađeni (videti *Pregled akademske godine* i *Pretraga izvođenja po stanju*). Pretraga važi za sve godine zajedno, nema filtera po godini ni po predmetu.
 - Podaci se čuvaju u SQLite fajlu (videti Trajno čuvanje); in-memory repozitorijumi ostaju za testove i demo scenarije. Jedinstvenost oznake godine i para (CourseId, AcademicYearId) čuva sama baza.
 - Arhiviranje završenog izvođenja je urađeno; poseban zahtev za arhivu (ST-091) nije deo ST-004.
 
@@ -528,12 +580,19 @@ Provera da podaci prežive restart (pokrenuti dvaput):
 
 Prvi put upisuje godinu 2026/2027 i izvođenje, drugi put ih čita iz fajla `data/studium-demo.db` i odbija duplikat. Za novi početak obrisati taj fajl (nije u Git-u). Testovi: `dotnet test Solution.sln --filter "FullyQualifiedName~Persistence"`.
 
-**Ograničenje:** Api i postojeći scenariji ST-004 i dalje koriste in-memory; SQLite je povezan u `--demo-baza` i testovima. Nema migracija šeme.
+**Ograničenje:** Api i postojeći scenariji ST-004 i dalje koriste in-memory; SQLite je povezan u `--demo-baza`, `st-005-zamjena`, `--tok` (ceo tok sa početnim podacima, fajl `data/studium-tok.db`) i testovima. Nema migracija šeme.
+
+### Pregled akademske godine (ST-004, tim 5)
+
+Administrator za izabranu akademsku godinu vidi sva njena izvođenja: predmet, stanje, odgovornog nastavnika i oznaku za arhivirana izvođenja. Kod: `GetAcademicYearOverviewHandler` (`src/Application/Academic`), čitanje preko `ICourseOfferingRepository.ListByYearAsync` (memorijski i SQLite repozitorijum). Greške idu kroz `Result`: godina ne postoji, korisnik nije administrator. Godina bez izvođenja daje praznu listu i poruku "Za godinu ... nema izvođenja." Prikaz u tekstu: `AcademicYearOverviewText.Format`. Testovi: `dotnet test Solution.sln --filter "FullyQualifiedName~Overview"`.
+
+### Pretraga izvođenja po stanju (ST-004, tim 5)
+
+Administrator bira stanje (U pripremi, Aktivno, Završeno) i vidi sva izvođenja u tom stanju. Arhivirana izvođenja uključuje ili izostavlja parametrom `IncludeArchived`. Kod: `SearchOfferingsByStateHandler` i `SearchOfferingsByStateQuery` (`src/Application/Academic`), čitanje preko `ICourseOfferingRepository.ListByStateAsync` (memorijski i SQLite repozitorijum). Greške idu kroz `Result`: korisnik nije prijavljen, korisnik nije administrator, nepoznato stanje (poruka navodi dozvoljena stanja). Stanje bez izvođenja daje praznu listu (nikad `null`), a poruku „Nema izvođenja u stanju ..." ispisuje prikaz u demou. Demo: `dotnet run --project src/ConsoleUi -- --demo-pretraga`. Testovi: `OfferingSearchByStateTests` (13, memorijski repozitorijum) i `SqliteOfferingSearchByStateTests` (3, nad SQLite fajlom), pokreću se sa `dotnet test`.
 
 ### Dijagrami
 
-- Izvođenja: [arhitektura](docs/st-004-arhitektura.drawio.png) ([izvor](docs/st-004-arhitektura.drawio)), [tok podataka (DFD)](docs/st-004-dfd.drawio.png) ([izvor](docs/st-004-dfd.drawio))
-- Akademske godine: [arhitektura](docs/5/st-004-akademske-godine-arhitektura.png) ([izvor](docs/5/st-004-akademske-godine-arhitektura.drawio)), [tok podataka (DFD)](docs/5/st-004-akademske-godine-dfd.png) ([izvor](docs/5/st-004-akademske-godine-dfd.drawio))
+- Važeći dijagrami za ST-004 i ST-005 (arhitektura i tok podataka, sa autorima delova): [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podataka (DFD)](docs/tim5/dijagram-toka-podataka.drawio.png). Oba PNG fajla sadrže izvorni draw.io dijagram. Timski dijagrami objedinjuju delove svih članova; svako je dao i proverio svoj deo. Posebni dijagrami delova: ST-005 odgovorni nastavnik (Magdalena Popović, `docs/tim5/st-005-arhitektura.drawio`, `docs/tim5/st-005-tok-podataka.drawio`), akademske godine (Andrej Stojadinov, `docs/5/`), uklanjanje osoblja (Iva Vukanović, `docs/tim5/st-005-uklanjanje-tok.png`).
 - Rezultati testova (5.12.2026): [snimak ekrana](docs/tim5/st-004-rezultati-testova.png), ukupno 1539, neuspešnih 0
 
 ### Javni ugovori (šta ST-004 nudi drugima)
@@ -542,29 +601,42 @@ Prvi put upisuje godinu 2026/2027 i izvođenje, drugi put ih čita iz fajla `dat
 | --- | --- | --- |
 | `ICourseOfferingLookup.HasActiveOfferings(courseId)` | ST-003 | da li predmet ima izvođenje u stanju Aktivno |
 | `IOfferingStateReader.GetStateAsync(offeringId)` | ST-006 | stanje izvođenja ili `null` ako ne postoji |
+| `IOfferingStatusReader.ListStatusesAsync(offeringIds)` | ST-007 | za svako postojeće izvođenje: stanje i da li je arhivirano; nepostojeća se preskaču, nikad `null` |
 | `CourseOffering.Id` | ST-005, ST-006 | identifikator izvođenja |
+
+**`IOfferingStatusReader` (za ST-007).** Vraća `OfferingStatus(OfferingId, State, IsArchived)`. Stanje (U pripremi, Aktivno, Završeno) i arhiviranost su odvojeni, kao u ST-004 i ST-091, pa pregled može da sakrije arhivirana izvođenja, a da i dalje prikaže završena. Implementacije: `InMemoryCourseOfferingRepository` (registrovana u `Program.cs`) i `SqliteCourseOfferingRepository`. Bez izuzetaka i bez `null` vrednosti.
+
+Testovi ugovora:
+
+    dotnet test Solution.sln --filter "FullyQualifiedName~OfferingStatusReaderTests"
 
 ### Dokumenti
 
 - [ADR-0006: Result umesto izuzetaka](docs/adr/0006-result-umesto-izuzetaka.md)
-- [Upotreba AI alata (ST-004 izvođenja)](docs/tim5/upotreba-ai-st004.md)
+- [Upotreba AI alata (Stefan Duka: Result, ugovori sa drugim timovima, demo toka, dijagrami)](docs/tim5/upotreba-ai-st004.md)
+- [Upotreba AI alata (Nikola Gligić: trajno čuvanje i pregled godine)](docs/tim5/upotreba-ai-pregled-godine.md)
+- [Upotreba AI alata (Andrej Stojadinov: pretraga izvođenja po stanju)](docs/tim5/upotreba-ai-st004-pretraga-po-stanju.md)
+- [Upotreba AI alata (ST-005 odgovorni nastavnik)](docs/tim5/upotreba-ai-st005.md)
+- [Upotreba AI alata (Sara Samardžić: ceo tok sa trajnim čuvanjem i početni podaci)](docs/tim5/upotreba-ai-tok-baza.md)
 - [Plan tima 5](docs/tim5/plan.md)
-- [ST-005: Odgovorni nastavnik (opis, pravila i pokretanje)](docs/tim5/st-005-odgovorni-nastavnik.md)
+- Timski dijagrami (ST-004 i ST-005, sa autorima delova): [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podataka](docs/tim5/dijagram-toka-podataka.drawio.png)
+- [ST-005: Odgovorni nastavnik (pravila, dodela i zamena, pokretanje)](docs/tim5/st-005-odgovorni-nastavnik.md): administrator dodeljuje i menja odgovornog nastavnika; zamena je u jednoj transakciji, pa izvođenje nikad ne ostaje bez odgovornog
 - [ST-004: Izvođenja predmeta (pravila, pokretanje, testovi)](docs/tim5/st-004-izvodjenja.md)
+- [ST-004: Ceo tok sa trajnim čuvanjem i početnim podacima (pokretanje, odbijeni koraci, testovi)](docs/tim5/st-004-tok-baza.md)
 
 
 ## ST-005: Saradnici na predmetu
 
 ### Šta je urađeno
-- Domain: `TeachingAssignment`, `Responsibility` (angažovanje se ne briše, nego se označava kao uklonjeno)
+- Domain: koristi zajednički model `TeachingAssignment`, `Responsibility` (tim ST-007); angažovanje se ne briše, nego se označava kao uklonjeno
 - Application: `AddCollaboratorHandler`, `RemoveCollaboratorHandler`, `ListStaffHandler`, `ITeachingStaffQueries`, interfejsi repozitorijuma i korisnika
 - Infrastructure: InMemory repozitorijum angažovanja, privremeni `InMemoryUserDirectory`
-- Testovi: 24 NUnit testa (uspešni i odbijeni slučajevi, konkurentno dodavanje, autorstvo pri uklanjanju, null zahtevi, regresija)
+- Testovi: 26 NUnit testova (uspešni i odbijeni slučajevi, konkurentno dodavanje, autorstvo pri uklanjanju, pravila za uklanjanje odgovornog nastavnika, regresija)
 
 ### Poslovni scenario
 Odgovorni nastavnik dodaje i uklanja nastavnika ili asistenta na svom izvođenju i pregleda spisak saradnika. Ovlašćenje se proverava nad konkretnim izvođenjem; nalog mora biti aktivan, a uloga naloga mora odgovarati odgovornosti; završeno ili arhivirano izvođenje ne prima izmene; ponovljen zahtev ne pravi duplikat, a korisnik dobija poruku u kojoj ulozi je već angažovan.
 
-Uklanjanje je soft delete: red se čuva sa `RemovedAt`/`RemovedBy`, pa autorstvo ranijih zapisa ostaje. Odgovornog nastavnika ne uklanja ovaj tok.
+Uklanjanje je soft delete: red se čuva sa `RemovedAt`/`RemovedBy`, pa autorstvo ranijih zapisa ostaje. Odgovornog nastavnika uklanja samo administrator, i to samo ako na izvođenju postoji još jedan odgovorni; odgovorni nastavnik ne može da ukloni sebe dok je jedini odgovorni.
 
 Greške se vraćaju kao zajednički `Result` (`Domain.Common`), bez izuzetaka u poslovnim pravilima. Vreme uklanjanja dobija se spolja (`TimeProvider`).
 
@@ -576,15 +648,24 @@ Greške se vraćaju kao zajednički `Result` (`Domain.Common`), bez izuzetaka u 
 - Vreme spolja: `TimeProvider` umesto sistemskog sata, pa su testovi deterministički
 - Ponovno korišćenje postojećeg `UserRole` iz `Application.Access` umesto duplikata
 - Jasna poruka kad je korisnik već angažovan (navodi se trenutna uloga)
-- Testovi: 24 NUnit testa; autorstvo pri uklanjanju je pokriveno posebnim testom
+- Testovi: 23 NUnit testa; autorstvo pri uklanjanju je pokriveno posebnim testom
 - Ispravke po pregledu PR-a #145 (Markov `TeachingAssignment.cs` vraćen nepromenjen)
 
 ### KT2, Sprint 2: šta je urađeno
 - Demo scenario saradnika je u ConsoleUi (`St005Demo`): dodavanje, spisak, odbijeni slučajevi i uklanjanje, ukupno 9 koraka.
 - Pokretanje: `dotnet run --project src/ConsoleUi -- --demo-st005`
 - Poslovne greške se vraćaju kroz `Result`, bez izuzetaka i bez try/catch.
-- Dodata je zaštita od `null` zahteva u sva tri handlera (poruka „Zahtev nije zadat.") i test za nju.
-- Ukupno 24 NUnit testa za saradnike.
+- Ukupno 23 NUnit testa za saradnike.
+
+### KT2, Sprint 3: usklađeno upravljanje nastavnim osobljem
+- Odgovornog nastavnika uklanja samo administrator; odgovorni nastavnik uklanja nastavnike i asistente.
+- Odgovorni nastavnik ne može da ukloni sebe dok je jedini odgovorni; ni administrator ne uklanja jedinog odgovornog.
+- Pravila i poruke za odgovornog nastavnika se ne dupliraju: poziva se `ResponsibleTeacherRules.CheckRemoval`, a objašnjenje daje `ResponsibleTeacherMessages.Explain`, isto kao u delu za dodelu i zamenu.
+- Provera administratora: `ITeachingStaffQueries.IsAdministratorAsync`.
+- Uklonjeni zapis ostaje sačuvan sa `RemovedBy`/`RemovedAt` i posle ponovnog pokretanja (SQLite).
+- Demo sa bazom: `dotnet run --project src/ConsoleUi -- st-005-uklanjanje`
+- Testovi: 26 NUnit testova za saradnike (`Class:CollaboratorTests`).
+- Dijagram toka i tabela pravila: [docs/tim5/st-005-saradnici-uklanjanje.md](docs/tim5/st-005-saradnici-uklanjanje.md)
 
 ### Granica pristupa
 Ovlašćenje se proverava u Application sloju pri svakoj operaciji (`AddCollaboratorHandler`, `RemoveCollaboratorHandler` i `ListStaffHandler` preko `ITeachingStaffQueries`), a ne u korisničkom interfejsu.
@@ -601,7 +682,7 @@ Ovlašćenje se proverava u Application sloju pri svakoj operaciji (`AddCollabor
 - Ostali delovi (ST-006, ST-008, ST-009, ST-011) koriste `ITeachingStaffQueries` za proveru prava
 
 ### Trenutno stanje (važno)
-Za ST-005 (deo "saradnici") implementiran je **in-memory tok** (dodavanje, pregled i uklanjanje saradnika na izvođenju). Tok se može pokazati kroz demo u ConsoleUi (`--demo-st005`), ali **nije povezan** sa `Api` ni sa autentifikovanim identitetom. U `Program.cs` je dodata samo jedna grana za pokretanje demoa.
+Za ST-005 (deo "saradnici") implementiran je **in-memory tok** (dodavanje, pregled i uklanjanje saradnika na izvođenju). Tok se može pokazati kroz demo u ConsoleUi (`--demo-st005`), ali **nije povezan** sa `Api` ni sa autentifikovanim identitetom. U `Program.cs` su dodate dve grane za pokretanje demoa (`--demo-st005` i `st-005-uklanjanje`).
 
 Pojedinačni dijagrami su uklonjeni jer se na vežbama tražio zajednički dijagram tima.
 

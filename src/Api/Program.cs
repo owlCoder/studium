@@ -26,6 +26,8 @@ using Application.Assignments;
 using Domain.Staff;
 using Infrastructure.Assignments;
 using Infrastructure.Demo;
+using Infrastructure.Enrollments;
+using Infrastructure.Engagements;
 using Infrastructure.Users;
 using Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication;
@@ -50,6 +52,7 @@ using Api.CourseEnrollments;
 using Application.Submissions;
 using Infrastructure.Submissions;
 using Api.Submissions;
+using Api.Academic;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -82,6 +85,16 @@ builder.Services.AddSingleton<
 builder.Services.AddSingleton<Domain.Courses.ICourseOfferingLookup>(sp =>
     sp.GetRequiredService<
         Infrastructure.Academic.InMemoryCourseOfferingRepository>());
+
+
+// ST-004 → ST-007: stanje i arhiviranost izvođenja iz iste evidencije izvođenja.
+builder.Services.AddSingleton<Application.Academic.IOfferingStatusReader>(sp =>
+    sp.GetRequiredService<
+        Infrastructure.Academic.InMemoryCourseOfferingRepository>());
+
+
+// ST-004: veb ulaz za stanje izvođenja (GET /offerings/statuses, samo administrator).
+builder.Services.AddScoped<Application.Academic.GetOfferingStatusesHandler>();
 
 // Iz main (ST-006): upisi i pristup izvođenju preko kontrolera.
 builder.Services.AddControllers();
@@ -165,26 +178,39 @@ if (!featureRegistry.IsSuccess)
     Environment.ExitCode = 1;
     return;
 }
-builder.Services.AddSingleton(featureRegistry.Value!);
+builder.Services.AddSingleton(featureRegistry.Value is FeatureRegistry registry ? registry : new FeatureRegistry(Array.Empty<SupportedActivityType>()));
 builder.Services.AddScoped<FilterSupportedActivitiesHandler>();
-// US-7.1: izvođenja na koja je student upisan
-builder.Services.AddSingleton<IStudentOfferingsReader>(_ => DemoData.CreateStudentOfferingsReader());
+// US-7.1: izvođenja na koja je student upisan, trajno u JSON fajlu.
+// Migracija: ako fajla nema, pravi se odmah pri pokretanju sa početnim podacima.
+var studentOfferingsFile = builder.Configuration["StudentOfferings:JsonFilePath"] is string offeringsPath ? offeringsPath : "App_Data/st-007/izvodjenja.json";
+StudentOfferingsJsonFile.EnsureCreated(studentOfferingsFile, DemoData.CreateStudentOfferingsData());
+// ST-004 → US-7.1: arhivirana izvođenja se ne prikazuju (IOfferingStatusReader registrovan gore).
+builder.Services.AddSingleton<IStudentOfferingsReader>(sp => new NonArchivedStudentOfferingsReader(
+    new JsonStudentOfferingsReader(studentOfferingsFile),
+    sp.GetRequiredService<Application.Academic.IOfferingStatusReader>()));
 builder.Services.AddScoped<ListStudentOfferingsHandler>();
 
 // US-7.2: izvođenja na kojima je korisnik angažovan, uz listu upisa iz US-7.1
-builder.Services.AddSingleton<IStaffOfferingsReader>(_ => DemoData.CreateStaffOfferingsReader());
+// Angažovanja su trajno u JSON fajlu; ako fajla nema, pravi se pri pokretanju sa početnim podacima.
+var staffOfferingsFile = builder.Configuration["StaffOfferings:JsonFilePath"] is string staffPath ? staffPath : "App_Data/st-007/angazovanja.json";
+StaffOfferingsJsonFile.EnsureCreated(staffOfferingsFile, DemoData.CreateStaffOfferingsData());
+builder.Services.AddSingleton<IStaffOfferingsReader>(_ => new JsonStaffOfferingsReader(staffOfferingsFile));
 builder.Services.AddScoped<IMyOfferingsQuery, ListMyOfferingsHandler>();
 
 // US-7.3: pravo pravilo otvorene aktivnosti
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton<InMemoryActivityStore>();
+// US-7.3, US-7.9: aktivnosti, predaje i pojedinačni rokovi trajno u JSON fajlu.
+// Migracija: ako fajla nema, pravi se odmah pri pokretanju (prazne tabele; zadaci i predaje dolaze iz ST-011 i ST-012).
+var activitiesFile = builder.Configuration["Activities:JsonFilePath"] is string activitiesPath ? activitiesPath : "App_Data/st-007/aktivnosti.json";
+ActivitiesJsonFile.EnsureCreated(activitiesFile, new ActivitiesJsonFile.Content());
+builder.Services.AddSingleton(new JsonActivityStore(activitiesFile));
 builder.Services.AddSingleton<IActivityReader>(sp => new AssignmentActivityReader(
-    sp.GetRequiredService<IStudentAssignmentReader>(), sp.GetRequiredService<InMemoryActivityStore>()));
+    sp.GetRequiredService<IStudentAssignmentReader>(), sp.GetRequiredService<JsonActivityStore>()));
 builder.Services.AddSingleton<IActivitySubmissionReader>(sp => new AssignmentActivitySubmissionReader(
     sp.GetRequiredService<IStudentAssignmentReader>(), sp.GetRequiredService<ISubmissionRepository>(),
-    sp.GetRequiredService<InMemoryActivityStore>(), sp.GetRequiredService<InMemoryActivityStore>()));
+    sp.GetRequiredService<JsonActivityStore>(), sp.GetRequiredService<JsonActivityStore>()));
 // US-7.9: pojedinačni rokovi (ST-015); kad ST-015 uđe u main, ovde ide adapter nad njihovim IRokoviRepository.
-builder.Services.AddSingleton<IIndividualDeadlineReader>(sp => sp.GetRequiredService<InMemoryActivityStore>());
+builder.Services.AddSingleton<IIndividualDeadlineReader>(sp => sp.GetRequiredService<JsonActivityStore>());
 builder.Services.AddSingleton<IOpenActivityCounter, OpenActivityCounter>();
 
 // US-7.4: servis početnog pregleda (spaja US-7.1, US-7.2 i US-7.3; veze prema US-7.6)
@@ -193,7 +219,6 @@ builder.Services.AddScoped<GetHomeOverviewHandler>();
 // US-7.10: veze ka svakom otvorenom zadatku i provera ovlašćenja pri otvaranju veze
 builder.Services.AddSingleton<IOpenTaskLinkReader, OpenTaskLinkReader>();
 builder.Services.AddScoped<CheckContentAccessHandler>();
-
 // US-8.1: tabela obaveštenja, trajno u JSON fajlu (putanja u appsettings.json).
 var announcementsFile = builder.Configuration["Announcements:JsonFilePath"] is string configuredPath ? configuredPath : "App_Data/st-008/obavestenja.json";
 builder.Services.AddSingleton<IAnnouncementRepository>(_ => new JsonAnnouncementRepository(announcementsFile, AnnouncementDemoData.Create()));
@@ -202,16 +227,26 @@ builder.Services.AddSingleton<IAnnouncementRepository>(_ => new JsonAnnouncement
 builder.Services.AddScoped<ListStudentAnnouncementsHandler>();
 builder.Services.AddScoped<EditAnnouncementHandler>();
 
-// US-7.5: identitet iz sesije. Privremeni memorijski adapteri dok se ne integrišu ST-001 i ST-002;
-// tada se samo ove dve registracije porta preusmere na njihove evidencije.
-builder.Services.AddSingleton<InMemorySessionReader>();
-builder.Services.AddSingleton<ISessionReader>(sp => sp.GetRequiredService<InMemorySessionReader>());
-builder.Services.AddSingleton<InMemoryAccountStatusReader>(sp =>
-    new InMemoryAccountStatusReader(
-        sp.GetRequiredService<IUserRepository>()));
+// US-8.2: čuvanje nacrta obaveštenja.
+builder.Services.AddScoped<ICreateAnnouncementDraft, CreateAnnouncementDraftHandler>();
 
+// US-8.3: objava i povlačenje obaveštenja.
+builder.Services.AddScoped<PublishAnnouncementHandler>();
+builder.Services.AddScoped<WithdrawAnnouncementHandler>();
+
+
+// US-8.4: ovlašćenja osoblja po izvođenju (angažovanje i pravo objave iz ST-030).
+builder.Services.AddSingleton<IPublishRightReader, InMemoryPublishRightStore>();
+builder.Services.AddScoped<IAnnouncementAccess, StaffAnnouncementAccess>();
+
+// US-7.5: identitet iz sesije; sesije i stanje naloga trajno u JSON fajlu..
+var identityFile = builder.Configuration["Identity:JsonFilePath"] is string identityPath ? identityPath : "App_Data/st-007/identitet.json";
+builder.Services.AddSingleton(new JsonSessionReader(identityFile, TimeProvider.System)); builder.Services.AddSingleton<ISessionReader>(sp => sp.GetRequiredService<JsonSessionReader>());
+builder.Services.AddSingleton<JsonAccountStatusReader>(sp =>
+    new JsonAccountStatusReader(
+        identityFile, sp.GetRequiredService<IUserRepository>()));
 builder.Services.AddSingleton<IAccountStatusReader>(sp =>
-    sp.GetRequiredService<InMemoryAccountStatusReader>());
+    sp.GetRequiredService<JsonAccountStatusReader>());
 builder.Services.AddScoped<ResolveSessionUserHandler>();
 
 // Integracija ST-007 i main: u aplikaciji postoje dve prijave.
@@ -266,17 +301,23 @@ builder.Services.AddScoped<CreateMaterialHandler>();
 // ST-005 još nije integrisan: privremeni adapter bez angažovanja odbija sve (403).
 builder.Services.AddSingleton<IOfferingStaffChecker>(_ => new InMemoryOfferingStaffChecker());
 
+// ST-009 (US-10): lista objavljenih materijala za upisanog studenta (ST-006).
+// Članstvo proverava IMembershipReader registrovan gore za ST-018 (EnrollmentMembershipReader,
+// stvarni upisi iz ST-006); ST-009 ne registruje sopstveni adapter za taj port.
+builder.Services.AddScoped<ListPublishedMaterialsForStudentHandler>();
+
 // ST-009 (US-05): dozvoljeni tipovi i maksimalna veličina priloga iz konfiguracije.
 // Nedostajuća ili neispravna konfiguracija zaustavlja pokretanje umesto da prihvati sve.
+// Pokretanje se zaustavlja bez izuzetka (ADR-0005), istim obrascem kao registar funkcija (US-7.6).
 var attachmentSection = builder.Configuration.GetSection("MaterialAttachments");
 var attachmentPolicy = AttachmentUploadPolicy.Create(
     attachmentSection.GetSection("AllowedExtensions").Get<string[]>(),
     attachmentSection.GetValue<long>("MaxSizeInBytes"));
 if (attachmentPolicy.IsFailure)
 {
-    // TODO(ST-009 Result): otvoreno pitanje iz ADR-0005 – kako zaustaviti pokretanje bez izuzetka.
-    // Do odluke se postupa isto kao za 'MaterialAttachments:StorageRootPath' ispod.
-    throw new InvalidOperationException(attachmentPolicy.Error.Message);
+    Console.Error.WriteLine($"Podešavanja priloga nisu ispravna: {attachmentPolicy.Error.Message}");
+    Environment.ExitCode = 1;
+    return;
 }
 builder.Services.AddSingleton(attachmentPolicy.Value);
 
@@ -285,8 +326,9 @@ builder.Services.AddSingleton(attachmentPolicy.Value);
 var storageRootPath = attachmentSection.GetValue<string>("StorageRootPath");
 if (string.IsNullOrWhiteSpace(storageRootPath))
 {
-    throw new InvalidOperationException(
-        "Nije zadat 'MaterialAttachments:StorageRootPath' (direktorijum za priloge).");
+    Console.Error.WriteLine("Nije zadat 'MaterialAttachments:StorageRootPath' (direktorijum za priloge).");
+    Environment.ExitCode = 1;
+    return;
 }
 builder.Services.AddSingleton<IAttachmentFileStorage>(new LocalDiskAttachmentFileStorage(
     Path.Combine(builder.Environment.ContentRootPath, storageRootPath)));
@@ -295,10 +337,15 @@ builder.Services.AddScoped<AttachFileToMaterialHandler>();
 builder.Services.AddScoped<UploadMaterialAttachmentsHandler>();
 builder.Services.AddScoped<RemoveMaterialAttachmentHandler>();
 
+// ST-009 (zaštita pristupa, tačka 1): preuzimanje priloga uz proveru članstva.
+// Koristi IMembershipReader registrovan gore za ST-018 (EnrollmentMembershipReader).
+builder.Services.AddScoped<DownloadMaterialAttachmentHandler>();
+
 // ST-009 (US-03): memorijsko skladište spoljnih veza materijala do odluke o bazi (ADR-0003).
 // HTTP endpoint za dodavanje veze još nije dodat.
 builder.Services.AddSingleton<IMaterialExternalLinkRepository, InMemoryMaterialExternalLinkRepository>();
 builder.Services.AddScoped<AddMaterialExternalLinkHandler>();
+builder.Services.AddScoped<RemoveMaterialExternalLinkHandler>();
 
 // ST-014 (KT1 + KT2): čuvanje, izmena, objava i uvid u pregled rada. Pravo pristupa se proverava
 // nad predajom iz ST-013 portova (predaja → zadatak → izvođenje → angažovanje).
@@ -339,6 +386,10 @@ builder.Services.AddScoped<CreateUserHandler>();
 
 builder.Services.AddScoped<SetUserEmailHandler>();
 builder.Services.AddScoped<ConfirmUserEmailHandler>();
+// ST-001: aktivacija naloga kodom
+builder.Services.AddSingleton<IActivationCodeRepository, InMemoryActivationCodeRepository>();
+builder.Services.AddScoped<IssueActivationCodeHandler>();
+builder.Services.AddScoped<ActivateWithCodeHandler>();
 
 // ST-031 i ST-032: termini nastave i evidencija prisustva (src/Api/TeachingSessions).
 // Skladište (memorija ili JSON) i demo podaci se biraju u sekciji "TeachingSessions" (ADR-0006).
@@ -359,14 +410,14 @@ app.UseStaticFiles();
 if (app.Environment.IsDevelopment())
 {
     var demoToken = DemoSession.StartForDemoStudent(
-        app.Services.GetRequiredService<InMemorySessionReader>(),
-        app.Services.GetRequiredService<InMemoryAccountStatusReader>());
+        app.Services.GetRequiredService<JsonSessionReader>(),
+        app.Services.GetRequiredService<JsonAccountStatusReader>());
     app.Logger.LogInformation("Demo token sesije studenta (samo Development): {DemoToken}", demoToken);
 
 
     // US-7.8: demo nastavnik i asistentkinja, da se vidi sekcija „Predajem” sa oznakom uloge.
-    var sessions = app.Services.GetRequiredService<InMemorySessionReader>();
-    var accounts = app.Services.GetRequiredService<InMemoryAccountStatusReader>();
+    var sessions = app.Services.GetRequiredService<JsonSessionReader>();
+    var accounts = app.Services.GetRequiredService<JsonAccountStatusReader>();
     app.Logger.LogInformation("Demo token sesije nastavnika (samo Development): {DemoToken}",
         DemoSession.StartForDemoTeacher(sessions, accounts));
     app.Logger.LogInformation("Demo token sesije asistentkinje (samo Development): {DemoToken}",
@@ -405,7 +456,6 @@ app.MapControllers();
 // ST001 endpoint za korisnika je u src/Api/Users/UserEndpoints.cs
 app.MapUserEndpoints();
 
-
 // ST-006: endpoint za upis studenta je u src/Api/CourseEnrollments/EnrollmentEndpoints.cs.
 app.MapEnrollmentEndpoints();
 
@@ -418,14 +468,19 @@ app.MapGet("/demo/courses", async (
     var courses = await handler.HandleAsync(cancellationToken);
     return Results.Ok(courses);
 });
+app.MapActivationEndpoints();
 
 
 // ST-003: endpointi pretrage i prikaza predmeta su u src/Api/Courses/CourseEndpoints.cs.
 app.MapCourseEndpoints();
+app.MapOfferingStatusEndpoints();
 
 // ST-007: endpointi početnog pregleda (US-7.1, 7.2, 7.4, 7.5, 7.6, 7.10) su u src/Api/Home/HomeEndpoints.cs.
 app.MapHomeEndpoints();
 app.MapEditAnnouncementEndpoint();
+app.MapCreateAnnouncementDraftEndpoint();
+app.MapAnnouncementPublicationEndpoints();
+app.MapStudentAnnouncementsEndpoint();
 app.MapStudentAssignmentEndpoints();
 
 
@@ -450,7 +505,9 @@ if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
         : Domain.Results.Result.Failure(demoSubmission.Error);
 
     if (!seeded.IsSuccess)
+    {
         app.Logger.LogError("Demo predaja nije sačuvana ({Code}). {Message}", seeded.Error.Code, seeded.Error.Message);
+    }
 }
 
 app.Run();

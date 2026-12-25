@@ -23,9 +23,9 @@ public sealed class InMemoryStaffOfferingsReaderTests
     private readonly Course _oib = new(Guid.NewGuid(), "OIB", "Osnove informacione bezbednosti");
     private readonly Course _bp = new(Guid.NewGuid(), "BP", "Baze podataka");
 
-    private Offering _ersOffering = null!;
-    private Offering _oibOffering = null!;
-    private Offering _bpOffering = null!;
+    private Offering _ersOffering = new(Guid.Empty, Guid.Empty, string.Empty);
+    private Offering _oibOffering = new(Guid.Empty, Guid.Empty, string.Empty);
+    private Offering _bpOffering = new(Guid.Empty, Guid.Empty, string.Empty);
 
     [SetUp]
     public void SetUp()
@@ -89,7 +89,7 @@ public sealed class InMemoryStaffOfferingsReaderTests
     [Test]
     public async Task ListActive_WhenAssignmentWasRemoved_OmitsThatOffering()
     {
-        var removed = new TeachingAssignmentService().Remove(Assign(Ana, _bpOffering, Responsibility.Assistant), Admin, RemovedAt).Value!;
+        var removed = new TeachingAssignmentService().Remove(Assign(Ana, _bpOffering, Responsibility.Assistant), Admin, RemovedAt).Value is TeachingAssignment value ? value : new TeachingAssignment();
         var reader = Reader(Assign(Ana, _oibOffering, Responsibility.Assistant), removed);
 
         var result = await reader.ListActiveForUserAsync(Ana);

@@ -46,9 +46,14 @@ public sealed class UploadMaterialAttachmentsHandler
         if (cancellationToken.IsCancellationRequested)
             return Failure("zahtev.otkazan", "Zahtev je otkazan.");
 
-        var material = await _materials.GetByIdAsync(command.MaterialId, cancellationToken);
-        if (material is null)
+        var foundMaterial = await _materials.GetByIdAsync(command.MaterialId, cancellationToken);
+        if (foundMaterial.IsFailure && foundMaterial.Error.Code != "materijal.nije_pronadjen")
+            return Failure(foundMaterial.Error.Code, foundMaterial.Error.Message);
+
+        if (foundMaterial.IsFailure)
             return Failure("materijal.nije_pronadjen", "Materijal ne postoji.");
+
+        var material = foundMaterial.Value;
 
         var isStaff = command.RequestingUserId != Guid.Empty
             && await _staffChecker.IsStaffOnOfferingAsync(
@@ -126,8 +131,9 @@ public sealed class UploadMaterialAttachmentsHandler
     }
 
     // Granica prema ulazu (npr. multipart deo HTTP zahteva): otvaranje sadržaja prijavljuje
-    // grešku izuzetkom, koji se ovde odmah pretvara u MaterialResult. Tekst izuzetka se ne
-    // prikazuje korisniku.
+    // grešku izuzetkom (IOException ili UnauthorizedAccessException, isto kao u
+    // LocalDiskAttachmentFileStorage), koji se ovde odmah pretvara u MaterialResult.
+    // Tekst izuzetka se ne prikazuje korisniku.
     private static MaterialResult<Stream> OpenContent(UploadedFile file)
     {
         try
@@ -136,10 +142,17 @@ public sealed class UploadMaterialAttachmentsHandler
         }
         catch (IOException)
         {
-            return MaterialResult<Stream>.Failure(
-                "prilog.cuvanje_neuspesno", "Sadržaj priloga nije dostupan.", Stream.Null);
+            return ContentUnavailable();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return ContentUnavailable();
         }
     }
+
+    private static MaterialResult<Stream> ContentUnavailable() =>
+        MaterialResult<Stream>.Failure(
+            "prilog.cuvanje_neuspesno", "Sadržaj priloga nije dostupan.", Stream.Null);
 
     // Provera pre čuvanja bilo koje datoteke, da odbijena datoteka ne ostavi ostale delimično sačuvane.
     // Poruke prate format dokumentovan u ADR-0002.
