@@ -694,14 +694,14 @@ Konzolni scenario radi sa sintetičkim nastavnikom i izvođenjem; prilozi se ču
 | Ruta | Namena | Ishodi |
 | --- | --- | --- |
 | `POST /offerings/{offeringId}/materials` | kreiranje materijala (nacrt) u korenu ili u fascikli (`folderId`, ST-010) | `201`; `400` neispravan unos; `403` nije osoblje izvođenja; `404` fascikla ne postoji na tom izvođenju |
-| `POST /materials/{materialId}/attachments` | otpremanje jedne ili više datoteka | `201`; `200` ako deo datoteka nije sačuvan; `400`; `403`; `404` |
+| `POST /materials/{materialId}/attachments` | otpremanje jedne ili više datoteka | `201`; `200` ako deo datoteka nije sačuvan (te datoteke imaju `saved: false` i prazan `attachment`); `400`; `403`; `404` |
 | `DELETE /materials/{materialId}/attachments/{attachmentId}` | uklanjanje priloga | `204`; `400`; `403`; `404` |
 | `DELETE /materials/{materialId}/links/{linkId}` | uklanjanje spoljne veze | `204`; `400`; `403`; `404` |
 | `GET /offerings/{offeringId}/materials` | lista objavljenih materijala za studenta izvođenja | `200`; `403` nije aktivan student izvođenja |
 | `GET /materials/{materialId}/attachments/{attachmentId}` | preuzimanje priloga (osoblje ili student izvođenja) | `200`; `403`; `404`; `500` greška čitanja datoteke |
 | `POST /offerings/{offeringId}/material-folders` | ST-010: kreiranje fascikle u korenu izvođenja ili, uz opcioni `parentFolderId`, u nadređenoj fascikli | `201`; `400` prazan naziv; `403` nije osoblje izvođenja; `404` nadređena fascikla ne postoji na tom izvođenju; `409` naziv ili mesto već zauzeto |
 | `PUT /material-folders/{folderId}/name` | ST-010: preimenovanje fascikle (telo `{"name": "..."}`) | `200`; `400` prazan naziv; `403` nije osoblje izvođenja; `404` fascikla ne postoji; `409` naziv već zauzet na tom nivou |
-| `PUT /materials/{materialId}/folder` | ST-010: premeštanje materijala u fasciklu (telo `{"folderId": "..."}`) ili u koren izvođenja (`folderId` je izričito `null`) | `204`; `400` `folderId` nije poslat; `403` nije osoblje izvođenja materijala; `404` materijal ne postoji ili fascikla ne postoji na izvođenju materijala |
+| `PUT /materials/{materialId}/folder` | ST-010: premeštanje materijala u fasciklu (telo `{"folderId": "..."}`) ili u koren izvođenja (`folderId` je izričito `null`) | `204`; `400` `folderId` nije poslat; `403` nije osoblje izvođenja materijala; `404` materijal ne postoji ili fascikla ne postoji na izvođenju materijala; `409` drugi zahtev je u međuvremenu izmenio materijal |
 | `GET /offerings/{offeringId}/material-folders` | ST-010: struktura fascikli i materijala za nastavnika, sa stanjem objave | `200`; `403` nije osoblje izvođenja; `500` neispravni podaci o fasciklama |
 
 Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje demo prijava tima ST-006 (samo Development), dok ST-002 ne doda pravu prijavu. Greške prevodi `MaterialEndpoints.ToHttp`, a za fascikle `MaterialFolderEndpoints.ToHttp`.
@@ -714,6 +714,7 @@ Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje dem
 - Dozvoljeni tipovi i najveća veličina priloga su u `src/Api/appsettings.json` (`MaterialAttachments`, [ADR-0002](docs/adr/0002-ogranicenje-tipa-i-velicine-priloga.md)). Konfiguraciju proverava `AttachmentUploadPolicy.Create`; neispravna konfiguracija (kod `konfiguracija.neispravna`) zaustavlja pokretanje.
 - Neuspelo slanje ne prijavljuje uspeh i ne ostavlja zapis priloga bez datoteke.
 - Spoljna veza mora biti puna adresa.
+- Izmena materijala se čuva samo ako ga niko nije izmenio posle učitavanja (`Material.Version`); inače se odbija (kod `materijal.zastarela_verzija`), a ranija izmena ostaje.
 - Odbijena operacija ne menja prethodno važeće stanje.
 
 ### Integracija sa drugim delovima

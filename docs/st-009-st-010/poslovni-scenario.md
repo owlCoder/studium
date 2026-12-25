@@ -51,6 +51,7 @@ Koraci 1–6a, 7 (kreiranje fascikle i podfascikle, preimenovanje fascikle u kor
 - Uređivanje sme samo nastavno osoblje tog izvođenja; pregled samo član tog izvođenja.
 - Pravo se proverava nad konkretnim zapisom; skrivanje u UI nije bezbednosna kontrola.
 - Odbijena operacija ne menja prethodno važeće stanje.
+- Istovremene izmene istog materijala ne poništavaju jedna drugu: čuva se prva, a zahtev koji je materijal učitao pre nje se odbija i ponavlja nad novim stanjem. *Ovo specifikacija ne navodi; tehnička zaštita iz pregleda koda.*
 
 ## Preostali rad
 

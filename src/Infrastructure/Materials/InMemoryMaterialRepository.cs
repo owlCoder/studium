@@ -9,6 +9,7 @@ namespace Infrastructure.Materials;
 /// Služi do uvođenja baze (zahteva ADR, videti docs/architecture.md).
 /// Čuva i vraća kopije, kao što bi radila baza: izmena učitanog materijala ne menja skladište
 /// dok <see cref="UpdateAsync"/> ne uspe (npr. kada je zahtev u međuvremenu otkazan).
+/// Kopija učitana pre tuđe izmene se ne čuva (<see cref="Material.Version"/>), da se ta izmena ne izgubi.
 /// Greške vraća kao <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005).
 /// </summary>
 public sealed class InMemoryMaterialRepository : IMaterialRepository
@@ -70,19 +71,26 @@ public sealed class InMemoryMaterialRepository : IMaterialRepository
         if (cancellationToken.IsCancellationRequested)
             return Task.FromResult(Cancelled());
 
-        // TryUpdate ne uspeva i kada je drugi zahtev u međuvremenu sačuvao isti materijal;
-        // tada se pokušava ponovo, da se to ne prijavi kao nepostojeći materijal.
-        var copy = material.Copy();
-        while (_materials.TryGetValue(material.Id, out var existing))
+        if (!_materials.TryGetValue(material.Id, out var existing))
         {
-            if (_materials.TryUpdate(material.Id, copy, existing))
-                return Task.FromResult(MaterialResult<Unit>.Success(new Unit()));
+            return Task.FromResult(MaterialResult<Unit>.Failure(
+                "materijal.nije_pronadjen",
+                $"Materijal sa identifikatorom '{material.Id}' ne postoji.",
+                new Unit()));
         }
 
-        return Task.FromResult(MaterialResult<Unit>.Failure(
-            "materijal.nije_pronadjen",
-            $"Materijal sa identifikatorom '{material.Id}' ne postoji.",
-            new Unit()));
+        // TryUpdate ne uspeva ako je drugi zahtev sačuvao materijal posle provere verzije, pa je i tada
+        // kopija zastarela. Čuvanje se ne ponavlja, jer bi pregazilo tu izmenu.
+        if (existing.Version != material.Version
+            || !_materials.TryUpdate(material.Id, material.CopyWithNextVersion(), existing))
+        {
+            return Task.FromResult(MaterialResult<Unit>.Failure(
+                "materijal.zastarela_verzija",
+                "Materijal je u međuvremenu izmenjen. Učitajte ga ponovo, pa ponovite izmenu.",
+                new Unit()));
+        }
+
+        return Task.FromResult(MaterialResult<Unit>.Success(new Unit()));
     }
 
     private static MaterialResult<Unit> Cancelled() =>

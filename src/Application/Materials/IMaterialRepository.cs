@@ -8,6 +8,8 @@ namespace Application.Materials;
 /// Greške se vraćaju kroz <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005).
 /// Izmena učitanog ili dodatog materijala važi tek posle uspešnog <see cref="UpdateAsync"/>; do tada
 /// sačuvan materijal ostaje isti. To važi za svaku implementaciju, i memorijsku i buduću sa bazom.
+/// Čuva se samo izmena poslednje sačuvane verzije (<see cref="Material.Version"/>), pa istovremeni
+/// zahtevi ne mogu da ponište izmene jedan drugom.
 /// </summary>
 public interface IMaterialRepository
 {
@@ -28,9 +30,11 @@ public interface IMaterialRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Čuva izmene postojećeg materijala (ST-009, US-02).
+    /// Čuva izmene postojećeg materijala (ST-009, US-02) i povećava broj sačuvane verzije.
+    /// Prosleđeni materijal zadržava staru verziju, pa se pre sledeće izmene ponovo učitava.
     /// Neuspeh: <c>materijal.nije_pronadjen</c> ako materijal ne postoji (ništa se ne dodaje),
-    /// <c>zahtev.otkazan</c> ako je zahtev otkazan.
+    /// <c>materijal.zastarela_verzija</c> ako je materijal sačuvan posle učitavanja ove kopije
+    /// (ranija izmena ostaje), <c>zahtev.otkazan</c> ako je zahtev otkazan.
     /// </summary>
     Task<MaterialResult<Unit>> UpdateAsync(
         Material material,

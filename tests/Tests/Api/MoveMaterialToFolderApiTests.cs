@@ -8,6 +8,7 @@ using Infrastructure.Materials;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
 using NUnit.Framework;
 
 namespace Tests.Api;
@@ -210,6 +211,47 @@ public sealed class MoveMaterialToFolderApiTests
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That(await FolderOfAsync(material), Is.EqualTo(from.Id));
+    }
+
+    // Drugi nastavnik povlači materijal dok je premeštanje u obradi (posle učitavanja, pre čuvanja).
+    // Premeštanje se odbija, pa materijal ne postaje ponovo objavljen.
+    [Test]
+    public async Task Move_MaterialWithdrawnMeanwhile_Returns409AndMaterialStaysWithdrawn()
+    {
+        var staffChecker = new Mock<IOfferingStaffChecker>();
+        await using var factory = _factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton(staffChecker.Object)));
+        using var client = factory.CreateClient();
+        var materials = factory.Services.GetRequiredService<IMaterialRepository>();
+        var folderId = Guid.NewGuid();
+        var material = new Material(Guid.NewGuid(), OfferingId, "Vežbe 1", "Opis", folderId);
+        material.Publish();
+        await materials.AddAsync(material);
+        staffChecker
+            .Setup(s => s.IsStaffOnOfferingAsync(TeacherId, OfferingId, It.IsAny<CancellationToken>()))
+            .Returns(async () =>
+            {
+                var withdrawn = (await materials.GetByIdAsync(material.Id)).Value;
+                withdrawn.Withdraw();
+                return (await materials.UpdateAsync(withdrawn)).IsSuccess;
+            });
+
+        var request = new HttpRequestMessage(HttpMethod.Put, $"/materials/{material.Id}/folder")
+        {
+            Content = JsonContent.Create(new { folderId = (Guid?)null })
+        };
+        request.Headers.Add(DemoAuthHandler.UserHeader, TeacherId.ToString());
+        var response = await client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(await DetailAsync(response),
+            Is.EqualTo("Materijal je u međuvremenu izmenjen. Učitajte ga ponovo, pa ponovite izmenu."));
+        var stored = (await materials.GetByIdAsync(material.Id)).Value;
+        Assert.Multiple(() =>
+        {
+            Assert.That(stored.PublicationState, Is.EqualTo(MaterialPublicationState.Withdrawn));
+            Assert.That(stored.FolderId, Is.EqualTo(folderId));
+        });
     }
 
     // US-06, druga stavka: fascikla drugog izvođenja se odbija istim odgovorom kao nepostojeća,

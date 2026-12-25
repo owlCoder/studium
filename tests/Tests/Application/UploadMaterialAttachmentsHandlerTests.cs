@@ -89,12 +89,12 @@ public sealed class UploadMaterialAttachmentsHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(result.Value[0].Saved, Is.True);
-            Assert.That(result.Value[0].Attachment!.OriginalFileName, Is.EqualTo("skripta.pdf"));
-            Assert.That(result.Value[0].Attachment!.ContentType, Is.EqualTo("application/pdf"));
-            Assert.That(result.Value[0].Attachment!.SizeInBytes, Is.EqualTo(Encoding.UTF8.GetByteCount("sadrzaj")));
+            Assert.That(result.Value[0].Attachment.OriginalFileName, Is.EqualTo("skripta.pdf"));
+            Assert.That(result.Value[0].Attachment.ContentType, Is.EqualTo("application/pdf"));
+            Assert.That(result.Value[0].Attachment.SizeInBytes, Is.EqualTo(Encoding.UTF8.GetByteCount("sadrzaj")));
         });
         var stored = await _attachments.ListByMaterialAsync(_material.Id);
-        Assert.That(stored.Select(a => a.Id), Is.EquivalentTo(new[] { result.Value[0].Attachment!.Id }));
+        Assert.That(stored.Select(a => a.Id), Is.EquivalentTo(new[] { result.Value[0].Attachment.Id }));
         Assert.That(StoredFiles(), Has.Length.EqualTo(1));
     }
 
@@ -112,7 +112,7 @@ public sealed class UploadMaterialAttachmentsHandlerTests
         Assert.That(result.IsSuccess, Is.True, result.Error.Message);
         Assert.That(result.Value.Select(a => a.OriginalFileName),
             Is.EqualTo(new[] { "1-uvod.pdf", "2-vezbe.docx", "3-slika.png" }));
-        Assert.That(result.Value.Select(a => a.Attachment!.SizeInBytes), Is.EqualTo(new long[] { 1, 2, 3 }));
+        Assert.That(result.Value.Select(a => a.Attachment.SizeInBytes), Is.EqualTo(new long[] { 1, 2, 3 }));
         Assert.That(await _attachments.ListByMaterialAsync(_material.Id), Has.Count.EqualTo(3));
         Assert.That(StoredFiles(), Has.Length.EqualTo(3));
     }
@@ -127,7 +127,7 @@ public sealed class UploadMaterialAttachmentsHandlerTests
 
         Assert.That(result.IsSuccess, Is.True, result.Error.Message);
         var stored = (await _attachments.ListByMaterialAsync(_material.Id))
-            .Single(a => a.Id == result.Value[0].Attachment!.Id);
+            .Single(a => a.Id == result.Value[0].Attachment.Id);
         await using var stream = (await storage.OpenReadAsync(stored.StorageKey)).Value;
         using var reader = new StreamReader(stream);
         Assert.That(await reader.ReadToEndAsync(), Is.EqualTo("tekst priloga"));
@@ -145,7 +145,7 @@ public sealed class UploadMaterialAttachmentsHandlerTests
 
         Assert.That(result.IsSuccess, Is.True, result.Error.Message);
         Assert.That(result.Value, Has.Count.EqualTo(1));
-        Assert.That(result.Value[0].Attachment!.SizeInBytes, Is.EqualTo(10));
+        Assert.That(result.Value[0].Attachment.SizeInBytes, Is.EqualTo(10));
     }
 
     [Test]
@@ -158,7 +158,7 @@ public sealed class UploadMaterialAttachmentsHandlerTests
 
         Assert.That(result.IsSuccess, Is.True, result.Error.Message);
         Assert.That(result.Value, Has.Count.EqualTo(2));
-        Assert.That(result.Value[0].Attachment!.Id, Is.Not.EqualTo(result.Value[1].Attachment!.Id));
+        Assert.That(result.Value[0].Attachment.Id, Is.Not.EqualTo(result.Value[1].Attachment.Id));
     }
 
     // Negativno ponašanje: pristup
@@ -318,9 +318,12 @@ public sealed class UploadMaterialAttachmentsHandlerTests
             Assert.That(files[0].Message, Is.EqualTo("Datoteka 'prva.pdf' je sačuvana."));
             Assert.That(files[1].Message,
                 Is.EqualTo("Datoteka 'druga.pdf' nije sačuvana: greška pri čuvanju. Pokušajte ponovo."));
-            Assert.That(files[1].Attachment, Is.Null);
+            Assert.That(files[1].Attachment.Id, Is.EqualTo(Guid.Empty));
+            Assert.That(files[1].Attachment.OriginalFileName, Is.Empty);
+            Assert.That(files[1].Attachment.ContentType, Is.Empty);
+            Assert.That(files[1].Attachment.SizeInBytes, Is.Zero);
             Assert.That(stored.Select(a => a.OriginalFileName), Is.EqualTo(new[] { "prva.pdf" }));
-            Assert.That(stored.Single().Id, Is.EqualTo(files[0].Attachment!.Id));
+            Assert.That(stored.Single().Id, Is.EqualTo(files[0].Attachment.Id));
             Assert.That(StoredFiles(), Has.Length.EqualTo(1));
         });
     }
