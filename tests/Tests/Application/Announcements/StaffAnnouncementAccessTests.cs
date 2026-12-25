@@ -15,14 +15,22 @@ public sealed class StaffAnnouncementAccessTests
     private static readonly Guid Oib = Guid.Parse("33333333-0000-0000-0000-000000000002");
     private static readonly Guid UserId = Guid.NewGuid();
 
-    private InMemoryPublishRightStore _publishRights = new();
+    private string _path = string.Empty;
+    private JsonPublishRightStore _publishRights = new(string.Empty);
 
     [SetUp]
     public void SetUp()
     {
-        _publishRights = new InMemoryPublishRightStore();
+        _path = Path.Combine(Path.GetTempPath(), "prava-objave-" + Guid.NewGuid().ToString("N") + ".json");
+        _publishRights = new JsonPublishRightStore(_path);
     }
 
+    [TearDown]
+    public void TearDown()
+    {
+        File.Delete(_path);
+    }
+    
     private StaffAnnouncementAccess AccessWithRole(Guid offeringId, Responsibility role)
     {
         var staff = new Mock<IStaffOfferingsReader>();
