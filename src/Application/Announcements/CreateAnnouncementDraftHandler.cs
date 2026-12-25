@@ -51,6 +51,7 @@ public sealed class CreateAnnouncementDraftHandler : ICreateAnnouncementDraft
         return Result<AnnouncementDraftDto>.Success(new AnnouncementDraftDto(draft));
     }
 
-    private static string Clean(string? text) => (text ?? string.Empty).Trim();
+    private static string Clean(string text) => text is string value ? value.Trim() : string.Empty;
+
 }
 

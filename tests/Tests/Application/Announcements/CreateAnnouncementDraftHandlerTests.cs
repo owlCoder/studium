@@ -19,10 +19,10 @@ public sealed class CreateAnnouncementDraftHandlerTests
     private static readonly Guid Teacher = Guid.NewGuid();
     private static readonly Guid Ers = Guid.NewGuid();
 
-    private Mock<IAnnouncementRepository> _repository = null!;
-    private Mock<IAnnouncementAccess> _access = null!;
+    private Mock<IAnnouncementRepository> _repository = new();
+    private Mock<IAnnouncementAccess> _access = new();
     private List<Announcement> _saved = new();
-    private CreateAnnouncementDraftHandler _handler = null!;
+    private CreateAnnouncementDraftHandler _handler = new(new Mock<IAnnouncementRepository>().Object, new Mock<IAnnouncementAccess>().Object, new FixedTimeProvider(Now));
 
     [SetUp]
     public void SetUp()
