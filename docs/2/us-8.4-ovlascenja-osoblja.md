@@ -5,7 +5,7 @@ Kao vlasnik sistema, želim da obaveštenja piše i menja samo osoblje angažova
 | Zadatak | Gde je urađeno | Test |
 | --- | --- | --- |
 | Provera angažovanja na izvođenju pri svakoj izmeni | `StaffAnnouncementAccess.CanWriteAsync`, poziva se u `EditAnnouncementHandler` pre izmene | `OsobljeBezAngazovanja_VracaAccessDenied_INeUpisuje` |
-| Pravo na objavu iz ST-030 | `StaffAnnouncementAccess.CanPublishAsync` i port `IPublishRightReader` (`InMemoryPublishRightStore`) | `KadaAsistentNemaPravoObjave_VracaAccessDenied`, `KadaAsistentImaPravoObjave_Uspeva_APoOpozivuNe`, `KadaAsistentImaPravoNaDrugomIzvodjenju_VracaAccessDenied` |
+| Pravo na objavu iz ST-030 | `StaffAnnouncementAccess.CanPublishAsync` i port `IPublishRightReader` (`JsonPublishRightStore`, trajno u JSON fajlu) | `KadaAsistentNemaPravoObjave_VracaAccessDenied`, `KadaAsistentImaPravoObjave_Uspeva_APoOpozivuNe`, `KadaAsistentImaPravoNaDrugomIzvodjenju_VracaAccessDenied` |
 | Isključen saradnik uklonjen sa izvođenja | angažovanja se čitaju iz `IStaffOfferingsReader` (US-7.2), koji vraća samo aktivna angažovanja | `CanWriteAsync_KadaJeSaradnikUklonjenSaIzvodjenja_VracaAccessDenied` |
 | Odbijen pristup bez otkrivanja sadržaja | `EditAnnouncementEndpoint`: 403 sa telom `{ "error": "AnnouncementAccessDenied" }` | `OsobljeBezAngazovanja_VracaAccessDenied_INeUpisuje` |
 | Test: nastavnik drugog predmeta ne može da objavi | | `CanPublishAsync_KadaJeNastavnikDrugogPredmeta_VracaAccessDenied` |
@@ -23,6 +23,7 @@ Kao vlasnik sistema, želim da obaveštenja piše i menja samo osoblje angažova
 - Provera ide pre provere stanja obaveštenja, pa odbijen korisnik ne saznaje ni da li je obaveštenje povučeno.
 - Pravo objave važi samo na jednom izvođenju i može se opozvati bez uklanjanja saradnika. Opoziv važi od sledećeg zahteva, jer se ništa ne pamti unapred.
 - Bez izuzetaka i `null`: obe provere vraćaju `Result`, a odbijanje je kod `AnnouncementAccessErrorCodes.AccessDenied`.
+- Prava objave se čuvaju trajno u `App_Data/st-008/prava-objave.json` (`version` i niz `rights` sa `user_id` i `offering_id`), isto kao obaveštenja (ADR-0008). Fajl se pravi pri prvom davanju prava, a fajl druge verzije se ne prepisuje.
 
 ## Kako koriste ostale priče
 
@@ -35,5 +36,5 @@ Kad ST-030 napravi pravu evidenciju prava, menja se samo registracija `IPublishR
 
 ## Kod i testovi
 
-- Kod: `src/Application/Announcements/IAnnouncementAccess.cs`, `StaffAnnouncementAccess.cs`, `IPublishRightReader.cs`, `AnnouncementAccessErrorCodes.cs`, `src/Infrastructure/Announcements/InMemoryPublishRightStore.cs`
-- Testovi: `tests/Tests/Application/Announcements/StaffAnnouncementAccessTests.cs`, `EditAnnouncementHandlerTests.cs`
+- Kod: `src/Application/Announcements/IAnnouncementAccess.cs`, `StaffAnnouncementAccess.cs`, `IPublishRightReader.cs`, `AnnouncementAccessErrorCodes.cs`, `src/Infrastructure/Announcements/JsonPublishRightStore.cs`
+- Testovi: `tests/Tests/Application/Announcements/StaffAnnouncementAccessTests.cs`, `EditAnnouncementHandlerTests.cs`, `tests/Tests/Infrastructure/Announcements/JsonPublishRightStoreTests.cs`
