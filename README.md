@@ -308,6 +308,9 @@ Obaveštenja piše i menja samo osoblje aktivno angažovano na tom izvođenju (a
 
 Osoblje sa pravom objave (US-8.4) objavljuje nacrt i povlači objavljeno obaveštenje. Dozvoljeni prelazi su samo Nacrt → Objavljeno, uz zapis vremena objave, i Objavljeno → Povučeno, bez brisanja zapisa. Ponovljena objava već objavljenog obaveštenja ništa ne menja, pa ne nastaje duplikat. Ostali prelazi se odbijaju sa 409 i jasnom porukom (kodovi `OnlyDraftCanBePublished`, `OnlyPublishedCanBeWithdrawn`), bez izuzetaka i `null` vrednosti. Pravilo prelaza je na jednom mestu, u domenskom servisu `AnnouncementPublication`. Rute: `POST /api/obavestenja/{id}/objava` i `POST /api/obavestenja/{id}/povlacenje`. Kod: `src/Domain/Announcements/AnnouncementPublication.cs`, `src/Application/Announcements/PublishAnnouncementHandler.cs`, `WithdrawAnnouncementHandler.cs`, `src/Api/Announcements/AnnouncementPublicationEndpoints.cs`. Testovi: `tests/Tests/Domain/Announcements/AnnouncementPublicationTests.cs`, `tests/Tests/Application/Announcements/PublishAnnouncementHandlerTests.cs`, `WithdrawAnnouncementHandlerTests.cs`. Detalji: [docs/2/us-8.3-objava-i-povlacenje.md](docs/2/us-8.3-objava-i-povlacenje.md).
 
+### Lista obaveštenja za studenta (ST-008, US-8.6 tim 2)
+
+Student preko `GET /api/obavestenja` dobija samo objavljena obaveštenja izvođenja na kojima ima aktivno članstvo (US-7.1), poređana po vremenu objave, najnovija prvo. Nacrt i povučeno obaveštenje se ne vraćaju, arhivirana izvođenja (ST-004) se ne vide, a student bez aktivnog članstva dobija praznu listu. Student se uzima iz sesije, bez izuzetaka i `null` vrednosti. Kod: `src/Application/Announcements/ListStudentAnnouncementsHandler.cs`, `StudentAnnouncementDto.cs`, `src/Api/Announcements/StudentAnnouncementsEndpoint.cs`. Test: `tests/Tests/Application/Announcements/ListStudentAnnouncementsHandlerTests.cs`. Detalji: [docs/2/us-8.6-lista-za-studenta.md](docs/2/us-8.6-lista-za-studenta.md).
 
 ## ST-001: Korisnički nalozi
 
