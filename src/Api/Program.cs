@@ -480,6 +480,7 @@ app.MapHomeEndpoints();
 app.MapEditAnnouncementEndpoint();
 app.MapCreateAnnouncementDraftEndpoint();
 app.MapAnnouncementPublicationEndpoints();
+app.MapStudentAnnouncementsEndpoint();
 app.MapStudentAssignmentEndpoints();
 
 
