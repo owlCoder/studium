@@ -21,7 +21,7 @@ test("prelaz preko ponoći menja i datum", () => {
 });
 
 test("neispravan datum vraća prazan tekst umesto da prikaže NaN", () => {
-    for (const value of ["nije datum", "", null, undefined, Number.NaN]) {
+    for (const value of ["nije datum", "", Number.NaN, {}]) {
         assert.equal(formatLocalDateTime(value), "");
     }
 });

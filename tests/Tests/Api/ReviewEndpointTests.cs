@@ -21,8 +21,8 @@ namespace Tests.Api;
 public class ReviewEndpointTests
 {
     private WebApplicationFactory<Program> _factory = null!;
-    private InMemorySessionReader _sessions = null!;
-    private InMemoryAccountStatusReader _accounts = null!;
+    private JsonSessionReader _sessions = null!;
+    private JsonAccountStatusReader _accounts = null!;
 
     private static readonly Guid Predaja = SubmissionReviewDemo.SubmissionId(5);
     private static readonly Guid StudentVlasnik = SubmissionReviewDemo.StudentId(5);
@@ -33,8 +33,8 @@ public class ReviewEndpointTests
     {
         _factory = new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder => builder.UseEnvironment("Testing"));
-        _sessions = _factory.Services.GetRequiredService<InMemorySessionReader>();
-        _accounts = _factory.Services.GetRequiredService<InMemoryAccountStatusReader>();
+        _sessions = _factory.Services.GetRequiredService<JsonSessionReader>();
+        _accounts = _factory.Services.GetRequiredService<JsonAccountStatusReader>();
         SubmissionReviewDemo.Seed(
             _factory.Services.GetRequiredService<InMemorySubmissionReviewStore>(),
             DemoActivities.ErsOfferingId);

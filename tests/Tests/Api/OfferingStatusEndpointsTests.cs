@@ -50,7 +50,7 @@ public sealed class OfferingStatusEndpointsTests
     private static HttpClient ClientFor(WebApplicationFactory<Program> factory, Guid userId)
     {
         var token = Guid.NewGuid().ToString("N");
-        factory.Services.GetRequiredService<InMemorySessionReader>().Register(token, userId);
+        factory.Services.GetRequiredService<JsonSessionReader>().Register(token, userId);
 
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);

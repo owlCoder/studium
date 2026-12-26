@@ -35,8 +35,8 @@ internal sealed class TeachingApi : IDisposable
         // Nastavnik predaje na svim izvođenjima iz testa; odbijen pristup proverava TeachingAccessApiTests.
         Staff.EngageOnEveryOffering(TeacherId);
 
-        Services.GetRequiredService<InMemorySessionReader>().Register(_token, TeacherId);
-        Services.GetRequiredService<InMemoryAccountStatusReader>().Activate(TeacherId);
+        Services.GetRequiredService<JsonSessionReader>().Register(_token, TeacherId);
+        Services.GetRequiredService<JsonAccountStatusReader>().Activate(TeacherId);
     }
 
     /// <summary>Prijavljeni nastavnik.</summary>
@@ -69,8 +69,8 @@ internal sealed class TeachingApi : IDisposable
     public HttpClient SignedInAs(Guid userId)
     {
         var token = "test-" + Guid.NewGuid().ToString("N");
-        Services.GetRequiredService<InMemorySessionReader>().Register(token, userId);
-        Services.GetRequiredService<InMemoryAccountStatusReader>().Activate(userId);
+        Services.GetRequiredService<JsonSessionReader>().Register(token, userId);
+        Services.GetRequiredService<JsonAccountStatusReader>().Activate(userId);
 
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);

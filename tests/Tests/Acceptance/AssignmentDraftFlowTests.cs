@@ -43,6 +43,8 @@ public sealed class AssignmentDraftFlowTests
     private Staff _staff = null!;
     private Clock _clock = null!;
 
+    private string _activitiesFile = string.Empty;
+
     [SetUp]
     public void SetUp()
     {
@@ -52,9 +54,11 @@ public sealed class AssignmentDraftFlowTests
         _staff.Rows[_otherTeacher] = new[] { new TeachingOfferingDto(_otherOffering, "Drugi", "2026/27", Responsibility.Teacher) };
         _staff.Rows[_assistant] = new[] { new TeachingOfferingDto(_offering, "Test", "2026/27", Responsibility.Assistant) };
         _clock = new Clock();
+        _activitiesFile = Path.Combine(Path.GetTempPath(), "aktivnosti-" + Guid.NewGuid().ToString("N") + ".json");
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Testing");
+            builder.UseSetting("Activities:JsonFilePath", _activitiesFile);
             builder.ConfigureLogging(logging => logging.ClearProviders());
             builder.ConfigureServices(services =>
             {
@@ -85,6 +89,7 @@ public sealed class AssignmentDraftFlowTests
         foreach (var client in _clients) client.Dispose();
         _clients.Clear();
         await _factory.DisposeAsync();
+        File.Delete(_activitiesFile);
     }
 
     private HttpClient Client(Guid userId)
@@ -92,8 +97,8 @@ public sealed class AssignmentDraftFlowTests
         var client = _factory.CreateClient();
         // Kreirana testna sesija; ne čitaju se niti ispisuju postojeći tokeni.
         var session = $"synthetic-test-{Guid.NewGuid():N}";
-        _factory.Services.GetRequiredService<InMemoryAccountStatusReader>().Activate(userId);
-        _factory.Services.GetRequiredService<InMemorySessionReader>().Register(session, userId);
+        _factory.Services.GetRequiredService<JsonAccountStatusReader>().Activate(userId);
+        _factory.Services.GetRequiredService<JsonSessionReader>().Register(session, userId);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session);
         _clients.Add(client);
         return client;
@@ -258,8 +263,8 @@ public sealed class AssignmentDraftFlowTests
     public async Task LegacyActivityCannotExposeDraftFromAuthoritativeAssignmentStore()
     {
         var id = await Create();
-        _factory.Services.GetRequiredService<InMemoryActivityStore>()
-            .AddActivity(new Activity(id, _offering, "assignment", true, _clock.GetUtcNow().AddDays(1)));
+        _factory.Services.GetRequiredService<JsonActivityStore>()
+                .AddActivity(new Activity(id, _offering, "assignment", true, _clock.GetUtcNow().AddDays(1)));
         var home = await _studentClient.GetFromJsonAsync<JsonElement>("/pocetna");
         Assert.That(home.GetProperty("enrolled")[0].GetProperty("openActivities").GetInt32(), Is.Zero);
         Assert.That(home.GetProperty("enrolled")[0].GetProperty("openTasks").GetArrayLength(), Is.Zero);

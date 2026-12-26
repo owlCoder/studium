@@ -1,5 +1,6 @@
 using Infrastructure.Demo;
 using Infrastructure.Identity;
+using Tests.Infrastructure.Identity;
 using NUnit.Framework;
 
 namespace Tests.Infrastructure.Demo;
@@ -10,8 +11,8 @@ public sealed class DemoSessionTests
     [Test]
     public async Task StartForDemoStudent_SesijaVodiNaDemoStudenta_INalogJeAktivan()
     {
-        var sessions = new InMemorySessionReader();
-        var accounts = new InMemoryAccountStatusReader();
+        var sessions = IdentityTestFiles.Sessions();
+        var accounts = IdentityTestFiles.Accounts();
 
         var token = DemoSession.StartForDemoStudent(sessions, accounts);
         var sessionUser = await sessions.FindUserIdAsync(token);
@@ -28,8 +29,8 @@ public sealed class DemoSessionTests
     [Test]
     public void StartForDemoStudent_SvakoPokretanjeDajeNoviToken()
     {
-        var sessions = new InMemorySessionReader();
-        var accounts = new InMemoryAccountStatusReader();
+        var sessions = IdentityTestFiles.Sessions();
+        var accounts = IdentityTestFiles.Accounts();
 
         var first = DemoSession.StartForDemoStudent(sessions, accounts);
         var second = DemoSession.StartForDemoStudent(sessions, accounts);
@@ -41,8 +42,8 @@ public sealed class DemoSessionTests
     public async Task StartForEachDemoUser_WhenCalled_SessionPointsToThatUser()
     {
         // Arrange
-        var sessions = new InMemorySessionReader();
-        var accounts = new InMemoryAccountStatusReader();
+        var sessions = IdentityTestFiles.Sessions();
+        var accounts = IdentityTestFiles.Accounts();
 
         // Act
         var student = await sessions.FindUserIdAsync(DemoSession.StartForDemoStudent(sessions, accounts));

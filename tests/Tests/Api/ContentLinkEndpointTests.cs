@@ -19,8 +19,8 @@ public sealed class ContentLinkEndpointTests
     private static readonly Guid Ers = Guid.Parse("33333333-0000-0000-0000-000000000001");
 
     private WebApplicationFactory<Program> _factory = null!;
-    private InMemorySessionReader _sessions = null!;
-    private InMemoryAccountStatusReader _accounts = null!;
+    private JsonSessionReader _sessions = null!;
+    private JsonAccountStatusReader _accounts = null!;
     private Guid _published;
     private Guid _draft;
 
@@ -29,8 +29,8 @@ public sealed class ContentLinkEndpointTests
     {
         _factory = new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder => builder.UseEnvironment("Testing"));
-        _sessions = _factory.Services.GetRequiredService<InMemorySessionReader>();
-        _accounts = _factory.Services.GetRequiredService<InMemoryAccountStatusReader>();
+        _sessions = _factory.Services.GetRequiredService<JsonSessionReader>();
+        _accounts = _factory.Services.GetRequiredService<JsonAccountStatusReader>();
         var assignments = _factory.Services.GetRequiredService<IAssignmentRepository>();
 
         var now = DateTimeOffset.UtcNow;

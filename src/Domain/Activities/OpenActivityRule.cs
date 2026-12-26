@@ -63,10 +63,10 @@ public sealed class OpenActivityRule
     {
         var own = individualDeadlines
             .Where(d => d.ActivityId == activity.Id && d.StudentId == studentId)
-            .Select(d => (DateTimeOffset?)d.Deadline)
-            .Max();
+            .Select(d => d.Deadline)
+            .ToArray();
 
-        return own ?? activity.Deadline;
+        return own.Length > 0 ? own.Max() : activity.Deadline;
     }
 
     public int CountOpen(IEnumerable<Activity> activities, Guid studentId, IEnumerable<ActivitySubmission> submissions, DateTimeOffset now) =>
@@ -74,8 +74,8 @@ public sealed class OpenActivityRule
 
     public int CountOpen(IEnumerable<Activity> activities, Guid studentId, IEnumerable<ActivitySubmission> submissions, IEnumerable<IndividualDeadline> individualDeadlines, DateTimeOffset now)
     {
-        var submissionList = submissions as IReadOnlyCollection<ActivitySubmission> ?? submissions.ToArray();
-        var deadlineList = individualDeadlines as IReadOnlyCollection<IndividualDeadline> ?? individualDeadlines.ToArray();
+        var submissionList = submissions.ToArray();
+        var deadlineList = individualDeadlines.ToArray();
 
         return activities
             .DistinctBy(a => a.Id)

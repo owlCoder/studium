@@ -36,8 +36,8 @@ public sealed class TeachingAccessDemoApiTests
     private HttpClient SignedInAs(Guid userId)
     {
         var token = "test-" + Guid.NewGuid().ToString("N");
-        _app.Services.GetRequiredService<InMemorySessionReader>().Register(token, userId);
-        _app.Services.GetRequiredService<InMemoryAccountStatusReader>().Activate(userId);
+        _app.Services.GetRequiredService<JsonSessionReader>().Register(token, userId);
+        _app.Services.GetRequiredService<JsonAccountStatusReader>().Activate(userId);
         var client = _app.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return client;

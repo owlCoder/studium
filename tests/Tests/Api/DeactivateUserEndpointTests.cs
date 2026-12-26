@@ -62,7 +62,7 @@ public sealed class DeactivateUserEndpointTests
         var token = Guid.NewGuid().ToString("N");
 
         factory.Services
-            .GetRequiredService<InMemorySessionReader>()
+            .GetRequiredService<JsonSessionReader>()
             .Register(token, userId);
 
         var client = factory.CreateClient();

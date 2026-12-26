@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
+using Tests.Infrastructure.Identity;
 
 namespace Tests.Api;
 
@@ -19,16 +20,16 @@ namespace Tests.Api;
 public sealed class HomePageEndpointTests
 {
     private WebApplicationFactory<Program> _factory = new();
-    private InMemorySessionReader _sessions = new();
-    private InMemoryAccountStatusReader _accounts = new();
+    private JsonSessionReader _sessions = IdentityTestFiles.Sessions();
+    private JsonAccountStatusReader _accounts = IdentityTestFiles.Accounts();
 
     [SetUp]
     public void SetUp()
     {
         _factory = new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder => builder.UseEnvironment("Testing"));
-        _sessions = _factory.Services.GetRequiredService<InMemorySessionReader>();
-        _accounts = _factory.Services.GetRequiredService<InMemoryAccountStatusReader>();
+        _sessions = _factory.Services.GetRequiredService<JsonSessionReader>();
+        _accounts = _factory.Services.GetRequiredService<JsonAccountStatusReader>();
     }
 
     [TearDown]

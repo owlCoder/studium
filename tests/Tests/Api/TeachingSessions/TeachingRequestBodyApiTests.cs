@@ -115,8 +115,8 @@ public sealed class TeachingRequestBodyApiTests
                 .UseSetting("Logging:EventLog:LogLevel:Default", "None"));
             var token = "test-" + Guid.NewGuid().ToString("N");
             var teacher = Guid.NewGuid();
-            app.Services.GetRequiredService<InMemorySessionReader>().Register(token, teacher);
-            app.Services.GetRequiredService<InMemoryAccountStatusReader>().Activate(teacher);
+            app.Services.GetRequiredService<JsonSessionReader>().Register(token, teacher);
+            app.Services.GetRequiredService<JsonAccountStatusReader>().Activate(teacher);
             using var client = app.CreateClient();
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 

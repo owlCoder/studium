@@ -122,29 +122,32 @@ public static class DemoData
     public static readonly Guid DemoTeacherId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000002");
     public static readonly Guid DemoAssistantId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000003");
 
-    public static IStaffOfferingsReader CreateStaffOfferingsReader()
+    // Memorijski čitač sa istim početnim podacima (koriste ga testovi drugih celina).
+    public static IStaffOfferingsReader CreateStaffOfferingsReader() =>
+        new InMemoryStaffOfferingsReader(StaffCourses(), StaffOfferings(), StaffAssignments());
+
+    // Početni podaci JSON fajla angažovanja (migracija US-7.2).
+    public static StaffOfferingsJsonFile.Content CreateStaffOfferingsData() =>
+        StaffOfferingsJsonFile.FromDomain(StaffCourses(), StaffOfferings(), StaffAssignments());
+
+    private static Course[] StaffCourses() => new[]
     {
+        new Course(Guid.Parse("11111111-1111-1111-1111-111111111111"), "ERS", "Elementi razvoja softvera"),
+        new Course(Guid.Parse("22222222-2222-2222-2222-222222222222"), "OIB", "Osnove informacione bezbednosti")
+    };
 
-        var ers = new Course(Guid.Parse("11111111-1111-1111-1111-111111111111"),
-            "ERS", "Elementi razvoja softvera");
-        var oib = new Course(Guid.Parse("22222222-2222-2222-2222-222222222222"),
-            "OIB", "Osnove informacione bezbednosti");
+    private static Offering[] StaffOfferings() => new[]
+    {
+        new Offering(Guid.Parse("33333333-0000-0000-0000-000000000001"), Guid.Parse("11111111-1111-1111-1111-111111111111"), "2026/27"),
+        new Offering(Guid.Parse("33333333-0000-0000-0000-000000000002"), Guid.Parse("22222222-2222-2222-2222-222222222222"), "2026/27")
+    };
 
-        var ersOffering = new Offering(Guid.Parse("33333333-0000-0000-0000-000000000001"), ers.Id, "2026/27");
-        var oibOffering = new Offering(Guid.Parse("33333333-0000-0000-0000-000000000002"), oib.Id, "2026/27");
-
-        // Asistentkinja je bila na ERS, pa je uklonjena: ERS se njoj više ne vraća.
-        var removedFromErs = new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000004"), ersOffering.Id, DemoAssistantId, Responsibility.Assistant, DemoTeacherId, new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero));
-
-        return new InMemoryStaffOfferingsReader(
-            new[] { ers, oib },
-            new[] { ersOffering, oibOffering },
-            new[]
-            {
-                new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000001"), ersOffering.Id, DemoTeacherId, Responsibility.ResponsibleTeacher),
-                new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000002"), oibOffering.Id, DemoTeacherId, Responsibility.Teacher),
-                new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000003"), oibOffering.Id, DemoAssistantId, Responsibility.Assistant),
-                removedFromErs
-            });
-    }
+    private static TeachingAssignment[] StaffAssignments() => new[]
+    {
+        new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000001"), Guid.Parse("33333333-0000-0000-0000-000000000001"), DemoTeacherId, Responsibility.ResponsibleTeacher),
+        new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000002"), Guid.Parse("33333333-0000-0000-0000-000000000002"), DemoTeacherId, Responsibility.Teacher),
+        new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000003"), Guid.Parse("33333333-0000-0000-0000-000000000002"), DemoAssistantId, Responsibility.Assistant),
+        // Asistentkinja je bila na ERS, pa je uklonjena: ERS se njoj više ne vraća, ali zapis ostaje.
+        new TeachingAssignment(Guid.Parse("55555555-0000-0000-0000-000000000004"), Guid.Parse("33333333-0000-0000-0000-000000000001"), DemoAssistantId, Responsibility.Assistant, DemoTeacherId, new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero))
+    };
 }

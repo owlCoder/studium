@@ -54,8 +54,8 @@ public sealed class StorageFailureApiTests
         var services = _factory.Services;
         var token = "test-" + Guid.NewGuid().ToString("N");
         var teacherId = Guid.NewGuid();
-        services.GetRequiredService<InMemorySessionReader>().Register(token, teacherId);
-        services.GetRequiredService<InMemoryAccountStatusReader>().Activate(teacherId);
+        services.GetRequiredService<JsonSessionReader>().Register(token, teacherId);
+        services.GetRequiredService<JsonAccountStatusReader>().Activate(teacherId);
         services.GetRequiredService<InMemoryCourseOfferingReader>().AddGroup(OfferingId, GroupId);
         services.GetRequiredService<InMemoryEligibilityProvider>().Add(OfferingId, GroupId, StudentId);
 

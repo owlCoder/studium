@@ -33,7 +33,7 @@ public sealed class InMemoryAccountStatusReaderUserRepositoryTests
         var repository = new InMemoryUserRepository(
             new[] { admin, student });
 
-        var reader = new InMemoryAccountStatusReader(repository);
+        var reader = new JsonAccountStatusReader(IdentityTestFiles.NewPath(), repository);
 
         // Novi korisnik je podrazumevano Active, ali još nije aktiviran kodom.
         Assert.That(await reader.IsActiveAsync(student.Id), Is.False);
@@ -62,7 +62,7 @@ public sealed class InMemoryAccountStatusReaderUserRepositoryTests
             UserRole.Student);
 
         var repository = new InMemoryUserRepository(new[] { student });
-        var reader = new InMemoryAccountStatusReader(repository);
+        var reader = new JsonAccountStatusReader(IdentityTestFiles.NewPath(), repository);
 
         reader.Activate(student.Id);
         Assert.That(await reader.IsActiveAsync(student.Id), Is.False);

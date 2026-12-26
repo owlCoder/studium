@@ -112,8 +112,8 @@ public sealed class OwnSubmissionApiTests
         using var client = factory.CreateClient();
         var userId = isStudent ? DemoUsers.StudentId : DemoUsers.AdminId;
         var session = Guid.NewGuid().ToString("N");
-        factory.Services.GetRequiredService<InMemoryAccountStatusReader>().Activate(userId);
-        factory.Services.GetRequiredService<InMemorySessionReader>().Register(session, userId);
+        factory.Services.GetRequiredService<JsonAccountStatusReader>().Activate(userId);
+        factory.Services.GetRequiredService<JsonSessionReader>().Register(session, userId);
         client.DefaultRequestHeaders.Authorization = new("Bearer", session);
         await StoreSubmissionAsync(factory, userId);
 
@@ -132,8 +132,8 @@ public sealed class OwnSubmissionApiTests
             builder.UseEnvironment(environment));
         using var client = factory.CreateClient();
         var session = DemoSession.StartForDemoStudent(
-            factory.Services.GetRequiredService<InMemorySessionReader>(),
-            factory.Services.GetRequiredService<InMemoryAccountStatusReader>());
+            factory.Services.GetRequiredService<JsonSessionReader>(),
+            factory.Services.GetRequiredService<JsonAccountStatusReader>());
         client.DefaultRequestHeaders.Authorization = new("Bearer", session);
         await StoreSubmissionAsync(factory, DemoData.DemoStudentId);
 
