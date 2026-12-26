@@ -2,13 +2,7 @@ import { fetchHomeOverview } from "./home-api.js";
 import { createHomePage } from "./home-page.js";
 import { attachContentLinks } from "./offering-links.js";
 
-const TOKEN_KEY = "studium.sessionToken";
-
-// sessionStorage vraća tekst ili ništa; ovde je rezultat uvek tekst (prazan kad tokena nema).
-function readToken() {
-    const value = sessionStorage.getItem(TOKEN_KEY);
-    return typeof value === "string" ? value : "";
-}
+import { TOKEN_KEY, readToken } from "./session-token.js";
 
 const tokenForm = document.getElementById("session-form");
 const tokenInput = document.getElementById("session-token");
