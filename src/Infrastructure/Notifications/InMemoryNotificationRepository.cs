@@ -6,6 +6,8 @@ namespace Infrastructure.Notifications;
 /// <summary>
 /// Memorijsko skladište obaveštenja (ST-017, US-2); nema trajnog čuvanja podataka.
 /// Isti par primalac + ključ događaja upisuje se najviše jednom.
+/// Ne baca izuzetke: neispravan ulaz i nepostojeće obaveštenje vraćaju false.
+/// Rad u memoriji je trenutan, pa se CancellationToken ne proverava.
 /// </summary>
 public sealed class InMemoryNotificationRepository : INotificationWriter, INotificationReader
 {
@@ -14,8 +16,8 @@ public sealed class InMemoryNotificationRepository : INotificationWriter, INotif
 
     public Task<bool> AddAsync(Notification notification, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(notification);
-        cancellationToken.ThrowIfCancellationRequested();
+        if (notification is null)
+            return Task.FromResult(false);
 
         lock (_sync)
         {
@@ -32,8 +34,6 @@ public sealed class InMemoryNotificationRepository : INotificationWriter, INotif
         string eventKey,
         CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
         lock (_sync)
         {
             return Task.FromResult(ContainsEvent(recipientId, eventKey));
@@ -44,8 +44,6 @@ public sealed class InMemoryNotificationRepository : INotificationWriter, INotif
         Guid recipientId,
         CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
         lock (_sync)
         {
             IReadOnlyList<Notification> result = _notifications
@@ -59,27 +57,25 @@ public sealed class InMemoryNotificationRepository : INotificationWriter, INotif
         Guid notificationId,
         CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
         lock (_sync)
         {
             return Task.FromResult(_notifications.FirstOrDefault(n => n.Id == notificationId));
         }
     }
 
-    public Task SaveAsync(Notification notification, CancellationToken cancellationToken = default)
+    public Task<bool> SaveAsync(Notification notification, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(notification);
-        cancellationToken.ThrowIfCancellationRequested();
+        if (notification is null)
+            return Task.FromResult(false);
 
         lock (_sync)
         {
             var index = _notifications.FindIndex(n => n.Id == notification.Id);
             if (index < 0)
-                throw new InvalidOperationException("Obaveštenje ne postoji u skladištu.");
+                return Task.FromResult(false);
 
             _notifications[index] = notification;
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
     }
 

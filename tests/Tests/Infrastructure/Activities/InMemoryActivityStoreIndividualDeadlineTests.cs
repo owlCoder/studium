@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
+using Application.Activities;
 using Domain.Activities;
 using Infrastructure.Activities;
 using NUnit.Framework;
@@ -16,35 +17,73 @@ public sealed class InMemoryActivityStoreIndividualDeadlineTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 20, 10, 0, 0, TimeSpan.Zero);
 
-    [Test]
-    public void RokZaNepostojecuAktivnost_SeOdbija()
+    [Test] // Negativan scenario: rok za nepostojeću aktivnost se ne upisuje.
+    public async Task SetIndividualDeadline_WhenActivityDoesNotExist_ReturnsActivityNotFoundAndStoresNothing()
     {
+        // Arrange
         var store = new InMemoryActivityStore();
+        var student = Guid.NewGuid();
 
-        Assert.Throws<InvalidOperationException>(() =>
-            store.SetIndividualDeadline(new IndividualDeadline(Guid.NewGuid(), Guid.NewGuid(), Now)));
+        // Act
+        var result = store.SetIndividualDeadline(new IndividualDeadline(Guid.NewGuid(), student, Now));
+        var stored = await store.ListIndividualDeadlinesAsync(student, Guid.NewGuid());
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.False);
+            Assert.That(result.Error, Is.EqualTo(OpenActivityErrorCodes.ActivityNotFound));
+            Assert.That(stored, Is.Empty);
+        });
+    }
+
+    [Test] // Negativan scenario: rok bez studenta se ne upisuje.
+    public void SetIndividualDeadline_WhenStudentIsMissing_ReturnsStudentRequired()
+    {
+        // Arrange
+        var store = new InMemoryActivityStore();
+        var task = new Activity(Guid.NewGuid(), Guid.NewGuid(), "assignment", true, Now);
+        store.AddActivity(task);
+
+        // Act
+        var result = store.SetIndividualDeadline(new IndividualDeadline(task.Id, Guid.Empty, Now.AddDays(1)));
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.False);
+            Assert.That(result.Error, Is.EqualTo(OpenActivityErrorCodes.StudentRequired));
+        });
     }
 
     [Test]
-    public async Task NoviRokZamenjujeStariZaIstogStudentaIAktivnost()
+    public async Task SetIndividualDeadline_WhenSetTwiceForSameStudentAndActivity_KeepsOnlyNewest()
     {
+        // Arrange
         var store = new InMemoryActivityStore();
         var offering = Guid.NewGuid();
         var student = Guid.NewGuid();
         var task = new Activity(Guid.NewGuid(), offering, "assignment", true, Now);
         store.AddActivity(task);
 
-        store.SetIndividualDeadline(new IndividualDeadline(task.Id, student, Now.AddDays(1)));
-        store.SetIndividualDeadline(new IndividualDeadline(task.Id, student, Now.AddDays(4)));
-
+        // Act
+        var first = store.SetIndividualDeadline(new IndividualDeadline(task.Id, student, Now.AddDays(1)));
+        var second = store.SetIndividualDeadline(new IndividualDeadline(task.Id, student, Now.AddDays(4)));
         var result = await store.ListIndividualDeadlinesAsync(student, offering);
 
-        Assert.That(result.Select(d => d.Deadline), Is.EqualTo(new[] { Now.AddDays(4) }));
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.IsSuccess, Is.True);
+            Assert.That(second.IsSuccess, Is.True);
+            Assert.That(result.Select(d => d.Deadline), Is.EqualTo(new[] { Now.AddDays(4) }));
+        });
     }
 
     [Test]
-    public async Task VracaSamoRokoveTogStudentaNaTomIzvodjenju()
+    public async Task ListIndividualDeadlinesAsync_WhenOthersHaveDeadlines_ReturnsOnlyThatStudentOnThatOffering()
     {
+        // Arrange
         var store = new InMemoryActivityStore();
         var offering = Guid.NewGuid();
         var student = Guid.NewGuid();
@@ -56,8 +95,10 @@ public sealed class InMemoryActivityStoreIndividualDeadlineTests
         store.SetIndividualDeadline(new IndividualDeadline(otherOffering.Id, student, Now.AddDays(1)));
         store.SetIndividualDeadline(new IndividualDeadline(mine.Id, Guid.NewGuid(), Now.AddDays(1)));
 
+        // Act
         var result = await store.ListIndividualDeadlinesAsync(student, offering);
 
+        // Assert
         Assert.That(result.Select(d => d.ActivityId), Is.EqualTo(new[] { mine.Id }));
     }
 }

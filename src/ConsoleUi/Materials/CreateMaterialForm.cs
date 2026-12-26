@@ -20,19 +20,18 @@ public sealed class CreateMaterialForm
         TextReader input,
         TextWriter output)
     {
-        ArgumentNullException.ThrowIfNull(handler);
-        ArgumentNullException.ThrowIfNull(input);
-        ArgumentNullException.ThrowIfNull(output);
-
+        // ThrowIfNull čuvari su uklonjeni (ADR-0005): zavisnosti nisu nullable,
+        // pa na null upozorava kompajler, a ne izuzetak u toku rada.
         _handler = handler;
         _input = input;
         _output = output;
     }
 
     /// <summary>
-    /// Vraća identifikator kreiranog materijala ili <c>null</c> ako ništa nije sačuvano.
+    /// Vraća identifikator kreiranog materijala. Ako ništa nije sačuvano, vraća neuspeh:
+    /// <c>unos.prekinut</c> za kraj ulaza pre naziva, a inače grešku iz <see cref="CreateMaterialHandler"/>.
     /// </summary>
-    public async Task<Guid?> RunAsync(
+    public async Task<MaterialResult<Guid>> RunAsync(
         Guid requestingUserId,
         Guid courseOfferingId,
         CancellationToken cancellationToken = default)
@@ -48,8 +47,9 @@ public sealed class CreateMaterialForm
             if (name is null)
             {
                 _output.WriteLine();
-                _output.WriteLine("Unos je prekinut. Materijal nije kreiran.");
-                return null;
+                const string message = "Unos je prekinut. Materijal nije kreiran.";
+                _output.WriteLine(message);
+                return MaterialResult<Guid>.Failure("unos.prekinut", message, Guid.Empty);
             }
 
             if (!string.IsNullOrWhiteSpace(name))
@@ -61,22 +61,17 @@ public sealed class CreateMaterialForm
         _output.Write("Opis (Enter = bez opisa): ");
         var description = _input.ReadLine();
 
-        Guid id;
-        try
+        // Handler više ne baca izuzetke, nego vraća MaterialResult. Umesto dva catch bloka
+        // (pristup odbijen, neispravan naziv) dovoljna je jedna provera IsFailure;
+        // poruka korisniku je ista kao ranije.
+        var result = await _handler.HandleAsync(
+            new CreateMaterialCommand(requestingUserId, courseOfferingId, name, description),
+            cancellationToken);
+
+        if (result.IsFailure)
         {
-            id = await _handler.HandleAsync(
-                new CreateMaterialCommand(requestingUserId, courseOfferingId, name, description),
-                cancellationToken);
-        }
-        catch (MaterialAccessDeniedException ex)
-        {
-            _output.WriteLine($"Materijal nije kreiran: {ex.Message}");
-            return null;
-        }
-        catch (ArgumentException ex)
-        {
-            _output.WriteLine($"Materijal nije kreiran: {ex.Message}");
-            return null;
+            _output.WriteLine($"Materijal nije kreiran: {result.Error.Message}");
+            return result;
         }
 
         var trimmedDescription = description?.Trim() ?? string.Empty;
@@ -84,6 +79,6 @@ public sealed class CreateMaterialForm
         _output.WriteLine($"  Naziv: {name.Trim()}");
         _output.WriteLine($"  Opis: {(trimmedDescription.Length == 0 ? "(bez opisa)" : trimmedDescription)}");
         _output.WriteLine("  Stanje: nacrt");
-        return id;
+        return result;
     }
 }

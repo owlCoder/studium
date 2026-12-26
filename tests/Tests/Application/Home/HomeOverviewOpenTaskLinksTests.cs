@@ -27,9 +27,9 @@ public sealed class HomeOverviewOpenTaskLinksTests
             "/offerings/{offeringId}/assignments/{itemId}")
     });
 
-    private InMemoryActivityStore _store = null!;
-    private Mock<IStaffOfferingsReader> _staff = null!;
-    private Mock<IStudentOfferingsReader> _student = null!;
+    private InMemoryActivityStore _store = new();
+    private Mock<IStaffOfferingsReader> _staff = new();
+    private Mock<IStudentOfferingsReader> _student = new();
 
     [SetUp]
     public void SetUp()
@@ -62,7 +62,7 @@ public sealed class HomeOverviewOpenTaskLinksTests
         _store.AddActivity(new Activity(first, _ers, "assignment", true, Now.AddDays(1)));
         _store.AddActivity(new Activity(second, _ers, "assignment", true, Now.AddDays(5)));
 
-        var ers = (await Handler().HandleAsync(_userId)).Enrolled.Single();
+        var ers = ValueOf(await Handler().HandleAsync(_userId)).Enrolled.Single();
 
         Assert.Multiple(() =>
         {
@@ -76,13 +76,13 @@ public sealed class HomeOverviewOpenTaskLinksTests
         });
     }
 
-    [Test] 
+    [Test]
     public async Task NacrtZadatka_NemaVezuNaPocetnojStraniStudenta()
     {
         var draft = Guid.NewGuid();
         _store.AddActivity(new Activity(draft, _ers, "assignment", isPublished: false, Now.AddDays(3)));
 
-        var ers = (await Handler().HandleAsync(_userId)).Enrolled.Single();
+        var ers = ValueOf(await Handler().HandleAsync(_userId)).Enrolled.Single();
 
         Assert.Multiple(() =>
         {
@@ -96,7 +96,7 @@ public sealed class HomeOverviewOpenTaskLinksTests
     {
         _store.AddActivity(new Activity(Guid.NewGuid(), _bp, "assignment", true, Now.AddDays(3)));
 
-        var bp = (await Handler().HandleAsync(_userId)).Teaching.Single();
+        var bp = ValueOf(await Handler().HandleAsync(_userId)).Teaching.Single();
 
         Assert.Multiple(() =>
         {
@@ -105,11 +105,15 @@ public sealed class HomeOverviewOpenTaskLinksTests
         });
     }
 
-    [Test] 
+    [Test]
     public async Task VezeKaOblastima_SamoZaDostupneOblasti()
     {
-        var ers = (await Handler().HandleAsync(_userId)).Enrolled.Single();
+        var ers = ValueOf(await Handler().HandleAsync(_userId)).Enrolled.Single();
 
         Assert.That(ers.Links.Select(l => l.Rel), Is.EqualTo(new[] { "izvodjenje", "assignments" }));
     }
+
+    // Vrednost uspešnog rezultata; ako je nema, prazan pregled (bez null).
+    private static HomeOverviewDto ValueOf(global::Domain.Common.Result<HomeOverviewDto> result) =>
+        result.Value is HomeOverviewDto value ? value : new HomeOverviewDto();
 }

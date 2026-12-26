@@ -7,9 +7,9 @@ namespace Tests.Domain;
 public class AttachmentTests
 {
     [Test]
-    public void Constructor_SetsValues()
+    public void Create_SetsValues()
     {
-        var attachment = new Attachment(" rad.pdf ", "application/pdf", 2048);
+        var attachment = Attachment.Create(" rad.pdf ", "application/pdf", 2048).Value!;
 
         Assert.That(attachment.FileName, Is.EqualTo("rad.pdf"));
         Assert.That(attachment.FileType, Is.EqualTo("application/pdf"));
@@ -17,26 +17,29 @@ public class AttachmentTests
     }
 
     [Test]
-    public void Constructor_RejectsBlankFileName()
+    public void Create_RejectsBlankFileName()
     {
-        Assert.That(
-            () => new Attachment(" ", "application/pdf", 2048),
-            Throws.TypeOf<ArgumentException>());
+        var result = Attachment.Create(" ", "application/pdf", 2048);
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error?.Code, Is.EqualTo("MissingAttachmentName"));
+        Assert.That(result.Value, Is.Null);
     }
 
     [Test]
-    public void Constructor_RejectsBlankFileType()
+    public void Create_RejectsBlankFileType()
     {
-        Assert.That(
-            () => new Attachment("rad.pdf", "", 2048),
-            Throws.TypeOf<ArgumentException>());
+        var result = Attachment.Create("rad.pdf", "", 2048);
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error?.Code, Is.EqualTo("MissingAttachmentType"));
+        Assert.That(result.Value, Is.Null);
     }
 
     [Test]
-    public void Constructor_RejectsZeroSize()
+    public void Create_RejectsZeroSize()
     {
-        Assert.That(
-            () => new Attachment("rad.pdf", "application/pdf", 0),
-            Throws.TypeOf<ArgumentException>());
+        var result = Attachment.Create("rad.pdf", "application/pdf", 0);
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error?.Code, Is.EqualTo("InvalidAttachmentSize"));
+        Assert.That(result.Value, Is.Null);
     }
 }

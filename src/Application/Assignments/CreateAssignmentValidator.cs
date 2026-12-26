@@ -1,24 +1,15 @@
+using Domain.Assignments;
+using Domain.Results;
 
 namespace Application.Assignments;
 
 public static class CreateAssignmentValidator
 {
-    public static void Validate(CreateAssignmentCommand command)
+    public static Result Validate(CreateAssignmentCommand? command)
     {
-        ArgumentNullException.ThrowIfNull(command);
+        if (command is null)
+            return Result.Failure(new("MissingCommand", "Podaci zadatka su obavezni."));
 
-        if (command.CourseOfferingId == Guid.Empty)
-        {
-            throw new ArgumentException(
-                "Izvodjenje predmeta je obavezno.",
-                nameof(command.CourseOfferingId));
-        }
-
-        if (string.IsNullOrWhiteSpace(command.Title))
-        {
-            throw new ArgumentException(
-                "Naziv zadatka je obavezan.",
-                nameof(command.Title));
-        }
+        return Assignment.ValidateDraftDetails(command.CourseOfferingId, command.Title);
     }
 }

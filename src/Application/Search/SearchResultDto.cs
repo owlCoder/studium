@@ -5,6 +5,7 @@ namespace Application.Search;
 /// <summary>
 /// Jedan rezultat pretrage za prikaz korisniku (ST-018, US-7):
 /// naziv, vrsta, kratak odlomak opisa i veza ka izvoru.
+/// Ne baca izuzetke: stavku uvek daje handler pretrage, nikad null.
 /// </summary>
 public sealed record SearchResultDto(
     Guid Id,
@@ -15,8 +16,6 @@ public sealed record SearchResultDto(
 {
     public static SearchResultDto FromItem(SearchableItem item, string term)
     {
-        ArgumentNullException.ThrowIfNull(item);
-
         return new SearchResultDto(
             item.Id,
             item.Title,

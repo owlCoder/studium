@@ -19,8 +19,11 @@ public sealed class InMemoryMaterialAttachmentRepositoryTests
         var materialId = Guid.NewGuid();
         var attachment = CreateAttachment(materialId, "Predavanje 1.pdf");
 
-        await repository.AddAsync(attachment);
+        var added = await repository.AddAsync(attachment);
         var result = await repository.ListByMaterialAsync(materialId);
+
+        Assert.That(added.IsSuccess, Is.True);
+        Assert.That(result, Has.Count.EqualTo(1));
 
         Assert.That(result, Has.Count.EqualTo(1));
         Assert.That(result[0].OriginalFileName, Is.EqualTo("Predavanje 1.pdf"));
@@ -73,7 +76,7 @@ public sealed class InMemoryMaterialAttachmentRepositoryTests
     // Negativno ponašanje
 
     [Test]
-    public async Task AddAsync_DuplicateId_ThrowsAndKeepsOriginal()
+    public async Task AddAsync_DuplicateId_ReturnsFailureAndKeepsOriginal()
     {
         var repository = new InMemoryMaterialAttachmentRepository();
         var materialId = Guid.NewGuid();
@@ -82,39 +85,37 @@ public sealed class InMemoryMaterialAttachmentRepositoryTests
         var duplicate = new MaterialAttachment(
             original.Id, materialId, "duplikat.pdf", "application/pdf", 1, Guid.NewGuid().ToString("N"));
 
-        Assert.That(
-            () => repository.AddAsync(duplicate),
-            Throws.InvalidOperationException);
+        var added = await repository.AddAsync(duplicate);
 
-        var result = await repository.ListByMaterialAsync(materialId);
-        Assert.That(result, Has.Count.EqualTo(1));
-        Assert.That(result[0].OriginalFileName, Is.EqualTo("original.pdf"));
+        var stored = await repository.ListByMaterialAsync(materialId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(added.IsFailure, Is.True);
+            Assert.That(added.Error.Code, Is.EqualTo("prilog.duplikat"));
+            Assert.That(added.Error.Message, Does.Contain(original.Id.ToString()));
+            Assert.That(stored, Has.Count.EqualTo(1));
+            Assert.That(stored[0].OriginalFileName, Is.EqualTo("original.pdf"));
+        });
     }
 
     [Test]
-    public void AddAsync_Null_Throws()
-    {
-        var repository = new InMemoryMaterialAttachmentRepository();
-
-        Assert.That(
-            () => repository.AddAsync(null!),
-            Throws.TypeOf<ArgumentNullException>());
-    }
-
-    [Test]
-    public async Task AddAsync_WhenCancelled_ThrowsAndStoresNothing()
+    public async Task AddAsync_WhenCancelled_ReturnsFailureAndStoresNothing()
     {
         var repository = new InMemoryMaterialAttachmentRepository();
         var materialId = Guid.NewGuid();
         using var source = new CancellationTokenSource();
         source.Cancel();
 
-        Assert.That(
-            () => repository.AddAsync(CreateAttachment(materialId), source.Token),
-            Throws.InstanceOf<OperationCanceledException>());
+        var added = await repository.AddAsync(CreateAttachment(materialId), source.Token);
+        var stored = await repository.ListByMaterialAsync(materialId);
 
-        var result = await repository.ListByMaterialAsync(materialId);
-        Assert.That(result, Is.Empty);
+        Assert.Multiple(() =>
+        {
+            Assert.That(added.IsFailure, Is.True);
+            Assert.That(added.Error.Code, Is.EqualTo("zahtev.otkazan"));
+            Assert.That(stored, Is.Empty);
+        });
     }
 
     // US-07: čitanje i uklanjanje jednog priloga
@@ -126,17 +127,46 @@ public sealed class InMemoryMaterialAttachmentRepositoryTests
         var attachment = CreateAttachment(Guid.NewGuid(), "a.pdf");
         await repository.AddAsync(attachment);
 
-        var result = await repository.GetByIdAsync(attachment.Id);
+        var found = await repository.GetByIdAsync(attachment.Id);
 
-        Assert.That(result, Is.SameAs(attachment));
+        Assert.Multiple(() =>
+        {
+            Assert.That(found.IsSuccess, Is.True);
+            Assert.That(found.Value, Is.SameAs(attachment));
+        });
     }
 
     [Test]
-    public async Task GetByIdAsync_Unknown_ReturnsNull()
+    public async Task GetByIdAsync_Unknown_ReturnsNotFound()
     {
         var repository = new InMemoryMaterialAttachmentRepository();
 
-        Assert.That(await repository.GetByIdAsync(Guid.NewGuid()), Is.Null);
+        var found = await repository.GetByIdAsync(Guid.NewGuid());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(found.IsFailure, Is.True);
+            Assert.That(found.Error.Code, Is.EqualTo("prilog.nije_pronadjen"));
+            Assert.That(found.Value, Is.Not.Null);
+        });
+    }
+
+    [Test]
+    public async Task GetByIdAsync_WhenCancelled_ReturnsCancelled()
+    {
+        var repository = new InMemoryMaterialAttachmentRepository();
+        var attachment = CreateAttachment(Guid.NewGuid());
+        await repository.AddAsync(attachment);
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+
+        var found = await repository.GetByIdAsync(attachment.Id, source.Token);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(found.IsFailure, Is.True);
+            Assert.That(found.Error.Code, Is.EqualTo("zahtev.otkazan"));
+        });
     }
 
     [Test]
@@ -150,26 +180,37 @@ public sealed class InMemoryMaterialAttachmentRepositoryTests
         await repository.AddAsync(kept);
 
         var result = await repository.RemoveAsync(removed.Id);
+        var left = await repository.ListByMaterialAsync(materialId);
 
-        Assert.That(result, Is.True);
-        Assert.That((await repository.ListByMaterialAsync(materialId)).Select(a => a.Id),
-            Is.EqualTo(new[] { kept.Id }));
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(left.Select(a => a.Id), Is.EqualTo(new[] { kept.Id }));
+        });
     }
 
     [Test]
-    public async Task RemoveAsync_UnknownOrAlreadyRemoved_ReturnsFalse()
+    public async Task RemoveAsync_UnknownOrAlreadyRemoved_ReturnsNotFound()
     {
         var repository = new InMemoryMaterialAttachmentRepository();
         var attachment = CreateAttachment(Guid.NewGuid());
         await repository.AddAsync(attachment);
         await repository.RemoveAsync(attachment.Id);
 
-        Assert.That(await repository.RemoveAsync(attachment.Id), Is.False);
-        Assert.That(await repository.RemoveAsync(Guid.NewGuid()), Is.False);
+        var again = await repository.RemoveAsync(attachment.Id);
+        var unknown = await repository.RemoveAsync(Guid.NewGuid());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(again.IsFailure, Is.True);
+            Assert.That(again.Error.Code, Is.EqualTo("prilog.nije_pronadjen"));
+            Assert.That(unknown.IsFailure, Is.True);
+            Assert.That(unknown.Error.Code, Is.EqualTo("prilog.nije_pronadjen"));
+        });
     }
 
     [Test]
-    public async Task RemoveAsync_WhenCancelled_ThrowsAndKeepsAttachment()
+    public async Task RemoveAsync_WhenCancelled_ReturnsFailureAndKeepsAttachment()
     {
         var repository = new InMemoryMaterialAttachmentRepository();
         var attachment = CreateAttachment(Guid.NewGuid());
@@ -177,9 +218,14 @@ public sealed class InMemoryMaterialAttachmentRepositoryTests
         using var source = new CancellationTokenSource();
         source.Cancel();
 
-        Assert.That(
-            () => repository.RemoveAsync(attachment.Id, source.Token),
-            Throws.InstanceOf<OperationCanceledException>());
-        Assert.That(await repository.GetByIdAsync(attachment.Id), Is.Not.Null);
+        var removed = await repository.RemoveAsync(attachment.Id, source.Token);
+        var stillThere = await repository.GetByIdAsync(attachment.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(removed.IsFailure, Is.True);
+            Assert.That(removed.Error.Code, Is.EqualTo("zahtev.otkazan"));
+            Assert.That(stillThere.IsSuccess, Is.True);
+        });
     }
 }

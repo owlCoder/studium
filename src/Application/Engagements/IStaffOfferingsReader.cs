@@ -12,7 +12,5 @@ namespace Application.Engagements;
 /// </summary>
 public interface IStaffOfferingsReader
 {
-    Task<IReadOnlyList<TeachingOfferingDto>> ListActiveForUserAsync(
-        Guid userId,
-        CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<TeachingOfferingDto>> ListActiveForUserAsync(Guid userId, CancellationToken cancellationToken = default);
 }

@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Application.Materials;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Api.Materials;
 
@@ -18,6 +19,9 @@ public static class MaterialEndpoints
         // US-01: kreiranje materijala kao nacrta na konkretnom izvođenju.
         app.MapPost("/offerings/{offeringId:guid}/materials", CreateMaterialAsync);
 
+        // US-10: lista objavljenih materijala izvođenja za upisanog studenta (ST-006).
+        app.MapGet("/offerings/{offeringId:guid}/materials", ListPublishedMaterialsForStudentAsync);
+
         // US-04/05/06: otpremanje jedne ili više datoteka (multipart/form-data).
         // Antiforgery je isključen jer način prijave (ST-002) još nije izabran;
         // uz prijavu kolačićem zaštitu treba uključiti.
@@ -26,6 +30,12 @@ public static class MaterialEndpoints
 
         // US-07: uklanjanje jednog priloga (zapis, pa datoteka iz skladišta).
         app.MapDelete("/materials/{materialId:guid}/attachments/{attachmentId:guid}", RemoveAttachmentAsync);
+
+        // US-07: uklanjanje jedne spoljne veze.
+        app.MapDelete("/materials/{materialId:guid}/links/{linkId:guid}", RemoveExternalLinkAsync);
+
+        // Zaštita pristupa, tačka 1: preuzimanje jednog priloga uz proveru članstva pri svakom zahtevu.
+        app.MapGet("/materials/{materialId:guid}/attachments/{attachmentId:guid}", DownloadAttachmentAsync);
 
         return app;
     }
@@ -40,16 +50,41 @@ public static class MaterialEndpoints
         if (!TryGetUserId(httpContext, out var userId))
             return Results.Unauthorized();
 
-        return await ExecuteAsync(validationKey: null, async () =>
-        {
-            var id = await handler.HandleAsync(
-                new CreateMaterialCommand(userId, offeringId, request.Name ?? string.Empty, request.Description),
-                cancellationToken);
+        // Create je bio poslednji endpoint koji je koristio ExecuteAsync (most M4, hvatanje izuzetaka).
+        // Sada ide kao i ostali: proveri se IsFailure, a ToHttp prevede kod greške u status
+        // (pristup_odbijen → 403, validacija → 400 pod ključem "name", kao i ranije).
+        var result = await handler.HandleAsync(
+            new CreateMaterialCommand(userId, offeringId, request.Name ?? string.Empty, request.Description),
+            cancellationToken);
 
-            return Results.Created(
-                $"/offerings/{offeringId}/materials/{id}",
-                new CreateMaterialResponse(id, "Draft"));
-        });
+        if (result.IsFailure)
+            return ToHttp(result.Error, validationKey: "name");
+
+        return Results.Created(
+            $"/offerings/{offeringId}/materials/{result.Value}",
+            new CreateMaterialResponse(result.Value, "Draft"));
+    }
+
+    // US-10: 401 bez identiteta → 403 ako korisnik nije aktivan student izvođenja (ST-006)
+    // → 200 sa listom objavljenih materijala (naziv i opis); prazna lista ako ih nema.
+    // Nacrti i povučeni materijali se ne vraćaju.
+    private static async Task<IResult> ListPublishedMaterialsForStudentAsync(
+        Guid offeringId,
+        HttpContext httpContext,
+        ListPublishedMaterialsForStudentHandler handler,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(httpContext, out var userId))
+            return Results.Unauthorized();
+
+        var result = await handler.HandleAsync(
+            new ListPublishedMaterialsForStudentQuery(userId, offeringId),
+            cancellationToken);
+
+        if (result.IsFailure)
+            return ToHttp(result.Error, validationKey: "request");
+
+        return Results.Ok(result.Value);
     }
 
     // 201 ako su sve datoteke sačuvane, 200 ako bar jedna nije; telo uvek sadrži
@@ -68,22 +103,19 @@ public static class MaterialEndpoints
             .Select(f => new UploadedFile(f.FileName, f.ContentType, f.Length, f.OpenReadStream))
             .ToArray();
 
-        return await ExecuteAsync(validationKey: "files", async () =>
-        {
-            var results = await handler.HandleAsync(
-                new UploadMaterialAttachmentsCommand(userId, materialId, uploaded),
-                cancellationToken);
+        var result = await handler.HandleAsync(
+            new UploadMaterialAttachmentsCommand(userId, materialId, uploaded), cancellationToken);
 
-            if (results is null)
-                return Results.NotFound();
+        if (result.IsFailure)
+            return ToHttp(result.Error, validationKey: "files");
 
-            return results.All(r => r.Saved)
-                ? Results.Created((string?)null, results)
-                : Results.Ok(results);
-        });
+        return result.Value.All(r => r.Saved)
+            ? Results.Created((string?)null, result.Value)
+            : Results.Ok(result.Value);
     }
 
     // 204 kada je prilog uklonjen; 404 ako materijal ili prilog ne postoji ili prilog pripada drugom materijalu.
+    // 403 ako korisnik nije nastavno osoblje izvođenja materijala.
     private static async Task<IResult> RemoveAttachmentAsync(
         Guid materialId,
         Guid attachmentId,
@@ -94,16 +126,59 @@ public static class MaterialEndpoints
         if (!TryGetUserId(httpContext, out var userId))
             return Results.Unauthorized();
 
-        return await ExecuteAsync(validationKey: null, async () =>
-        {
-            var outcome = await handler.HandleAsync(
-                new RemoveMaterialAttachmentCommand(userId, materialId, attachmentId),
-                cancellationToken);
+        var result = await handler.HandleAsync(
+            new RemoveMaterialAttachmentCommand(userId, materialId, attachmentId), cancellationToken);
 
-            return outcome == RemoveMaterialAttachmentOutcome.Removed
-                ? Results.NoContent()
-                : Results.NotFound();
-        });
+        return result.IsSuccess
+            ? Results.NoContent()
+            : ToHttp(result.Error, validationKey: "request");
+    }
+
+    // 204 kada je veza uklonjena; 404 ako materijal ili veza ne postoji ili veza pripada drugom materijalu.
+    // 403 ako korisnik nije nastavno osoblje izvođenja materijala.
+    private static async Task<IResult> RemoveExternalLinkAsync(
+        Guid materialId,
+        Guid linkId,
+        HttpContext httpContext,
+        RemoveMaterialExternalLinkHandler handler,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(httpContext, out var userId))
+            return Results.Unauthorized();
+
+        var result = await handler.HandleAsync(
+            new RemoveMaterialExternalLinkCommand(userId, materialId, linkId), cancellationToken);
+
+        return result.IsSuccess
+            ? Results.NoContent()
+            : ToHttp(result.Error, validationKey: "request");
+    }
+
+    // Prilog nasleđuje pravo materijala: preuzima ga samo nastavno osoblje (ST-005) ili aktivan
+    // student (ST-006) izvođenja materijala. 403 bez prava; 404 ako materijal ili prilog ne postoji,
+    // prilog pripada drugom materijalu ili mu nedostaje sadržaj; 200 sa datotekom.
+    private static async Task<IResult> DownloadAttachmentAsync(
+        Guid materialId,
+        Guid attachmentId,
+        HttpContext httpContext,
+        DownloadMaterialAttachmentHandler handler,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(httpContext, out var userId))
+            return Results.Unauthorized();
+
+        var result = await handler.HandleAsync(
+            new DownloadMaterialAttachmentCommand(userId, materialId, attachmentId),
+            cancellationToken);
+
+        if (result.IsFailure)
+            return ToHttp(result.Error, validationKey: "request");
+
+        // Results.File zatvara tok po slanju odgovora.
+        return Results.File(
+            result.Value.Content,
+            result.Value.Attachment.ContentType,
+            result.Value.Attachment.OriginalFileName);
     }
 
     /// <summary>
@@ -117,36 +192,22 @@ public static class MaterialEndpoints
     }
 
     /// <summary>
-    /// Prevodi izuzetke slučajeva upotrebe ST-009 u HTTP odgovore:
-    /// <see cref="MaterialAccessDeniedException"/> → 403,
-    /// <see cref="AttachmentRejectedException"/> i <see cref="ArgumentException"/> → 400.
-    /// <paramref name="validationKey"/> je ključ greške u odgovoru; <c>null</c> znači naziv
-    /// parametra iz izuzetka (npr. <c>name</c>).
+    /// Prevodi grešku slučaja upotrebe ST-009 (<see cref="MaterialError"/>) u HTTP odgovor
+    /// prema kodu greške: <c>materijal.nije_pronadjen</c>, <c>prilog.nije_pronadjen</c>,
+    /// <c>prilog.sadrzaj_nedostaje</c> i <c>veza.nije_pronadjena</c> → 404,
+    /// <c>materijal.pristup_odbijen</c> → 403 sa porukom, <c>prilog.citanje_neuspesno</c> → 500
+    /// (greška skladišta, a ne zahteva), svaki drugi kod → 400 sa porukom
+    /// pod ključem <paramref name="validationKey"/>.
     /// </summary>
-    private static async Task<IResult> ExecuteAsync(string? validationKey, Func<Task<IResult>> action)
-    {
-        try
-        {
-            return await action();
-        }
-        catch (MaterialAccessDeniedException ex)
-        {
-            // Results.Forbid() zahteva šemu prijave koja podržava zabranu; ovde se vraća 403 sa porukom.
-            return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status403Forbidden);
-        }
-        catch (AttachmentRejectedException ex)
-        {
-            return ValidationProblem(validationKey ?? "files", ex.Message);
-        }
-        catch (ArgumentException ex)
-        {
-            var message = ex.ParamName is null
-                ? ex.Message
-                : ex.Message.Replace($" (Parameter '{ex.ParamName}')", string.Empty);
 
-            return ValidationProblem(validationKey ?? ex.ParamName ?? "request", message);
-        }
-    }
+    private static IResult ToHttp(MaterialError error, string validationKey) =>
+        error.Code switch
+        {
+            "materijal.nije_pronadjen" or "prilog.nije_pronadjen" or "prilog.sadrzaj_nedostaje" or "veza.nije_pronadjena" => Results.NotFound(),
+            "materijal.pristup_odbijen" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status403Forbidden),
+            "prilog.citanje_neuspesno" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status500InternalServerError),
+            _ => ValidationProblem(validationKey, error.Message),
+        };
 
     private static IResult ValidationProblem(string key, string message) =>
         Results.ValidationProblem(new Dictionary<string, string[]> { [key] = [message] });

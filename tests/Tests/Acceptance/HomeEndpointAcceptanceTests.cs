@@ -53,8 +53,8 @@ public sealed class HomeEndpointAcceptanceTests
     private HttpClient LoggedInStudent()
     {
         var token = Guid.NewGuid().ToString("N");
-        _factory.Services.GetRequiredService<InMemorySessionReader>().Register(token, St007Scenario.StudentId);
-        _factory.Services.GetRequiredService<InMemoryAccountStatusReader>().Activate(St007Scenario.StudentId);
+        _factory.Services.GetRequiredService<JsonSessionReader>().Register(token, St007Scenario.StudentId);
+        _factory.Services.GetRequiredService<JsonAccountStatusReader>().Activate(St007Scenario.StudentId);
 
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -115,7 +115,7 @@ public sealed class HomeEndpointAcceptanceTests
     }
 
     [Test]
-    public async Task Http_PocetnaSeNeKesira() 
+    public async Task Http_PocetnaSeNeKesira()
     {
         _scenario.AddEnrolledOffering("ERS", "Elementi razvoja softvera");
         StartApi();

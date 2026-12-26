@@ -65,3 +65,5 @@ node --test "tests/Web/*.test.mjs"
 ```
 
 JS testovi traže Node 22 i ne koriste npm pakete.
+
+Neispravno izvođenje (bez ID-a, naziva ili godine) ne dobija karticu i preskače se, a ostale kartice se prikazuju. Ni kartica ni klijent ne bacaju izuzetke i ne vraćaju `null`: `toOfferingCardModel` vraća `{ ok: false, error: "OfferingInvalid" }`, a `fetchHomeOverview` vraća `{ ok: true, overview }` ili `{ ok: false, status, message }`.

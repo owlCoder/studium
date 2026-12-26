@@ -1,0 +1,262 @@
+<mxfile host="app.diagrams.net" scale="2" border="10">
+  <diagram id="st009arh" name="ST-009 arhitektura">
+    <mxGraphModel dx="1800" dy="1100" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="2100" pageHeight="1300" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;text;align=left;verticalAlign=top;" value="&lt;b style='font-size:22px'&gt;STUDIUM | ST-009 Nastavni materijali — dijagram arhitekture&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:12px'&gt;Stanje na grani feature/st-009-Nastavni-Materijali (6ef856f, PR ka main-u). Uz klasu: autor. Planirano je u isprekidanom okviru.&lt;/span&gt;">
+          <mxGeometry x="20" y="10" width="1200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="L_in" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=2;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontSize=13;fontStyle=1;fillColor=#f5f9ff;strokeColor=#6c8ebf;fontColor=#3b5b8c;" value="ULAZNI ADAPTERI">
+          <mxGeometry x="240" y="100" width="300" height="790" as="geometry" />
+        </mxCell>
+        <mxCell id="L_app" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=2;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontSize=13;fontStyle=1;fillColor=#f3faf3;strokeColor=#82b366;fontColor=#2d6a2d;" value="APPLICATION | slučajevi upotrebe i portovi">
+          <mxGeometry x="580" y="100" width="880" height="870" as="geometry" />
+        </mxCell>
+        <mxCell id="L_inf" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=2;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontSize=13;fontStyle=1;fillColor=#faf5fc;strokeColor=#9673a6;fontColor=#6a4a7a;" value="INFRASTRUCTURE | adapteri">
+          <mxGeometry x="1500" y="100" width="560" height="480" as="geometry" />
+        </mxCell>
+        <mxCell id="L_dom" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=2;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontSize=13;fontStyle=1;fillColor=#fffbea;strokeColor=#d6b656;fontColor=#8a6d1d;" value="DOMAIN | model (ne zavisi ni od jednog sloja)">
+          <mxGeometry x="580" y="1020" width="1480" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="nastavnik" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=0;fillColor=#2f3e4e;strokeColor=#1e293b;fontColor=#ffffff;fontSize=13;" value="&lt;b&gt;Nastavnik&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:11px'&gt;(osoblje izvođenja)&lt;/span&gt;">
+          <mxGeometry x="20" y="200" width="160" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="student" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=0;fillColor=#2f3e4e;strokeColor=#1e293b;fontColor=#ffffff;fontSize=13;" value="&lt;b&gt;Student&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:11px'&gt;(upisan na izvođenje)&lt;/span&gt;">
+          <mxGeometry x="20" y="420" width="160" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="config" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=0;fillColor=#2f3e4e;strokeColor=#1e293b;fontColor=#ffffff;fontSize=13;" value="&lt;b&gt;Konfiguracija&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:11px'&gt;appsettings.json&lt;br&gt;MaterialAttachments&lt;/span&gt;">
+          <mxGeometry x="20" y="790" width="160" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="api" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;spacingLeft=8;" value="&lt;b&gt;Api · MaterialEndpoints&lt;/b&gt;&lt;br&gt;POST /offerings/{id}/materials&lt;br&gt;GET /offerings/{id}/materials &lt;i&gt;(student)&lt;/i&gt;&lt;br&gt;POST /materials/{id}/attachments&lt;br&gt;GET /materials/{id}/attachments/{attId}&lt;br&gt;DELETE /materials/{id}/attachments/{attId}&lt;br&gt;DELETE /materials/{id}/links/{linkId}&lt;br&gt;200 · 201 · 204&lt;br&gt;&lt;i&gt;ToHttp: 400 / 403 / 404 / 500&lt;/i&gt; · 401 bez korisnika">
+          <mxGeometry x="255" y="135" width="270" height="210" as="geometry" />
+        </mxCell>
+        <mxCell id="console" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;spacingLeft=8;" value="&lt;b&gt;ConsoleUi · St009Scenario&lt;/b&gt;&lt;br&gt;CreateMaterialForm · EditMaterialDetailsForm&lt;br&gt;UploadAttachmentsForm&lt;br&gt;ExternalLinkField · ExternalLinkListView&lt;br&gt;RemoveMaterialSourceForm&lt;br&gt;StaffMaterialListForm &lt;i&gt;(Objavi)&lt;/i&gt;&lt;br&gt;WithdrawMaterialForm &lt;i&gt;(Povuci)&lt;/i&gt;&lt;br&gt;StudentMaterialListView&lt;br&gt;&lt;i&gt;composition root konzole: sam pravi objekte&lt;/i&gt;">
+          <mxGeometry x="255" y="375" width="270" height="185" as="geometry" />
+        </mxCell>
+        <mxCell id="views" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;spacingLeft=8;" value="&lt;b&gt;ConsoleUi · prikazi za studenta&lt;/b&gt;&lt;br&gt;MaterialDetailsView&lt;br&gt;AttachmentDownloadView · AttachmentFileSaver&lt;br&gt;&lt;span style='color:#b45309'&gt;pokriveni testovima, nisu u St009Scenario&lt;/span&gt;">
+          <mxGeometry x="255" y="590" width="270" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="program" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;fillColor=#ffffff;align=left;spacingLeft=8;" value="&lt;b&gt;Program.cs (DI) · composition root Api&lt;/b&gt;&lt;br&gt;registruje adaptere i handlere,&lt;br&gt;pravi AttachmentUploadPolicy iz konfiguracije">
+          <mxGeometry x="255" y="785" width="270" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="g_staff" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=2;dashed=0;fillColor=none;strokeColor=#82b366;verticalAlign=top;fontSize=11;fontStyle=1;fontColor=#2d6a2d;spacingTop=2;" value="Nastavno osoblje izvođenja">
+          <mxGeometry x="592" y="138" width="286" height="716" as="geometry" />
+        </mxCell>
+        <mxCell id="h_create" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" value="&lt;b&gt;CreateMaterialHandler&lt;/b&gt;&lt;br&gt;&lt;i&gt;7mariJa&lt;/i&gt;">
+          <mxGeometry x="602" y="162" width="266" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="h_update" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" value="&lt;b&gt;UpdateMaterialDetailsHandler&lt;/b&gt;&lt;br&gt;&lt;i&gt;anikamilovanovic&lt;/i&gt; · samo ConsoleUi">
+          <mxGeometry x="602" y="224" width="266" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="h_publish" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" value="&lt;b&gt;PublishMaterialHandler&lt;/b&gt;&lt;br&gt;&lt;i&gt;anikamilovanovic&lt;/i&gt; · samo ConsoleUi">
+          <mxGeometry x="602" y="286" width="266" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="h_withdraw" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" value="&lt;b&gt;WithdrawMaterialHandler&lt;/b&gt;&lt;br&gt;&lt;i&gt;Seciii&lt;/i&gt; · samo ConsoleUi">
+          <mxGeometry x="602" y="348" width="266" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="h_liststaff" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" value="&lt;b&gt;ListMaterialsForStaffHandler&lt;/b&gt;&lt;br&gt;&lt;i&gt;anikamilovanovic&lt;/i&gt; · samo ConsoleUi">
+          <mxGeometry x="602" y="410" width="266" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="h_getstaff" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" value="&lt;b&gt;GetMaterialForStaffHandler&lt;/b&gt;&lt;br&gt;&lt;i&gt;nikolah712&lt;/i&gt; · samo ConsoleUi">
+          <mxGeometry x="602" y="472" width="266" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="h_remove" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" value="&lt;b&gt;RemoveMaterialAttachmentHandler&lt;/b&gt;&lt;br&gt;&lt;i&gt;nikolah712&lt;/i&gt;">
+          <mxGeometry x="602" y="534" width="266" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="h_link" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" value="&lt;b&gt;AddMaterialExternalLinkHandler&lt;/b&gt;&lt;br&gt;&lt;i&gt;josicivana&lt;/i&gt; · MaterialExternalLinkRules">
+          <mxGeometry x="602" y="596" width="266" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="h_removelink" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" value="&lt;b&gt;RemoveMaterialExternalLinkHandler&lt;/b&gt;&lt;br&gt;&lt;i&gt;nikolah712&lt;/i&gt;">
+          <mxGeometry x="602" y="658" width="266" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="h_upload" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" value="&lt;b&gt;UploadMaterialAttachmentsHandler&lt;/b&gt;&lt;br&gt;&lt;i&gt;nikolah712&lt;/i&gt;">
+          <mxGeometry x="602" y="720" width="266" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="h_attach" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" value="&lt;b&gt;AttachFileToMaterialHandler&lt;/b&gt;&lt;br&gt;&lt;i&gt;Seciii&lt;/i&gt; · prvo disk, pa zapis">
+          <mxGeometry x="602" y="782" width="266" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="time" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;fillColor=#ffffff;" value="&lt;b&gt;TimeProvider&lt;/b&gt; (.NET)&lt;br&gt;vreme izmene u UTC">
+          <mxGeometry x="912" y="224" width="246" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="g_student" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=2;dashed=0;fillColor=none;strokeColor=#82b366;verticalAlign=top;fontSize=11;fontStyle=1;fontColor=#2d6a2d;spacingTop=2;" value="Student">
+          <mxGeometry x="902" y="324" width="266" height="210" as="geometry" />
+        </mxCell>
+        <mxCell id="h_liststud" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;spacing=0;" value="&lt;b&gt;ListPublishedMaterialsForStudentHandler&lt;/b&gt;&lt;br&gt;&lt;i&gt;josicivana&lt;/i&gt;">
+          <mxGeometry x="908" y="348" width="254" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="h_details" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;spacing=0;" value="&lt;b&gt;GetMaterialDetailsHandler&lt;/b&gt;&lt;br&gt;&lt;i&gt;maartaa131&lt;/i&gt; · samo ConsoleUi prikaz">
+          <mxGeometry x="908" y="410" width="254" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="h_download" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;spacing=0;" value="&lt;b&gt;DownloadMaterialAttachmentHandler&lt;/b&gt;&lt;br&gt;&lt;i&gt;7mariJa&lt;/i&gt; · student ili osoblje">
+          <mxGeometry x="908" y="472" width="254" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="staffnote" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;text;fontSize=11;fontColor=#2d6a2d;align=left;verticalAlign=top;" value="Handleri sami proveravaju pravo pre rada (podrazumevano zabranjeno): osoblje preko &lt;i&gt;IOfferingStaffChecker&lt;/i&gt;, studenta preko &lt;i&gt;IMembershipReader&lt;/i&gt;. Student vidi samo objavljen materijal. Izuzetak: &lt;i&gt;AttachFileToMaterialHandler&lt;/i&gt;; proveru za njega radi &lt;i&gt;UploadMaterialAttachmentsHandler&lt;/i&gt;, koji ga poziva.">
+          <mxGeometry x="905" y="586" width="260" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="policy" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" value="&lt;b&gt;AttachmentUploadPolicy&lt;/b&gt;&lt;br&gt;dozvoljeni tipovi, max veličina&lt;br&gt;&lt;i&gt;maartaa131&lt;/i&gt;">
+          <mxGeometry x="912" y="776" width="246" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="ports" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=0;fillColor=#ffffff;strokeColor=#82b366;verticalAlign=top;fontStyle=1;fontSize=12;fontColor=#2d6a2d;" value="PORTOVI">
+          <mxGeometry x="1200" y="138" width="245" height="345" as="geometry" />
+        </mxCell>
+        <mxCell id="port0" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=0;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;fontStyle=2;" value="IMaterialRepository">
+          <mxGeometry x="1215" y="172" width="215" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="port1" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=0;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;fontStyle=2;" value="IMaterialAttachmentRepository">
+          <mxGeometry x="1215" y="224" width="215" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="port2" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=0;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;fontStyle=2;" value="IMaterialExternalLinkRepository">
+          <mxGeometry x="1215" y="276" width="215" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="port3" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=0;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;fontStyle=2;" value="IAttachmentFileStorage">
+          <mxGeometry x="1215" y="328" width="215" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="port4" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=0;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;fontStyle=2;" value="IOfferingStaffChecker (7mariJa)">
+          <mxGeometry x="1215" y="380" width="215" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="port5" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=0;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;fontStyle=2;" value="IMembershipReader (ST-018)">
+          <mxGeometry x="1215" y="432" width="215" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="results" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;fillColor=#ffffff;" value="&lt;b&gt;Results: MaterialResult&amp;lt;T&amp;gt; · MaterialError · Unit&lt;/b&gt;&lt;br&gt;handleri vraćaju greške bez izuzetaka (ADR-0005) · &lt;i&gt;nikolah712&lt;/i&gt;">
+          <mxGeometry x="602" y="890" width="843" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="inf0" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="InMemoryMaterialRepository">
+          <mxGeometry x="1550" y="172" width="260" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="impl0" parent="1" edge="1" source="inf0" target="port0" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;dashed=1;endFill=0;exitX=0.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.5000;entryDx=0;entryDy=0;" value="implementira">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="inf1" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="InMemoryMaterialAttachmentRepository">
+          <mxGeometry x="1550" y="224" width="260" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="impl1" parent="1" edge="1" source="inf1" target="port1" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;dashed=1;endFill=0;exitX=0.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.5000;entryDx=0;entryDy=0;" value="">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="inf2" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="InMemoryMaterialExternalLinkRepository">
+          <mxGeometry x="1550" y="276" width="260" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="impl2" parent="1" edge="1" source="inf2" target="port2" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;dashed=1;endFill=0;exitX=0.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.5000;entryDx=0;entryDy=0;" value="">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="inf3" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="LocalDiskAttachmentFileStorage &lt;i&gt;(ADR-0001)&lt;/i&gt;">
+          <mxGeometry x="1550" y="328" width="260" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="impl3" parent="1" edge="1" source="inf3" target="port3" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;dashed=1;endFill=0;exitX=0.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.5000;entryDx=0;entryDy=0;" value="">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="inf4" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="InMemoryOfferingStaffChecker&lt;br&gt;&lt;span style='font-size:10px'&gt;privremeno · bez angažovanja odbija · &lt;i&gt;7mariJa&lt;/i&gt;&lt;/span&gt;">
+          <mxGeometry x="1550" y="380" width="260" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="impl4" parent="1" edge="1" source="inf4" target="port4" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;dashed=1;endFill=0;exitX=0.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.5000;entryDx=0;entryDy=0;" value="">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="inf5" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="EnrollmentMembershipReader &lt;i&gt;(ST-018)&lt;/i&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;u konzoli: InMemoryMembershipReader&lt;/span&gt;">
+          <mxGeometry x="1550" y="432" width="260" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="impl5" parent="1" edge="1" source="inf5" target="port5" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;dashed=1;endFill=0;exitX=0.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.5000;entryDx=0;entryDy=0;" value="">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="mem" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;shape=cylinder3;boundedLbl=1;size=8;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" value="&lt;b&gt;Memorija procesa&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;gubi se pri restartu&lt;/span&gt;">
+          <mxGeometry x="1860" y="168" width="180" height="146" as="geometry" />
+        </mxCell>
+        <mxCell id="disk" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;shape=cylinder3;boundedLbl=1;size=8;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" value="&lt;b&gt;Lokalni disk&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;StorageRootPath&lt;/span&gt;">
+          <mxGeometry x="1860" y="322" width="180" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="st005adapter" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;dashed=1;fillColor=none;strokeColor=#999999;fontColor=#666666;fontSize=11;" value="adapter nad ST-005&lt;br&gt;&lt;b&gt;planirano&lt;/b&gt;">
+          <mxGeometry x="1860" y="480" width="180" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="st006" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=0;fillColor=#2f3e4e;strokeColor=#1e293b;fontColor=#ffffff;fontSize=13;" value="&lt;b&gt;ST-006&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:11px'&gt;Upis studenata&lt;br&gt;(drugi tim)&lt;/span&gt;">
+          <mxGeometry x="1595" y="680" width="170" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="st005" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=0;fillColor=#2f3e4e;strokeColor=#1e293b;fontColor=#ffffff;fontSize=13;" value="&lt;b&gt;ST-005&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:11px'&gt;Nastavno osoblje&lt;br&gt;(drugi tim)&lt;/span&gt;">
+          <mxGeometry x="1865" y="680" width="170" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="entities" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;b&gt;Material&lt;/b&gt; · &lt;b&gt;MaterialAttachment&lt;/b&gt; · &lt;b&gt;MaterialExternalLink&lt;/b&gt;&lt;br&gt;&lt;b&gt;MaterialPublicationState&lt;/b&gt;: Draft, Published, Withdrawn&lt;br&gt;&lt;b&gt;MaterialVisibility&lt;/b&gt;: student vidi samo Published">
+          <mxGeometry x="602" y="1058" width="640" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="rules" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;fillColor=#fff2cc;strokeColor=#d6b656;" value="Pravila proverava Application pre poziva modela (ADR-0005); model samo dodeljuje i menja stanje:&lt;br&gt;novi materijal = Draft · Publish(): Draft ili Withdrawn → Published · Withdraw(): Published → Withdrawn&lt;br&gt;objava se odbija ako nekom prilogu nedostaje datoteka">
+          <mxGeometry x="1270" y="1050" width="770" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="planned" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=8;dashed=1;fillColor=none;strokeColor=#999999;fontColor=#666666;fontSize=11;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;" value="&lt;b&gt;Planirano&lt;/b&gt;&lt;br&gt;• HTTP endpointi: izmena, objava, povlačenje, dodavanje veze, detalji za studenta&lt;br&gt;• Adapter nad ST-005 umesto InMemoryOfferingStaffChecker&lt;br&gt;• Trajno skladište (baza)&lt;br&gt;• ST-010 celine i fascikle">
+          <mxGeometry x="20" y="1020" width="520" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="legend" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=4;fillColor=#ffffff;strokeColor=#999999;align=left;verticalAlign=top;spacingLeft=12;spacingTop=6;fontSize=11;" value="&lt;b&gt;Legenda&lt;/b&gt;&lt;br&gt;── puna strelica = poziv / zavisnost&lt;br&gt;- - isprekidana, prazan trougao = implementira port (adapter → port)&lt;br&gt;- - isprekidana sa punom strelicom = registracija (DI) / planirano&lt;br&gt;isprekidan okvir = planirano&lt;br&gt;tamni pravougaonik = spoljni entitet&lt;br&gt;„samo ConsoleUi” = handler još nema HTTP endpoint">
+          <mxGeometry x="1500" y="825" width="336" height="165" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" parent="1" edge="1" source="nastavnik" target="api" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;exitX=1.0000;exitY=0.3000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.4000;entryDx=0;entryDy=0;" value="HTTP">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e2" parent="1" edge="1" source="nastavnik" target="console" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;exitX=1.0000;exitY=0.8000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.1500;entryDx=0;entryDy=0;" value="konzola">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e3s" parent="1" edge="1" source="student" target="api" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;exitX=1.0000;exitY=0.2000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.8500;entryDx=0;entryDy=0;" value="HTTP">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e4s" parent="1" edge="1" source="student" target="console" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;exitX=1.0000;exitY=0.6000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" value="konzola">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e3" parent="1" edge="1" source="config" target="program" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" value="čita">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e4" parent="1" edge="1" source="api" target="L_app" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.1609;entryDx=0;entryDy=0;" value="">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e5" parent="1" edge="1" source="console" target="L_app" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.4224;entryDx=0;entryDy=0;" value="">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e5v" parent="1" edge="1" source="views" target="L_app" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.6207;entryDx=0;entryDy=0;" value="">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="callT" parent="1" vertex="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;text;fontSize=11;align=center;verticalAlign=middle;" value="poziva">
+          <mxGeometry x="541" y="445" width="38" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" parent="1" edge="1" source="program" target="L_inf" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;dashed=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.9400;entryDx=0;entryDy=0;" value="registruje (DI)">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="560" y="825" /><mxPoint x="560" y="995" /><mxPoint x="1480" y="995" /><mxPoint x="1480" y="551.2" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="e7" parent="1" edge="1" source="h_upload" target="h_attach" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;" value="">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e8" parent="1" edge="1" source="h_attach" target="policy" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" value="">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="et" parent="1" edge="1" source="h_update" target="time" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" value="">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e9" parent="1" edge="1" source="g_staff" target="ports" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;exitX=1.0000;exitY=0.0684;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.1420;entryDx=0;entryDy=0;" value="koriste">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e9s" parent="1" edge="1" source="g_student" target="ports" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;exitX=1.0000;exitY=0.4000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.7826;entryDx=0;entryDy=0;" value="">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="s0" parent="1" edge="1" source="inf0" target="mem" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.1575;entryDx=0;entryDy=0;" value="">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="s1" parent="1" edge="1" source="inf1" target="mem" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5137;entryDx=0;entryDy=0;" value="">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="s2" parent="1" edge="1" source="inf2" target="mem" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.8699;entryDx=0;entryDy=0;" value="">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="s3" parent="1" edge="1" source="inf3" target="disk" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" value="">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e11" parent="1" edge="1" source="inf5" target="st006" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;" value="čita upise">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e10" parent="1" edge="1" source="st005adapter" target="st005" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;dashed=1;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;" value="poziva servis (planirano)">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e12" parent="1" edge="1" source="L_app" target="entities" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;exitX=0.3886;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;" value="koristi model">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e13" parent="1" edge="1" source="L_inf" target="L_dom" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;exitX=0.6286;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.8595;entryY=0.0000;entryDx=0;entryDy=0;" value="čuva Material">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e14" parent="1" edge="1" source="console" target="L_dom" style="html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;rounded=1;exitX=0.0000;exitY=0.9000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.2500;entryDx=0;entryDy=0;" value="koristi tipove modela">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="222" y="541.5" /><mxPoint x="222" y="960" /><mxPoint x="555" y="960" /><mxPoint x="555" y="1052.5" /></Array></mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
