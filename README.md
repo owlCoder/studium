@@ -682,11 +682,11 @@ Konzolni scenario radi sa sintetičkim nastavnikom i izvođenjem; prilozi se ču
 ### Urađeno
 
 - **Domain:** `Material` (nacrt, objavljen, povučen), `MaterialAttachment`, `MaterialExternalLink`; ST-010: `MaterialFolder` (fascikla).
-- **Application:** `CreateMaterialHandler`, `UpdateMaterialDetailsHandler`, `PublishMaterialHandler`, `WithdrawMaterialHandler`, `UploadMaterialAttachmentsHandler` i `AttachFileToMaterialHandler`, `RemoveMaterialAttachmentHandler`, `AddMaterialExternalLinkHandler`, `RemoveMaterialExternalLinkHandler`; za čitanje `ListMaterialsForStaffHandler`, `GetMaterialForStaffHandler`, `ListPublishedMaterialsForStudentHandler`, `GetMaterialDetailsHandler`, `DownloadMaterialAttachmentHandler`; `AttachmentUploadPolicy` (tip i veličina priloga); ST-010: `CreateMaterialFolderHandler`, `MoveMaterialToFolderHandler` (premeštanje materijala), za čitanje `GetMaterialStructureForStaffHandler` (stablo fascikli i materijala).
+- **Application:** `CreateMaterialHandler`, `UpdateMaterialDetailsHandler`, `PublishMaterialHandler`, `WithdrawMaterialHandler`, `UploadMaterialAttachmentsHandler` i `AttachFileToMaterialHandler`, `RemoveMaterialAttachmentHandler`, `AddMaterialExternalLinkHandler`, `RemoveMaterialExternalLinkHandler`; za čitanje `ListMaterialsForStaffHandler`, `GetMaterialForStaffHandler`, `ListPublishedMaterialsForStudentHandler`, `GetMaterialDetailsHandler`, `DownloadMaterialAttachmentHandler`; `AttachmentUploadPolicy` (tip i veličina priloga); ST-010: `CreateMaterialFolderHandler`, `RenameMaterialFolderHandler` (preimenovanje fascikle), `MoveMaterialToFolderHandler` (premeštanje materijala), za čitanje `GetMaterialStructureForStaffHandler` (stablo fascikli i materijala).
 - **Portovi:** `IMaterialRepository`, `IMaterialAttachmentRepository`, `IAttachmentFileStorage`, `IMaterialExternalLinkRepository`, `IOfferingStaffChecker`; ST-010: `IMaterialFolderRepository`.
 - **Infrastructure:** InMemory repozitorijumi (za fascikle `InMemoryMaterialFolderRepository`), `LocalDiskAttachmentFileStorage` ([ADR-0001](docs/adr/0001-skladistenje-priloga-materijala.md)), privremeni `InMemoryOfferingStaffChecker`.
 - **Api:** `MaterialEndpoints` (kreiranje, lista za studenta, otpremanje, preuzimanje i uklanjanje priloga, uklanjanje veze); `MaterialFolderEndpoints` (ST-010: kreiranje i preimenovanje fascikle, premeštanje materijala i čitanje strukture); registracija u `src/Api/Program.cs`.
-- **ConsoleUi:** `St009St010Scenario` sa formama za kreiranje (sa izborom fascikle, ST-010), izmenu, otpremanje, spoljnu vezu, uklanjanje priloga i veza, objavu i povlačenje, listom za studenta, formom za kreiranje fascikle, akcijom „Premesti u…” za materijal i prikazom strukture za nastavnika, sa opcijom za novu podfasciklu (ST-010).
+- **ConsoleUi:** `St009St010Scenario` sa formama za kreiranje (sa izborom fascikle, ST-010), izmenu, otpremanje, spoljnu vezu, uklanjanje priloga i veza, objavu i povlačenje, listom za studenta, formama za kreiranje i preimenovanje fascikle, akcijom „Premesti u…” za materijal i prikazom strukture za nastavnika, sa opcijom za novu podfasciklu (ST-010).
 - **Greške:** slučajevi upotrebe vraćaju `MaterialResult` umesto izuzetaka ([ADR-0005](docs/adr/0005-material-result-umesto-izuzetaka-st-009.md)); preostali `NotSupportedException` u `ByteCountingStream` naveden je kao otvoreno pitanje u ADR-0005.
 
 ### HTTP endpointi
@@ -722,7 +722,7 @@ Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje dem
 | Deo | Smer | Interfejs | Status |
 | --- | --- | --- | --- |
 | ST-002 prijava | ST-009 koristi | identitet korisnika (`ClaimTypes.NameIdentifier`) | privremeno demo prijava ST-006 |
-| ST-005 nastavnici i saradnici | ST-009 koristi | `IOfferingStaffChecker` | privremeni `InMemoryOfferingStaffChecker` |
+| ST-005 nastavnici i saradnici | ST-009 koristi | `IOfferingStaffChecker` | privremeni `InMemoryOfferingStaffChecker`; interfejs ST-005 postoji (`ITeachingStaffQueries`), nedostaje naš adapter |
 | ST-006 upis studenata | ST-009 koristi | članstvo studenta u izvođenju (`IMembershipReader` iz ST-018) | povezano u API-ju (`EnrollmentMembershipReader`) |
 | ST-010 organizacija materijala | ST-010 koristi ST-009 | `Material.Id` | planirano; urađeno kreiranje fascikle u korenu izvođenja (HTTP i ConsoleUi), kreiranje podfascikle (HTTP i ConsoleUi), preimenovanje fascikle (HTTP i ConsoleUi), izbor fascikle pri kreiranju materijala (HTTP i ConsoleUi), premeštanje materijala (HTTP i ConsoleUi) i prikaz strukture za nastavnika (HTTP i ConsoleUi) |
 
@@ -730,8 +730,8 @@ Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje dem
 
 - Izmena, objava i povlačenje materijala i dodavanje spoljne veze imaju samo konzolni ulaz (nema HTTP endpointa).
 - Detalji materijala za studenta nemaju HTTP endpoint; `MaterialDetailsView` i `AttachmentDownloadView` nisu uključeni u konzolni scenario.
-- U API-ju uređivanje materijala i fascikli za sada vraća `403`, jer privremeni `InMemoryOfferingStaffChecker` nema angažovanja (čeka ST-005).
-- ST-010: promena redosleda, premeštanje fascikli i prikaz studentu nisu implementirani. Preimenovanje menja samo naziv fascikle, ne i njeno mesto.
+- U API-ju uređivanje materijala i fascikli za sada vraća `403`, jer privremeni `InMemoryOfferingStaffChecker` nema angažovanja. Potreban interfejs tima ST-005 već postoji (`ITeachingStaffQueries.IsStaffOnOfferingAsync`); nedostaje naš adapter koji ga povezuje sa `IOfferingStaffChecker`.
+- ST-010: uklanjanje fascikle, promena redosleda, premeštanje fascikli i prikaz studentu nisu implementirani. Preimenovanje menja samo naziv fascikle, ne i njeno mesto.
 - Podaci su u memoriji i gube se po zaustavljanju; datoteke priloga su na lokalnom disku.
 
 ### Dijagrami i dokumenti
