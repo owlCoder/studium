@@ -285,6 +285,7 @@ builder.Services.AddSingleton<IOfferingStaffChecker>(_ => new InMemoryOfferingSt
 builder.Services.AddSingleton<IMaterialFolderRepository, InMemoryMaterialFolderRepository>();
 builder.Services.AddScoped<CreateMaterialFolderHandler>();
 builder.Services.AddScoped<RenameMaterialFolderHandler>();
+builder.Services.AddScoped<RemoveMaterialFolderHandler>();
 builder.Services.AddScoped<MoveMaterialToFolderHandler>();
 builder.Services.AddScoped<GetMaterialStructureForStaffHandler>();
 

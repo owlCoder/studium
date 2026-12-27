@@ -44,6 +44,16 @@ public interface IMaterialFolderRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Uklanja fasciklu (ST-010, US-10). Redosled ostalih fascikli na nivou se ne menja.
+    /// Metoda ne proverava sadržaj: podfascikle i materijali se ne uklanjaju zajedno sa fasciklom.
+    /// Neuspeh (ništa se ne menja): <c>fascikla.nije_pronadjena</c> ako ne postoji (i kada ju je
+    /// istovremeni zahtev već uklonio), <c>zahtev.otkazan</c> ako je zahtev otkazan.
+    /// </summary>
+    Task<MaterialResult<Unit>> RemoveAsync(
+        Guid id,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Vraća fascikle jednog nivoa: istog izvođenja i iste nadređene fascikle
     /// (<c>null</c> = koren izvođenja). Redosled liste nije zagarantovan.
     /// Neuspeh (vrednost je prazna lista): <c>zahtev.otkazan</c> ako je zahtev otkazan.

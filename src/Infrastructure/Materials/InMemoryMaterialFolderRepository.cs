@@ -93,6 +93,19 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
         }
     }
 
+    public Task<MaterialResult<Unit>> RemoveAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromResult(Failure("zahtev.otkazan", "Zahtev je otkazan."));
+
+        lock (_lock)
+        {
+            return Task.FromResult(_folders.Remove(id)
+                ? MaterialResult<Unit>.Success(new Unit())
+                : Failure("fascikla.nije_pronadjena", "Fascikla ne postoji."));
+        }
+    }
+
     public Task<MaterialResult<IReadOnlyList<MaterialFolder>>> ListByParentAsync(
         Guid courseOfferingId,
         Guid? parentFolderId,
