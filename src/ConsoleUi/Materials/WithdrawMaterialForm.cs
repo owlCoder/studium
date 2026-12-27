@@ -64,7 +64,7 @@ public sealed class WithdrawMaterialForm
         _output.WriteLine("Posle povlačenja studenti više ne vide materijal. " +
                           "Materijal se ne briše i može se ponovo objaviti.");
         _output.Write($"Povući materijal '{material.Name}'? (d/N): ");
-        if (!IsConfirmed(_input.ReadLine()))
+        if (!ConfirmationAnswer.IsConfirmed(_input.ReadLine()))
         {
             _output.WriteLine("Povlačenje je otkazano. Materijal je i dalje objavljen.");
             return false;
@@ -92,9 +92,6 @@ public sealed class WithdrawMaterialForm
         // materijal.pristup_odbijen, zahtev.otkazan i greške repozitorijuma.
         _ => $"Materijal nije povučen: {error.Message}"
     };
-
-    private static bool IsConfirmed(string? answer) =>
-        answer?.Trim().ToLowerInvariant() is "d" or "da";
 
     private static string DisplayState(MaterialPublicationState state) => state switch
     {
