@@ -4,7 +4,8 @@ namespace ConsoleUi.Materials;
 
 /// <summary>
 /// Konzolni prikaz sadržaja jedne fascikle za nastavnika, sa putanjom iznad sadržaja (ST-010, US-12).
-/// Pregled počinje u korenu izvođenja, a unos rednog broja otvara podfasciklu.
+/// Pregled počinje u korenu izvođenja, a unos rednog broja otvara podfasciklu,
+/// a „p” i broj dela putanje vraća u tu fasciklu ili u koren.
 /// Za razliku od <see cref="StaffMaterialStructureForm"/>, koja prikazuje celo stablo, ovde se vidi
 /// samo trenutna fascikla. Prazna fascikla i greška pri učitavanju imaju različite poruke.
 /// Ovo je prezentacija, ne bezbednosna kontrola: pravo proverava
@@ -15,6 +16,7 @@ public sealed class StaffMaterialFolderContentForm
     public const string EmptyFolderMessage = "  (prazna fascikla)";
 
     private const string PathSeparator = " › ";
+    private const string PathPartOption = "p";
 
     private readonly GetMaterialStructureForStaffHandler _handler;
     private readonly TextReader _input;
@@ -31,7 +33,7 @@ public sealed class StaffMaterialFolderContentForm
     }
 
     /// <summary>
-    /// Prikazuje sadržaj fascikli dok korisnik ne unese prazan red ili ne otvori fasciklu bez podfascikli.
+    /// Prikazuje sadržaj fascikli dok korisnik ne unese prazan red. Koren bez fascikli se samo prikaže.
     /// Struktura se učitava jednom. Vraća poslednju prikazanu fasciklu, a kod neuspeha ispisuje razlog
     /// i vraća grešku iz <see cref="GetMaterialStructureForStaffHandler"/>.
     /// </summary>
@@ -65,30 +67,50 @@ public sealed class StaffMaterialFolderContentForm
                     path.Error.Code, path.Error.Message, MaterialFolderNode.Empty);
 
             var current = path.Value[^1];
-            _output.WriteLine($"Putanja: {string.Join(PathSeparator, path.Value.Select(f => NameOf(f, root)))}");
+            WritePath(path.Value);
             WriteContent(current);
 
-            if (current.Folders.Count == 0)
+            // Koren bez fascikli nema ni gde da se otvori ni gde da se vrati.
+            var canGoBack = path.Value.Count > 1;
+            if (current.Folders.Count == 0 && !canGoBack)
                 return MaterialResult<MaterialFolderNode>.Success(current);
 
-            _output.Write("Redni broj fascikle za otvaranje (Enter = kraj): ");
+            if (canGoBack)
+                _output.WriteLine("Povratak: „p” i broj iz putanje, na primer „p 0” za koren izvođenja.");
+            _output.Write(current.Folders.Count == 0
+                ? "Izbor (Enter = kraj): "
+                : "Redni broj fascikle za otvaranje (Enter = kraj): ");
+
             var choice = _input.ReadLine();
             if (string.IsNullOrWhiteSpace(choice))
                 return MaterialResult<MaterialFolderNode>.Success(current);
 
-            if (!int.TryParse(choice, out var number) || number < 1 || number > current.Folders.Count)
+            // Delovi putanje se broje od 0 (koren), a podfascikle od 1.
+            choice = choice.Trim();
+            var isPathPart = choice.StartsWith(PathPartOption, StringComparison.OrdinalIgnoreCase);
+            var targets = isPathPart ? path.Value : current.Folders;
+            var firstNumber = isPathPart ? 0 : 1;
+            var numberText = isPathPart ? choice[PathPartOption.Length..] : choice;
+
+            if (!int.TryParse(numberText, out var number)
+                || number < firstNumber
+                || number >= firstNumber + targets.Count)
             {
                 _output.WriteLine("Neispravan izbor.");
                 continue;
             }
 
-            currentId = current.Folders[number - 1].Id;
+            currentId = targets[number - firstNumber].Id;
         }
     }
 
-    // Koren nema naziv, pa se prikazuje isto kao u izboru odredišta (US-05 i US-06).
-    private static string NameOf(MaterialFolderNode folder, MaterialFolderNode root) =>
-        folder.Id == root.Id ? MaterialFolderDestination.Root.Name : folder.Name;
+    // Prvi deo putanje je koren; on nema naziv, pa se prikazuje kao u izboru odredišta (US-05 i US-06).
+    private void WritePath(IReadOnlyList<MaterialFolderNode> path)
+    {
+        var parts = path.Select((folder, level) =>
+            $"{level}. {(level == 0 ? MaterialFolderDestination.Root.Name : folder.Name)}");
+        _output.WriteLine($"Putanja: {string.Join(PathSeparator, parts)}");
+    }
 
     private void WriteContent(MaterialFolderNode folder)
     {

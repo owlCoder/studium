@@ -9,7 +9,7 @@ namespace ConsoleUi.Scenarios;
 /// <summary>
 /// Demonstracija ST-009 (nastavni materijali) i ST-010 (organizacija nastavnih materijala)
 /// nad sintetičkim podacima u memoriji: kreiranje i izmena materijala, otpremanje priloga,
-/// spoljne veze, kreiranje fascikle u korenu izvođenja, kreiranje podfascikle i uklanjanje prazne fascikle u prikazu strukture, kreiranje materijala u izabranoj fascikli, struktura fascikli i materijala, objava materijala iz liste za nastavnika,
+/// spoljne veze, kreiranje fascikle u korenu izvođenja, kreiranje podfascikle i uklanjanje prazne fascikle u prikazu strukture, kreiranje materijala u izabranoj fascikli, struktura fascikli i materijala, sadržaj fascikle sa putanjom, objava materijala iz liste za nastavnika,
 /// lista materijala za studenta i povlačenje materijala sa potvrdom.
 /// Pokretanje: <c>dotnet run --project src/ConsoleUi -- st-009-010</c>.
 /// Stvarna provera osoblja (ST-005) i prijava (ST-002) još nisu integrisane.
@@ -193,6 +193,12 @@ public static class St009St010Scenario
             removeFolderForm,
             Console.In,
             Console.Out)
+            .RunAsync(demoTeacherId, demoMaterial.CourseOfferingId);
+
+        // ST-010, US-12: sadržaj jedne fascikle sa putanjom iznad njega; izbor dela putanje
+        // vraća nastavnika u tu fasciklu ili u koren izvođenja.
+        Console.WriteLine();
+        await new StaffMaterialFolderContentForm(structureHandler, Console.In, Console.Out)
             .RunAsync(demoTeacherId, demoMaterial.CourseOfferingId);
 
         // ST-009, US-08: lista materijala izvođenja za nastavnika sa oznakom stanja i dugmetom

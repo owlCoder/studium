@@ -60,7 +60,7 @@ public sealed class StaffMaterialFolderContentFormTests
         Assert.That(result.IsSuccess, Is.True);
         Assert.That(LastScreen(output)[..4], Is.EqualTo(new[]
         {
-            "Putanja: Koren izvođenja",
+            "Putanja: 0. Koren izvođenja",
             "  1. Vežbe",
             "  2. Ispit",
             "  - Plan rada — Nacrt"
@@ -73,9 +73,9 @@ public sealed class StaffMaterialFolderContentFormTests
         var (result, output) = await RunFormAsync("1\n1\n");
 
         Assert.That(result.Value.Name, Is.EqualTo("Vežba 1"));
-        Assert.That(LastScreen(output), Is.EqualTo(new[]
+        Assert.That(LastScreen(output)[..2], Is.EqualTo(new[]
         {
-            "Putanja: Koren izvođenja › Vežbe › Vežba 1",
+            "Putanja: 0. Koren izvođenja › 1. Vežbe › 2. Vežba 1",
             "  - Zadaci — Nacrt"
         }));
     }
@@ -85,9 +85,9 @@ public sealed class StaffMaterialFolderContentFormTests
     {
         var (_, output) = await RunFormAsync("2\n");
 
-        Assert.That(LastScreen(output), Is.EqualTo(new[]
+        Assert.That(LastScreen(output)[..2], Is.EqualTo(new[]
         {
-            "Putanja: Koren izvođenja › Ispit",
+            "Putanja: 0. Koren izvođenja › 1. Ispit",
             StaffMaterialFolderContentForm.EmptyFolderMessage
         }));
     }
@@ -103,8 +103,60 @@ public sealed class StaffMaterialFolderContentFormTests
         {
             Assert.That(result.IsSuccess, Is.True);
             Assert.That(output, Does.Contain("Neispravan izbor."));
-            Assert.That(LastScreen(output)[0], Is.EqualTo("Putanja: Koren izvođenja"));
+            Assert.That(LastScreen(output)[0], Is.EqualTo("Putanja: 0. Koren izvođenja"));
         });
+    }
+
+    // Tačka 2: izbor dela putanje vodi u tu fasciklu, i iz fascikle bez podfascikli.
+    [TestCase("p 1", "Vežbe", "Putanja: 0. Koren izvođenja › 1. Vežbe", "  1. Vežba 1")]
+    [TestCase("P1", "Vežbe", "Putanja: 0. Koren izvođenja › 1. Vežbe", "  1. Vežba 1")]
+    [TestCase("p 0", "", "Putanja: 0. Koren izvođenja", "  1. Vežbe")]
+    public async Task RunAsync_ChoosingPathPart_OpensThatFolder(
+        string choice, string expectedFolder, string expectedPath, string expectedFirstItem)
+    {
+        var (result, output) = await RunFormAsync($"1\n1\n{choice}\n\n");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Value.Name, Is.EqualTo(expectedFolder));
+            Assert.That(LastScreen(output)[..2], Is.EqualTo(new[] { expectedPath, expectedFirstItem }));
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_AfterReturningToRoot_OtherFolderCanBeOpened()
+    {
+        var (result, output) = await RunFormAsync("1\n1\np 0\n2\n");
+
+        Assert.That(result.Value.Name, Is.EqualTo("Ispit"));
+        Assert.That(LastScreen(output)[0], Is.EqualTo("Putanja: 0. Koren izvođenja › 1. Ispit"));
+    }
+
+    [TestCase("p 3")]
+    [TestCase("p -1")]
+    [TestCase("p")]
+    [TestCase("p abc")]
+    [TestCase("1")]
+    public async Task RunAsync_InvalidPathPart_StaysInSameFolder(string choice)
+    {
+        var (result, output) = await RunFormAsync($"1\n1\n{choice}\n\n");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Value.Name, Is.EqualTo("Vežba 1"));
+            Assert.That(output, Does.Contain("Neispravan izbor."));
+            Assert.That(LastScreen(output)[0],
+                Is.EqualTo("Putanja: 0. Koren izvođenja › 1. Vežbe › 2. Vežba 1"));
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_InRoot_DoesNotOfferReturn()
+    {
+        var (_, output) = await RunFormAsync("\n");
+
+        Assert.That(output, Does.Not.Contain("Povratak:"));
     }
 
     // Prazno izvođenje nije greška.
@@ -116,7 +168,7 @@ public sealed class StaffMaterialFolderContentFormTests
         Assert.That(result.IsSuccess, Is.True);
         Assert.That(LastScreen(output), Is.EqualTo(new[]
         {
-            "Putanja: Koren izvođenja",
+            "Putanja: 0. Koren izvođenja",
             StaffMaterialFolderContentForm.EmptyFolderMessage
         }));
     }
