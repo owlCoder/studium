@@ -71,7 +71,7 @@ public sealed class RemoveMaterialSourceForm
 
         var selected = selection.Value;
         _output.Write(selected.ConfirmationQuestion + " (d/N): ");
-        if (!IsConfirmed(_input.ReadLine()))
+        if (!ConfirmationAnswer.IsConfirmed(_input.ReadLine()))
         {
             _output.WriteLine("Uklanjanje je otkazano. Ništa nije uklonjeno.");
             return false;
@@ -164,9 +164,6 @@ public sealed class RemoveMaterialSourceForm
 
     private static MaterialResult<Source> NothingSelected(string code) =>
         MaterialResult<Source>.Failure(code, "Ništa nije izabrano.", Source.Empty);
-
-    private static bool IsConfirmed(string? answer) =>
-        answer?.Trim().ToLowerInvariant() is "d" or "da";
 
     private sealed class Source
     {

@@ -85,7 +85,7 @@ public sealed class GetMaterialStructureForStaffHandlerTests
         tasks.Publish();
         await _materials.UpdateAsync(tasks);
 
-        var result = await HandleAsync(first, exercises);
+        var result = await HandleAsync(exercises, first);
 
         Assert.That(result.IsSuccess, Is.True);
         var exercisesNode = result.Value.Folders.Single();
@@ -169,10 +169,14 @@ public sealed class GetMaterialStructureForStaffHandlerTests
 
     // --- Negativno ponašanje ---
 
+    // Skladište odbija nepostojeću nadređenu fasciklu, pa neispravne fascikle u ovim testovima daje mock.
     [Test]
     public async Task HandleAsync_FolderWithUnknownParent_ReturnsInvalidStructure()
     {
-        var result = await HandleAsync(Folder("Vežba 1", parentId: Guid.NewGuid()));
+        var result = await HandleAsync(
+            _materials,
+            FoldersReturning(MaterialResult<IReadOnlyList<MaterialFolder>>.Success(
+                [Folder("Vežba 1", parentId: Guid.NewGuid())])));
 
         AssertFailure(result, "struktura.neispravna");
     }
@@ -195,8 +199,12 @@ public sealed class GetMaterialStructureForStaffHandlerTests
         var second = Guid.NewGuid();
 
         var result = await HandleAsync(
-            new MaterialFolder(first, OfferingId, second, "Vežbe", 1),
-            new MaterialFolder(second, OfferingId, first, "Vežba 1", 1));
+            _materials,
+            FoldersReturning(MaterialResult<IReadOnlyList<MaterialFolder>>.Success(
+            [
+                new MaterialFolder(first, OfferingId, second, "Vežbe", 1),
+                new MaterialFolder(second, OfferingId, first, "Vežba 1", 1)
+            ])));
 
         AssertFailure(result, "struktura.neispravna");
     }

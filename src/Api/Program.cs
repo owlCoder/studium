@@ -285,8 +285,10 @@ builder.Services.AddSingleton<IOfferingStaffChecker>(_ => new InMemoryOfferingSt
 builder.Services.AddSingleton<IMaterialFolderRepository, InMemoryMaterialFolderRepository>();
 builder.Services.AddScoped<CreateMaterialFolderHandler>();
 builder.Services.AddScoped<RenameMaterialFolderHandler>();
+builder.Services.AddScoped<RemoveMaterialFolderHandler>();
 builder.Services.AddScoped<MoveMaterialToFolderHandler>();
 builder.Services.AddScoped<GetMaterialStructureForStaffHandler>();
+builder.Services.AddScoped<GetMaterialStructureForStudentHandler>();
 
 // ST-009 (US-10): lista objavljenih materijala za upisanog studenta (ST-006).
 // Članstvo proverava IMembershipReader registrovan gore za ST-018 (EnrollmentMembershipReader,

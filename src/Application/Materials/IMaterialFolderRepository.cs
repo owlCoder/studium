@@ -11,8 +11,10 @@ public interface IMaterialFolderRepository
 {
     /// <summary>
     /// Dodaje novu fasciklu. Provera i upis su jedna nedeljiva operacija, pa dva istovremena
-    /// zahteva ne mogu da naprave isti naziv ili isto mesto na istom nivou.
+    /// zahteva ne mogu da naprave isti naziv ili isto mesto na istom nivou, a podfascikla ne može
+    /// da ostane bez nadređene fascikle koju je istovremeni zahtev uklonio.
     /// Neuspeh (ništa se ne menja): <c>fascikla.duplikat</c> ako identifikator već postoji,
+    /// <c>fascikla.nije_pronadjena</c> ako je nadređena fascikla zadata, a ne postoji,
     /// <c>fascikla.naziv_zauzet</c> ili <c>fascikla.redosled_zauzet</c> ako na istom nivou već postoji
     /// fascikla sa tim nazivom ili mestom, <c>zahtev.otkazan</c> ako je zahtev otkazan.
     /// </summary>
@@ -41,6 +43,18 @@ public interface IMaterialFolderRepository
     Task<MaterialResult<MaterialFolder>> RenameAsync(
         Guid id,
         string newName,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Uklanja fasciklu (ST-010, US-10). Redosled ostalih fascikli na nivou se ne menja.
+    /// Provera da nema podfascikli i uklanjanje su jedna nedeljiva operacija, kao kod <see cref="AddAsync"/>.
+    /// Materijale ne proverava, jer nisu u ovom skladištu; to pre poziva radi slučaj upotrebe.
+    /// Neuspeh (ništa se ne menja): <c>fascikla.nije_pronadjena</c> ako ne postoji (i kada ju je
+    /// istovremeni zahtev već uklonio), <c>fascikla.nije_prazna</c> ako ima podfascikle,
+    /// <c>zahtev.otkazan</c> ako je zahtev otkazan.
+    /// </summary>
+    Task<MaterialResult<Unit>> RemoveAsync(
+        Guid id,
         CancellationToken cancellationToken = default);
 
     /// <summary>
