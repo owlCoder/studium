@@ -18,9 +18,9 @@ public sealed class InMemoryMaterialFolderRepositoryRemoveTests
     [SetUp]
     public void SetUp() => _repository = new InMemoryMaterialFolderRepository();
 
-    private async Task<MaterialFolder> AddAsync(string name, int sortOrder)
+    private async Task<MaterialFolder> AddAsync(string name, int sortOrder, Guid? parentId = null)
     {
-        var folder = new MaterialFolder(Guid.NewGuid(), OfferingId, null, name, sortOrder);
+        var folder = new MaterialFolder(Guid.NewGuid(), OfferingId, parentId, name, sortOrder);
         Assert.That((await _repository.AddAsync(folder)).IsSuccess, Is.True);
         return folder;
     }
@@ -49,6 +49,22 @@ public sealed class InMemoryMaterialFolderRepositoryRemoveTests
         var added = await _repository.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 0));
 
         Assert.That(added.IsSuccess, Is.True);
+    }
+
+    [Test]
+    public async Task RemoveAsync_FolderWithSubfolder_IsRejectedUntilSubfolderIsRemoved()
+    {
+        var parent = await AddAsync("Vežbe", 0);
+        var child = await AddAsync("Vežba 1", 0, parent.Id);
+
+        var rejected = await _repository.RemoveAsync(parent.Id);
+
+        Assert.That(rejected.IsFailure, Is.True);
+        Assert.That(rejected.Error.Code, Is.EqualTo("fascikla.nije_prazna"));
+        Assert.That((await _repository.ListByOfferingAsync(OfferingId)).Value, Is.EquivalentTo(new[] { parent, child }));
+
+        Assert.That((await _repository.RemoveAsync(child.Id)).IsSuccess, Is.True);
+        Assert.That((await _repository.RemoveAsync(parent.Id)).IsSuccess, Is.True);
     }
 
     [Test]

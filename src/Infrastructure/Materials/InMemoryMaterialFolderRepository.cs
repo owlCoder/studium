@@ -100,10 +100,20 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
 
         lock (_lock)
         {
-            return Task.FromResult(_folders.Remove(id)
-                ? MaterialResult<Unit>.Success(new Unit())
-                : Failure("fascikla.nije_pronadjena", "Fascikla ne postoji."));
+            if (!_folders.ContainsKey(id))
+                return Task.FromResult(Failure("fascikla.nije_pronadjena", "Fascikla ne postoji."));
+
+            if (_folders.Values.Any(f => f.ParentFolderId == id))
+            {
+                return Task.FromResult(Failure(
+                    "fascikla.nije_prazna",
+                    "Fascikla nije prazna. Prvo premestite njen sadržaj."));
+            }
+
+            _folders.Remove(id);
         }
+
+        return Task.FromResult(MaterialResult<Unit>.Success(new Unit()));
     }
 
     public Task<MaterialResult<IReadOnlyList<MaterialFolder>>> ListByParentAsync(

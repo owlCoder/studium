@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Api.Authentication;
 using Application.Materials;
@@ -12,7 +13,7 @@ using NUnit.Framework;
 namespace Tests.Api;
 
 /// <summary>
-/// ST-010, US-10, tačka 1: HTTP ugovor za uklanjanje fascikle, DELETE /material-folders/{folderId},
+/// ST-010, US-10: HTTP ugovor za uklanjanje fascikle, DELETE /material-folders/{folderId},
 /// preko celog API-ja sa demo prijavom tima ST-006. Provera osoblja (ST-005) zamenjena je
 /// testnim adapterom.
 /// </summary>
@@ -45,16 +46,26 @@ public sealed class RemoveMaterialFolderApiTests
 
     private IMaterialFolderRepository Folders => _factory.Services.GetRequiredService<IMaterialFolderRepository>();
 
-    private async Task<MaterialFolder> AddFolderAsync(string name, int sortOrder = 0, Guid? offeringId = null)
+    private async Task<MaterialFolder> AddFolderAsync(string name, int sortOrder = 0, Guid? offeringId = null, Guid? parentId = null)
     {
-        var folder = new MaterialFolder(Guid.NewGuid(), offeringId ?? OfferingId, null, name, sortOrder);
+        var folder = new MaterialFolder(Guid.NewGuid(), offeringId ?? OfferingId, parentId, name, sortOrder);
         Assert.That((await Folders.AddAsync(folder)).IsSuccess, Is.True);
         return folder;
     }
 
-    private Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, Guid? userId)
+    private async Task<Material> AddMaterialAsync(Guid folderId)
+    {
+        var material = new Material(Guid.NewGuid(), OfferingId, "Skripta", "", folderId);
+        var materials = _factory.Services.GetRequiredService<IMaterialRepository>();
+        Assert.That((await materials.AddAsync(material)).IsSuccess, Is.True);
+        return material;
+    }
+
+    private Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, Guid? userId, object? body = null)
     {
         var request = new HttpRequestMessage(method, path);
+        if (body is not null)
+            request.Content = JsonContent.Create(body);
         if (userId is not null)
             request.Headers.Add(DemoAuthHandler.UserHeader, userId.Value.ToString());
         return _client.SendAsync(request);
@@ -81,6 +92,59 @@ public sealed class RemoveMaterialFolderApiTests
         var ids = body.RootElement.GetProperty("folders").EnumerateArray()
             .Select(f => f.GetProperty("id").GetGuid());
         Assert.That(ids, Is.EqualTo(new[] { kept.Id }));
+    }
+
+    private static async Task AssertNotEmptyConflictAsync(HttpResponseMessage response)
+    {
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(body.RootElement.GetProperty("detail").GetString(),
+            Is.EqualTo("Fascikla nije prazna. Prvo premestite njen sadržaj."));
+    }
+
+    // Vraća jedinu fasciklu u korenu; struktura posle odbijanja mora ostati ispravna (200).
+    private async Task<JsonElement> GetSingleRootFolderAsync()
+    {
+        var response = await SendAsync(HttpMethod.Get, $"/offerings/{OfferingId}/material-folders", TeacherId);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return body.RootElement.GetProperty("folders").EnumerateArray().Single().Clone();
+    }
+
+    [Test]
+    public async Task Remove_FolderWithSubfolder_Returns409AndStructureStaysSame()
+    {
+        var parent = await AddFolderAsync("Vežbe");
+        var child = await AddFolderAsync("Vežba 1", parentId: parent.Id);
+
+        var response = await RemoveAsync(TeacherId, parent.Id);
+
+        await AssertNotEmptyConflictAsync(response);
+        var root = await GetSingleRootFolderAsync();
+        Assert.That(root.GetProperty("id").GetGuid(), Is.EqualTo(parent.Id));
+        Assert.That(root.GetProperty("folders").EnumerateArray().Single().GetProperty("id").GetGuid(), Is.EqualTo(child.Id));
+    }
+
+    [Test]
+    public async Task Remove_FolderWithMaterial_Returns409UntilMaterialIsMoved()
+    {
+        var folder = await AddFolderAsync("Vežbe");
+        var material = await AddMaterialAsync(folder.Id);
+
+        var rejected = await RemoveAsync(TeacherId, folder.Id);
+
+        await AssertNotEmptyConflictAsync(rejected);
+        var root = await GetSingleRootFolderAsync();
+        Assert.That(root.GetProperty("materials").EnumerateArray().Single().GetProperty("id").GetGuid(), Is.EqualTo(material.Id));
+
+        var moved = await SendAsync(
+            HttpMethod.Put, $"/materials/{material.Id}/folder", TeacherId, new { folderId = (Guid?)null });
+        Assert.That(moved.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+
+        var removed = await RemoveAsync(TeacherId, folder.Id);
+
+        Assert.That(removed.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That(await ExistsAsync(folder), Is.False);
     }
 
     [Test]

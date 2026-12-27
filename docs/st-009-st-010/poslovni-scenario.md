@@ -59,7 +59,7 @@ Koraci 1–6a, 7 (kreiranje fascikle i podfascikle, preimenovanje fascikle u kor
 - ST-009: prikaz detalja materijala i preuzimanja priloga u konzolnom scenariju (`MaterialDetailsView` i `AttachmentDownloadView` postoje i testirani su, ali nisu uključeni u `St009St010Scenario`).
 - ST-009: adapter nad servisom ST-005 umesto privremenog `InMemoryOfferingStaffChecker`.
 - ST-010: promena redosleda, premeštanje fascikli i provera ciklusa.
-- ST-010 (US-10): odbijanje uklanjanja neprazne fascikle i potvrda u ConsoleUi (urađen je samo HTTP `DELETE`, bez provere sadržaja).
+- ST-010 (US-10): potvrda i uklanjanje fascikle u ConsoleUi (urađen je HTTP `DELETE`, uz odbijanje neprazne fascikle).
 - ST-010: prikaz iste strukture studentu, sa samo dostupnim sadržajem.
 - ST-010: kada se uvede baza, automatski ponovni pokušaj sa istim nazivom za `fascikla.redosled_zauzet` (sada korisnik sam ponavlja zahtev).
 - Trajno skladište (baza) po zajedničkoj odluci projekta.
