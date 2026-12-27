@@ -57,7 +57,7 @@ public sealed class CreateMaterialFolderHandler
             // Ista greška za nepostojeću fasciklu i fasciklu drugog izvođenja, da odgovor
             // ne otkriva da fascikla postoji na drugom izvođenju.
             if (parent.IsFailure || parent.Value.CourseOfferingId != command.CourseOfferingId)
-                return Failure("fascikla.nije_pronadjena", "Nadređena fascikla ne postoji.");
+                return Failure(MaterialFolderErrors.ParentNotFoundCode, MaterialFolderErrors.ParentNotFoundMessage);
         }
 
         var siblings = await _repository.ListByParentAsync(

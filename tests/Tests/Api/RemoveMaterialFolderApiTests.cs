@@ -99,7 +99,7 @@ public sealed class RemoveMaterialFolderApiTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.That(body.RootElement.GetProperty("detail").GetString(),
-            Is.EqualTo("Fascikla nije prazna. Prvo premestite njen sadržaj."));
+            Is.EqualTo("Fascikla nije prazna. Prvo premestite materijale i uklonite podfascikle."));
     }
 
     // Vraća jedinu fasciklu u korenu; struktura posle odbijanja mora ostati ispravna (200).

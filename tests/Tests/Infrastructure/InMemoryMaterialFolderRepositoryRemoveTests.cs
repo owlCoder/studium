@@ -67,6 +67,26 @@ public sealed class InMemoryMaterialFolderRepositoryRemoveTests
         Assert.That((await _repository.RemoveAsync(parent.Id)).IsSuccess, Is.True);
     }
 
+    // Uspeva ili dodavanje podfascikle ili uklanjanje nadređene, pa podfascikla nikad ne ostaje bez nadređene.
+    [Test]
+    public async Task RemoveAsync_WhileSubfolderIsAdded_ExactlyOneSucceeds()
+    {
+        for (var i = 0; i < 100; i++)
+        {
+            var parent = await AddAsync($"Vežbe {i}", i);
+            var child = new MaterialFolder(Guid.NewGuid(), OfferingId, parent.Id, "Vežba 1", 0);
+
+            var results = await Task.WhenAll(
+                Task.Run(() => _repository.RemoveAsync(parent.Id)),
+                Task.Run(() => _repository.AddAsync(child)));
+
+            Assert.That(results.Count(r => r.IsSuccess), Is.EqualTo(1));
+            Assert.That(
+                results.Single(r => r.IsFailure).Error.Code,
+                Is.EqualTo(results[0].IsFailure ? "fascikla.nije_prazna" : "fascikla.nije_pronadjena"));
+        }
+    }
+
     [Test]
     public async Task RemoveAsync_UnknownFolder_ReturnsNotFoundAndChangesNothing()
     {

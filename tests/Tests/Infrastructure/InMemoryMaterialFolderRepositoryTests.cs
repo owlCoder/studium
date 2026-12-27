@@ -42,14 +42,14 @@ public sealed class InMemoryMaterialFolderRepositoryTests
     {
         var root = Folder("Vežbe", 0);
         var child = Folder("Vežba 1", 0, parentId: root.Id);
-        var unknownParent = Folder("Vežba 2", 0, parentId: Guid.NewGuid());
+        var grandchild = Folder("Rešenja", 0, parentId: child.Id);
         var otherOffering = Folder("Vežbe", 0, offeringId: Guid.NewGuid());
-        foreach (var folder in new[] { root, child, unknownParent, otherOffering })
+        foreach (var folder in new[] { root, child, grandchild, otherOffering })
             Assert.That((await _repository.AddAsync(folder)).IsSuccess, Is.True);
 
         var result = await _repository.ListByOfferingAsync(OfferingId);
 
-        Assert.That(result.Value, Is.EquivalentTo(new[] { root, child, unknownParent }));
+        Assert.That(result.Value, Is.EquivalentTo(new[] { root, child, grandchild }));
     }
 
     [Test]
@@ -72,6 +72,17 @@ public sealed class InMemoryMaterialFolderRepositoryTests
 
         Assert.That(result.Error.Code, Is.EqualTo("fascikla.duplikat"));
         Assert.That(await ListAsync(), Is.EqualTo(new[] { original }));
+    }
+
+    [Test]
+    public async Task AddAsync_UnknownParent_ReturnsNotFoundAndSavesNothing()
+    {
+        var result = await _repository.AddAsync(Folder("Vežba 1", 0, parentId: Guid.NewGuid()));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo("fascikla.nije_pronadjena"));
+        Assert.That(result.Error.Message, Is.EqualTo("Nadređena fascikla ne postoji."));
+        Assert.That((await _repository.ListByOfferingAsync(OfferingId)).Value, Is.Empty);
     }
 
     [TestCase(" vežbe ", 1, "fascikla.naziv_zauzet")]

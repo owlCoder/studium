@@ -6,8 +6,8 @@ namespace Infrastructure.Materials;
 /// <summary>
 /// Memorijski adapter za fascikle materijala (ST-010); nema trajnog čuvanja podataka.
 /// Služi do uvođenja baze (zahteva ADR, videti docs/architecture.md).
-/// Jedinstvenost naziva i mesta na istom nivou proverava se pod istim zaključavanjem kao upis,
-/// što bi u bazi radila <c>UNIQUE</c> ograničenja.
+/// Jedinstvenost naziva i mesta na istom nivou i postojanje nadređene fascikle proveravaju se pod
+/// istim zaključavanjem kao izmena, što bi u bazi radili <c>UNIQUE</c> ograničenja i strani ključ.
 /// Greške vraća kao <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005).
 /// </summary>
 public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
@@ -27,6 +27,14 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
                 return Task.FromResult(Failure(
                     "fascikla.duplikat",
                     $"Fascikla sa identifikatorom '{folder.Id}' već postoji."));
+            }
+
+            // Nadređena fascikla je mogla biti uklonjena posle provere u slučaju upotrebe.
+            if (folder.ParentFolderId is Guid parentId && !_folders.ContainsKey(parentId))
+            {
+                return Task.FromResult(Failure(
+                    MaterialFolderErrors.ParentNotFoundCode,
+                    MaterialFolderErrors.ParentNotFoundMessage));
             }
 
             var siblings = OnLevel(folder.CourseOfferingId, folder.ParentFolderId);
@@ -106,8 +114,8 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
             if (_folders.Values.Any(f => f.ParentFolderId == id))
             {
                 return Task.FromResult(Failure(
-                    "fascikla.nije_prazna",
-                    "Fascikla nije prazna. Prvo premestite njen sadržaj."));
+                    MaterialFolderErrors.NotEmptyCode,
+                    MaterialFolderErrors.NotEmptyMessage));
             }
 
             _folders.Remove(id);

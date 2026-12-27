@@ -716,7 +716,7 @@ Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje dem
 - Neuspelo slanje ne prijavljuje uspeh i ne ostavlja zapis priloga bez datoteke.
 - Spoljna veza mora biti puna adresa.
 - Izmena materijala se čuva samo ako ga niko nije izmenio posle učitavanja (`Material.Version`); inače se odbija (kod `materijal.zastarela_verzija`), a ranija izmena ostaje.
-- ST-010: uklanja se samo prazna fascikla. Podfascikla ili materijal u bilo kom stanju objave sprečava uklanjanje (kod `fascikla.nije_prazna`); sadržaj se prvo premešta.
+- ST-010: uklanja se samo prazna fascikla. Podfascikla ili materijal u bilo kom stanju objave sprečava uklanjanje (kod `fascikla.nije_prazna`); materijali se prvo premeštaju, a podfascikle uklanjaju.
 - Odbijena operacija ne menja prethodno važeće stanje.
 
 ### Integracija sa drugim delovima
@@ -734,7 +734,7 @@ Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje dem
 - Detalji materijala za studenta nemaju HTTP endpoint; `MaterialDetailsView` i `AttachmentDownloadView` nisu uključeni u konzolni scenario.
 - U API-ju uređivanje materijala i fascikli za sada vraća `403`, jer privremeni `InMemoryOfferingStaffChecker` nema angažovanja. Potreban interfejs tima ST-005 već postoji (`ITeachingStaffQueries.IsStaffOnOfferingAsync`); nedostaje naš adapter koji ga povezuje sa `IOfferingStaffChecker`.
 - ST-010 (US-10): uklanjanje fascikle ima samo HTTP endpoint; potvrda i ulaz u ConsoleUi nisu urađeni. Pošto premeštanje fascikli ne postoji, prazne podfascikle se uklanjaju odozdo naviše.
-- ST-010 (US-10): fascikle i materijali su u odvojenim memorijskim skladištima, bez zajedničke transakcije. Materijal ili podfascikla koje istovremeni zahtev doda tačno između provere i uklanjanja mogu ostati bez fascikle, pa struktura postaje neispravna (`struktura.neispravna`). U bazi to treba da spreče strani ključevi sa `ON DELETE RESTRICT`.
+- ST-010 (US-10): fascikle i materijali su u odvojenim memorijskim skladištima, bez zajedničke transakcije. Materijal koji istovremeni zahtev doda ili premesti u fasciklu tačno između provere i uklanjanja može ostati bez fascikle, pa struktura postaje neispravna (`struktura.neispravna`). U bazi to treba da spreči strani ključ sa `ON DELETE RESTRICT`. Podfascikle nemaju taj rizik, jer se proveravaju nedeljivo sa upisom i uklanjanjem.
 - ST-010: promena redosleda, premeštanje fascikli i prikaz studentu nisu implementirani. Preimenovanje menja samo naziv fascikle, ne i njeno mesto.
 - Podaci su u memoriji i gube se po zaustavljanju; datoteke priloga su na lokalnom disku.
 

@@ -59,7 +59,7 @@ public sealed class RemoveMaterialFolderHandler
             return Failure(materials.Error.Code, materials.Error.Message);
 
         if (materials.Value.Any(m => m.FolderId == folder.Id))
-            return Failure("fascikla.nije_prazna", "Fascikla nije prazna. Prvo premestite njen sadržaj.");
+            return Failure(MaterialFolderErrors.NotEmptyCode, MaterialFolderErrors.NotEmptyMessage);
 
         // Repozitorijum odbija fasciklu sa podfasciklama i fasciklu koju je istovremeni zahtev već uklonio.
         return await _folders.RemoveAsync(folder.Id, cancellationToken);

@@ -175,10 +175,14 @@ public sealed class StaffMaterialStructureFormTests
     [Test]
     public async Task RunAsync_FolderWithUnknownParent_ShowsErrorAndNotEmptyState()
     {
-        var folders = new InMemoryMaterialFolderRepository();
-        await folders.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, Guid.NewGuid(), "Vežba 1", 0));
+        // Skladište odbija nepostojeću nadređenu fasciklu, pa neispravne podatke daje mock.
+        var folders = new Mock<IMaterialFolderRepository>();
+        folders
+            .Setup(r => r.ListByOfferingAsync(OfferingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<IReadOnlyList<MaterialFolder>>.Success(
+                [new MaterialFolder(Guid.NewGuid(), OfferingId, Guid.NewGuid(), "Vežba 1", 0)]));
 
-        var (result, output) = await RunFormAsync(new InMemoryMaterialRepository(), folders, "1\n\n");
+        var (result, output) = await RunFormAsync(new InMemoryMaterialRepository(), folders.Object, "1\n\n");
 
         Assert.Multiple(() =>
         {

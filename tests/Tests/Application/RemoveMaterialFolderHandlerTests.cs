@@ -107,7 +107,7 @@ public sealed class RemoveMaterialFolderHandlerTests
 
         var result = await _handler.HandleAsync(Command(folder));
 
-        AssertFailure(result, "fascikla.nije_prazna", "Fascikla nije prazna. Prvo premestite njen sadržaj.");
+        AssertFailure(result, "fascikla.nije_prazna", "Fascikla nije prazna. Prvo premestite materijale i uklonite podfascikle.");
         Assert.That(await ExistsAsync(folder), Is.True);
         Assert.That((await _materials.GetByIdAsync(material.Id)).Value.FolderId, Is.EqualTo(folder.Id));
     }
@@ -121,7 +121,7 @@ public sealed class RemoveMaterialFolderHandlerTests
 
         var rejected = await _handler.HandleAsync(Command(parent));
 
-        AssertFailure(rejected, "fascikla.nije_prazna", "Fascikla nije prazna. Prvo premestite njen sadržaj.");
+        AssertFailure(rejected, "fascikla.nije_prazna", "Fascikla nije prazna. Prvo premestite materijale i uklonite podfascikle.");
         Assert.That(await ExistsAsync(parent), Is.True);
         Assert.That(await ExistsAsync(child), Is.True);
 
