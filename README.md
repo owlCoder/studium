@@ -727,7 +727,7 @@ Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje dem
 | ST-002 prijava | ST-009 koristi | identitet korisnika (`ClaimTypes.NameIdentifier`) | privremeno demo prijava ST-006 |
 | ST-005 nastavnici i saradnici | ST-009 koristi | `IOfferingStaffChecker` | privremeni `InMemoryOfferingStaffChecker`; interfejs ST-005 postoji (`ITeachingStaffQueries`), nedostaje naš adapter |
 | ST-006 upis studenata | ST-009 koristi | članstvo studenta u izvođenju (`IMembershipReader` iz ST-018) | povezano u API-ju (`EnrollmentMembershipReader`) |
-| ST-010 organizacija materijala | ST-010 koristi ST-009 | `Material.Id` | planirano; urađeno kreiranje fascikle u korenu izvođenja (HTTP i ConsoleUi), kreiranje podfascikle (HTTP i ConsoleUi), preimenovanje fascikle (HTTP i ConsoleUi), uklanjanje prazne fascikle (HTTP i ConsoleUi, uz potvrdu), izbor fascikle pri kreiranju materijala (HTTP i ConsoleUi), premeštanje materijala (HTTP i ConsoleUi) i prikaz strukture za nastavnika (HTTP i ConsoleUi) |
+| ST-010 organizacija materijala | ST-010 koristi ST-009 | `Material.Id` | planirano; urađeno kreiranje fascikle u korenu izvođenja (HTTP i ConsoleUi), kreiranje podfascikle (HTTP i ConsoleUi), preimenovanje fascikle (HTTP i ConsoleUi), uklanjanje prazne fascikle (HTTP i ConsoleUi, uz potvrdu), izbor fascikle pri kreiranju materijala (HTTP i ConsoleUi), premeštanje materijala (HTTP i ConsoleUi) i prikaz strukture za nastavnika (HTTP i ConsoleUi) i za upisanog studenta (samo HTTP) |
 
 ### Ograničenja
 
@@ -736,7 +736,7 @@ Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje dem
 - U API-ju uređivanje materijala i fascikli za sada vraća `403`, jer privremeni `InMemoryOfferingStaffChecker` nema angažovanja. Potreban interfejs tima ST-005 već postoji (`ITeachingStaffQueries.IsStaffOnOfferingAsync`); nedostaje naš adapter koji ga povezuje sa `IOfferingStaffChecker`.
 - ST-010 (US-10): pošto premeštanje fascikli ne postoji, prazne podfascikle se uklanjaju odozdo naviše. Potvrdu traži samo ConsoleUi; HTTP `DELETE` uklanja praznu fasciklu odmah.
 - ST-010 (US-10): fascikle i materijali su u odvojenim memorijskim skladištima, bez zajedničke transakcije. Materijal koji istovremeni zahtev doda ili premesti u fasciklu tačno između provere i uklanjanja može ostati bez fascikle, pa struktura postaje neispravna (`struktura.neispravna`). U bazi to treba da spreči strani ključ sa `ON DELETE RESTRICT`. Podfascikle nemaju taj rizik, jer se proveravaju nedeljivo sa upisom i uklanjanjem.
-- ST-010: promena redosleda, premeštanje fascikli i prikaz studentu nisu implementirani. Preimenovanje menja samo naziv fascikle, ne i njeno mesto.
+- ST-010: promena redosleda, premeštanje fascikli nisu implementirani. Struktura za studenta postoji samo kao HTTP endpoint; prikaz u konzoli nije urađen. Preimenovanje menja samo naziv fascikle, ne i njeno mesto.
 - Podaci su u memoriji i gube se po zaustavljanju; datoteke priloga su na lokalnom disku.
 
 ### Dijagrami i dokumenti

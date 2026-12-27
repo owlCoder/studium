@@ -111,6 +111,20 @@ public sealed class GetMaterialStructureForStudentHandlerTests
         Assert.That(result.Value.Folders.Single().Materials, Is.Empty);
     }
 
+    [Test]
+    public async Task HandleAsync_WithdrawnMaterial_IsNotInTree()
+    {
+        var folder = await AddFolderAsync("Vežbe");
+        var material = await AddMaterialAsync("Povučen", folder.Id);
+        material.Withdraw();
+        Assert.That((await _materials.UpdateAsync(material)).IsSuccess, Is.True);
+
+        var result = await HandleAsync(StudentId);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error.Message);
+        Assert.That(result.Value.Folders.Single().Materials, Is.Empty);
+    }
+
     // Negativno ponašanje
 
     [Test]
