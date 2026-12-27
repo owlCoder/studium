@@ -2,6 +2,7 @@ using Application.Materials;
 using ConsoleUi.Materials;
 using Domain.Materials;
 using Infrastructure.Materials;
+using Moq;
 using NUnit.Framework;
 
 namespace Tests.ConsoleUi;
@@ -17,7 +18,7 @@ public sealed class CreateMaterialFormTests
     private static readonly Guid OfferingId = Guid.NewGuid();
 
     private InMemoryMaterialRepository _repository = null!;
-    private InMemoryMaterialFolderRepository _folders = null!;
+    private IMaterialFolderRepository _folders = null!;
 
     [SetUp]
     public void SetUp()
@@ -243,7 +244,13 @@ public sealed class CreateMaterialFormTests
     [Test]
     public async Task RunAsync_StructureCannotBeRead_SavesNothing()
     {
-        await _folders.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, Guid.NewGuid(), "Bez nadređene", 0));
+        // Skladište odbija nepostojeću nadređenu fasciklu, pa neispravne podatke daje mock.
+        var folders = new Mock<IMaterialFolderRepository>();
+        folders
+            .Setup(r => r.ListByOfferingAsync(OfferingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<IReadOnlyList<MaterialFolder>>.Success(
+                [new MaterialFolder(Guid.NewGuid(), OfferingId, Guid.NewGuid(), "Bez nadređene", 0)]));
+        _folders = folders.Object;
 
         var (result, output) = await RunFormAsync("Zadaci\n\n\n");
 

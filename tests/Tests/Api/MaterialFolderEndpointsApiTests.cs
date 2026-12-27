@@ -8,6 +8,7 @@ using Infrastructure.Materials;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
 using NUnit.Framework;
 
 namespace Tests.Api;
@@ -274,7 +275,17 @@ public sealed class MaterialFolderEndpointsApiTests
     [Test]
     public async Task GetStructure_FolderWithUnknownParent_Returns500AndNotEmptyStructure()
     {
-        await AddFolderAsync(Guid.NewGuid(), Guid.NewGuid(), "Vežba 1");
+        // Skladište odbija nepostojeću nadređenu fasciklu, pa neispravne podatke daje mock.
+        var folders = new Mock<IMaterialFolderRepository>();
+        folders
+            .Setup(r => r.ListByOfferingAsync(OfferingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<IReadOnlyList<MaterialFolder>>.Success(
+                [new MaterialFolder(Guid.NewGuid(), OfferingId, Guid.NewGuid(), "Vežba 1", 0)]));
+        _client.Dispose();
+        _client = _factory
+            .WithWebHostBuilder(builder => builder.ConfigureTestServices(
+                services => services.AddSingleton(folders.Object)))
+            .CreateClient();
 
         var response = await GetStructureAsync(TeacherId, OfferingId);
 

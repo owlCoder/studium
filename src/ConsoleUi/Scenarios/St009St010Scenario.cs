@@ -9,7 +9,7 @@ namespace ConsoleUi.Scenarios;
 /// <summary>
 /// Demonstracija ST-009 (nastavni materijali) i ST-010 (organizacija nastavnih materijala)
 /// nad sintetičkim podacima u memoriji: kreiranje i izmena materijala, otpremanje priloga,
-/// spoljne veze, kreiranje fascikle u korenu izvođenja i podfascikle u prikazu strukture, kreiranje materijala u izabranoj fascikli, struktura fascikli i materijala, objava materijala iz liste za nastavnika,
+/// spoljne veze, kreiranje fascikle u korenu izvođenja, kreiranje podfascikle i uklanjanje prazne fascikle u prikazu strukture, kreiranje materijala u izabranoj fascikli, struktura fascikli i materijala, objava materijala iz liste za nastavnika,
 /// lista materijala za studenta i povlačenje materijala sa potvrdom.
 /// Pokretanje: <c>dotnet run --project src/ConsoleUi -- st-009-010</c>.
 /// Stvarna provera osoblja (ST-005) i prijava (ST-002) još nisu integrisane.
@@ -180,9 +180,19 @@ public static class St009St010Scenario
             .RunAsync(demoTeacherId, demoMaterial.CourseOfferingId, demoMaterial.Id);
 
         // ST-010, US-04: struktura fascikli i materijala izvođenja za nastavnika,
-        // sa opcijom za novu podfasciklu u izabranoj fascikli (US-02).
+        // sa opcijama za novu podfasciklu u izabranoj fascikli (US-02) i za uklanjanje
+        // prazne fascikle uz potvrdu (US-10, podrazumevano „ne”).
         Console.WriteLine();
-        await new StaffMaterialStructureForm(structureHandler, createFolderForm, Console.In, Console.Out)
+        var removeFolderForm = new RemoveMaterialFolderForm(
+            new RemoveMaterialFolderHandler(materials, folders, folderStaffChecker),
+            Console.In,
+            Console.Out);
+        await new StaffMaterialStructureForm(
+            structureHandler,
+            createFolderForm,
+            removeFolderForm,
+            Console.In,
+            Console.Out)
             .RunAsync(demoTeacherId, demoMaterial.CourseOfferingId);
 
         // ST-009, US-08: lista materijala izvođenja za nastavnika sa oznakom stanja i dugmetom

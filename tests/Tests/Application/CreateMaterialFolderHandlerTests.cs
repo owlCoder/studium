@@ -83,12 +83,44 @@ public sealed class CreateMaterialFolderHandlerTests
     [Test]
     public async Task HandleAsync_IgnoresSubfoldersWhenChoosingNameAndOrder()
     {
-        await _repository.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, Guid.NewGuid(), "Vežbe", 3));
+        var parent = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Predavanja", 0);
+        await _repository.AddAsync(parent);
+        await _repository.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, parent.Id, "Vežbe", 3));
 
         var result = await _handler.HandleAsync(Command("Vežbe"));
 
         Assert.That(result.IsSuccess, Is.True);
-        Assert.That(result.Value.SortOrder, Is.Zero);
+        Assert.That(result.Value.SortOrder, Is.EqualTo(1));
+    }
+
+    // Istovremeni zahtev uklanja nadređenu fasciklu posle provere da postoji, a pre upisa podfascikle.
+    [Test]
+    public async Task HandleAsync_ParentRemovedBeforeSaving_ReturnsNotFoundAndSavesNothing()
+    {
+        var parent = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 0);
+        await _repository.AddAsync(parent);
+        var repository = new Mock<IMaterialFolderRepository>();
+        repository
+            .Setup(x => x.GetByIdAsync(parent.Id, It.IsAny<CancellationToken>()))
+            .Returns(() => _repository.GetByIdAsync(parent.Id));
+        repository
+            .Setup(x => x.ListByParentAsync(OfferingId, parent.Id, It.IsAny<CancellationToken>()))
+            .Returns(async () =>
+            {
+                Assert.That((await _repository.RemoveAsync(parent.Id)).IsSuccess, Is.True);
+                return await _repository.ListByParentAsync(OfferingId, parent.Id);
+            });
+        repository
+            .Setup(x => x.AddAsync(It.IsAny<MaterialFolder>(), It.IsAny<CancellationToken>()))
+            .Returns((MaterialFolder folder, CancellationToken token) => _repository.AddAsync(folder, token));
+        var handler = new CreateMaterialFolderHandler(
+            repository.Object, new InMemoryOfferingStaffChecker([(TeacherId, OfferingId)]));
+
+        var result = await handler.HandleAsync(Command("Vežba 1", parentFolderId: parent.Id));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo("fascikla.nije_pronadjena"));
+        Assert.That((await _repository.ListByOfferingAsync(OfferingId)).Value, Is.Empty);
     }
 
     [Test]
