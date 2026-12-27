@@ -1,0 +1,148 @@
+using Application.Materials;
+using ConsoleUi.Materials;
+using Domain.Materials;
+using Infrastructure.Materials;
+using NUnit.Framework;
+
+namespace Tests.ConsoleUi;
+
+/// <summary>
+/// ST-010, US-12: sadržaj fascikle sa putanjom iznad njega.
+/// </summary>
+[TestFixture]
+public sealed class StaffMaterialFolderContentFormTests
+{
+    private static readonly Guid TeacherId = Guid.NewGuid();
+    private static readonly Guid OfferingId = Guid.NewGuid();
+    private static readonly Guid EmptyOfferingId = Guid.NewGuid();
+
+    // Struktura: Vežbe → Vežba 1 (materijal „Zadaci”), prazna fascikla „Ispit”; u korenu „Plan rada”.
+    private static async Task<(MaterialResult<MaterialFolderNode> Result, string Output)> RunFormAsync(
+        string userInput,
+        Guid? userId = null,
+        Guid? offeringId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var exercises = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 0);
+        var first = new MaterialFolder(Guid.NewGuid(), OfferingId, exercises.Id, "Vežba 1", 0);
+        var exam = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Ispit", 1);
+        var folders = new InMemoryMaterialFolderRepository();
+        foreach (var folder in new[] { exercises, first, exam })
+            await folders.AddAsync(folder);
+
+        var materials = new InMemoryMaterialRepository();
+        await materials.AddAsync(new Material(Guid.NewGuid(), OfferingId, "Plan rada", ""));
+        await materials.AddAsync(new Material(Guid.NewGuid(), OfferingId, "Zadaci", "", first.Id));
+
+        var output = new StringWriter();
+        var form = new StaffMaterialFolderContentForm(
+            new GetMaterialStructureForStaffHandler(
+                materials,
+                folders,
+                new InMemoryOfferingStaffChecker([(TeacherId, OfferingId), (TeacherId, EmptyOfferingId)])),
+            new StringReader(userInput),
+            output);
+
+        var result = await form.RunAsync(userId ?? TeacherId, offeringId ?? OfferingId, cancellationToken);
+        return (result, output.ToString());
+    }
+
+    private static string[] LastScreen(string output) =>
+        output[output.LastIndexOf("Putanja:", StringComparison.Ordinal)..]
+            .Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+
+    [TestCase("\n")]
+    [TestCase("")]
+    public async Task RunAsync_StartsInRootWithPathAboveContent(string userInput)
+    {
+        var (result, output) = await RunFormAsync(userInput);
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(LastScreen(output)[..4], Is.EqualTo(new[]
+        {
+            "Putanja: Koren izvođenja",
+            "  1. Vežbe",
+            "  2. Ispit",
+            "  - Plan rada — Nacrt"
+        }));
+    }
+
+    [Test]
+    public async Task RunAsync_OpeningNestedFolder_ShowsWholePathAndOnlyItsContent()
+    {
+        var (result, output) = await RunFormAsync("1\n1\n");
+
+        Assert.That(result.Value.Name, Is.EqualTo("Vežba 1"));
+        Assert.That(LastScreen(output), Is.EqualTo(new[]
+        {
+            "Putanja: Koren izvođenja › Vežbe › Vežba 1",
+            "  - Zadaci — Nacrt"
+        }));
+    }
+
+    [Test]
+    public async Task RunAsync_OpeningEmptyFolder_ShowsPathAndThatItIsEmpty()
+    {
+        var (_, output) = await RunFormAsync("2\n");
+
+        Assert.That(LastScreen(output), Is.EqualTo(new[]
+        {
+            "Putanja: Koren izvođenja › Ispit",
+            StaffMaterialFolderContentForm.EmptyFolderMessage
+        }));
+    }
+
+    [TestCase("0")]
+    [TestCase("3")]
+    [TestCase("abc")]
+    public async Task RunAsync_InvalidNumber_StaysInSameFolder(string choice)
+    {
+        var (result, output) = await RunFormAsync($"{choice}\n\n");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(output, Does.Contain("Neispravan izbor."));
+            Assert.That(LastScreen(output)[0], Is.EqualTo("Putanja: Koren izvođenja"));
+        });
+    }
+
+    // Prazno izvođenje nije greška.
+    [Test]
+    public async Task RunAsync_EmptyOffering_ShowsRootPathAndEmptyContent()
+    {
+        var (result, output) = await RunFormAsync("", offeringId: EmptyOfferingId);
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(LastScreen(output), Is.EqualTo(new[]
+        {
+            "Putanja: Koren izvođenja",
+            StaffMaterialFolderContentForm.EmptyFolderMessage
+        }));
+    }
+
+    [Test]
+    public async Task RunAsync_UserNotStaff_ShowsOnlyReason()
+    {
+        var (result, output) = await RunFormAsync("1\n", userId: Guid.NewGuid());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error.Code, Is.EqualTo("fascikla.pristup_odbijen"));
+            Assert.That(output.Trim(), Is.EqualTo(
+                "Sadržaj fascikle nije dostupan: Strukturu materijala vidi samo nastavno osoblje izvođenja."));
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_CancelledRequest_ReturnsCancelledWithoutPath()
+    {
+        var (result, output) = await RunFormAsync("1\n", cancellationToken: new CancellationToken(canceled: true));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error.Code, Is.EqualTo("zahtev.otkazan"));
+            Assert.That(output, Does.Not.Contain("Putanja:"));
+        });
+    }
+}
