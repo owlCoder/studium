@@ -230,6 +230,9 @@ builder.Services.AddScoped<EditAnnouncementHandler>();
 // US-8.2: čuvanje nacrta obaveštenja.
 builder.Services.AddScoped<ICreateAnnouncementDraft, CreateAnnouncementDraftHandler>();
 
+// US-8.8: lista obaveštenja za osoblje.
+builder.Services.AddScoped<IListStaffAnnouncements, ListStaffAnnouncementsHandler>();
+
 // US-8.3: objava i povlačenje obaveštenja.
 builder.Services.AddScoped<PublishAnnouncementHandler>();
 builder.Services.AddScoped<WithdrawAnnouncementHandler>();
@@ -480,6 +483,7 @@ app.MapOfferingStatusEndpoints();
 app.MapHomeEndpoints();
 app.MapEditAnnouncementEndpoint();
 app.MapCreateAnnouncementDraftEndpoint();
+app.MapStaffAnnouncementsEndpoint();
 app.MapAnnouncementPublicationEndpoints();
 app.MapStudentAnnouncementsEndpoint();
 app.MapStudentAssignmentEndpoints();
