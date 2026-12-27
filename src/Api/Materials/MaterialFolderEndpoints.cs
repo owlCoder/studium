@@ -18,6 +18,9 @@ public static class MaterialFolderEndpoints
         // US-04: struktura fascikli i materijala izvođenja za nastavno osoblje.
         app.MapGet("/offerings/{offeringId:guid}/material-folders", GetStructureAsync);
 
+        // Struktura za studenta: iste fascikle, samo objavljeni materijali.
+        app.MapGet("/offerings/{offeringId:guid}/material-structure", GetStructureForStudentAsync);
+
         // Preimenovanje foldera. Fascikla se traži po identifikatoru, a izvođenje se
         // čita iz nje, pa adresa ne nosi izvođenje.
         app.MapPut("/material-folders/{folderId:guid}/name", RenameFolderAsync);
@@ -85,6 +88,30 @@ public static class MaterialFolderEndpoints
         return Results.Ok(new MaterialStructureResponse(
             root.Folders.Select(MaterialFolderResponse.From).ToArray(),
             root.Materials.Select(StructureMaterialResponse.From).ToArray()));
+    }
+
+    // 401 bez identiteta → 403 ako korisnik nije aktivan student izvođenja (ST-006)
+    // → 500 ako su sačuvani podaci o fasciklama neispravni → 200 sa stablom.
+    private static async Task<IResult> GetStructureForStudentAsync(
+        Guid offeringId,
+        HttpContext httpContext,
+        GetMaterialStructureForStudentHandler handler,
+        CancellationToken cancellationToken)
+    {
+        if (!MaterialEndpoints.TryGetUserId(httpContext, out var userId))
+            return Results.Unauthorized();
+
+        var result = await handler.HandleAsync(
+            new GetMaterialStructureForStudentQuery(userId, offeringId),
+            cancellationToken);
+
+        if (result.IsFailure)
+            return ToHttp(result.Error, validationKey: "request");
+
+        var root = result.Value;
+        return Results.Ok(new StudentMaterialStructureResponse(
+            root.Folders.Select(StudentMaterialFolderResponse.From).ToArray(),
+            root.Materials.Select(StudentStructureMaterialResponse.From).ToArray()));
     }
 
     // 401 bez identiteta → 404 ako fascikla ne postoji → 403 ako korisnik nije nastavno osoblje
@@ -316,4 +343,62 @@ internal sealed class StructureMaterialResponse
 
     public static StructureMaterialResponse From(StaffMaterialListItem material) =>
         new(material.Id, material.Name, material.PublicationState.ToString());
+}
+
+/// <summary>Koren strukture koju vidi student (ST-010, struktura za studenta).</summary>
+internal sealed class StudentMaterialStructureResponse
+{
+    public StudentMaterialStructureResponse(
+        IReadOnlyList<StudentMaterialFolderResponse> folders,
+        IReadOnlyList<StudentStructureMaterialResponse> materials)
+    {
+        Folders = folders;
+        Materials = materials;
+    }
+
+    public IReadOnlyList<StudentMaterialFolderResponse> Folders { get; }
+    public IReadOnlyList<StudentStructureMaterialResponse> Materials { get; }
+}
+
+internal sealed class StudentMaterialFolderResponse
+{
+    public StudentMaterialFolderResponse(
+        Guid id,
+        string name,
+        IReadOnlyList<StudentMaterialFolderResponse> folders,
+        IReadOnlyList<StudentStructureMaterialResponse> materials)
+    {
+        Id = id;
+        Name = name;
+        Folders = folders;
+        Materials = materials;
+    }
+
+    public Guid Id { get; }
+    public string Name { get; }
+    public IReadOnlyList<StudentMaterialFolderResponse> Folders { get; }
+    public IReadOnlyList<StudentStructureMaterialResponse> Materials { get; }
+
+    public static StudentMaterialFolderResponse From(MaterialFolderNode folder) =>
+        new(
+            folder.Id,
+            folder.Name,
+            folder.Folders.Select(From).ToArray(),
+            folder.Materials.Select(StudentStructureMaterialResponse.From).ToArray());
+}
+
+/// <summary>Bez stanja objave: student vidi samo objavljene materijale.</summary>
+internal sealed class StudentStructureMaterialResponse
+{
+    public StudentStructureMaterialResponse(Guid id, string name)
+    {
+        Id = id;
+        Name = name;
+    }
+
+    public Guid Id { get; }
+    public string Name { get; }
+
+    public static StudentStructureMaterialResponse From(StaffMaterialListItem material) =>
+        new(material.Id, material.Name);
 }
