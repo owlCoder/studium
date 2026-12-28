@@ -1,4 +1,5 @@
 using Application.Notifications;
+using Domain.Common;
 using Domain.Notifications;
 
 namespace Infrastructure.Notifications;
@@ -9,7 +10,7 @@ namespace Infrastructure.Notifications;
 /// Ne baca izuzetke: neispravan ulaz i nepostojeće obaveštenje vraćaju false.
 /// Rad u memoriji je trenutan, pa se CancellationToken ne proverava.
 /// </summary>
-public sealed class InMemoryNotificationRepository : INotificationWriter, INotificationReader
+public sealed class InMemoryNotificationRepository : INotificationWriter, INotificationReader, INotificationStoreStatus
 {
     private readonly List<Notification> _notifications = new();
     private readonly object _sync = new();
@@ -78,6 +79,10 @@ public sealed class InMemoryNotificationRepository : INotificationWriter, INotif
             return Task.FromResult(true);
         }
     }
+
+    /// <summary>Memorija je uvek dostupna.</summary>
+    public Task<Result> CheckAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result.Success());
 
     private bool ContainsEvent(Guid recipientId, string eventKey) =>
         _notifications.Any(n =>

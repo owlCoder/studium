@@ -117,4 +117,14 @@ public sealed class InMemoryNotificationRepositoryTests
 
         Assert.That(saved, Is.False);
     }
+
+    [Test]
+    public async Task CheckAsync_MemoryStore_AlwaysSucceeds()
+    {
+        var repository = new InMemoryNotificationRepository();
+
+        var status = await repository.CheckAsync();
+
+        Assert.That(status.IsSuccess, Is.True);
+    }
 }
