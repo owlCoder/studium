@@ -920,18 +920,15 @@ dotnet run --project src/Api                    # API, korisnik se bira zaglavlj
 dotnet test
 ```
 
+**Početni podaci (seed):** pri prvom pokretanju API-ja, ako fajl `src/Api/App_Data/st-017/obavestenja.json` ne postoji, upisuju se tri demo obaveštenja za demo studenta (`aaaaaaaa-0000-0000-0000-000000000001`): objavljen zadatak (već pročitano), promenjen rok i objavljen pregled rada. Postojeći fajl se nikad ne prepisuje, ni kada je oštećen (zahtev 4.1). Da se obaveštenja vrate na početne podatke:
+
+```bash
+powershell -ExecutionPolicy Bypass -File scripts/seed-st017.ps1   # Windows
+sh scripts/seed-st017.sh                                          # macOS i Linux
+```
+
+Provera: `GET /api/notifications` sa zaglavljem `X-Demo-UserId: aaaaaaaa-0000-0000-0000-000000000001` vraća tri obaveštenja demo studenta, od kojih su dva nepročitana.
+
 ### ST-017: Obaveštenja (US-01 – US-08)
 
-Student dobija obaveštenje kada se na predmetu na koji je aktivno upisan objavi zadatak (US-04) ili promeni rok zadatka (US-02); autor rada dobija obaveštenje kada mu je pregled objavljen (US-03). Svako obaveštenje ima ključ događaja, pa isti događaj ne pravi duplikat za istog primaoca. Korisnik vidi samo svoja obaveštenja, najnovija prva (`GET /api/notifications`), može da ih označi kao pročitana (`POST /api/notifications/{id}/read`) i da otvori izvor (`POST /api/notifications/{id}/open`). Pri otvaranju se proverava trenutno stanje: ako je sadržaj povučen ili korisnik više nema pristup predmetu, vraća se razlog umesto izvora. Očekivani neuspeh se ne prijavljuje izuzetkom: koriste se `Result`, `true`/`false`, broj kreiranih obaveštenja i ishod sa razlogom. Obaveštenja se čuvaju trajno u JSON fajlu `src/Api/App_Data/st-017/obavestenja.json` (`JsonNotificationRepository`), pa ostaju i posle ponovnog pokretanja; ako fajla nema, pravi se pri prvom upisu, a oštećen fajl se ne prepisuje i ne zamenjuje praznim ([ADR-0008](docs/adr/0008-st-017-json-skladiste-obavestenja.md)).
-
-Kod: `src/Domain/Notifications`, `src/Application/Notifications`, `src/Infrastructure/Notifications`, `src/Api/Controllers/NotificationsController.cs`. Testovi: `tests/Tests/Domain/NotificationTests.cs`, `tests/Tests/Application/*Notif*Tests.cs`, `tests/Tests/Infrastructure/InMemoryNotificationRepositoryTests.cs`, `tests/Tests/Infrastructure/EnrollmentNotificationRecipientReaderTests.cs`, `tests/Tests/Api/NotificationsApiTests.cs`, `tests/Tests/Api/OpenNotificationApiTests.cs`.
-
-### ST-018: Pretraga sadržaja (US-09 – US-16)
-
-Jedna pretraga (`GET /api/search?q=…&offeringId=…&types=…`) prolazi kroz izvođenja, materijale, zadatke i obaveštenja; svaki izvor implementira isti port `ISearchableContentSource`, a `SearchContentHandler` spaja rezultate. Student vidi samo sadržaj izvođenja na koja je upisan i samo objavljene zadatke; nastavnik vidi i svoje nacrte (`ContentAccessPolicy`, članstvo iz upisa preko `EnrollmentMembershipReader`, uloga preko `IUserRoleReader`; nepoznat korisnik se tretira kao student). Prazan upit ili nepoznata vrsta sadržaja vraća poruku o grešci (`SearchQuery.TryCreate`), bez izuzetka.
-
-Kod: `src/Domain/Search`, `src/Application/Search`, `src/Application/Access`, `src/Infrastructure/Search`, `src/Infrastructure/Access`, `src/Api/Controllers/SearchController.cs`. Testovi: `tests/Tests/Domain/SearchQueryTests.cs`, `tests/Tests/Application/ContentAccessPolicy*Tests.cs`, `tests/Tests/Application/SearchContentHandlerTests.cs`, `tests/Tests/Infrastructure/*SearchSource*Tests.cs`, `tests/Tests/Api/SearchApiTests.cs`.
-
-### Dijagrami
-
-Arhitektura i tok podataka za ST-017 i ST-018: `docs/6/`.
+Student dobija obaveštenje kada se na predmetu na koji je aktivno upisan objavi zadatak (US-04) ili promeni rok zadatka (US-02); autor rada dobija obaveštenje kada mu je pregled objavljen (US-03). Svako obaveštenje ima ključ događaja, pa isti događaj ne pravi duplikat za istog primaoca. Korisnik vidi samo svoja obaveštenja, najnovija prva (`GET /api/notifications`), može da ih označi kao pročitana (`POST /api/notifications/{id}/read`) i da otvori izvor (`POST /api/notifications/{id}/open`). Pri otvaranju se proverava trenutno stanje: ako je sadržaj povučen ili korisnik više nema pristup predmetu, vraća se razlog umesto izvora. Očekivani neuspeh se ne prijavljuje izuzetkom: koriste se `Result`, `true`/`false`, broj kreiranih obaveštenja i ishod sa razlogom. Obaveštenja se čuvaju trajno u JSON fajlu `src/Api/App_Data/st-017/obavestenja.json` (`JsonNotificationRepository`), pa ostaju i posle ponovnog pokretanja; ako fajla nema, pravi se pri prvom upisu, a oštećen fajl se ne prepisuje
