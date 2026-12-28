@@ -1,4 +1,5 @@
 using Application.Notifications;
+using Domain.Common;
 using Domain.Notifications;
 
 namespace Infrastructure.Notifications;
@@ -10,7 +11,7 @@ namespace Infrastructure.Notifications;
 /// Oštećen fajl se ne prepisuje: čitanje vraća prazno, upis se odbija, a razlog je u LastError.
 /// Spolja se daju kopije, da izmena objekta (npr. MarkAsRead) ne promeni skladište pre SaveAsync.
 /// </summary>
-public sealed class JsonNotificationRepository : INotificationWriter, INotificationReader
+public sealed class JsonNotificationRepository : INotificationWriter, INotificationReader, INotificationStoreStatus
 {
     private readonly string _path;
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -128,6 +129,23 @@ public sealed class JsonNotificationRepository : INotificationWriter, INotificat
 
             var found = _notifications.FirstOrDefault(n => n.Id == notificationId);
             return found is null ? null : NotificationsJsonFile.Copy(found);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Da li skladište radi (zahtevi 4.1 i 4.3): uspeh ako je fajl ispravan ili ga još nema,
+    /// neuspeh sa porukom ako je fajl oštećen ili ne može da se pročita.
+    /// </summary>
+    public async Task<Result> CheckAsync(CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            return EnsureLoaded() ? Result.Success() : Result.Failure(LastError);
         }
         finally
         {
