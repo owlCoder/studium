@@ -15,7 +15,6 @@ public sealed class SupportedFeaturesConventionsTests
         "src/Application/Dashboard/DashboardActivity.cs",
         "src/Application/Dashboard/DashboardActivityItemDto.cs",
         "src/Application/Dashboard/DashboardActivitySummaryDto.cs",
-        "src/Application/Dashboard/DashboardActivityErrorCodes.cs",
         "src/Application/Dashboard/FilterSupportedActivitiesHandler.cs",
         "src/Infrastructure/Dashboard/SupportedFeatures.cs"
     };
@@ -41,19 +40,12 @@ public sealed class SupportedFeaturesConventionsTests
                 var source = File.ReadAllText(path);
                 Assert.That(source, Does.Not.Match(@"\bthrow\b"), file);
                 Assert.That(source, Does.Not.Match(@"\bThrowIf"), file);
-                Assert.That(source, Does.Not.Match(@"\breturn\s+null\s*;"), file);
+                Assert.That(source, Does.Not.Match(@"\bnull\b|\?\?|\?\.|[\w>\]]\?[\s,)>]"), file);
             }
         });
     }
 
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Solution.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? TestContext.CurrentContext.TestDirectory;
-    }
+    // Testovi se pokreću iz tests/Tests/bin/<Debug|Release>/net8.0, pa je koren repozitorijuma pet nivoa iznad.
+    private static string FindRepositoryRoot() =>
+        Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "..", "..", "..", "..", ".."));
 }

@@ -28,8 +28,7 @@ public sealed class FeatureRegistryTests
     [TestCase("quiz")]
     [TestCase("")]
     [TestCase("   ")]
-    [TestCase(null)]
-    public void IsActivitySupported_VracaFalseZaNepodrzanuIliPraznuVrstu(string? activityType)
+    public void IsActivitySupported_VracaFalseZaNepodrzanuIliPraznuVrstu(string activityType)
     {
         Assert.That(CreateRegistry().IsActivitySupported(activityType), Is.False);
     }
@@ -151,12 +150,6 @@ public sealed class FeatureRegistryTests
         });
 
         AssertFailure(result, FeatureRegistryErrorCodes.UnknownFunctionalArea);
-    }
-
-    [Test]
-    public void Create_NullLista_VracaNeuspehSaKodom()
-    {
-        AssertFailure(FeatureRegistry.Create(null), FeatureRegistryErrorCodes.ActivityTypesRequired);
     }
 
     private static void AssertFailure(global::Domain.Common.Result<FeatureRegistry> result, string expectedError)

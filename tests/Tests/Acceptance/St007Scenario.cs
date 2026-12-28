@@ -3,6 +3,7 @@ using Application.Engagements;
 using Application.Enrollments;
 using Application.Home;
 using Domain.Courses;
+using Domain.Dashboard;
 using Domain.Enrollments;
 using Domain.Offerings;
 using Domain.Staff;
@@ -34,7 +35,7 @@ internal sealed class St007Scenario
 
     public GetHomeOverviewHandler CreateHandler(TimeProvider time)
     {
-        var registry = SupportedFeatures.CreateRegistry().Value!;
+        var registry = new FeatureRegistry(SupportedFeatures.ActivityTypes);
         var students = CreateStudentReader();
         var staff = new InMemoryStaffOfferingsReader(_courses, _offerings, Array.Empty<TeachingAssignment>());
         var counter = new OpenActivityCounter(Activities, Activities, Activities, registry, time);

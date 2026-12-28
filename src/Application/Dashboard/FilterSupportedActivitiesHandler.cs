@@ -1,5 +1,4 @@
 using Domain.Dashboard;
-using Domain.Common;
 
 namespace Application.Dashboard;
 
@@ -12,23 +11,11 @@ public sealed class FilterSupportedActivitiesHandler
         _registry = registry;
     }
 
-    public Result<DashboardActivitySummaryDto> Handle(IEnumerable<DashboardActivity>? activities)
+    public DashboardActivitySummaryDto Handle(IEnumerable<DashboardActivity> activities)
     {
-        if (activities is null)
-        {
-            return Result<DashboardActivitySummaryDto>.Failure(
-                DashboardActivityErrorCodes.ActivitiesRequired,
-                new DashboardActivitySummaryDto(0, new Dictionary<string, int>(), Array.Empty<DashboardActivityItemDto>()));
-        }
-
         var items = new List<DashboardActivityItemDto>();
         foreach (var activity in activities)
-        {
-            if (activity is null)
-            {
-                continue;
-            }
-
+        {  
             var link = _registry.BuildLink(activity.ActivityType, activity.OfferingId, activity.ItemId);
             if (!link.IsSuccess)
             {
@@ -45,6 +32,6 @@ public sealed class FilterSupportedActivitiesHandler
             .GroupBy(item => item.ActivityType, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
 
-        return Result<DashboardActivitySummaryDto>.Success(new DashboardActivitySummaryDto(items.Count, counts, items));
+        return new DashboardActivitySummaryDto(items.Count, counts, items);
     }
 }

@@ -134,8 +134,9 @@ public sealed class St008AcceptanceTests
         public async Task<Guid> DraftAsync(string title, DateTimeOffset at)
         {
             Clock.Now = at;
-            var created = await Create.HandleAsync(Teacher, _ers, title, "Tekst obaveštenja.");
-            return created.Value is AnnouncementDraftDto draft ? draft.Id : Guid.Empty;
+            await Create.HandleAsync(Teacher, _ers, title, "Tekst obaveštenja.");
+            var saved = await Announcements.ListByOfferingAsync(_ers);
+            return saved.Single(a => a.Title == title).Id;
         }
 
         public async Task PublishedAsync(string title, DateTimeOffset at)
