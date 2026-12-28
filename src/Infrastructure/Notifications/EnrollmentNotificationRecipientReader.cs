@@ -21,6 +21,9 @@ public sealed class EnrollmentNotificationRecipientReader : INotificationRecipie
     {
         var enrollments = await _enrollments.GetEnrollmentsByOfferingAsync(offeringId);
 
+        if (enrollments is null)
+            return Array.Empty<Guid>();
+
         return enrollments
             .Where(e => e.IsActive)
             .Select(e => e.StudentId)
