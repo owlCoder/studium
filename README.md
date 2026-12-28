@@ -21,7 +21,7 @@ Priloženi **demo katalog predmeta** prikazuje tok `API/ConsoleUi → Applicatio
 
 ## Pretraga i prikaz predmeta (ST-003, tim 9)
 
-Korisnik može da pretraži katalog predmeta po oznaci i nazivu i da otvori detalje jednog predmeta. Svaki ishod je `Result`: uspeh sa podacima ili neuspeh sa šifrom razloga, koju API prevodi u odgovarajući HTTP status.
+Administrator može da pretraži katalog predmeta po oznaci i nazivu i da otvori detalje jednog predmeta (zaštita: [provera identiteta i ovlašćenja](docs/st-003-provera-pristupa.md)). Svaki ishod je `Result`: uspeh sa podacima ili neuspeh sa šifrom razloga, koju API prevodi u odgovarajući HTTP status.
 
 ### Pretraga predmeta
 
@@ -54,7 +54,7 @@ Telo odgovora greške je `{ "error": "poruka", "code": "šifra" }`. Izmena predm
 ### Ograničenja
 
 - Podaci su samo u memoriji i gube se pri ponovnom pokretanju.
-- Pretraga i prikaz (`GET`) još nisu zaštićeni prijavom; zaštita zavisi od integracije ST-002.
+- Pretraga, prikaz i izmena traže `Authorization: Bearer <token>` aktivnog administratora (401 bez sesije, 403 za ostale uloge).
 - Pretraga ne obuhvata opis predmeta, samo oznaku i naziv.
 
 ### Testiranje
@@ -71,20 +71,20 @@ Testovi: `tests/Tests/Application/SearchCoursesHandlerTests.cs`, `tests/Tests/Ap
 
 ### Ručna provera
 
-Pokreni API i u drugom terminalu proveri odgovore:
+Pokreni API i u drugom terminalu proveri odgovore. U `Development` okruženju API pri pokretanju ispisuje demo token sesije administratora:
 
 ```powershell
 dotnet run --project src/Api --configuration Release -- --urls http://127.0.0.1:5098
 ```
 
 ```powershell
-curl.exe -i "http://127.0.0.1:5098/courses"
-curl.exe -i "http://127.0.0.1:5098/courses?query=ers"
-curl.exe -i "http://127.0.0.1:5098/courses/11111111-1111-1111-1111-111111111111"
-curl.exe -i "http://127.0.0.1:5098/courses/00000000-0000-0000-0000-000000000001"
+curl.exe -i -H "Authorization: Bearer <token>" "http://127.0.0.1:5098/courses"
+curl.exe -i -H "Authorization: Bearer <token>" "http://127.0.0.1:5098/courses?query=ers"
+curl.exe -i -H "Authorization: Bearer <token>" "http://127.0.0.1:5098/courses/11111111-1111-1111-1111-111111111111"
+curl.exe -i -H "Authorization: Bearer <token>" "http://127.0.0.1:5098/courses/00000000-0000-0000-0000-000000000001"
 ```
 
-Prva tri odgovora su 200, a poslednji je 404 sa šifrom `CourseNotFound`. Za 400 pošalji upit duži od 100 znakova.
+Prva tri odgovora su 200, a poslednji je 404 sa šifrom `CourseNotFound`. Za 400 pošalji upit duži od 100 znakova. Bez zaglavlja `Authorization` svi odgovori su 401.
 
 ## Aktivacija i deaktivacija predmeta (ST-003, tim 9)
 
