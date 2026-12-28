@@ -326,3 +326,50 @@ body {
     border-left: 3px solid var(--accent);
     background: var(--surface);
 }
+/* US-8.7: forma za pisanje obaveštenja. */
+.announcement-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    max-width: 40rem;
+}
+
+    .announcement-form input,
+    .announcement-form textarea,
+    .announcement-form button {
+        padding: 0.5rem 0.75rem;
+        font: inherit;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+    }
+
+.field-error {
+    min-height: 1.5rem;
+    margin: 0;
+    color: #b3261e;
+}
+
+.form-actions,
+.confirm-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+    .confirm-panel[hidden] {
+        display: none;
+    }
+
+.confirm-panel {
+    margin-top: 0.75rem;
+    padding: 0.75rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+    .confirm-panel p {
+        flex-basis: 100%;
+        margin: 0;
+    }
