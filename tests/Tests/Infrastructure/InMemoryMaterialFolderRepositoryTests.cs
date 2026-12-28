@@ -18,10 +18,10 @@ public sealed class InMemoryMaterialFolderRepositoryTests
     [SetUp]
     public void SetUp() => _repository = new InMemoryMaterialFolderRepository();
 
-    private static MaterialFolder Folder(string name, int sortOrder, Guid? parentId = null, Guid? offeringId = null) =>
+    private static MaterialFolder Folder(string name, int sortOrder, Guid parentId = default, Guid? offeringId = null) =>
         new(Guid.NewGuid(), offeringId ?? OfferingId, parentId, name, sortOrder);
 
-    private async Task<IReadOnlyList<MaterialFolder>> ListAsync(Guid? parentId = null) =>
+    private async Task<IReadOnlyList<MaterialFolder>> ListAsync(Guid parentId = default) =>
         (await _repository.ListByParentAsync(OfferingId, parentId)).Value;
 
     [Test]
@@ -68,7 +68,7 @@ public sealed class InMemoryMaterialFolderRepositoryTests
         await _repository.AddAsync(original);
 
         var result = await _repository.AddAsync(
-            new MaterialFolder(original.Id, OfferingId, null, "Predavanja", 1));
+            new MaterialFolder(original.Id, OfferingId, MaterialFolder.RootId, "Predavanja", 1));
 
         Assert.That(result.Error.Code, Is.EqualTo("fascikla.duplikat"));
         Assert.That(await ListAsync(), Is.EqualTo(new[] { original }));
@@ -95,7 +95,7 @@ public sealed class InMemoryMaterialFolderRepositoryTests
         var cancelled = new CancellationToken(canceled: true);
 
         var added = await _repository.AddAsync(Folder("Vežbe", 0), cancelled);
-        var listed = await _repository.ListByParentAsync(OfferingId, null, cancelled);
+        var listed = await _repository.ListByParentAsync(OfferingId, MaterialFolder.RootId, cancelled);
 
         Assert.That(added.Error.Code, Is.EqualTo("zahtev.otkazan"));
         Assert.That(listed.Error.Code, Is.EqualTo("zahtev.otkazan"));

@@ -48,9 +48,10 @@ public sealed class CreateMaterialFolderHandler
         if (nameCheck.IsFailure)
             return Failure(nameCheck.Error.Code, nameCheck.Error.Message);
 
-        if (command.ParentFolderId is Guid parentFolderId)
+        // Koren izvođenja uvek postoji; nadređena fascikla se traži samo kad je zadata.
+        if (command.ParentFolderId != MaterialFolder.RootId)
         {
-            var parent = await _repository.GetByIdAsync(parentFolderId, cancellationToken);
+            var parent = await _repository.GetByIdAsync(command.ParentFolderId, cancellationToken);
             if (parent.IsFailure && parent.Error.Code != "fascikla.nije_pronadjena")
                 return Failure(parent.Error.Code, parent.Error.Message);
 

@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Application.Materials;
+using Domain.Materials;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Api.Materials;
@@ -54,12 +55,13 @@ public static class MaterialEndpoints
         // Sada ide kao i ostali: proveri se IsFailure, a ToHttp prevede kod greške u status
         // (pristup_odbijen → 403, validacija → 400 pod ključem "name", kao i ranije;
         // ST-010, US-05: fascikla koje nema na tom izvođenju → 404).
+        // Klijent i dalje može da pošalje null za tekstualno polje, pa se ovde pretvara u prazan tekst.
         var result = await handler.HandleAsync(
             new CreateMaterialCommand(
                 userId,
                 offeringId,
                 request.Name ?? string.Empty,
-                request.Description,
+                request.Description ?? string.Empty,
                 request.FolderId),
             cancellationToken);
 
@@ -224,18 +226,11 @@ public static class MaterialEndpoints
 
 internal sealed class CreateMaterialRequest
 {
-    public CreateMaterialRequest(string? name, string? description, Guid? folderId)
-    {
-        Name = name;
-        Description = description;
-        FolderId = folderId;
-    }
-
-    public string? Name { get; }
-    public string? Description { get; }
+    public string Name { get; init; } = string.Empty;
+    public string Description { get; init; } = string.Empty;
 
     /// <summary>Bez fascikle materijal ide u koren izvođenja (ST-010, US-05).</summary>
-    public Guid? FolderId { get; }
+    public Guid FolderId { get; init; } = MaterialFolder.RootId;
 }
 
 internal sealed class CreateMaterialResponse

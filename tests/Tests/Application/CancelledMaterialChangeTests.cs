@@ -110,7 +110,7 @@ public sealed class CancelledMaterialChangeTests
             _materials, new InMemoryMaterialFolderRepository(), _staffChecker);
 
         var result = await handler.HandleAsync(
-            new MoveMaterialToFolderCommand(TeacherId, id, null), _cancellation.Token);
+            new MoveMaterialToFolderCommand(TeacherId, id, MaterialFolder.RootId), _cancellation.Token);
 
         await AssertCancelledAndUnchangedAsync(result, id, MaterialPublicationState.Draft);
     }

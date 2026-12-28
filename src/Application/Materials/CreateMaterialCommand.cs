@@ -1,3 +1,5 @@
+using Domain.Materials;
+
 namespace Application.Materials;
 
 /// <summary>
@@ -11,8 +13,8 @@ public sealed class CreateMaterialCommand
         Guid requestingUserId,
         Guid courseOfferingId,
         string name,
-        string? description,
-        Guid? folderId = null)
+        string description,
+        Guid folderId = default)
     {
         RequestingUserId = requestingUserId;
         CourseOfferingId = courseOfferingId;
@@ -24,10 +26,11 @@ public sealed class CreateMaterialCommand
     public Guid RequestingUserId { get; }
     public Guid CourseOfferingId { get; }
     public string Name { get; }
-    public string? Description { get; }
+    public string Description { get; }
 
     /// <summary>
-    /// Fascikla u koju materijal ide (ST-010, US-05); <c>null</c> znači koren izvođenja.
+    /// Fascikla u koju materijal ide (ST-010, US-05);
+    /// <see cref="MaterialFolder.RootId"/> (podrazumevano) znači koren izvođenja.
     /// </summary>
-    public Guid? FolderId { get; }
+    public Guid FolderId { get; }
 }

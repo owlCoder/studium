@@ -25,7 +25,7 @@ public sealed class RemoveMaterialExternalLinkHandlerTests
     {
         _materials = new InMemoryMaterialRepository();
         _links = new InMemoryMaterialExternalLinkRepository();
-        _material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", null);
+        _material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", string.Empty);
         await _materials.AddAsync(_material);
     }
 
@@ -187,7 +187,7 @@ public sealed class RemoveMaterialExternalLinkHandlerTests
     [Test]
     public async Task HandleAsync_LinkOfAnotherMaterial_IsNotRemoved()
     {
-        var otherMaterial = new Material(Guid.NewGuid(), _material.CourseOfferingId, "Predavanje 2", null);
+        var otherMaterial = new Material(Guid.NewGuid(), _material.CourseOfferingId, "Predavanje 2", string.Empty);
         await _materials.AddAsync(otherMaterial);
         var foreign = await AddLinkAsync(otherMaterial.Id);
 
@@ -213,7 +213,7 @@ public sealed class RemoveMaterialExternalLinkHandlerTests
     [Test]
     public async Task HandleAsync_StaffOfAnotherOffering_IsDenied()
     {
-        var otherMaterial = new Material(Guid.NewGuid(), Guid.NewGuid(), "Tudji materijal", null);
+        var otherMaterial = new Material(Guid.NewGuid(), Guid.NewGuid(), "Tudji materijal", string.Empty);
         await _materials.AddAsync(otherMaterial);
         var link = await AddLinkAsync(otherMaterial.Id);
 

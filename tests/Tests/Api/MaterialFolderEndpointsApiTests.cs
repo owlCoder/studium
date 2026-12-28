@@ -65,7 +65,7 @@ public sealed class MaterialFolderEndpointsApiTests
     }
 
     // Upisuje direktno u skladište, da testovi strukture ne zavise od endpointa za kreiranje.
-    private async Task AddFolderAsync(Guid id, Guid? parentId, string name)
+    private async Task AddFolderAsync(Guid id, Guid parentId, string name)
     {
         var folders = _factory.Services.GetRequiredService<IMaterialFolderRepository>();
         var added = await folders.AddAsync(new MaterialFolder(id, OfferingId, parentId, name, 0));
@@ -118,12 +118,12 @@ public sealed class MaterialFolderEndpointsApiTests
             Is.EqualTo("Samo nastavno osoblje izvođenja može kreirati fasciklu."));
     }
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public async Task CreateFolder_BlankOrMissingName_Returns400UnderName(bool sendName)
-    {
-        object request = sendName ? new { name = "   " } : new { };
+    private static IEnumerable<object> BodiesWithoutName() =>
+        [new { name = "   " }, new { name = (string?)null }, new { }];
 
+    [TestCaseSource(nameof(BodiesWithoutName))]
+    public async Task CreateFolder_BlankNullOrMissingName_Returns400UnderName(object request)
+    {
         var response = await CreateAsync(TeacherId, OfferingId, request);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
@@ -150,7 +150,7 @@ public sealed class MaterialFolderEndpointsApiTests
     public async Task CreateFolder_WithParentFolder_Returns201AndFolderIsInsideParent()
     {
         var parentId = Guid.NewGuid();
-        await AddFolderAsync(parentId, null, "Vežbe");
+        await AddFolderAsync(parentId, MaterialFolder.RootId, "Vežbe");
 
         var response = await CreateAsync(
             TeacherId, OfferingId, new { name = "Vežba 1", parentFolderId = parentId });
@@ -167,10 +167,10 @@ public sealed class MaterialFolderEndpointsApiTests
     }
 
     [Test]
-    public async Task CreateFolder_NullParentFolder_CreatesFolderInRoot()
+    public async Task CreateFolder_RootIdAsParentFolder_CreatesFolderInRoot()
     {
         var response = await CreateAsync(
-            TeacherId, OfferingId, new { name = "Vežbe", parentFolderId = (Guid?)null });
+            TeacherId, OfferingId, new { name = "Vežbe", parentFolderId = MaterialFolder.RootId });
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         using var structure = await ReadJsonAsync(await GetStructureAsync(TeacherId, OfferingId));
@@ -178,11 +178,13 @@ public sealed class MaterialFolderEndpointsApiTests
             Is.EqualTo("Vežbe"));
     }
 
-    [Test]
-    public async Task CreateFolder_MalformedParentFolderId_Returns400AndSavesNothing()
+    // null više nije oznaka korena: koren je izostavljeno polje ili MaterialFolder.RootId.
+    [TestCase("nije-guid")]
+    [TestCase(null)]
+    public async Task CreateFolder_MalformedOrNullParentFolderId_Returns400AndSavesNothing(string? parentFolderId)
     {
         var response = await CreateAsync(
-            TeacherId, OfferingId, new { name = "Vežba 1", parentFolderId = "nije-guid" });
+            TeacherId, OfferingId, new { name = "Vežba 1", parentFolderId });
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         using var structure = await ReadJsonAsync(await GetStructureAsync(TeacherId, OfferingId));
@@ -198,7 +200,7 @@ public sealed class MaterialFolderEndpointsApiTests
         if (parentOnOtherOffering)
         {
             var folders = _factory.Services.GetRequiredService<IMaterialFolderRepository>();
-            var added = await folders.AddAsync(new MaterialFolder(parentId, OtherOfferingId, null, "Vežbe", 0));
+            var added = await folders.AddAsync(new MaterialFolder(parentId, OtherOfferingId, MaterialFolder.RootId, "Vežbe", 0));
             Assert.That(added.IsSuccess, Is.True);
         }
 
@@ -218,7 +220,7 @@ public sealed class MaterialFolderEndpointsApiTests
     public async Task GetStructure_Staff_Returns200WithTreeAndMaterialState()
     {
         var exercisesId = Guid.NewGuid();
-        await AddFolderAsync(exercisesId, null, "Vežbe");
+        await AddFolderAsync(exercisesId, MaterialFolder.RootId, "Vežbe");
         await AddFolderAsync(Guid.NewGuid(), exercisesId, "Vežba 1");
         var materials = _factory.Services.GetRequiredService<IMaterialRepository>();
         await materials.AddAsync(new Material(Guid.NewGuid(), OfferingId, "Plan rada", ""));

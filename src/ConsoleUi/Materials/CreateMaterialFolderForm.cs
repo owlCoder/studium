@@ -36,7 +36,7 @@ public sealed class CreateMaterialFolderForm
         CancellationToken cancellationToken = default)
     {
         _output.WriteLine("Nova fascikla (u korenu izvođenja)");
-        return CreateAsync(requestingUserId, courseOfferingId, parentFolderId: null, cancellationToken);
+        return CreateAsync(requestingUserId, courseOfferingId, MaterialFolder.RootId, cancellationToken);
     }
 
     /// <summary>
@@ -56,7 +56,7 @@ public sealed class CreateMaterialFolderForm
     private async Task<MaterialResult<MaterialFolder>> CreateAsync(
         Guid requestingUserId,
         Guid courseOfferingId,
-        Guid? parentFolderId,
+        Guid parentFolderId,
         CancellationToken cancellationToken)
     {
         while (true)
