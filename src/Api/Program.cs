@@ -237,6 +237,11 @@ builder.Services.AddScoped<IListStaffAnnouncements, ListStaffAnnouncementsHandle
 builder.Services.AddScoped<PublishAnnouncementHandler>();
 builder.Services.AddScoped<WithdrawAnnouncementHandler>();
 
+// US-8.10: sistemsko obaveštenje studentima pri objavi obaveštenja (ST-017).
+builder.Services.AddScoped<Application.Notifications.INotificationRecorder, Application.Notifications.RecordNotificationHandler>();
+builder.Services.AddScoped<Application.Notifications.INotificationRecipientReader, Infrastructure.Notifications.EnrollmentNotificationRecipientReader>();
+builder.Services.AddScoped<AnnouncementPublishedNotifier>();
+
 
 // US-8.4: ovlašćenja osoblja po izvođenju (angažovanje i pravo objave iz ST-030).
 var publishRightsFile = builder.Configuration["Announcements:PublishRightsFilePath"] is string rightsPath ? rightsPath : "App_Data/st-008/prava-objave.json";
