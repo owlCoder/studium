@@ -1,6 +1,6 @@
 <mxfile host="app.diagrams.net">
   <diagram name="Stranica-1" id="4i0BKafjKP8YEXjBRN8Y">
-    <mxGraphModel dx="2395" dy="2476" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="1373" dy="1844" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -88,7 +88,7 @@
         <mxCell id="m-9AqpguyPGQ1liMuodw-15" parent="m-9AqpguyPGQ1liMuodw-28" style="strokeWidth=2;html=1;shape=mxgraph.flowchart.annotation_1;align=left;pointerEvents=1;" value="" vertex="1">
           <mxGeometry height="83.47" width="310" as="geometry" />
         </mxCell>
-        <mxCell id="m-9AqpguyPGQ1liMuodw-37" parent="m-9AqpguyPGQ1liMuodw-28" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="&lt;b&gt;Obavještenja&lt;/b&gt;&lt;div&gt;primalac + ključ događaja jedinstven&lt;b&gt;&lt;/b&gt;&lt;/div&gt;" vertex="1">
+        <mxCell id="m-9AqpguyPGQ1liMuodw-37" parent="m-9AqpguyPGQ1liMuodw-28" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Obavještenja (JSON fajl, trajno), primalac" vertex="1">
           <mxGeometry height="50.082" width="203.4375" x="96.875" y="12.5205" as="geometry" />
         </mxCell>
         <mxCell id="m-9AqpguyPGQ1liMuodw-33" parent="m-9AqpguyPGQ1liMuodw-38" style="shape=ext;double=1;whiteSpace=wrap;html=1;aspect=fixed;" value="&lt;b&gt;D1&lt;/b&gt;" vertex="1">
