@@ -6,6 +6,8 @@ Radna tačka 5 (tim 9), autor: marovichn.
 
 - Provera pri svakom zahtevu na serveru: identitet, uloga i da li je nalog i dalje aktivan.
 - Katalog predmeta (ST-003) koristi samo administrator: `GET /courses`, `GET /courses/{id}`, `PUT /courses/{id}`.
+- Odbijanje nedozvoljenih radnji: nalog administratora, nastavnika ili asistenta preko `POST /users`
+  pravi samo administrator (401 bez sesije, 403 za ostale). Pravljenje studentskog naloga nije menjano.
 - Van obima: prijava i sesije (ST-002), evidencija naloga (ST-001), poslovna pravila samog kataloga.
 
 ## Ishodi
