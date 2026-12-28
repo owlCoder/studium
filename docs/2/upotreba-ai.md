@@ -11,7 +11,7 @@ Kratka evidencija odluka donetih uz AI alat: šta je traženo, šta je prihvaće
 - **Odluka tima:** prihvaćeno ili odbijeno, sa razlogom.
 - **Provera:** izvršena komanda ili test.
 
-## Mateja Klincov (US-7.1, US-7.7, US-8.1)
+## Mateja Klincov (US-7.1, US-7.7, US-8.1, US-8.7)
 
 Alat: Claude (Anthropic), razgovor.
 
@@ -46,3 +46,11 @@ Alat: Claude (Anthropic), razgovor.
 - **Predlog AI alata:** `is` provere i prazni objekti u C#, `.then(uspeh, neuspeh)` u JavaScript-u, `fake-dom` bez `null`.
 - **Odluka tima:** prihvaćeno; zajednički `Result<T>` (ST-004) nije menjan.
 - **Provera:** Run All i `node --test tests/Web/` (90/90); commit `34b2336`.
+
+### 5. Izgled forme i JavaScript (US-8.7) — prihvaćeno
+
+- **Zadatak:** izgled forme za pisanje obaveštenja i objašnjenje kako JavaScript moduli rade zajedno.
+- **Kontekst:** `obavestenje.html`, `pocetna.css`, `announcement-form.js`.
+- **Predlog AI alata:** raspored forme kroz `flex` u postojećem `pocetna.css`, pravilo `.confirm-panel[hidden]` da se potvrda ne vidi pre klika, i objašnjenje modula, `import`/`export` i fabričke funkcije.
+- **Odluka tima:** prihvaćeno; stil je dodat u postojeći CSS, bez novog fajla.
+- **Provera:** ručno u pregledaču (polja, greške ispod polja, potvrda povlačenja) i `node --test "tests/Web/*.test.mjs"`.
