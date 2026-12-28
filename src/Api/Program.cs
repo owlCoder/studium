@@ -93,6 +93,9 @@ builder.Services.AddSingleton<Application.Academic.IOfferingStatusReader>(sp =>
 // ST-004: veb ulaz za stanje izvođenja (GET /offerings/statuses, samo administrator).
 builder.Services.AddScoped<Application.Academic.GetOfferingStatusesHandler>();
 
+// ST-005: nastavno osoblje se bira iz stvarnih korisničkih naloga (ST-001).
+builder.Services.AddSingleton<Application.Staff.IUserDirectory, Infrastructure.Staff.UserAccountDirectory>();
+
 // Iz main (ST-006): upisi i pristup izvođenju preko kontrolera.
 builder.Services.AddControllers();
 // ST-006: jedna evidencija članstva za upis, pretragu i prekid (bez nezavisnih kopija).
