@@ -407,7 +407,11 @@ app.Services.GetRequiredService<IAnnouncementRepository>();
 // US-7.7: početna strana (wwwroot/index.html) i njeni statički fajlovi.
 // Stranica ne sadrži podatke; kartice dobija tek preko zaštićenog GET /pocetna.
 app.UseDefaultFiles();
-app.UseStaticFiles();
+// Pregledač uvek pita server za HTML, JS i CSS (no-cache), pa se izmena vidi odmah, bez brisanja keša.
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = context => context.Context.Response.Headers.CacheControl = "no-cache"
+});
 
 // US-7.7: samo u Development okruženju pravi se sesija demo studenta,
 // da se kartice mogu prikazati dok ST-002 ne uvede prijavu.

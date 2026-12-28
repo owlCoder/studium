@@ -132,3 +132,13 @@ test("neispravno izvođenje u listi se preskače, a ostale kartice se prikazuju"
 
   assert.equal(count, 1);
 });
+
+// US-8.7: kartica osoblja vodi na formu za pisanje obaveštenja, studentska nema tu vezu.
+test("kartica osoblja ima vezu Novo obaveštenje, studentska nema", () => {
+  const isWriteLink = element => element.textContent === "Novo obaveštenje";
+  const staff = createOfferingCard({ ...ers, roleLabel: "Nastavnik" }, fakeDocument).find(isWriteLink);
+  const student = createOfferingCard(ers, fakeDocument).find(isWriteLink);
+
+  assert.equal(staff.href, "/obavestenje.html?izvodjenje=33333333-0000-0000-0000-000000000001");
+  assert.equal(student.exists, false);
+});

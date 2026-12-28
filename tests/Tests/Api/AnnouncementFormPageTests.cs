@@ -22,6 +22,7 @@ public sealed class AnnouncementFormPageTests
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That($"{response.Headers.CacheControl}", Is.EqualTo("no-cache"));
         foreach (var id in new[] { "announcement-title", "announcement-body", "announcement-title-error",
             "announcement-body-error", "announcement-save", "announcement-publish", "announcement-confirm" })
         {
