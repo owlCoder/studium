@@ -125,6 +125,21 @@ public sealed class GetMaterialStructureForStudentHandlerTests
         Assert.That(result.Value.Folders.Single().Materials, Is.Empty);
     }
 
+    [Test]
+    public async Task HandleAsync_HiddenMaterialsInRoot_AreNotInTree()
+    {
+        var published = await AddMaterialAsync("Plan rada", folderId: null);
+        await AddMaterialAsync("Nacrt", folderId: null, publish: false);
+        var withdrawn = await AddMaterialAsync("Povučen", folderId: null);
+        withdrawn.Withdraw();
+        Assert.That((await _materials.UpdateAsync(withdrawn)).IsSuccess, Is.True);
+
+        var result = await HandleAsync(StudentId);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error.Message);
+        Assert.That(result.Value.Materials.Select(m => m.Id), Is.EqualTo(new[] { published.Id }));
+    }
+
     // Negativno ponašanje
 
     [Test]
@@ -153,6 +168,20 @@ public sealed class GetMaterialStructureForStudentHandlerTests
     }
 
     // Granični slučaj
+
+    // Skriven materijal se izostavlja pre sastavljanja stabla, pa ni njegova neispravna
+    // fascikla ne utiče na odgovor studentu.
+    [Test]
+    public async Task HandleAsync_HiddenMaterialInMissingFolder_DoesNotBreakTree()
+    {
+        await AddFolderAsync("Vežbe");
+        await AddMaterialAsync("Nacrt", Guid.NewGuid(), publish: false);
+
+        var result = await HandleAsync(StudentId);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error.Message);
+        Assert.That(result.Value.Folders.Single().Materials, Is.Empty);
+    }
 
     [Test]
     public async Task HandleAsync_OfferingWithoutContent_ReturnsEmptyTree()
