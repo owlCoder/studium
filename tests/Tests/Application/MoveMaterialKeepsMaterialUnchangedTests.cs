@@ -36,8 +36,8 @@ public sealed class MoveMaterialKeepsMaterialUnchangedTests
             _folders,
             new InMemoryOfferingStaffChecker([(TeacherId, OfferingId)]));
 
-        _from = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Predavanja", 0);
-        _to = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 1);
+        _from = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Predavanja", 0);
+        _to = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 1);
         await _folders.AddAsync(_from);
         await _folders.AddAsync(_to);
     }
@@ -64,7 +64,7 @@ public sealed class MoveMaterialKeepsMaterialUnchangedTests
         return link;
     }
 
-    private async Task MoveAsync(Material material, Guid? targetFolderId)
+    private async Task MoveAsync(Material material, Guid targetFolderId)
     {
         var result = await _handler.HandleAsync(new MoveMaterialToFolderCommand(TeacherId, material.Id, targetFolderId));
         Assert.That(result.IsSuccess, Is.True);
@@ -133,7 +133,7 @@ public sealed class MoveMaterialKeepsMaterialUnchangedTests
         var attachment = await AddAttachmentAsync(material, "skripta.pdf");
         var link = await AddLinkAsync(material, "https://video.example.org/vezbe-1");
 
-        await MoveAsync(material, targetFolderId: null);
+        await MoveAsync(material, targetFolderId: MaterialFolder.RootId);
         await MoveAsync(material, _to.Id);
 
         Assert.Multiple(async () =>
@@ -194,7 +194,7 @@ public sealed class MoveMaterialKeepsMaterialUnchangedTests
         material.Withdraw();
         await _materials.UpdateAsync(material);
 
-        await MoveAsync(material, targetFolderId: null);
+        await MoveAsync(material, targetFolderId: MaterialFolder.RootId);
 
         Assert.That((await SavedAsync(material)).PublicationState, Is.EqualTo(MaterialPublicationState.Withdrawn));
     }

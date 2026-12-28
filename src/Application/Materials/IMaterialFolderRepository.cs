@@ -45,12 +45,12 @@ public interface IMaterialFolderRepository
 
     /// <summary>
     /// Vraća fascikle jednog nivoa: istog izvođenja i iste nadređene fascikle
-    /// (<c>null</c> = koren izvođenja). Redosled liste nije zagarantovan.
+    /// (<see cref="MaterialFolder.RootId"/> = koren izvođenja). Redosled liste nije zagarantovan.
     /// Neuspeh (vrednost je prazna lista): <c>zahtev.otkazan</c> ako je zahtev otkazan.
     /// </summary>
     Task<MaterialResult<IReadOnlyList<MaterialFolder>>> ListByParentAsync(
         Guid courseOfferingId,
-        Guid? parentFolderId,
+        Guid parentFolderId,
         CancellationToken cancellationToken = default);
 
     /// <summary>

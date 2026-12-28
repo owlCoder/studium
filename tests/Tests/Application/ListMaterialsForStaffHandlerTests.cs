@@ -29,7 +29,7 @@ public sealed class ListMaterialsForStaffHandlerTests
 
     private async Task<Material> AddAsync(string name, bool publish = false, Guid? offeringId = null)
     {
-        var material = new Material(Guid.NewGuid(), offeringId ?? OfferingId, name, null);
+        var material = new Material(Guid.NewGuid(), offeringId ?? OfferingId, name, string.Empty);
         if (publish)
             material.Publish();
         await _materials.AddAsync(material);

@@ -693,15 +693,15 @@ Konzolni scenario radi sa sintetičkim nastavnikom i izvođenjem; prilozi se ču
 
 | Ruta | Namena | Ishodi |
 | --- | --- | --- |
-| `POST /offerings/{offeringId}/materials` | kreiranje materijala (nacrt) u korenu ili u fascikli (`folderId`, ST-010) | `201`; `400` neispravan unos; `403` nije osoblje izvođenja; `404` fascikla ne postoji na tom izvođenju |
+| `POST /offerings/{offeringId}/materials` | kreiranje materijala (nacrt) u korenu ili, uz opcioni `folderId`, u fascikli (ST-010) | `201`; `400` neispravan unos ili je `folderId` `null`; `403` nije osoblje izvođenja; `404` fascikla ne postoji na tom izvođenju |
 | `POST /materials/{materialId}/attachments` | otpremanje jedne ili više datoteka | `201`; `200` ako deo datoteka nije sačuvan (te datoteke imaju `saved: false` i prazan `attachment`); `400`; `403`; `404` |
 | `DELETE /materials/{materialId}/attachments/{attachmentId}` | uklanjanje priloga | `204`; `400`; `403`; `404` |
 | `DELETE /materials/{materialId}/links/{linkId}` | uklanjanje spoljne veze | `204`; `400`; `403`; `404` |
 | `GET /offerings/{offeringId}/materials` | lista objavljenih materijala za studenta izvođenja | `200`; `403` nije aktivan student izvođenja |
 | `GET /materials/{materialId}/attachments/{attachmentId}` | preuzimanje priloga (osoblje ili student izvođenja) | `200`; `403`; `404`; `500` greška čitanja datoteke |
-| `POST /offerings/{offeringId}/material-folders` | ST-010: kreiranje fascikle u korenu izvođenja ili, uz opcioni `parentFolderId`, u nadređenoj fascikli | `201`; `400` prazan naziv; `403` nije osoblje izvođenja; `404` nadređena fascikla ne postoji na tom izvođenju; `409` naziv ili mesto već zauzeto |
+| `POST /offerings/{offeringId}/material-folders` | ST-010: kreiranje fascikle u korenu izvođenja ili, uz opcioni `parentFolderId`, u nadređenoj fascikli | `201`; `400` prazan naziv ili je `parentFolderId` `null`; `403` nije osoblje izvođenja; `404` nadređena fascikla ne postoji na tom izvođenju; `409` naziv ili mesto već zauzeto |
 | `PUT /material-folders/{folderId}/name` | ST-010: preimenovanje fascikle (telo `{"name": "..."}`) | `200`; `400` prazan naziv; `403` nije osoblje izvođenja; `404` fascikla ne postoji; `409` naziv već zauzet na tom nivou |
-| `PUT /materials/{materialId}/folder` | ST-010: premeštanje materijala u fasciklu (telo `{"folderId": "..."}`) ili u koren izvođenja (`folderId` je izričito `null`) | `204`; `400` `folderId` nije poslat; `403` nije osoblje izvođenja materijala; `404` materijal ne postoji ili fascikla ne postoji na izvođenju materijala; `409` drugi zahtev je u međuvremenu izmenio materijal |
+| `PUT /materials/{materialId}/folder` | ST-010: premeštanje materijala u fasciklu (telo `{"folderId": "..."}`) ili u koren izvođenja (`folderId` je izričito `00000000-0000-0000-0000-000000000000`, `MaterialFolder.RootId`) | `204`; `400` `folderId` nije poslat ili je `null`; `403` nije osoblje izvođenja materijala; `404` materijal ne postoji ili fascikla ne postoji na izvođenju materijala; `409` drugi zahtev je u međuvremenu izmenio materijal |
 | `GET /offerings/{offeringId}/material-folders` | ST-010: struktura fascikli i materijala za nastavnika, sa stanjem objave | `200`; `403` nije osoblje izvođenja; `500` neispravni podaci o fasciklama |
 
 Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje demo prijava tima ST-006 (samo Development), dok ST-002 ne doda pravu prijavu. Greške prevodi `MaterialEndpoints.ToHttp`, a za fascikle `MaterialFolderEndpoints.ToHttp`.

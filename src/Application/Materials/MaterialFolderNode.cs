@@ -1,8 +1,10 @@
+using Domain.Materials;
+
 namespace Application.Materials;
 
 /// <summary>
 /// Čvor stabla strukture: fascikla sa podfasciklama i materijalima (ST-010, US-04).
-/// Koren izvođenja je isti takav čvor, bez naziva i sa identifikatorom <see cref="Guid.Empty"/>.
+/// Koren izvođenja je isti takav čvor, bez naziva i sa identifikatorom <see cref="MaterialFolder.RootId"/>.
 /// </summary>
 public sealed class MaterialFolderNode
 {
@@ -19,7 +21,7 @@ public sealed class MaterialFolderNode
     }
 
     /// <summary>Prazan koren; rezultat ga nosi i kod neuspeha (ADR-0005).</summary>
-    public static readonly MaterialFolderNode Empty = new(Guid.Empty, string.Empty, [], []);
+    public static readonly MaterialFolderNode Empty = new(MaterialFolder.RootId, string.Empty, [], []);
 
     public Guid Id { get; }
     public string Name { get; }

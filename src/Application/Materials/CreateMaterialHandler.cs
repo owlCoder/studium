@@ -55,10 +55,10 @@ public sealed class CreateMaterialHandler
         if (invalid.IsFailure)
             return Failure(invalid.Error.Code, invalid.Error.Message);
 
-        // Koren izvođenja (null) uvek postoji; fascikla se traži samo kad je zadata.
-        if (command.FolderId is Guid folderId)
+        // Koren izvođenja uvek postoji; fascikla se traži samo kad je zadata.
+        if (command.FolderId != MaterialFolder.RootId)
         {
-            var folder = await _folders.GetByIdAsync(folderId, cancellationToken);
+            var folder = await _folders.GetByIdAsync(command.FolderId, cancellationToken);
             if (folder.IsFailure && folder.Error.Code != "fascikla.nije_pronadjena")
                 return Failure(folder.Error.Code, folder.Error.Message);
 
