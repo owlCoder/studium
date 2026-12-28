@@ -259,11 +259,19 @@ builder.Services.AddAuthorization(options =>
         .RequireAuthenticatedUser());
 });
 
+
 // ST-017 (tim 6): obaveštenja trajno u JSON fajlu (ADR-0008, zahtev 4.1); jedno skladište za čitanje i upis.
 // Testovi zadaju svoj fajl preko Notifications:JsonFilePath.
 var notificationsFile = builder.Configuration["Notifications:JsonFilePath"] is string notificationsPath && notificationsPath.Length > 0
     ? notificationsPath
     : "App_Data/st-017/obavestenja.json";
+
+// Seed (zahtev 4.1): demo obaveštenja se upisuju samo ako fajla još nema; postojeći fajl se ne dira.
+var notificationsSeed = Infrastructure.Notifications.NotificationsJsonFile.EnsureCreated(
+    notificationsFile, Infrastructure.Notifications.DemoNotifications.Create());
+if (notificationsSeed.IsFailure)
+    Console.WriteLine($"ST-017: početna obaveštenja nisu upisana: {notificationsSeed.Error}");
+
 builder.Services.AddSingleton(new Infrastructure.Notifications.JsonNotificationRepository(notificationsFile));
 builder.Services.AddSingleton<Application.Notifications.INotificationReader>(sp =>
     sp.GetRequiredService<Infrastructure.Notifications.JsonNotificationRepository>());

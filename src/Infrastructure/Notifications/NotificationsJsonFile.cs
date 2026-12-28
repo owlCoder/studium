@@ -173,6 +173,18 @@ public static class NotificationsJsonFile
         }
     }
 
+    /// <summary>
+    /// Seed (zahtev 4.1): ako fajla nema, upisuje početna obaveštenja.
+    /// Postojeći fajl, ispravan ili oštećen, ne dira se.
+    /// </summary>
+    public static Result EnsureCreated(string path, IEnumerable<Notification> seed)
+    {
+        if (File.Exists(path))
+            return Result.Success();
+
+        return TryWrite(path, seed);
+    }
+
     /// <summary>Domensko obaveštenje u zapis za fajl.</summary>
     public static NotificationRow ToRow(Notification notification) => new()
     {
