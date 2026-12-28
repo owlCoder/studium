@@ -34,6 +34,10 @@ public sealed class MaterialStructureForStudentApiTests
         published.Publish();
         await materials.AddAsync(published);
         await materials.AddAsync(new Material(Guid.NewGuid(), OfferingId, "Skrivena skica", null, folder.Id));
+        var withdrawn = new Material(Guid.NewGuid(), OfferingId, "Stari kolokvijum", null, folder.Id);
+        withdrawn.Publish();
+        withdrawn.Withdraw();
+        await materials.AddAsync(withdrawn);
 
         // OtherStudentId je student nekog drugog izvođenja.
         var memberships = new InMemoryMembershipReader(
@@ -67,7 +71,7 @@ public sealed class MaterialStructureForStudentApiTests
     }
 
     [Test]
-    public async Task EnrolledStudent_GetsTreeWithoutDraftAndPublicationState()
+    public async Task EnrolledStudent_GetsTreeWithoutHiddenMaterialsAndPublicationState()
     {
         var (status, body) = await GetStructureAsync(StudentId);
 
@@ -77,6 +81,7 @@ public sealed class MaterialStructureForStudentApiTests
             Assert.That(body, Does.Contain("\"folders\""));
             Assert.That(body, Does.Contain("Zadaci"));
             Assert.That(body, Does.Not.Contain("Skrivena skica"));
+            Assert.That(body, Does.Not.Contain("Stari kolokvijum"));
             Assert.That(body, Does.Not.Contain("publicationState"));
         });
     }
