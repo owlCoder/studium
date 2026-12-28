@@ -282,8 +282,11 @@ builder.Services.AddScoped<Application.Notifications.MarkNotificationReadHandler
 // ST-017 KT2 (US-07, US-08): otvaranje obaveštenja i razlog kad izvor nije dostupan.
 // Stanje izvora je u memoriji dok se ne poveže sa materijalima i zadacima (ST-009, ST-011).
 builder.Services.AddSingleton<Infrastructure.Notifications.InMemorySourceStateReader>();
+// ST-017 US-04: stanje zadatka čita se iz pravih zadataka (ST-011); ostali izvori iz memorije.
 builder.Services.AddSingleton<Application.Notifications.ISourceStateReader>(sp =>
-    sp.GetRequiredService<Infrastructure.Notifications.InMemorySourceStateReader>());
+    new Infrastructure.Notifications.AssignmentSourceStateReader(
+        sp.GetRequiredService<IAssignmentRepository>(),
+        sp.GetRequiredService<Infrastructure.Notifications.InMemorySourceStateReader>()));
 builder.Services.AddScoped<Application.Notifications.OpenNotificationHandler>();
 
 // ST-009: memorijsko skladište materijala do odluke o bazi (ADR).
