@@ -259,12 +259,16 @@ builder.Services.AddAuthorization(options =>
         .RequireAuthenticatedUser());
 });
 
-// ST-017 (tim 6): obaveštenja u memoriji do uvođenja baze; jedno skladište za čitanje i pisanje.
-builder.Services.AddSingleton<Infrastructure.Notifications.InMemoryNotificationRepository>();
+// ST-017 (tim 6): obaveštenja trajno u JSON fajlu (ADR-0008, zahtev 4.1); jedno skladište za čitanje i upis.
+// Testovi zadaju svoj fajl preko Notifications:JsonFilePath.
+var notificationsFile = builder.Configuration["Notifications:JsonFilePath"] is string notificationsPath && notificationsPath.Length > 0
+    ? notificationsPath
+    : "App_Data/st-017/obavestenja.json";
+builder.Services.AddSingleton(new Infrastructure.Notifications.JsonNotificationRepository(notificationsFile));
 builder.Services.AddSingleton<Application.Notifications.INotificationReader>(sp =>
-    sp.GetRequiredService<Infrastructure.Notifications.InMemoryNotificationRepository>());
+    sp.GetRequiredService<Infrastructure.Notifications.JsonNotificationRepository>());
 builder.Services.AddSingleton<Application.Notifications.INotificationWriter>(sp =>
-    sp.GetRequiredService<Infrastructure.Notifications.InMemoryNotificationRepository>());
+    sp.GetRequiredService<Infrastructure.Notifications.JsonNotificationRepository>());
 builder.Services.AddScoped<Application.Notifications.ListMyNotificationsHandler>();
 builder.Services.AddScoped<Application.Notifications.MarkNotificationReadHandler>();
 // ST-017 KT2 (US-07, US-08): otvaranje obaveštenja i razlog kad izvor nije dostupan.

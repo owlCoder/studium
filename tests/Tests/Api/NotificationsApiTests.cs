@@ -4,6 +4,7 @@ using System.Text.Json;
 using Api.Authentication;
 using Domain.Notifications;
 using Infrastructure.Notifications;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
@@ -19,15 +20,18 @@ public sealed class NotificationsApiTests
 {
     private WebApplicationFactory<Program> _factory = null!;
     private HttpClient _client = null!;
-    private InMemoryNotificationRepository _store = null!;
+    private JsonNotificationRepository _store = null!;
+    private string _file = string.Empty;
     private readonly Guid _me = Guid.NewGuid();
 
     [SetUp]
     public void SetUp()
     {
-        _factory = new WebApplicationFactory<Program>();
+        _file = Path.Combine(Path.GetTempPath(), $"obavestenja-{Guid.NewGuid():N}.json");
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.UseSetting("Notifications:JsonFilePath", _file));
         _client = _factory.CreateClient();
-        _store = _factory.Services.GetRequiredService<InMemoryNotificationRepository>();
+        _store = _factory.Services.GetRequiredService<JsonNotificationRepository>();
     }
 
     [TearDown]
@@ -35,6 +39,7 @@ public sealed class NotificationsApiTests
     {
         _client.Dispose();
         _factory.Dispose();
+        File.Delete(_file);
     }
 
     private void LoginAs(Guid userId) =>
