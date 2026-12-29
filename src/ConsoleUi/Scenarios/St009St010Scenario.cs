@@ -10,7 +10,7 @@ namespace ConsoleUi.Scenarios;
 /// Demonstracija ST-009 (nastavni materijali) i ST-010 (organizacija nastavnih materijala)
 /// nad sintetičkim podacima u memoriji: kreiranje i izmena materijala, otpremanje priloga,
 /// spoljne veze, kreiranje fascikle u korenu izvođenja, kreiranje podfascikle i uklanjanje prazne fascikle u prikazu strukture, kreiranje materijala u izabranoj fascikli, struktura fascikli i materijala, sadržaj fascikle sa putanjom, objava materijala iz liste za nastavnika,
-/// lista materijala za studenta i povlačenje materijala sa potvrdom.
+/// lista i struktura materijala za studenta, sadržaj fascikle sa putanjom za studenta i povlačenje materijala sa potvrdom.
 /// Pokretanje: <c>dotnet run --project src/ConsoleUi -- st-009-010</c>.
 /// Stvarna provera osoblja (ST-005) i prijava (ST-002) još nisu integrisane.
 /// </summary>
@@ -198,7 +198,8 @@ public static class St009St010Scenario
         // ST-010, US-12: sadržaj jedne fascikle sa putanjom iznad njega; izbor dela putanje
         // vraća nastavnika u tu fasciklu ili u koren izvođenja.
         Console.WriteLine();
-        await new StaffMaterialFolderContentForm(structureHandler, Console.In, Console.Out)
+        var folderBrowser = new MaterialFolderBrowser(Console.In, Console.Out);
+        await new StaffMaterialFolderContentForm(structureHandler, folderBrowser)
             .RunAsync(demoTeacherId, demoMaterial.CourseOfferingId);
 
         // ST-009, US-08: lista materijala izvođenja za nastavnika sa oznakom stanja i dugmetom
@@ -253,13 +254,19 @@ public static class St009St010Scenario
         // ST-010, struktura za studenta: iste fascikle, samo objavljeni materijali; izbor rednog
         // broja materijala otvara njegove detalje.
         Console.WriteLine();
+        var studentStructureHandler = new GetMaterialStructureForStudentHandler(materials, folders, studentMemberships);
         await new StudentMaterialStructureForm(
-            new GetMaterialStructureForStudentHandler(materials, folders, studentMemberships),
+            studentStructureHandler,
             new MaterialDetailsView(
                 new GetMaterialDetailsHandler(materials, externalLinks, attachments, studentMemberships),
                 Console.Out),
             Console.In,
             Console.Out)
+            .RunAsync(demoStudentId, demoMaterial.CourseOfferingId);
+
+        // ST-010, US-12: sadržaj jedne fascikle za studenta; putanja ima samo njemu dostupne nivoe.
+        Console.WriteLine();
+        await new StudentMaterialFolderContentForm(studentStructureHandler, folderBrowser)
             .RunAsync(demoStudentId, demoMaterial.CourseOfferingId);
 
         // ST-009, US-09: nastavnik povlači objavljen materijal uz potvrdu; posle povlačenja
