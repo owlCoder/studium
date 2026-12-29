@@ -37,7 +37,7 @@ public sealed class UpdateMaterialDetailsHandlerTests
 
     private static async Task<(InMemoryMaterialRepository Repository, Material Material)> RepositoryWithAsync(
         string name = "Staro",
-        string? description = "Stari opis")
+        string description = "Stari opis")
     {
         var repository = new InMemoryMaterialRepository();
         var material = new Material(Guid.NewGuid(), Guid.NewGuid(), name, description);
@@ -81,7 +81,7 @@ public sealed class UpdateMaterialDetailsHandlerTests
         var (repository, material) = await RepositoryWithAsync();
         var handler = CreateHandler(repository);
 
-        await handler.HandleAsync(new UpdateMaterialDetailsCommand(TeacherId, material.Id, "Novo", null));
+        await handler.HandleAsync(new UpdateMaterialDetailsCommand(TeacherId, material.Id, "Novo", string.Empty));
         var stored = (await repository.GetByIdAsync(material.Id)).Value;
 
         Assert.That(stored.LastModifiedAt, Is.EqualTo(Now));
@@ -91,13 +91,13 @@ public sealed class UpdateMaterialDetailsHandlerTests
     public async Task HandleAsync_ChangesOnlyRequestedMaterial()
     {
         var repository = new InMemoryMaterialRepository();
-        var target = new Material(Guid.NewGuid(), Guid.NewGuid(), "Ciljni", null);
-        var other = new Material(Guid.NewGuid(), Guid.NewGuid(), "Drugi", null);
+        var target = new Material(Guid.NewGuid(), Guid.NewGuid(), "Ciljni", string.Empty);
+        var other = new Material(Guid.NewGuid(), Guid.NewGuid(), "Drugi", string.Empty);
         await repository.AddAsync(target);
         await repository.AddAsync(other);
         var handler = CreateHandler(repository);
 
-        await handler.HandleAsync(new UpdateMaterialDetailsCommand(TeacherId, target.Id, "Izmenjen", null));
+        await handler.HandleAsync(new UpdateMaterialDetailsCommand(TeacherId, target.Id, "Izmenjen", string.Empty));
         var storedOther = (await repository.GetByIdAsync(other.Id)).Value;
 
         Assert.Multiple(() =>
@@ -115,7 +115,7 @@ public sealed class UpdateMaterialDetailsHandlerTests
         var handler = CreateHandler(new InMemoryMaterialRepository());
 
         var result = await handler.HandleAsync(
-            new UpdateMaterialDetailsCommand(TeacherId, Guid.NewGuid(), "Novo", null));
+            new UpdateMaterialDetailsCommand(TeacherId, Guid.NewGuid(), "Novo", string.Empty));
 
         Assert.Multiple(() =>
         {
@@ -175,7 +175,7 @@ public sealed class UpdateMaterialDetailsHandlerTests
             staffChecker: new InMemoryOfferingStaffChecker([(TeacherId, material.CourseOfferingId)]));
 
         var result = await handler.HandleAsync(
-            new UpdateMaterialDetailsCommand(TeacherId, material.Id, "Novo", null));
+            new UpdateMaterialDetailsCommand(TeacherId, material.Id, "Novo", string.Empty));
         var stored = (await repository.GetByIdAsync(material.Id)).Value;
 
         Assert.Multiple(() =>
@@ -212,7 +212,7 @@ public sealed class UpdateMaterialDetailsHandlerTests
             staffChecker: new InMemoryOfferingStaffChecker([(TeacherId, Guid.NewGuid())]));
 
         var result = await handler.HandleAsync(
-            new UpdateMaterialDetailsCommand(TeacherId, material.Id, "Novo", null));
+            new UpdateMaterialDetailsCommand(TeacherId, material.Id, "Novo", string.Empty));
 
         Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
         AssertUnchanged((await repository.GetByIdAsync(material.Id)).Value);
@@ -225,7 +225,7 @@ public sealed class UpdateMaterialDetailsHandlerTests
         var checker = new Mock<IOfferingStaffChecker>(MockBehavior.Strict);
 
         var result = await CreateHandler(repository, staffChecker: checker.Object).HandleAsync(
-            new UpdateMaterialDetailsCommand(Guid.Empty, material.Id, "Novo", null));
+            new UpdateMaterialDetailsCommand(Guid.Empty, material.Id, "Novo", string.Empty));
 
         Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
         checker.VerifyNoOtherCalls();
@@ -238,7 +238,7 @@ public sealed class UpdateMaterialDetailsHandlerTests
         var (repository, material) = await RepositoryWithAsync();
 
         var result = await CreateHandler(repository).HandleAsync(
-            new UpdateMaterialDetailsCommand(OtherUserId, material.Id, "", null));
+            new UpdateMaterialDetailsCommand(OtherUserId, material.Id, "", string.Empty));
 
         Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
     }
@@ -252,7 +252,7 @@ public sealed class UpdateMaterialDetailsHandlerTests
         var handler = CreateHandler(repository);
 
         var result = await handler.HandleAsync(
-            new UpdateMaterialDetailsCommand(TeacherId, material.Id, "Novo", null),
+            new UpdateMaterialDetailsCommand(TeacherId, material.Id, "Novo", string.Empty),
             new CancellationToken(canceled: true));
 
         Assert.Multiple(() =>
@@ -271,7 +271,7 @@ public sealed class UpdateMaterialDetailsHandlerTests
             repository, staffChecker: new InMemoryOfferingStaffChecker([(TeacherId, material.CourseOfferingId)]));
 
         var result = await handler.HandleAsync(
-            new UpdateMaterialDetailsCommand(TeacherId, material.Id, "Novo", null),
+            new UpdateMaterialDetailsCommand(TeacherId, material.Id, "Novo", string.Empty),
             new CancellationToken(canceled: true));
 
         Assert.That(result.Error.Code, Is.EqualTo("zahtev.otkazan"));

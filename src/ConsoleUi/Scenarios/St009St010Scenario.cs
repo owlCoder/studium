@@ -7,21 +7,23 @@ using Infrastructure.Materials;
 namespace ConsoleUi.Scenarios;
 
 /// <summary>
-/// Demonstracija ST-009 (nastavni materijali) nad sintetičkim podacima u memoriji:
-/// kreiranje i izmena materijala, otpremanje priloga, spoljne veze, objava materijala
-/// iz liste za nastavnika, lista materijala za studenta i povlačenje materijala sa potvrdom.
-/// Pokretanje: <c>dotnet run --project src/ConsoleUi -- st-009</c>.
+/// Demonstracija ST-009 (nastavni materijali) i ST-010 (organizacija nastavnih materijala)
+/// nad sintetičkim podacima u memoriji: kreiranje i izmena materijala, otpremanje priloga,
+/// spoljne veze, kreiranje fascikle u korenu izvođenja i podfascikle u prikazu strukture, kreiranje materijala u izabranoj fascikli, struktura fascikli i materijala, objava materijala iz liste za nastavnika,
+/// lista materijala za studenta i povlačenje materijala sa potvrdom.
+/// Pokretanje: <c>dotnet run --project src/ConsoleUi -- st-009-010</c>.
 /// Stvarna provera osoblja (ST-005) i prijava (ST-002) još nisu integrisane.
 /// </summary>
-public static class St009Scenario
+public static class St009St010Scenario
 {
     public static async Task RunAsync()
     {
         // ST-009, US-02: forma za izmenu naziva i opisa nad sintetičkim materijalom u memoriji.
         // Podaci se ne čuvaju trajno; provera nastavnika izvođenja (ST-005) nije uključena.
-        Console.WriteLine("STUDIUM | ST-009: kreiranje i izmena materijala (sintetički podaci u memoriji)");
+        Console.WriteLine("STUDIUM | ST-009 + ST-010: nastavni materijali i njihova organizacija (sintetički podaci u memoriji)");
 
         var materials = new InMemoryMaterialRepository();
+        var folders = new InMemoryMaterialFolderRepository();
         var demoMaterial = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", "Uvod u predmet");
         // IMaterialRepository.AddAsync vraća MaterialResult (ADR-0005); neuspeh se ne sme prećutati.
         var demoAdded = await materials.AddAsync(demoMaterial);
@@ -36,10 +38,11 @@ public static class St009Scenario
         // stvarna provera osoblja (ST-005) i prijava (ST-002) još nisu integrisane.
         var demoTeacherId = Guid.NewGuid();
         var demoOfferingId = Guid.NewGuid();
+        var createStaffChecker = new InMemoryOfferingStaffChecker(
+            [(demoTeacherId, demoOfferingId), (demoTeacherId, demoMaterial.CourseOfferingId)]);
         var createForm = new CreateMaterialForm(
-            new CreateMaterialHandler(
-                materials,
-                new InMemoryOfferingStaffChecker([(demoTeacherId, demoOfferingId)])),
+            new GetMaterialStructureForStaffHandler(materials, folders, createStaffChecker),
+            new CreateMaterialHandler(materials, folders, createStaffChecker),
             Console.In,
             Console.Out);
         await createForm.RunAsync(demoTeacherId, demoOfferingId);
@@ -121,6 +124,67 @@ public static class St009Scenario
             Console.Out);
         await removeSourceForm.RunAsync(demoTeacherId, demoMaterial.Id);
 
+        // ST-010, US-01: forma za unos naziva nove fascikle u korenu izvođenja.
+        // Fascikla „Predavanja” se pravi unapred, da bi mogao da se proba i zauzet naziv.
+        // Sintetički nastavnik je angažovan na izvođenju demonstracionog materijala.
+        Console.WriteLine();
+        Console.WriteLine("ST-010: organizacija nastavnih materijala");
+        var createFolderHandler = new CreateMaterialFolderHandler(
+            folders,
+            new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)]));
+        var demoFolder = await createFolderHandler.HandleAsync(
+            new CreateMaterialFolderCommand(demoTeacherId, demoMaterial.CourseOfferingId, "Predavanja"));
+        Console.WriteLine(demoFolder.IsSuccess
+            ? $"Na izvođenju već postoji fascikla „{demoFolder.Value.Name}”."
+            : $"Demonstraciona fascikla nije sačuvana: {demoFolder.Error.Message}");
+        var createFolderForm = new CreateMaterialFolderForm(createFolderHandler, Console.In, Console.Out);
+        await createFolderForm.RunAsync(demoTeacherId, demoMaterial.CourseOfferingId);
+
+        // ST-010, preimenovanje foldera „Predavanja”; struktura ispod prikazuje novi naziv.
+        if (demoFolder.IsSuccess)
+        {
+            Console.WriteLine();
+            await new RenameMaterialFolderForm(
+                new RenameMaterialFolderHandler(
+                    folders,
+                    new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)])),
+                Console.In,
+                Console.Out)
+                .RunAsync(demoTeacherId, demoFolder.Value.Id);
+        }
+
+        // ST-010, US-05: ista forma za kreiranje, sada na izvođenju koje ima fascikle, pa nudi
+        // i izbor fascikle. Novi materijal se vidi u izabranoj fascikli u strukturi ispod.
+        Console.WriteLine();
+        await createForm.RunAsync(demoTeacherId, demoMaterial.CourseOfferingId);
+
+        // ST-010, US-06: akcija „Premesti u…” za demonstracioni materijal (fascikla ili koren).
+        // Demonstracioni materijal je napravljen bez fascikle, pa je na početku u korenu.
+        // Struktura ispod prikazuje materijal na novom mestu, sa istim identifikatorom.
+        var folderStaffChecker = new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)]);
+        var structureHandler = new GetMaterialStructureForStaffHandler(materials, folders, folderStaffChecker);
+        Console.WriteLine();
+        // Skladište vraća kopije, pa se materijal ponovo učitava da bi se video naziv posle izmene.
+        var materialToMove = await materials.GetByIdAsync(demoMaterial.Id);
+        if (materialToMove.IsFailure)
+        {
+            Console.WriteLine($"Demonstracioni materijal nije učitan: {materialToMove.Error.Message}");
+            return;
+        }
+        Console.WriteLine($"Premeštanje materijala „{materialToMove.Value.Name}”.");
+        await new MoveMaterialForm(
+            structureHandler,
+            new MoveMaterialToFolderHandler(materials, folders, folderStaffChecker),
+            Console.In,
+            Console.Out)
+            .RunAsync(demoTeacherId, demoMaterial.CourseOfferingId, demoMaterial.Id);
+
+        // ST-010, US-04: struktura fascikli i materijala izvođenja za nastavnika,
+        // sa opcijom za novu podfasciklu u izabranoj fascikli (US-02).
+        Console.WriteLine();
+        await new StaffMaterialStructureForm(structureHandler, createFolderForm, Console.In, Console.Out)
+            .RunAsync(demoTeacherId, demoMaterial.CourseOfferingId);
+
         // ST-009, US-08: lista materijala izvođenja za nastavnika sa oznakom stanja i dugmetom
         // „Objavi” uz nacrt. Objava se odbija ako nekom prilogu nedostaje sačuvana datoteka.
         // Sintetički nastavnik je angažovan na izvođenju demonstracionog materijala.
@@ -139,10 +203,22 @@ public static class St009Scenario
         // objavljen materijal, pa se nacrt iz forme za kreiranje ne vidi.
         // Ako nastavnik nije objavio materijal u listi iznad, demonstracija ga objavljuje ovde.
         Console.WriteLine();
-        if (demoMaterial.PublicationState == MaterialPublicationState.Draft)
+        // Materijal se ponovo učitava, da objava ne pregazi izmene naziva, opisa i fascikle.
+        var materialToPublish = await materials.GetByIdAsync(demoMaterial.Id);
+        if (materialToPublish.IsFailure)
         {
-            demoMaterial.Publish();
-            await materials.UpdateAsync(demoMaterial);
+            Console.WriteLine($"Demonstracioni materijal nije učitan: {materialToPublish.Error.Message}");
+            return;
+        }
+        if (materialToPublish.Value.PublicationState == MaterialPublicationState.Draft)
+        {
+            materialToPublish.Value.Publish();
+            var demoPublished = await materials.UpdateAsync(materialToPublish.Value);
+            if (demoPublished.IsFailure)
+            {
+                Console.WriteLine($"Demonstracioni materijal nije objavljen: {demoPublished.Error.Message}");
+                return;
+            }
         }
         var demoStudentId = Guid.NewGuid();
         // Drugo sintetičko izvođenje bez materijala prikazuje prazno stanje (US-10, tačka 3).

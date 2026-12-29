@@ -5,17 +5,34 @@ namespace Application.Materials;
 /// <summary>
 /// Zahtev nastavnika za listu materijala jednog izvođenja predmeta (ST-009, US-08, tačka 3).
 /// </summary>
-public sealed record ListMaterialsForStaffQuery(
-    Guid RequestingUserId,
-    Guid CourseOfferingId);
+public sealed class ListMaterialsForStaffQuery
+{
+    public ListMaterialsForStaffQuery(Guid requestingUserId, Guid courseOfferingId)
+    {
+        RequestingUserId = requestingUserId;
+        CourseOfferingId = courseOfferingId;
+    }
+
+    public Guid RequestingUserId { get; }
+    public Guid CourseOfferingId { get; }
+}
 
 /// <summary>
 /// Jedna stavka liste materijala koju vidi nastavnik: identifikator, naziv i stanje objave.
 /// </summary>
-public sealed record StaffMaterialListItem(
-    Guid Id,
-    string Name,
-    MaterialPublicationState PublicationState);
+public sealed class StaffMaterialListItem
+{
+    public StaffMaterialListItem(Guid id, string name, MaterialPublicationState publicationState)
+    {
+        Id = id;
+        Name = name;
+        PublicationState = publicationState;
+    }
+
+    public Guid Id { get; }
+    public string Name { get; }
+    public MaterialPublicationState PublicationState { get; }
+}
 
 /// <summary>
 /// Slučaj upotrebe: nastavnik vidi sve materijale svog izvođenja sa stanjem objave

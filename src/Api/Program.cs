@@ -93,6 +93,9 @@ builder.Services.AddSingleton<Application.Academic.IOfferingStatusReader>(sp =>
 // ST-004: veb ulaz za stanje izvođenja (GET /offerings/statuses, samo administrator).
 builder.Services.AddScoped<Application.Academic.GetOfferingStatusesHandler>();
 
+// ST-005: nastavno osoblje se bira iz stvarnih korisničkih naloga (ST-001).
+builder.Services.AddSingleton<Application.Staff.IUserDirectory, Infrastructure.Staff.UserAccountDirectory>();
+
 // Iz main (ST-006): upisi i pristup izvođenju preko kontrolera.
 builder.Services.AddControllers();
 // ST-006: jedna evidencija članstva za upis, pretragu i prekid (bez nezavisnih kopija).
@@ -295,6 +298,14 @@ builder.Services.AddScoped<CreateMaterialHandler>();
 // ST-005 još nije integrisan: privremeni adapter bez angažovanja odbija sve (403).
 builder.Services.AddSingleton<IOfferingStaffChecker>(_ => new InMemoryOfferingStaffChecker());
 
+// ST-010 (US-01): fascikle materijala; memorijsko skladište do odluke o bazi (ADR).
+// Pravo proverava isti IOfferingStaffChecker kao ST-009.
+builder.Services.AddSingleton<IMaterialFolderRepository, InMemoryMaterialFolderRepository>();
+builder.Services.AddScoped<CreateMaterialFolderHandler>();
+builder.Services.AddScoped<RenameMaterialFolderHandler>();
+builder.Services.AddScoped<MoveMaterialToFolderHandler>();
+builder.Services.AddScoped<GetMaterialStructureForStaffHandler>();
+
 // ST-009 (US-10): lista objavljenih materijala za upisanog studenta (ST-006).
 // Članstvo proverava IMembershipReader registrovan gore za ST-018 (EnrollmentMembershipReader,
 // stvarni upisi iz ST-006); ST-009 ne registruje sopstveni adapter za taj port.
@@ -473,6 +484,9 @@ app.MapStudentAssignmentEndpoints();
 
 // ST-009: endpointi za nastavne materijale i priloge (src/Api/Materials/MaterialEndpoints.cs).
 app.MapMaterialEndpoints();
+
+// ST-010: endpointi za fascikle materijala (src/Api/Materials/MaterialFolderEndpoints.cs).
+app.MapMaterialFolderEndpoints();
 
 // ST-014: endpointi za pregled rada (src/Api/Reviews/ReviewEndpoints.cs).
 app.MapReviewEndpoints();

@@ -1,0 +1,382 @@
+using Application.Materials;
+using ConsoleUi.Materials;
+using Domain.Materials;
+using Infrastructure.Materials;
+using Moq;
+using NUnit.Framework;
+
+namespace Tests.ConsoleUi;
+
+/// <summary>
+/// ST-010, US-04: konzolni prikaz stabla sa otvaranjem i zatvaranjem fascikli
+/// i US-02: nova podfascikla iz prikaza.
+/// </summary>
+[TestFixture]
+public sealed class StaffMaterialStructureFormTests
+{
+    private static readonly Guid TeacherId = Guid.NewGuid();
+    private static readonly Guid OfferingId = Guid.NewGuid();
+    private static readonly Guid EmptyOfferingId = Guid.NewGuid();
+
+    // Struktura: Vežbe (materijal „Uputstvo”) → Vežba 1 (prazna), prazna fascikla „Ispit”; u korenu „Plan rada” (nacrt) i „Zadaci” (povučen).
+    private static async Task<(bool Success, string Output)> RunFormAsync(
+        string userInput, Guid? userId = null, Guid? offeringId = null)
+    {
+        var plan = new Material(Guid.NewGuid(), OfferingId, "Plan rada", "");
+        var tasks = new Material(Guid.NewGuid(), OfferingId, "Zadaci", "");
+        tasks.Withdraw();
+        var materials = new InMemoryMaterialRepository();
+        await materials.AddAsync(plan);
+        await materials.AddAsync(tasks);
+
+        var exercises = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0);
+        var first = new MaterialFolder(Guid.NewGuid(), OfferingId, exercises.Id, "Vežba 1", 0);
+        var exam = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Ispit", 1);
+        var folders = new InMemoryMaterialFolderRepository();
+        await folders.AddAsync(exercises);
+        await folders.AddAsync(first);
+        await folders.AddAsync(exam);
+        await materials.AddAsync(new Material(Guid.NewGuid(), OfferingId, "Uputstvo", "", exercises.Id));
+
+        var output = new StringWriter();
+        var form = CreateForm(materials, folders, userInput, output);
+
+        var result = await form.RunAsync(userId ?? TeacherId, offeringId ?? OfferingId);
+        return (result.IsSuccess, output.ToString());
+    }
+
+    [Test]
+    public async Task RunAsync_FoldersAreClosedAtStart()
+    {
+        var (success, output) = await RunFormAsync("\n");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(success, Is.True);
+            Assert.That(output, Does.Contain("  1. [+] Vežbe"));
+            Assert.That(output, Does.Contain("  - Plan rada — Nacrt"));
+            Assert.That(output, Does.Not.Contain("Vežba 1"));
+            Assert.That(output, Does.Contain("  - Zadaci — Povučen"));
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_OpeningFolders_ShowsSubfolder()
+    {
+        var (_, output) = await RunFormAsync("1\n2\n\n");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(output, Does.Contain("  1. [-] Vežbe"));
+            Assert.That(output, Does.Contain("      2. [-] Vežba 1"));
+            Assert.That(output, Does.Contain("          (prazna fascikla)"));
+        });
+    }
+
+    // US-05: materijal u fascikli se vidi tek kada se fascikla otvori, uvučen ispod nje.
+    [Test]
+    public async Task RunAsync_MaterialInFolder_IsShownOnlyWhenFolderIsOpen()
+    {
+        var (_, output) = await RunFormAsync("1\n\n");
+
+        var secondScreen = output.LastIndexOf("Struktura materijala:", StringComparison.Ordinal);
+        Assert.Multiple(() =>
+        {
+            Assert.That(output[..secondScreen], Does.Not.Contain("Uputstvo"));
+            Assert.That(output[secondScreen..], Does.Contain("      - Uputstvo — Nacrt"));
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_SameNumberTwice_ClosesFolder()
+    {
+        var (_, output) = await RunFormAsync("1\n1\n\n");
+
+        var lastScreen = output[output.LastIndexOf("Struktura materijala:", StringComparison.Ordinal)..];
+        Assert.Multiple(() =>
+        {
+            Assert.That(output, Does.Contain("Vežba 1"));
+            Assert.That(lastScreen, Does.Contain("1. [+] Vežbe"));
+            Assert.That(lastScreen, Does.Not.Contain("Vežba 1"));
+        });
+    }
+
+    // Otvaranjem fascikle „Vežbe” broj 2 dobija „Vežba 1”, a „Ispit” prelazi sa 2 na 3.
+    [Test]
+    public async Task RunAsync_NumbersShiftAfterOpening_OpensFolderWithNewNumber()
+    {
+        var (_, output) = await RunFormAsync("1\n3\n\n");
+
+        var lastScreen = output[output.LastIndexOf("Struktura materijala:", StringComparison.Ordinal)..];
+        Assert.Multiple(() =>
+        {
+            Assert.That(output, Does.Contain("  2. [+] Ispit"));
+            Assert.That(lastScreen, Does.Contain("      2. [+] Vežba 1"));
+            Assert.That(lastScreen, Does.Contain("  3. [-] Ispit"));
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_OpenEmptyFolder_ShowsThatItIsEmpty()
+    {
+        var (_, output) = await RunFormAsync("2\n\n");
+
+        Assert.That(output, Does.Contain("(prazna fascikla)"));
+    }
+
+    [TestCase("0")]
+    [TestCase("3")]
+    [TestCase("abc")]
+    public async Task RunAsync_InvalidNumber_AsksAgain(string choice)
+    {
+        var (success, output) = await RunFormAsync($"{choice}\n\n");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(success, Is.True);
+            Assert.That(output, Does.Contain("Neispravan izbor."));
+            Assert.That(output, Does.Not.Contain("[-]"));
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_EmptyStructure_ShowsEmptyStateAndNotError()
+    {
+        var (success, output) = await RunFormAsync("", offeringId: EmptyOfferingId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(success, Is.True);
+            Assert.That(output, Does.Contain(StaffMaterialStructureForm.EmptyStateMessage));
+            Assert.That(output, Does.Not.Contain("nije dostupna"));
+        });
+    }
+
+    // Greška pri učitavanju ne sme da izgleda kao prazna struktura (US-04, tačka 4).
+    [Test]
+    public async Task RunAsync_ReadingFoldersFails_ShowsErrorAndNotEmptyState()
+    {
+        var folders = new Mock<IMaterialFolderRepository>();
+        folders
+            .Setup(r => r.ListByOfferingAsync(OfferingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<IReadOnlyList<MaterialFolder>>.Failure(
+                "skladiste.greska", "Fascikle trenutno ne mogu da se učitaju.", []));
+
+        var (result, output) = await RunFormAsync(new InMemoryMaterialRepository(), folders.Object, "1\n\n");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error.Code, Is.EqualTo("skladiste.greska"));
+            Assert.That(output.Trim(), Is.EqualTo(
+                "Struktura materijala nije dostupna: Fascikle trenutno ne mogu da se učitaju."));
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_FolderWithUnknownParent_ShowsErrorAndNotEmptyState()
+    {
+        var folders = new InMemoryMaterialFolderRepository();
+        await folders.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, Guid.NewGuid(), "Vežba 1", 0));
+
+        var (result, output) = await RunFormAsync(new InMemoryMaterialRepository(), folders, "1\n\n");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error.Code, Is.EqualTo("struktura.neispravna"));
+            Assert.That(output.Trim(), Is.EqualTo(
+                "Struktura materijala nije dostupna: Struktura fascikli je neispravna."));
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_OnlyMaterials_ShowsEveryStateWithoutAskingForFolder()
+    {
+        var materials = new InMemoryMaterialRepository();
+        var draft = new Material(Guid.NewGuid(), OfferingId, "Plan rada", "");
+        var published = new Material(Guid.NewGuid(), OfferingId, "Predavanje 1", "");
+        var withdrawn = new Material(Guid.NewGuid(), OfferingId, "Zadaci", "");
+        published.Publish();
+        withdrawn.Withdraw();
+        foreach (var material in new[] { draft, published, withdrawn })
+            await materials.AddAsync(material);
+
+        var (_, output) = await RunFormAsync(materials, new InMemoryMaterialFolderRepository(), "");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(output, Does.Contain("  - Plan rada — Nacrt"));
+            Assert.That(output, Does.Contain("  - Predavanje 1 — Objavljen"));
+            Assert.That(output, Does.Contain("  - Zadaci — Povučen"));
+            Assert.That(output, Does.Not.Contain("Redni broj"));
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_EndOfInput_EndsWithSuccess()
+    {
+        var (success, output) = await RunFormAsync("");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(success, Is.True);
+            Assert.That(output, Does.Contain("Redni broj"));
+        });
+    }
+
+    private static async Task<(MaterialResult<MaterialFolderNode> Result, string Output)> RunFormAsync(
+        IMaterialRepository materials, IMaterialFolderRepository folders, string userInput)
+    {
+        var output = new StringWriter();
+        var form = CreateForm(materials, folders, userInput, output);
+
+        return (await form.RunAsync(TeacherId, OfferingId), output.ToString());
+    }
+
+    // Obe forme čitaju isti ulaz, kao u konzoli.
+    private static StaffMaterialStructureForm CreateForm(
+        IMaterialRepository materials, IMaterialFolderRepository folders, string userInput, TextWriter output)
+    {
+        var staffChecker = new InMemoryOfferingStaffChecker([(TeacherId, OfferingId), (TeacherId, EmptyOfferingId)]);
+        var input = new StringReader(userInput);
+
+        return new StaffMaterialStructureForm(
+            new GetMaterialStructureForStaffHandler(materials, folders, staffChecker),
+            new CreateMaterialFolderForm(new CreateMaterialFolderHandler(folders, staffChecker), input, output),
+            input,
+            output);
+    }
+
+    private static string LastScreen(string output) =>
+        output[output.LastIndexOf("Struktura materijala:", StringComparison.Ordinal)..];
+
+    // US-02: fascikle „Vežbe” (1) i „Ispit” (2) u korenu, bez podfascikli.
+    private static async Task<(InMemoryMaterialFolderRepository Folders, MaterialFolder Exercises)> CreateFoldersAsync()
+    {
+        var exercises = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0);
+        var folders = new InMemoryMaterialFolderRepository();
+        await folders.AddAsync(exercises);
+        await folders.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Ispit", 1));
+        return (folders, exercises);
+    }
+
+    private static async Task<string[]> SubfolderNamesAsync(IMaterialFolderRepository folders, Guid parentId) =>
+        (await folders.ListByParentAsync(OfferingId, parentId)).Value
+            .OrderBy(f => f.SortOrder)
+            .Select(f => f.Name)
+            .ToArray();
+
+    [TestCase("n 1")]
+    [TestCase(" N1 ")]
+    public async Task RunAsync_NewSubfolder_IsSavedAndShownInOpenedParent(string choice)
+    {
+        var (folders, exercises) = await CreateFoldersAsync();
+
+        var (result, output) = await RunFormAsync(
+            new InMemoryMaterialRepository(), folders, $"{choice}\nVežba 1\n\n");
+
+        Assert.That(await SubfolderNamesAsync(folders, exercises.Id), Is.EqualTo(new[] { "Vežba 1" }));
+        Assert.Multiple(() =>
+        {
+            Assert.That(output, Does.Contain("Nova podfascikla (u fascikli „Vežbe”)"));
+            Assert.That(LastScreen(output), Does.Contain("  1. [-] Vežbe"));
+            Assert.That(LastScreen(output), Does.Contain("      2. [+] Vežba 1"));
+            Assert.That(LastScreen(output), Does.Contain("  3. [+] Ispit"));
+            Assert.That(result.Value.Folders[0].Folders, Has.Count.EqualTo(1));
+        });
+    }
+
+    // Posle ponovnog učitavanja nova podfascikla ima svoj broj, pa i u njoj može da se pravi sledeća.
+    [Test]
+    public async Task RunAsync_NewSubfolderInNewSubfolder_IsSavedOneLevelDeeper()
+    {
+        var (folders, exercises) = await CreateFoldersAsync();
+
+        var (_, output) = await RunFormAsync(
+            new InMemoryMaterialRepository(), folders, "n 1\nVežba 1\nn 2\nRešenja\n\n");
+
+        var first = (await folders.ListByParentAsync(OfferingId, exercises.Id)).Value.Single();
+        Assert.That(await SubfolderNamesAsync(folders, first.Id), Is.EqualTo(new[] { "Rešenja" }));
+        Assert.That(LastScreen(output), Does.Contain("          3. [+] Rešenja"));
+    }
+
+    [Test]
+    public async Task RunAsync_NewSubfolder_KeepsOtherFoldersOpen()
+    {
+        var (folders, _) = await CreateFoldersAsync();
+
+        var (_, output) = await RunFormAsync(
+            new InMemoryMaterialRepository(), folders, "2\nn 1\nVežba 1\n\n");
+
+        Assert.That(LastScreen(output), Does.Contain("  3. [-] Ispit"));
+    }
+
+    [TestCase("n")]
+    [TestCase("n 0")]
+    [TestCase("n 3")]
+    [TestCase("n abc")]
+    public async Task RunAsync_NewSubfolderWithInvalidNumber_AsksAgainAndSavesNothing(string choice)
+    {
+        var (folders, _) = await CreateFoldersAsync();
+
+        var (result, output) = await RunFormAsync(new InMemoryMaterialRepository(), folders, $"{choice}\n\n");
+
+        Assert.That((await folders.ListByOfferingAsync(OfferingId)).Value, Has.Count.EqualTo(2));
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(output, Does.Contain("Neispravan izbor."));
+            Assert.That(output, Does.Not.Contain("Nova podfascikla (u fascikli"));
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_InputEndsBeforeSubfolderName_SavesNothingAndEndsWithSuccess()
+    {
+        var (folders, exercises) = await CreateFoldersAsync();
+
+        var (result, output) = await RunFormAsync(new InMemoryMaterialRepository(), folders, "n 1\n");
+
+        Assert.That(await SubfolderNamesAsync(folders, exercises.Id), Is.Empty);
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(output, Does.Contain("Unos je prekinut. Fascikla nije kreirana."));
+            Assert.That(LastScreen(output), Does.Contain("  1. [+] Vežbe"));
+        });
+    }
+
+    // Ako ponovno učitavanje ne uspe, vraća se ta greška, a ne ranije učitana struktura.
+    [Test]
+    public async Task RunAsync_ReloadAfterNewSubfolderFails_ReturnsError()
+    {
+        var exercises = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0);
+        var folders = new Mock<IMaterialFolderRepository>();
+        folders
+            .SetupSequence(r => r.ListByOfferingAsync(OfferingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<IReadOnlyList<MaterialFolder>>.Success([exercises]))
+            .ReturnsAsync(MaterialResult<IReadOnlyList<MaterialFolder>>.Failure(
+                "skladiste.greska", "Fascikle trenutno ne mogu da se učitaju.", []));
+
+        var (result, output) = await RunFormAsync(new InMemoryMaterialRepository(), folders.Object, "n 1\n");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error.Code, Is.EqualTo("skladiste.greska"));
+            Assert.That(output, Does.Contain(
+                "Struktura materijala nije dostupna: Fascikle trenutno ne mogu da se učitaju."));
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_UserNotStaff_ShowsOnlyReason()
+    {
+        var (success, output) = await RunFormAsync("1\n\n", userId: Guid.NewGuid());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(success, Is.False);
+            Assert.That(output.Trim(), Is.EqualTo(
+                "Struktura materijala nije dostupna: Strukturu materijala vidi samo nastavno osoblje izvođenja."));
+        });
+    }
+}

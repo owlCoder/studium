@@ -5,10 +5,19 @@ namespace Application.Materials;
 /// <summary>
 /// Zahtev za dodavanje spoljne veze materijalu (ST-009, US-03).
 /// </summary>
-public sealed record AddMaterialExternalLinkCommand(
-    Guid RequestingUserId,
-    Guid MaterialId,
-    string Url);
+public sealed class AddMaterialExternalLinkCommand
+{
+    public AddMaterialExternalLinkCommand(Guid requestingUserId, Guid materialId, string url)
+    {
+        RequestingUserId = requestingUserId;
+        MaterialId = materialId;
+        Url = url;
+    }
+
+    public Guid RequestingUserId { get; }
+    public Guid MaterialId { get; }
+    public string Url { get; }
+}
 
 /// <summary>
 /// Slučaj upotrebe: nastavnik dodaje spoljnu vezu materijalu (ST-009, US-03).

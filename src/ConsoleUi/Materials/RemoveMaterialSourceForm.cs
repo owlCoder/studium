@@ -71,7 +71,7 @@ public sealed class RemoveMaterialSourceForm
 
         var selected = selection.Value;
         _output.Write(selected.ConfirmationQuestion + " (d/N): ");
-        if (!IsConfirmed(_input.ReadLine()))
+        if (!IsConfirmed(_input.ReadLine() ?? string.Empty))
         {
             _output.WriteLine("Uklanjanje je otkazano. Ništa nije uklonjeno.");
             return false;
@@ -165,25 +165,44 @@ public sealed class RemoveMaterialSourceForm
     private static MaterialResult<Source> NothingSelected(string code) =>
         MaterialResult<Source>.Failure(code, "Ništa nije izabrano.", Source.Empty);
 
-    private static bool IsConfirmed(string? answer) =>
-        answer?.Trim().ToLowerInvariant() is "d" or "da";
+    private static bool IsConfirmed(string answer) =>
+        answer.Trim().ToLowerInvariant() is "d" or "da";
 
-    private sealed record Source(
-        Guid Id,
-        bool IsAttachment,
-        string Label,
-        string Description,
-        string ConfirmationQuestion,
-        string RemovedMessage,
-        string NotFoundMessage)
+    private sealed class Source
     {
+        public Source(
+            Guid id,
+            bool isAttachment,
+            string label,
+            string description,
+            string confirmationQuestion,
+            string removedMessage,
+            string notFoundMessage)
+        {
+            Id = id;
+            IsAttachment = isAttachment;
+            Label = label;
+            Description = description;
+            ConfirmationQuestion = confirmationQuestion;
+            RemovedMessage = removedMessage;
+            NotFoundMessage = notFoundMessage;
+        }
+
+        public Guid Id { get; }
+        public bool IsAttachment { get; }
+        public string Label { get; }
+        public string Description { get; }
+        public string ConfirmationQuestion { get; }
+        public string RemovedMessage { get; }
+        public string NotFoundMessage { get; }
+
         // Prazna stavka koju rezultat nosi kod neuspeha (ADR-0005).
         public static readonly Source Empty = new(
-            Guid.Empty, IsAttachment: false, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
+            Guid.Empty, isAttachment: false, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
 
         public static Source ForAttachment(MaterialDetailsAttachment attachment) => new(
             attachment.Id,
-            IsAttachment: true,
+            isAttachment: true,
             attachment.OriginalFileName,
             $"[prilog] {attachment.OriginalFileName} " +
             $"({attachment.ContentType}, {FileSizeFormatter.Format(attachment.SizeInBytes)})",
@@ -193,7 +212,7 @@ public sealed class RemoveMaterialSourceForm
 
         public static Source ForLink(MaterialDetailsLink link) => new(
             link.Id,
-            IsAttachment: false,
+            isAttachment: false,
             link.Url,
             $"[veza] {link.Url}",
             $"Ukloniti vezu '{link.Url}'?",

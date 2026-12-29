@@ -17,7 +17,7 @@ public static class MaterialExternalLinkRules
     /// <summary>
     /// Proverava adresu veze i vraća je kao apsolutnu adresu, bez okolnih razmaka.
     /// </summary>
-    public static MaterialResult<Uri> ValidateUrl(string? url)
+    public static MaterialResult<Uri> ValidateUrl(string url)
     {
         if (string.IsNullOrWhiteSpace(url))
             return InvalidUrl("Adresa veze je obavezna.");
@@ -35,7 +35,7 @@ public static class MaterialExternalLinkRules
     /// Proverava sve podatke veze (identifikator, materijal, adresa) i tek tada pravi vezu.
     /// Redosled provera je isti kao ranije u konstruktoru modela.
     /// </summary>
-    public static MaterialResult<MaterialExternalLink> Create(Guid id, Guid materialId, string? url)
+    public static MaterialResult<MaterialExternalLink> Create(Guid id, Guid materialId, string url)
     {
         if (id == Guid.Empty)
             return InvalidLink("Identifikator veze mora biti zadat.");
