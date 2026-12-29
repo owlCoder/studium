@@ -277,8 +277,8 @@ builder.Services.AddScoped<Application.Notifications.OpenNotificationHandler>();
 // ST-009: memorijsko skladište materijala do odluke o bazi (ADR).
 builder.Services.AddSingleton<IMaterialRepository, InMemoryMaterialRepository>();
 builder.Services.AddScoped<CreateMaterialHandler>();
-// ST-005 još nije integrisan: privremeni adapter bez angažovanja odbija sve (403).
-builder.Services.AddSingleton<IOfferingStaffChecker>(_ => new InMemoryOfferingStaffChecker());
+// ST-010 (US-07): nastavno osoblje izvođenja čita se iz evidencije angažovanja (ST-005, US-7.2).
+builder.Services.AddSingleton<IOfferingStaffChecker, EngagementOfferingStaffChecker>();
 
 // ST-010 (US-01): fascikle materijala; memorijsko skladište do odluke o bazi (ADR).
 // Pravo proverava isti IOfferingStaffChecker kao ST-009.
