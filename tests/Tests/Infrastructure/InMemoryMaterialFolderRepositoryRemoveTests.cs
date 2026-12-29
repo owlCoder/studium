@@ -18,7 +18,7 @@ public sealed class InMemoryMaterialFolderRepositoryRemoveTests
     [SetUp]
     public void SetUp() => _repository = new InMemoryMaterialFolderRepository();
 
-    private async Task<MaterialFolder> AddAsync(string name, int sortOrder, Guid? parentId = null)
+    private async Task<MaterialFolder> AddAsync(string name, int sortOrder, Guid parentId = default)
     {
         var folder = new MaterialFolder(Guid.NewGuid(), OfferingId, parentId, name, sortOrder);
         Assert.That((await _repository.AddAsync(folder)).IsSuccess, Is.True);
@@ -46,7 +46,7 @@ public sealed class InMemoryMaterialFolderRepositoryRemoveTests
         var removed = await AddAsync("Vežbe", 0);
         await _repository.RemoveAsync(removed.Id);
 
-        var added = await _repository.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 0));
+        var added = await _repository.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0));
 
         Assert.That(added.IsSuccess, Is.True);
     }

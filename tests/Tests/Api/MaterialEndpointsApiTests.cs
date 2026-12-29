@@ -126,20 +126,53 @@ public sealed class MaterialEndpointsApiTests
             Is.EqualTo("Samo nastavno osoblje izvođenja može kreirati materijal."));
     }
 
-    [Test]
-    public async Task CreateMaterial_EmptyName_Returns400WithCleanMessageUnderName()
+    [TestCase("   ")]
+    [TestCase(null)]
+    public async Task CreateMaterial_EmptyOrNullName_Returns400WithCleanMessageUnderName(string? name)
     {
-        var response = await CreateMaterialAsync(TeacherId, OfferingId, "   ");
+        var response = await CreateMaterialAsync(TeacherId, OfferingId, name);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         Assert.That(await ValidationErrorAsync(response, "name"), Is.EqualTo("Naziv materijala je obavezan."));
+    }
+
+    private static IEnumerable<object> BodiesWithoutDescription() =>
+        [new { name = "Zadaci", description = (string?)null }, new { name = "Zadaci" }];
+
+    // Opis nije obavezan: null iz JSON-a ili izostavljeno polje je materijal bez opisa, a ne greška servera.
+    [TestCaseSource(nameof(BodiesWithoutDescription))]
+    public async Task CreateMaterial_NullOrMissingDescription_Returns201WithEmptyDescriptionInRoot(object body)
+    {
+        var response = await _client.SendAsync(Request(
+            HttpMethod.Post, $"/offerings/{OfferingId}/materials", TeacherId, JsonContent.Create(body)));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var saved = await _factory.Services.GetRequiredService<IMaterialRepository>().ListByOfferingAsync(OfferingId);
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved.Value.Single().Description, Is.Empty);
+            Assert.That(saved.Value.Single().FolderId, Is.EqualTo(MaterialFolder.RootId));
+        });
+    }
+
+    // null nije oznaka korena: koren je izostavljeno polje ili MaterialFolder.RootId.
+    [Test]
+    public async Task CreateMaterial_NullFolderId_Returns400AndSavesNothing()
+    {
+        var response = await _client.SendAsync(Request(
+            HttpMethod.Post, $"/offerings/{OfferingId}/materials", TeacherId,
+            JsonContent.Create(new { name = "Zadaci", folderId = (Guid?)null })));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        var saved = await _factory.Services.GetRequiredService<IMaterialRepository>().ListByOfferingAsync(OfferingId);
+        Assert.That(saved.Value, Is.Empty);
     }
 
     // ST-010, US-05: opciona fascikla materijala
     private async Task<(HttpStatusCode Status, IReadOnlyList<Material> Saved, Guid FolderId)> CreateInFolderAsync(
         Guid folderOfferingId)
     {
-        var folder = new MaterialFolder(Guid.NewGuid(), folderOfferingId, null, "Vežbe", 0);
+        var folder = new MaterialFolder(Guid.NewGuid(), folderOfferingId, MaterialFolder.RootId, "Vežbe", 0);
         await _factory.Services.GetRequiredService<IMaterialFolderRepository>().AddAsync(folder);
 
         var response = await _client.SendAsync(Request(
@@ -269,7 +302,7 @@ public sealed class MaterialEndpointsApiTests
         await using var factory = _factory.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services => services.AddSingleton(storage.Object)));
         using var client = factory.CreateClient();
-        var material = new Material(Guid.NewGuid(), OfferingId, "Predavanje 1", null);
+        var material = new Material(Guid.NewGuid(), OfferingId, "Predavanje 1", string.Empty);
         await factory.Services.GetRequiredService<IMaterialRepository>().AddAsync(material);
 
         var response = await client.SendAsync(Request(

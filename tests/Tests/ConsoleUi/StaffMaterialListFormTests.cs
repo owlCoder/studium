@@ -53,7 +53,7 @@ public sealed class StaffMaterialListFormTests
 
     private async Task<Material> AddAsync(string name, bool publish = false, bool withdraw = false)
     {
-        var material = new Material(Guid.NewGuid(), OfferingId, name, null);
+        var material = new Material(Guid.NewGuid(), OfferingId, name, string.Empty);
         if (publish || withdraw)
             material.Publish();
         if (withdraw)

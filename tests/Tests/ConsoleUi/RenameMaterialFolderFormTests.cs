@@ -25,8 +25,8 @@ public sealed class RenameMaterialFolderFormTests
     public async Task SetUp()
     {
         _repository = new InMemoryMaterialFolderRepository();
-        _folder = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 1);
-        await _repository.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Predavanja", 0));
+        _folder = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 1);
+        await _repository.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Predavanja", 0));
         await _repository.AddAsync(_folder);
     }
 

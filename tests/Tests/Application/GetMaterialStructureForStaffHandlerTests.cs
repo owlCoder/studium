@@ -27,10 +27,10 @@ public sealed class GetMaterialStructureForStaffHandlerTests
         _folders = new InMemoryMaterialFolderRepository();
     }
 
-    private static MaterialFolder Folder(string name, int order = 1, Guid? parentId = null) =>
+    private static MaterialFolder Folder(string name, int order = 1, Guid parentId = default) =>
         new(Guid.NewGuid(), OfferingId, parentId, name, order);
 
-    private async Task<Material> AddMaterialAsync(string name, Guid? folderId = null)
+    private async Task<Material> AddMaterialAsync(string name, Guid folderId = default)
     {
         var material = new Material(Guid.NewGuid(), OfferingId, name, "", folderId);
         await _materials.AddAsync(material);
@@ -148,7 +148,7 @@ public sealed class GetMaterialStructureForStaffHandlerTests
     {
         var result = await HandleAsync(
             Folder("Vežbe"),
-            new MaterialFolder(Guid.NewGuid(), Guid.NewGuid(), null, "Tuđa fascikla", 1));
+            new MaterialFolder(Guid.NewGuid(), Guid.NewGuid(), MaterialFolder.RootId, "Tuđa fascikla", 1));
 
         Assert.That(result.Value.Folders.Select(f => f.Name), Is.EqualTo(new[] { "Vežbe" }));
     }

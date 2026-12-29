@@ -147,14 +147,14 @@ public sealed class CreateMaterialFormTests
     // Lista: 0. Koren izvođenja, 1. Vežbe, 2. Vežba 1 (u Vežbama).
     private async Task<(MaterialFolder Exercises, MaterialFolder First)> AddFoldersAsync()
     {
-        var exercises = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 0);
+        var exercises = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0);
         var first = new MaterialFolder(Guid.NewGuid(), OfferingId, exercises.Id, "Vežba 1", 0);
         await _folders.AddAsync(exercises);
         await _folders.AddAsync(first);
         return (exercises, first);
     }
 
-    private async Task<Guid?> SavedFolderAsync(MaterialResult<Guid> result) =>
+    private async Task<Guid> SavedFolderAsync(MaterialResult<Guid> result) =>
         (await _repository.GetByIdAsync(result.Value)).Value.FolderId;
 
     [Test]
@@ -163,7 +163,7 @@ public sealed class CreateMaterialFormTests
         var (result, output) = await RunFormAsync("Zadaci\n\n");
 
         Assert.That(result.IsSuccess, Is.True);
-        Assert.That(await SavedFolderAsync(result), Is.Null);
+        Assert.That(await SavedFolderAsync(result), Is.EqualTo(MaterialFolder.RootId));
         Assert.That(output, Does.Not.Contain(FolderPrompt));
         Assert.That(output, Does.Contain("  Fascikla: Koren izvođenja"));
     }
@@ -172,7 +172,7 @@ public sealed class CreateMaterialFormTests
     public async Task RunAsync_ListsRootAndFoldersOfThisOfferingOnly()
     {
         await AddFoldersAsync();
-        await _folders.AddAsync(new MaterialFolder(Guid.NewGuid(), Guid.NewGuid(), null, "Tuđa fascikla", 0));
+        await _folders.AddAsync(new MaterialFolder(Guid.NewGuid(), Guid.NewGuid(), MaterialFolder.RootId, "Tuđa fascikla", 0));
 
         var (_, output) = await RunFormAsync("Zadaci\n\n\n");
 
@@ -208,7 +208,7 @@ public sealed class CreateMaterialFormTests
         var (result, _) = await RunFormAsync($"Zadaci\n\n{choice}");
 
         Assert.That(result.IsSuccess, Is.True);
-        Assert.That(await SavedFolderAsync(result), Is.Null);
+        Assert.That(await SavedFolderAsync(result), Is.EqualTo(MaterialFolder.RootId));
     }
 
     [TestCase("-1")]

@@ -5,7 +5,7 @@ namespace Application.Materials;
 /// </summary>
 public sealed class UpdateMaterialDetailsCommand
 {
-    public UpdateMaterialDetailsCommand(Guid requestingUserId, Guid materialId, string name, string? description)
+    public UpdateMaterialDetailsCommand(Guid requestingUserId, Guid materialId, string name, string description)
     {
         RequestingUserId = requestingUserId;
         MaterialId = materialId;
@@ -20,5 +20,5 @@ public sealed class UpdateMaterialDetailsCommand
 
     public Guid MaterialId { get; }
     public string Name { get; }
-    public string? Description { get; }
+    public string Description { get; }
 }

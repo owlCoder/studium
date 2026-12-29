@@ -19,7 +19,7 @@ public sealed class InMemoryMaterialFolderRepositoryRenameTests
     public void SetUp() => _repository = new InMemoryMaterialFolderRepository();
 
     private async Task<MaterialFolder> AddAsync(
-        string name, int sortOrder, Guid? parentId = null, Guid? offeringId = null)
+        string name, int sortOrder, Guid parentId = default, Guid? offeringId = null)
     {
         var folder = new MaterialFolder(Guid.NewGuid(), offeringId ?? OfferingId, parentId, name, sortOrder);
         Assert.That((await _repository.AddAsync(folder)).IsSuccess, Is.True);
