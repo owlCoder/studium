@@ -32,7 +32,7 @@ public sealed class RemoveMaterialFolderHandlerTests
     private static InMemoryOfferingStaffChecker Staff() => new([(TeacherId, OfferingId)]);
 
     private async Task<MaterialFolder> AddAsync(
-        string name, int sortOrder = 0, Guid? parentId = null, Guid? offeringId = null)
+        string name, int sortOrder = 0, Guid parentId = default, Guid? offeringId = null)
     {
         var folder = new MaterialFolder(Guid.NewGuid(), offeringId ?? OfferingId, parentId, name, sortOrder);
         Assert.That((await _repository.AddAsync(folder)).IsSuccess, Is.True);
@@ -40,7 +40,7 @@ public sealed class RemoveMaterialFolderHandlerTests
     }
 
     private async Task<Material> AddMaterialAsync(
-        Guid? folderId, MaterialPublicationState state = MaterialPublicationState.Draft)
+        Guid folderId, MaterialPublicationState state = MaterialPublicationState.Draft)
     {
         var material = new Material(Guid.NewGuid(), OfferingId, "Skripta", "", folderId);
         if (state != MaterialPublicationState.Draft)
@@ -134,7 +134,7 @@ public sealed class RemoveMaterialFolderHandlerTests
     {
         var removed = await AddAsync("Vežbe", 0);
         var other = await AddAsync("Predavanja", 1);
-        await AddMaterialAsync(folderId: null);
+        await AddMaterialAsync(folderId: MaterialFolder.RootId);
         await AddMaterialAsync(other.Id);
 
         var result = await _handler.HandleAsync(Command(removed));
@@ -273,7 +273,7 @@ public sealed class RemoveMaterialFolderHandlerTests
     [Test]
     public async Task HandleAsync_PassesRemoveFailureUpward()
     {
-        var folder = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 0);
+        var folder = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0);
         var repository = new Mock<IMaterialFolderRepository>();
         repository
             .Setup(x => x.GetByIdAsync(folder.Id, It.IsAny<CancellationToken>()))

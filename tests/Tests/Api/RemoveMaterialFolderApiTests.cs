@@ -46,7 +46,7 @@ public sealed class RemoveMaterialFolderApiTests
 
     private IMaterialFolderRepository Folders => _factory.Services.GetRequiredService<IMaterialFolderRepository>();
 
-    private async Task<MaterialFolder> AddFolderAsync(string name, int sortOrder = 0, Guid? offeringId = null, Guid? parentId = null)
+    private async Task<MaterialFolder> AddFolderAsync(string name, int sortOrder = 0, Guid? offeringId = null, Guid parentId = default)
     {
         var folder = new MaterialFolder(Guid.NewGuid(), offeringId ?? OfferingId, parentId, name, sortOrder);
         Assert.That((await Folders.AddAsync(folder)).IsSuccess, Is.True);
@@ -138,7 +138,7 @@ public sealed class RemoveMaterialFolderApiTests
         Assert.That(root.GetProperty("materials").EnumerateArray().Single().GetProperty("id").GetGuid(), Is.EqualTo(material.Id));
 
         var moved = await SendAsync(
-            HttpMethod.Put, $"/materials/{material.Id}/folder", TeacherId, new { folderId = (Guid?)null });
+            HttpMethod.Put, $"/materials/{material.Id}/folder", TeacherId, new { folderId = MaterialFolder.RootId });
         Assert.That(moved.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
 
         var removed = await RemoveAsync(TeacherId, folder.Id);

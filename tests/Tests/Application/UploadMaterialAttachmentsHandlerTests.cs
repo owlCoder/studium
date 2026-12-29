@@ -32,7 +32,7 @@ public sealed class UploadMaterialAttachmentsHandlerTests
         _root = Path.Combine(Path.GetTempPath(), "studium-us04-upload-" + Guid.NewGuid().ToString("N"));
         _materials = new InMemoryMaterialRepository();
         _attachments = new InMemoryMaterialAttachmentRepository();
-        _material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", null);
+        _material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", string.Empty);
         await _materials.AddAsync(_material);
     }
 
@@ -192,7 +192,7 @@ public sealed class UploadMaterialAttachmentsHandlerTests
     [Test]
     public async Task HandleAsync_StaffOfAnotherOffering_IsDenied()
     {
-        var otherMaterial = new Material(Guid.NewGuid(), Guid.NewGuid(), "Tudji materijal", null);
+        var otherMaterial = new Material(Guid.NewGuid(), Guid.NewGuid(), "Tudji materijal", string.Empty);
         await _materials.AddAsync(otherMaterial);
         var handler = CreateHandler();
 

@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Application.Materials;
+using Domain.Materials;
 
 namespace Api.Materials;
 
@@ -28,8 +29,8 @@ public static class MaterialFolderEndpoints
         // US-10: uklanjanje prazne fascikle. Izvođenje se čita iz fascikle, pa ga adresa ne nosi.
         app.MapDelete("/material-folders/{folderId:guid}", RemoveFolderAsync);
 
-        // US-06: premeštanje materijala u drugu fasciklu ili u koren izvođenja (folderId = null).
-        // Izostavljen folderId se odbija. Izvođenje se čita iz materijala, pa adresa ne nosi izvođenje.
+        // US-06: premeštanje materijala u drugu fasciklu ili u koren izvođenja (MaterialFolder.RootId).
+        // Izostavljen folderId i null se odbijaju. Izvođenje se čita iz materijala, pa adresa ne nosi izvođenje.
         app.MapPut("/materials/{materialId:guid}/folder", MoveMaterialAsync);
 
         return app;
@@ -173,11 +174,11 @@ public static class MaterialFolderEndpoints
         if (!MaterialEndpoints.TryGetUserId(httpContext, out var userId))
             return Results.Unauthorized();
 
-        // Koren se bira samo izričitim null, da pogrešno ime polja ne bi premestilo materijal u koren.
+        // Koren se bira samo izričitim RootId, da pogrešno ime polja ne bi premestilo materijal u koren.
         if (!request.IsFolderIdProvided)
             return Results.ValidationProblem(new Dictionary<string, string[]>
             {
-                ["folderId"] = ["Odredišna fascikla nije zadata. Za koren izvođenja pošalji null."]
+                ["folderId"] = [$"Odredišna fascikla nije zadata. Za koren izvođenja pošalji {MaterialFolder.RootId}."]
             });
 
         var result = await handler.HandleAsync(
@@ -211,14 +212,8 @@ public static class MaterialFolderEndpoints
 /// <summary>Bez <c>ParentFolderId</c> fascikla se pravi u korenu izvođenja (ST-010, US-02).</summary>
 internal sealed class CreateMaterialFolderRequest
 {
-    public CreateMaterialFolderRequest(string? name, Guid? parentFolderId)
-    {
-        Name = name;
-        ParentFolderId = parentFolderId;
-    }
-
-    public string? Name { get; }
-    public Guid? ParentFolderId { get; }
+    public string Name { get; init; } = string.Empty;
+    public Guid ParentFolderId { get; init; } = MaterialFolder.RootId;
 }
 
 internal sealed class CreateMaterialFolderResponse
@@ -237,12 +232,7 @@ internal sealed class CreateMaterialFolderResponse
 
 internal sealed class RenameMaterialFolderRequest
 {
-    public RenameMaterialFolderRequest(string? name)
-    {
-        Name = name;
-    }
-
-    public string? Name { get; }
+    public string Name { get; init; } = string.Empty;
 }
 
 internal sealed class RenameMaterialFolderResponse
@@ -263,15 +253,15 @@ internal sealed class RenameMaterialFolderResponse
 }
 
 /// <summary>
-/// Odredište premeštanja materijala (US-06); <c>null</c> = koren izvođenja. JSON čitač postavlja
-/// <see cref="FolderId"/> samo kad polje postoji u telu zahteva, pa se izostavljeno polje
-/// razlikuje od izričitog <c>null</c>.
+/// Odredište premeštanja materijala (US-06); <see cref="MaterialFolder.RootId"/> = koren izvođenja.
+/// JSON čitač postavlja <see cref="FolderId"/> samo kad polje postoji u telu zahteva, pa se
+/// izostavljeno polje razlikuje od izričito izabranog korena.
 /// </summary>
 internal sealed class MoveMaterialToFolderRequest
 {
-    private readonly Guid? _folderId;
+    private readonly Guid _folderId;
 
-    public Guid? FolderId
+    public Guid FolderId
     {
         get => _folderId;
         init

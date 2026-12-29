@@ -1,4 +1,5 @@
 using Application.Materials;
+using Domain.Materials;
 
 namespace ConsoleUi.Materials;
 
@@ -10,22 +11,22 @@ public sealed class MaterialFolderDestination
 {
     private const string RootName = "Koren izvođenja";
 
-    private MaterialFolderDestination(Guid? folderId, string name, string label)
+    private MaterialFolderDestination(Guid folderId, string name, string label)
     {
         FolderId = folderId;
         Name = name;
         Label = label;
     }
 
-    /// <summary><c>null</c> je koren izvođenja.</summary>
-    public Guid? FolderId { get; }
+    /// <summary><see cref="MaterialFolder.RootId"/> je koren izvođenja.</summary>
+    public Guid FolderId { get; }
 
     public string Name { get; }
 
     /// <summary>Naziv uvučen prema nivou, za prikaz u listi.</summary>
     public string Label { get; }
 
-    public static readonly MaterialFolderDestination Root = new(null, RootName, RootName);
+    public static readonly MaterialFolderDestination Root = new(MaterialFolder.RootId, RootName, RootName);
 
     /// <summary>
     /// Koren i sve fascikle strukture, istim redom kao u prikazu strukture (US-04);

@@ -1,3 +1,5 @@
+using Domain.Materials;
+
 namespace Application.Materials;
 
 /// <summary>
@@ -9,7 +11,7 @@ public sealed class CreateMaterialFolderCommand
         Guid requestingUserId,
         Guid courseOfferingId,
         string name,
-        Guid? parentFolderId = null)
+        Guid parentFolderId = default)
     {
         RequestingUserId = requestingUserId;
         CourseOfferingId = courseOfferingId;
@@ -26,7 +28,7 @@ public sealed class CreateMaterialFolderCommand
     public string Name { get; }
 
     /// <summary>
-    /// Nadređena fascikla; <c>null</c> znači koren izvođenja.
+    /// Nadređena fascikla; <see cref="MaterialFolder.RootId"/> (podrazumevano) znači koren izvođenja.
     /// </summary>
-    public Guid? ParentFolderId { get; }
+    public Guid ParentFolderId { get; }
 }

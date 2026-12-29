@@ -44,8 +44,8 @@ public sealed class MoveMaterialStudentAccessApiTests
         var attachments = new InMemoryMaterialAttachmentRepository();
         var storage = new DownloadMaterialAttachmentHandlerTests.InMemoryAttachmentFileStorage();
 
-        _from = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Predavanja", 0);
-        _to = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 1);
+        _from = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Predavanja", 0);
+        _to = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 1);
 
         _published = new Material(Guid.NewGuid(), OfferingId, "Vežbe 1", "Zadaci", _from.Id);
         _published.Publish();
@@ -55,7 +55,7 @@ public sealed class MoveMaterialStudentAccessApiTests
             Guid.NewGuid(), _published.Id, "skripta.pdf", "application/pdf", FileBytes.Length, key);
         await attachments.AddAsync(_attachment);
 
-        _draft = new Material(Guid.NewGuid(), OfferingId, "Nacrt vežbi", null, _from.Id);
+        _draft = new Material(Guid.NewGuid(), OfferingId, "Nacrt vežbi", string.Empty, _from.Id);
         await materials.AddAsync(_draft);
 
         // OtherStudentId je student nekog drugog izvođenja.
@@ -91,7 +91,7 @@ public sealed class MoveMaterialStudentAccessApiTests
         return client;
     }
 
-    private async Task MoveAsync(Material material, Guid? targetFolderId)
+    private async Task MoveAsync(Material material, Guid targetFolderId)
     {
         using var teacher = ClientFor(TeacherId);
         var response = await teacher.PutAsJsonAsync($"/materials/{material.Id}/folder", new { folderId = targetFolderId });
@@ -140,7 +140,7 @@ public sealed class MoveMaterialStudentAccessApiTests
     [Test]
     public async Task AfterMoveToRoot_StudentStillSeesMaterialAndDownloadsAttachment()
     {
-        await MoveAsync(_published, targetFolderId: null);
+        await MoveAsync(_published, targetFolderId: MaterialFolder.RootId);
         using var student = ClientFor(StudentId);
 
         var list = await student.GetFromJsonAsync<StudentMaterialListItem[]>(ListUrl);
