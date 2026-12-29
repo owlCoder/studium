@@ -55,7 +55,15 @@ public static class St017Scenario
         await PrintAsync("Markova obaveštenja", list, marko);
 
         Console.WriteLine("4) Ana označava najnovije obaveštenje kao pročitano.");
-        var newest = (await list.HandleAsync(ana)).Items[0];
+        // Lista može biti prazna, pa se prvi element ne uzima bez provere.
+        var anasItems = (await list.HandleAsync(ana)).Items;
+        if (anasItems.Count == 0)
+        {
+            Console.WriteLine("   Ana nema obaveštenja, pa nema šta da označi.");
+            return;
+        }
+
+        var newest = anasItems[0];
         Console.WriteLine($"   Rezultat: {await markRead.HandleAsync(newest.Id, ana)}");
         Console.WriteLine("5) Marko pokušava da označi Anino obaveštenje: ponaša se kao da ne postoji.");
         Console.WriteLine($"   Rezultat: {await markRead.HandleAsync(newest.Id, marko)}");
