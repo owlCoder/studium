@@ -11,10 +11,15 @@ public sealed class InMemoryOfferingStaffChecker : IOfferingStaffChecker
 {
     private readonly HashSet<(Guid UserId, Guid OfferingId)> _assignments;
 
-    public InMemoryOfferingStaffChecker(
-        IEnumerable<(Guid UserId, Guid OfferingId)>? assignments = null)
+    /// <summary>Bez angažovanja: odbija sve korisnike.</summary>
+    public InMemoryOfferingStaffChecker()
+        : this([])
     {
-        _assignments = new HashSet<(Guid, Guid)>(assignments ?? []);
+    }
+
+    public InMemoryOfferingStaffChecker(IEnumerable<(Guid UserId, Guid OfferingId)> assignments)
+    {
+        _assignments = new HashSet<(Guid, Guid)>(assignments);
     }
 
     public Task<bool> IsStaffOnOfferingAsync(

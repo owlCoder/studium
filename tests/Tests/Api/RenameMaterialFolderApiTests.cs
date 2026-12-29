@@ -71,10 +71,10 @@ public sealed class RenameMaterialFolderApiTests
     private static async Task<JsonDocument> ReadJsonAsync(HttpResponseMessage response) =>
         JsonDocument.Parse(await response.Content.ReadAsStringAsync());
 
-    private static async Task<string?> DetailAsync(HttpResponseMessage response)
+    private static async Task<string> DetailAsync(HttpResponseMessage response)
     {
         using var body = await ReadJsonAsync(response);
-        return body.RootElement.GetProperty("detail").GetString();
+        return body.RootElement.GetProperty("detail").GetString() ?? string.Empty;
     }
 
     [Test]

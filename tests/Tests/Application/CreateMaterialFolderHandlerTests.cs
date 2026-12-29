@@ -267,10 +267,9 @@ public sealed class CreateMaterialFolderHandlerTests
     [TestCase("")]
     [TestCase("   ")]
     [TestCase("\t\n")]
-    [TestCase(null)]
-    public async Task HandleAsync_RejectsBlankNameAndSavesNothing(string? name)
+    public async Task HandleAsync_RejectsBlankNameAndSavesNothing(string name)
     {
-        var result = await _handler.HandleAsync(Command(name!));
+        var result = await _handler.HandleAsync(Command(name));
 
         AssertFailure(result, "fascikla.validacija", "Naziv fascikle je obavezan.");
         Assert.That(await RootFoldersAsync(OfferingId), Is.Empty);

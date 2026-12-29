@@ -89,14 +89,13 @@ public sealed class CreateMaterialHandlerTests
     // Ranije Material_Constructor_RejectsBlankName: pravilo je prešlo iz Material u handler.
     [TestCase("")]
     [TestCase("   ")]
-    [TestCase(null)]
-    public async Task HandleAsync_RejectsBlankNameAndSavesNothing(string? name)
+    public async Task HandleAsync_RejectsBlankNameAndSavesNothing(string name)
     {
         var repository = RepositoryMock();
         var handler = new CreateMaterialHandler(repository.Object, _folders, StaffOnOffering());
 
         var result = await handler.HandleAsync(
-            new CreateMaterialCommand(TeacherId, OfferingId, name!, "Opis"));
+            new CreateMaterialCommand(TeacherId, OfferingId, name, "Opis"));
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error.Code, Is.EqualTo("materijal.validacija"));
