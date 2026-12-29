@@ -40,7 +40,7 @@ public sealed class StaffMaterialFolderContentFormTests
                 materials,
                 folders,
                 new InMemoryOfferingStaffChecker([(TeacherId, OfferingId), (TeacherId, EmptyOfferingId)])),
-            new StringReader(userInput),
+            new MaterialFolderBrowser(new StringReader(userInput), output),
             output);
 
         var result = await form.RunAsync(userId ?? TeacherId, offeringId ?? OfferingId, cancellationToken);
@@ -88,7 +88,7 @@ public sealed class StaffMaterialFolderContentFormTests
         Assert.That(LastScreen(output)[..2], Is.EqualTo(new[]
         {
             "Putanja: 0. Koren izvođenja › 1. Ispit",
-            StaffMaterialFolderContentForm.EmptyFolderMessage
+            MaterialFolderBrowser.EmptyFolderMessage
         }));
     }
 
@@ -169,7 +169,7 @@ public sealed class StaffMaterialFolderContentFormTests
         Assert.That(LastScreen(output), Is.EqualTo(new[]
         {
             "Putanja: 0. Koren izvođenja",
-            StaffMaterialFolderContentForm.EmptyFolderMessage
+            MaterialFolderBrowser.EmptyFolderMessage
         }));
     }
 
