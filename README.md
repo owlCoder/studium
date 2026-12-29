@@ -311,7 +311,7 @@ Rezultati izvršavanja i merenja: [docs/2/us-7.12-testovi-prihvatanja.md](docs/2
 **Testovi:** `dotnet test Solution.sln` pokreće testove za `User`, `InMemoryUserRepository` (uključujući paralelno dodavanje), `AdministratorGuard` i aktivaciju (važeći, istekao i iskorišćen kod, zamena koda, ovlašćenja).
 
 **Ograničenja:**
-- Podaci i kodovi se čuvaju u memoriji i nestaju kad se aplikacija ugasi.
+- Aktivacioni kodovi se čuvaju u memoriji i nestaju kad se aplikacija ugasi. Nalozi se pri `dotnet run` čuvaju trajno (videti ST-002).
 - Kod se vraća administratoru u odgovoru, jer slanje mejlom nije deo ovog zadatka.
 - Identitet aktera dolazi iz demo prijave (`X-Demo-UserId`, samo u Development okruženju), što nije prava autentifikacija.
 - HTTP testovi za rute aktivacije nisu dodati.
@@ -853,6 +853,17 @@ Nije povezano: dorada kao nova verzija predaje (`Application/Reviews/Dorada`, `V
 - ST-012 treba da ponudi čitanje svih predaja zadatka, da bi `ISubmittedWorkReader` mogao da čita njihovu evidenciju. To je promena njihovog ugovora i treba je dogovoriti sa njima.
 - Dorada: da li nova verzija rada ide kroz evidenciju predaja ST-012 (nova predaja uz novi rok) ili kroz zaseban model `VerzijaPredaje`? Od toga zavisi povezivanje `PredajDoraduHandler`. `OdobriDoraduHandler` se preklapa sa objavom pregleda sa ishodom Potrebna dorada.
 - Nacrt pregleda pripada prvom nastavniku koji ga sačuva; drugi angažovani nastavnik ne može da ga menja ni objavi. Da li je to namera?
+
+## ST-002: Čuvanje korisnika i lozinki
+
+Pri `dotnet run --project src/Api` i pokretanju iz Visual Studija nalozi se čuvaju u `src/Api/App_Data/st-002/korisnici.json` (podešavanje `Users:JsonFilePath` u `launchSettings.json`) i ostaju posle ponovnog pokretanja. Bez tog podešavanja, kao u testovima, skladište je u memoriji.
+
+- Korisničko ime je jedinstveno bez razlike u veličini slova.
+- Lozinka se čuva samo kao PBKDF2-SHA256 heš sa solju (`IPasswordHasher`, `User.SetPasswordHash`).
+- Neispravan fajl zaustavlja pokretanje API-ja uz poruku i ne prepisuje se.
+- Prijava, odjava i promena lozinke nisu deo ovog dela.
+
+Kod: `src/Domain/Users/User.Password.cs`, `src/Application/Users/IPasswordHasher.cs`, `src/Infrastructure/Security/Pbkdf2PasswordHasher.cs`, `src/Infrastructure/Users/JsonUserRepository.cs`, `src/Api/Users/UserStorageExtensions.cs`. Odluka: [ADR-0009](docs/adr/0009-cuvanje-korisnika-i-lozinki.md).
 
 ## ST-001: Registracija korisnika i verifikacija email adrese
 
