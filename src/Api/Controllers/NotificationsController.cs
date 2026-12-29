@@ -41,7 +41,10 @@ public sealed class NotificationsController : ControllerBase
         _roles = roles;
     }
 
-    /// <summary>GET /api/notifications: moja obaveštenja i broj nepročitanih.</summary>
+    /// <summary>
+    /// GET /api/notifications: moja obaveštenja i broj nepročitanih.
+    /// Ako skladište ne radi, 503 sa porukom umesto prazne liste.
+    /// </summary>
     [HttpGet]
     public async Task<IActionResult> GetMine(CancellationToken cancellationToken)
     {
@@ -49,6 +52,10 @@ public sealed class NotificationsController : ControllerBase
             return Unauthorized(new { message = "Korisnik nije autentifikovan." });
 
         var result = await _list.HandleAsync(userId, cancellationToken);
+
+        // Sprint 3, US-03 (zahtev 4.3): neuspelo učitavanje nije prazna lista.
+        if (!result.IsAvailable)
+            return StatusCode(503, new { message = result.Error }); // 503 Service Unavailable
 
         return Ok(new
         {

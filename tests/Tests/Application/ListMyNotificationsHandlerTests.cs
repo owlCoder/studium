@@ -1,6 +1,7 @@
 using Moq;
 using NUnit.Framework;
 using Application.Notifications;
+using Domain.Common;
 using Domain.Notifications;
 
 namespace Tests.Application;
@@ -107,6 +108,54 @@ public sealed class ListMyNotificationsHandlerTests
         {
             Assert.That(result.Items, Has.Count.EqualTo(3));
             Assert.That(result.UnreadCount, Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public async Task HandleAsync_StoreNotWorking_ReturnsUnavailable_NotEmptyList()
+    {
+        // Arrange
+        var me = Guid.NewGuid();
+        var reader = new Mock<INotificationReader>();
+        var status = new Mock<INotificationStoreStatus>();
+        status.Setup(x => x.CheckAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure("Fajl sa obaveštenjima nije ispravan JSON."));
+
+        // Act
+        var result = await new ListMyNotificationsHandler(reader.Object, status.Object).HandleAsync(me);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsAvailable, Is.False);
+            Assert.That(result.Error, Is.EqualTo(MyNotificationsResult.UnavailableMessage));
+            Assert.That(result.Items, Is.Empty);
+        });
+        reader.Verify(x => x.ListForRecipientAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
+    public async Task HandleAsync_StoreWorks_NoNotifications_IsAvailableEmptyList()
+    {
+        // Arrange
+        var me = Guid.NewGuid();
+        var reader = new Mock<INotificationReader>();
+        reader.Setup(x => x.ListForRecipientAsync(me, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<Notification>());
+        var status = new Mock<INotificationStoreStatus>();
+        status.Setup(x => x.CheckAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success());
+
+        // Act
+        var result = await new ListMyNotificationsHandler(reader.Object, status.Object).HandleAsync(me);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsAvailable, Is.True);
+            Assert.That(result.Error, Is.Empty);
+            Assert.That(result.Items, Is.Empty);
+            Assert.That(result.UnreadCount, Is.EqualTo(0));
         });
     }
 }
