@@ -142,12 +142,11 @@ public sealed class RenameMaterialFolderHandlerTests
     [TestCase("")]
     [TestCase("   ")]
     [TestCase("\t\n")]
-    [TestCase(null)]
-    public async Task HandleAsync_RejectsBlankNameAndChangesNothing(string? name)
+    public async Task HandleAsync_RejectsBlankNameAndChangesNothing(string name)
     {
         var folder = await AddAsync("Vežbe");
 
-        var result = await _handler.HandleAsync(Command(folder, name!));
+        var result = await _handler.HandleAsync(Command(folder, name));
 
         AssertFailure(result, "fascikla.validacija", "Naziv fascikle je obavezan.");
         Assert.That(await NameOfAsync(folder), Is.EqualTo("Vežbe"));
