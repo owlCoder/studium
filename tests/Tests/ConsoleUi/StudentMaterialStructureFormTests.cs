@@ -26,7 +26,7 @@ public sealed class StudentMaterialStructureFormTests
         Guid? offeringId = null,
         Func<InMemoryMaterialRepository, Material, TextReader>? createInput = null)
     {
-        var folder = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 0);
+        var folder = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0);
         var folders = new InMemoryMaterialFolderRepository();
         await folders.AddAsync(folder);
 
