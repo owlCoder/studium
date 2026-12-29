@@ -11,7 +11,7 @@ namespace Tests.Domain;
 [TestFixture]
 public sealed class MaterialFolderRenameTests
 {
-    private static MaterialFolder Folder(string name = "Vežbe", Guid? parentId = null) =>
+    private static MaterialFolder Folder(string name = "Vežbe", Guid parentId = default) =>
         new(Guid.NewGuid(), Guid.NewGuid(), parentId, name, 3);
 
     [Test]
@@ -50,7 +50,7 @@ public sealed class MaterialFolderRenameTests
     [Test]
     public void Renamed_KeepsRootFolderInRoot()
     {
-        Assert.That(Folder().Renamed("Ispiti").ParentFolderId, Is.Null);
+        Assert.That(Folder().Renamed("Ispiti").ParentFolderId, Is.EqualTo(MaterialFolder.RootId));
     }
 
     // Granični slučaj: najkraći dozvoljen naziv.

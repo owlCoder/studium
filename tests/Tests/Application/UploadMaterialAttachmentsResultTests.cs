@@ -30,7 +30,7 @@ public sealed class UploadMaterialAttachmentsResultTests
         _root = Path.Combine(Path.GetTempPath(), "studium-us06-result-" + Guid.NewGuid().ToString("N"));
         _materials = new InMemoryMaterialRepository();
         _attachments = new InMemoryMaterialAttachmentRepository();
-        _material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", null);
+        _material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", string.Empty);
         await _materials.AddAsync(_material);
     }
 

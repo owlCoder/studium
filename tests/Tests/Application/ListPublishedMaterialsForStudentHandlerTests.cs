@@ -74,7 +74,7 @@ public sealed class ListPublishedMaterialsForStudentHandlerTests
     private static void AssertDenied(MaterialResult<IReadOnlyList<StudentMaterialListItem>> result) =>
         AssertFailure(result, "materijal.pristup_odbijen", DeniedMessage);
 
-    private async Task<Material> AddAsync(string name, bool publish, Guid? offeringId = null, string? description = null)
+    private async Task<Material> AddAsync(string name, bool publish, Guid? offeringId = null, string description = "")
     {
         var material = new Material(Guid.NewGuid(), offeringId ?? OfferingId, name, description);
         if (publish)
@@ -282,9 +282,9 @@ public sealed class ListPublishedMaterialsForStudentHandlerTests
     [Test]
     public async Task HandleAsync_RepositoryReturnsForeignEntries_TheyAreIgnored()
     {
-        var own = new Material(Guid.NewGuid(), OfferingId, "Svoj", null);
+        var own = new Material(Guid.NewGuid(), OfferingId, "Svoj", string.Empty);
         own.Publish();
-        var foreign = new Material(Guid.NewGuid(), OtherOfferingId, "Tuđ", null);
+        var foreign = new Material(Guid.NewGuid(), OtherOfferingId, "Tuđ", string.Empty);
         foreign.Publish();
 
         var repository = new Mock<IMaterialRepository>();

@@ -23,9 +23,9 @@ public sealed class StaffMaterialFolderContentFormTests
         Guid? offeringId = null,
         CancellationToken cancellationToken = default)
     {
-        var exercises = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 0);
+        var exercises = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0);
         var first = new MaterialFolder(Guid.NewGuid(), OfferingId, exercises.Id, "Vežba 1", 0);
-        var exam = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Ispit", 1);
+        var exam = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Ispit", 1);
         var folders = new InMemoryMaterialFolderRepository();
         foreach (var folder in new[] { exercises, first, exam })
             await folders.AddAsync(folder);

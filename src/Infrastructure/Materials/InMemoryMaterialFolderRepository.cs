@@ -30,7 +30,7 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
             }
 
             // Nadređena fascikla je mogla biti uklonjena posle provere u slučaju upotrebe.
-            if (folder.ParentFolderId is Guid parentId && !_folders.ContainsKey(parentId))
+            if (folder.ParentFolderId != MaterialFolder.RootId && !_folders.ContainsKey(folder.ParentFolderId))
             {
                 return Task.FromResult(Failure(
                     MaterialFolderErrors.ParentNotFoundCode,
@@ -126,7 +126,7 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
 
     public Task<MaterialResult<IReadOnlyList<MaterialFolder>>> ListByParentAsync(
         Guid courseOfferingId,
-        Guid? parentFolderId,
+        Guid parentFolderId,
         CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested)
@@ -154,7 +154,7 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
     }
 
     // Poziva se samo unutar zaključavanja; vraća kopiju, pa se lista posle ne menja.
-    private MaterialFolder[] OnLevel(Guid courseOfferingId, Guid? parentFolderId) =>
+    private MaterialFolder[] OnLevel(Guid courseOfferingId, Guid parentFolderId) =>
         _folders.Values
             .Where(f => f.CourseOfferingId == courseOfferingId && f.ParentFolderId == parentFolderId)
             .ToArray();

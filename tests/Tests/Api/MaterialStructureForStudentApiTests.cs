@@ -29,12 +29,12 @@ public sealed class MaterialStructureForStudentApiTests
     public async Task SetUp()
     {
         var materials = new InMemoryMaterialRepository();
-        var folder = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 0);
-        var published = new Material(Guid.NewGuid(), OfferingId, "Zadaci", null, folder.Id);
+        var folder = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0);
+        var published = new Material(Guid.NewGuid(), OfferingId, "Zadaci", "", folder.Id);
         published.Publish();
         await materials.AddAsync(published);
-        await materials.AddAsync(new Material(Guid.NewGuid(), OfferingId, "Skrivena skica", null, folder.Id));
-        var withdrawn = new Material(Guid.NewGuid(), OfferingId, "Stari kolokvijum", null, folder.Id);
+        await materials.AddAsync(new Material(Guid.NewGuid(), OfferingId, "Skrivena skica", "", folder.Id));
+        var withdrawn = new Material(Guid.NewGuid(), OfferingId, "Stari kolokvijum", "", folder.Id);
         withdrawn.Publish();
         withdrawn.Withdraw();
         await materials.AddAsync(withdrawn);

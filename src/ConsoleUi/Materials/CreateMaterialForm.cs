@@ -66,7 +66,7 @@ public sealed class CreateMaterialForm
         }
 
         _output.Write("Opis (Enter = bez opisa): ");
-        var description = _input.ReadLine();
+        var description = (_input.ReadLine() ?? string.Empty).Trim();
 
         // Ako fascikle ne mogu da se pročitaju, materijal se ne pravi: inače bi prećutno otišao u koren.
         var structure = await _structureHandler.HandleAsync(
@@ -95,10 +95,9 @@ public sealed class CreateMaterialForm
             return result;
         }
 
-        var trimmedDescription = description?.Trim() ?? string.Empty;
         _output.WriteLine("Materijal je sačuvan kao nacrt.");
         _output.WriteLine($"  Naziv: {name.Trim()}");
-        _output.WriteLine($"  Opis: {(trimmedDescription.Length == 0 ? "(bez opisa)" : trimmedDescription)}");
+        _output.WriteLine($"  Opis: {(description.Length == 0 ? "(bez opisa)" : description)}");
         _output.WriteLine($"  Fascikla: {destination.Name}");
         _output.WriteLine("  Stanje: nacrt");
         return result;

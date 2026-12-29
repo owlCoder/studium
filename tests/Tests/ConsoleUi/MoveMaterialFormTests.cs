@@ -30,13 +30,13 @@ public sealed class MoveMaterialFormTests
     {
         _materials = new InMemoryMaterialRepository();
         _folders = new InMemoryMaterialFolderRepository();
-        _lectures = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Predavanja", 0);
-        _exercises = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 1);
+        _lectures = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Predavanja", 0);
+        _exercises = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 1);
         _exercise1 = new MaterialFolder(Guid.NewGuid(), OfferingId, _exercises.Id, "Vežba 1", 0);
         await _folders.AddAsync(_lectures);
         await _folders.AddAsync(_exercises);
         await _folders.AddAsync(_exercise1);
-        _material = new Material(Guid.NewGuid(), OfferingId, "Skripta", null, _lectures.Id);
+        _material = new Material(Guid.NewGuid(), OfferingId, "Skripta", string.Empty, _lectures.Id);
         await _materials.AddAsync(_material);
     }
 
@@ -54,7 +54,7 @@ public sealed class MoveMaterialFormTests
         return (result, output.ToString());
     }
 
-    private async Task<Guid?> SavedFolderAsync() => (await _materials.GetByIdAsync(_material.Id)).Value.FolderId;
+    private async Task<Guid> SavedFolderAsync() => (await _materials.GetByIdAsync(_material.Id)).Value.FolderId;
 
     private static int PromptCount(string output) => output.Split(Prompt).Length - 1;
 
@@ -97,7 +97,7 @@ public sealed class MoveMaterialFormTests
         var (result, output) = await RunFormAsync(" 0 \n");
 
         Assert.That(result.IsSuccess, Is.True);
-        Assert.That(await SavedFolderAsync(), Is.Null);
+        Assert.That(await SavedFolderAsync(), Is.EqualTo(MaterialFolder.RootId));
         Assert.That(output, Does.Contain("Materijal je premešten u: Koren izvođenja."));
     }
 

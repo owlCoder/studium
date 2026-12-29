@@ -30,18 +30,25 @@ public sealed class MaterialFolderTests
         });
     }
 
+    // Vrednost je deo HTTP ugovora: klijent je šalje kao folderId za koren izvođenja.
+    [Test]
+    public void RootId_IsEmptyGuid()
+    {
+        Assert.That(MaterialFolder.RootId, Is.EqualTo(Guid.Empty));
+    }
+
     [Test]
     public void Constructor_WithoutParent_CreatesRootFolder()
     {
-        var folder = new MaterialFolder(Guid.NewGuid(), Guid.NewGuid(), null, "Vežbe", 0);
+        var folder = new MaterialFolder(Guid.NewGuid(), Guid.NewGuid(), MaterialFolder.RootId, "Vežbe", 0);
 
-        Assert.That(folder.ParentFolderId, Is.Null);
+        Assert.That(folder.ParentFolderId, Is.EqualTo(MaterialFolder.RootId));
     }
 
     [Test]
     public void Constructor_AcceptsSingleCharacterNameAndFirstPosition()
     {
-        var folder = new MaterialFolder(Guid.NewGuid(), Guid.NewGuid(), null, "A", 0);
+        var folder = new MaterialFolder(Guid.NewGuid(), Guid.NewGuid(), MaterialFolder.RootId, "A", 0);
 
         Assert.Multiple(() =>
         {
@@ -57,7 +64,7 @@ public sealed class MaterialFolderTests
     [TestCase("", false)]
     public void HasName_IgnoresCaseAndSurroundingSpaces(string name, bool expected)
     {
-        var folder = new MaterialFolder(Guid.NewGuid(), Guid.NewGuid(), null, "Vežbe", 0);
+        var folder = new MaterialFolder(Guid.NewGuid(), Guid.NewGuid(), MaterialFolder.RootId, "Vežbe", 0);
 
         Assert.That(folder.HasName(name), Is.EqualTo(expected));
     }
@@ -71,7 +78,7 @@ public sealed class MaterialFolderTests
         {
             Assert.That(folder.Id, Is.EqualTo(Guid.Empty));
             Assert.That(folder.CourseOfferingId, Is.EqualTo(Guid.Empty));
-            Assert.That(folder.ParentFolderId, Is.Null);
+            Assert.That(folder.ParentFolderId, Is.EqualTo(MaterialFolder.RootId));
             Assert.That(folder.Name, Is.Empty);
             Assert.That(folder.SortOrder, Is.Zero);
         });

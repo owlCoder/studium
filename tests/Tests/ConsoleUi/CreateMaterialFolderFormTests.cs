@@ -51,13 +51,13 @@ public sealed class CreateMaterialFolderFormTests
             output);
 
     private async Task<string[]> SavedNamesAsync() =>
-        (await _repository.ListByParentAsync(OfferingId, null)).Value
+        (await _repository.ListByParentAsync(OfferingId, MaterialFolder.RootId)).Value
             .OrderBy(f => f.SortOrder)
             .Select(f => f.Name)
             .ToArray();
 
     private Task AddExistingAsync(string name) =>
-        _repository.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, null, name, 0));
+        _repository.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, name, 0));
 
     private static int PromptCount(string output) => output.Split(Prompt).Length - 1;
 
@@ -70,7 +70,7 @@ public sealed class CreateMaterialFolderFormTests
         Assert.That(await SavedNamesAsync(), Is.EqualTo(new[] { "Vežbe" }));
         Assert.Multiple(() =>
         {
-            Assert.That(result.Value.ParentFolderId, Is.Null);
+            Assert.That(result.Value.ParentFolderId, Is.EqualTo(MaterialFolder.RootId));
             Assert.That(output, Does.Contain("Fascikla je sačuvana."));
             Assert.That(output, Does.Contain("Naziv: Vežbe"));
             Assert.That(output, Does.Contain("Mesto: 1"));
@@ -144,7 +144,7 @@ public sealed class CreateMaterialFolderFormTests
     [Test]
     public async Task RunInFolderAsync_TakenNameInFolder_AsksAgainThenSavesAtTheEndOfThatFolder()
     {
-        var parent = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 0);
+        var parent = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0);
         await _repository.AddAsync(parent);
         await _repository.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, parent.Id, "Vežba 1", 0));
 
