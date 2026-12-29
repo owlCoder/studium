@@ -20,7 +20,8 @@ public sealed class SearchContentHandler
         IEnumerable<ISearchableContentSource> sources,
         IContentAccessPolicy access)
     {
-        _sources = sources.ToList();
+        // Bez izvora (null) pretraga vraća prazno umesto da pukne.
+        _sources = (sources ?? Enumerable.Empty<ISearchableContentSource>()).ToList();
         _access = access;
     }
 

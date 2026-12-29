@@ -27,7 +27,8 @@ public static class SearchDemoCatalog
             "Projektovanje po SOLID principima",
             "Predati ZIP sa rešenjem",
             new DateTimeOffset(2026, 12, 20, 23, 59, 0, TimeSpan.Zero)).Value!;
-        homework.Publish();
+        // Publish vraća razlog ako objava ne uspe; tada se zadatak ne nudi kao objavljen.
+        var publishError = homework.Publish();
 
         var kolokvijumDraft = Assignment.CreateDraft(
             ErsKolokvijumDraftTaskId,
@@ -37,7 +38,9 @@ public static class SearchDemoCatalog
             null,
             null).Value!;
 
-        return new[] { homework, kolokvijumDraft };
+        return publishError is null
+            ? new[] { homework, kolokvijumDraft }
+            : new[] { kolokvijumDraft };
     }
 
     public static IReadOnlyList<SearchableItem> CreateMaterials()
