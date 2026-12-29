@@ -4,7 +4,8 @@
       "commandName": "Project",
       "launchBrowser": true,
       "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development"
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Users__JsonFilePath": "App_Data/st-002/korisnici.json"
       },
       "applicationUrl": "https://localhost:49700;http://localhost:49701"
     }
