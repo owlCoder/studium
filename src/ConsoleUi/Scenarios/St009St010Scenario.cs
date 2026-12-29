@@ -239,17 +239,28 @@ public static class St009St010Scenario
         var demoStudentId = Guid.NewGuid();
         // Drugo sintetičko izvođenje bez materijala prikazuje prazno stanje (US-10, tačka 3).
         var demoEmptyOfferingId = Guid.NewGuid();
+        var studentMemberships = new InMemoryMembershipReader(
+        [
+            new OfferingMembership(demoStudentId, demoMaterial.CourseOfferingId, MembershipKind.Student, true),
+            new OfferingMembership(demoStudentId, demoEmptyOfferingId, MembershipKind.Student, true)
+        ]);
         var studentMaterialList = new StudentMaterialListView(
-            new ListPublishedMaterialsForStudentHandler(
-                materials,
-                new InMemoryMembershipReader(
-                [
-                    new OfferingMembership(demoStudentId, demoMaterial.CourseOfferingId, MembershipKind.Student, true),
-                    new OfferingMembership(demoStudentId, demoEmptyOfferingId, MembershipKind.Student, true)
-                ])),
+            new ListPublishedMaterialsForStudentHandler(materials, studentMemberships),
             Console.Out);
         await studentMaterialList.ShowAsync(demoStudentId, demoMaterial.CourseOfferingId);
         await studentMaterialList.ShowAsync(demoStudentId, demoEmptyOfferingId);
+
+        // ST-010, struktura za studenta: iste fascikle, samo objavljeni materijali; izbor rednog
+        // broja materijala otvara njegove detalje.
+        Console.WriteLine();
+        await new StudentMaterialStructureForm(
+            new GetMaterialStructureForStudentHandler(materials, folders, studentMemberships),
+            new MaterialDetailsView(
+                new GetMaterialDetailsHandler(materials, externalLinks, attachments, studentMemberships),
+                Console.Out),
+            Console.In,
+            Console.Out)
+            .RunAsync(demoStudentId, demoMaterial.CourseOfferingId);
 
         // ST-009, US-09: nastavnik povlači objavljen materijal uz potvrdu; posle povlačenja
         // student ga više ne vidi u listi. Sintetički nastavnik je angažovan na izvođenju materijala.
