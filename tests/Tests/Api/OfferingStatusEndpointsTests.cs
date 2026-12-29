@@ -4,7 +4,7 @@ using System.Net.Http.Json;
 using Application.Users;
 using Domain.Academic;
 using Domain.Users;
-using Infrastructure.Academic;
+using Application.Academic;
 using Infrastructure.Identity;
 using Infrastructure.Users;
 using Microsoft.AspNetCore.Hosting;
@@ -58,16 +58,44 @@ public sealed class OfferingStatusEndpointsTests
     }
 
     // upisuje izvođenje u istu evidenciju koju koristi Api; vraća Guid.Empty ako nije uspelo
-    private static async Task<Guid> AddOffering(WebApplicationFactory<Program> factory)
+    private static async Task<Guid> AddOffering(
+    WebApplicationFactory<Program> factory)
     {
-        var created = CourseOffering.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var years = factory.Services
+            .GetRequiredService<IAcademicYearRepository>();
+
+        var yearResult = AcademicYear.Create(
+            Guid.NewGuid(),
+            $"Test-{Guid.NewGuid():N}",
+            new DateTime(2026, 10, 1),
+            new DateTime(2027, 9, 30));
+
+        if (yearResult.Value is not AcademicYear year)
+        {
+            return Guid.Empty;
+        }
+
+        if (!await years.TryAddAsync(year))
+        {
+            return Guid.Empty;
+        }
+
+        var created = CourseOffering.Create(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            year.Id);
+
         if (created.Value is not CourseOffering offering)
         {
             return Guid.Empty;
         }
 
-        var repository = factory.Services.GetRequiredService<InMemoryCourseOfferingRepository>();
-        return await repository.TryAddAsync(offering) ? offering.Id : Guid.Empty;
+        var repository = factory.Services
+            .GetRequiredService<ICourseOfferingRepository>();
+
+        return await repository.TryAddAsync(offering)
+            ? offering.Id
+            : Guid.Empty;
     }
 
     [Test]
@@ -125,4 +153,36 @@ public sealed class OfferingStatusEndpointsTests
 
         Assert.That(body, Is.EqualTo(new[] { new StatusDto(offeringId, "U pripremi", false) }));
     }
+
+    [Test]
+    public async Task AsAdmin_AfterApiRestart_OfferingRemainsAvailable()
+    {
+        var admin = ActiveUser("admin", UserRole.Administrator);
+
+        Guid offeringId;
+
+        using (var firstFactory = CreateFactory(admin))
+        {
+            offeringId = await AddOffering(firstFactory);
+
+            Assert.That(offeringId, Is.Not.EqualTo(Guid.Empty));
+        }
+
+        using var secondFactory = CreateFactory(admin);
+        using var client = ClientFor(secondFactory, admin.Id);
+
+        using var response = await client.GetAsync(
+            $"/offerings/statuses?ids={offeringId}");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        var body = await response.Content
+            .ReadFromJsonAsync<List<StatusDto>>();
+
+        Assert.That(body, Is.EqualTo(new[]
+        {
+        new StatusDto(offeringId, "U pripremi", false)
+    }));
+    }
+
 }

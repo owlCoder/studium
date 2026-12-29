@@ -1,5 +1,6 @@
 
 using Api.Users;
+using Infrastructure.Persistence;
 using System.Security.Claims;
 using Api.Home;
 using Api.Assignments;
@@ -54,6 +55,28 @@ using Api.Academic;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Tim 5 - zajednička SQLite baza (ST-004 i ST-005).
+var databasePath = StudiumDatabasePath.ResolveConnectionString(
+    builder.Configuration.GetConnectionString("Studium")
+    ?? string.Empty);
+
+if (databasePath.IsFailure)
+{
+    Console.Error.WriteLine(databasePath.Error);
+    Environment.ExitCode = 1;
+    return;
+}
+
+var databaseResult = SqliteStore.Create(databasePath.Value!);
+
+if (databaseResult.IsFailure ||
+    databaseResult.Value is not SqliteStore store)
+{
+    Console.Error.WriteLine(databaseResult.Error);
+    Environment.ExitCode = 1;
+    return;
+}
+
 builder.Services.AddSingleton<InMemoryCourseStore>(_ => DemoData.CreateCourseStore());
 builder.Services.AddSingleton<
     ICourseCreationRepository,
@@ -75,20 +98,8 @@ builder.Services.AddSingleton<
 
 builder.Services.AddScoped<UpdateCourseHandler>();
 
-// Koristi se postojeća provera aktivnih izvođenja.
-builder.Services.AddSingleton<
-    Infrastructure.Academic.InMemoryCourseOfferingRepository>();
-
-builder.Services.AddSingleton<Domain.Courses.ICourseOfferingLookup>(sp =>
-    sp.GetRequiredService<
-        Infrastructure.Academic.InMemoryCourseOfferingRepository>());
-
-
-// ST-004 → ST-007: stanje i arhiviranost izvođenja iz iste evidencije izvođenja.
-builder.Services.AddSingleton<Application.Academic.IOfferingStatusReader>(sp =>
-    sp.GetRequiredService<
-        Infrastructure.Academic.InMemoryCourseOfferingRepository>());
-
+// ST-004 i ST-005 - trajno čuvanje u SQLite bazi.
+builder.Services.AddTim5Persistence(store);
 
 // ST-004: veb ulaz za stanje izvođenja (GET /offerings/statuses, samo administrator).
 builder.Services.AddScoped<Application.Academic.GetOfferingStatusesHandler>();
