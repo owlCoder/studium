@@ -3,6 +3,7 @@ using ConsoleUi.Materials;
 using Domain.Materials;
 using Infrastructure.Access;
 using Infrastructure.Materials;
+using Moq;
 using NUnit.Framework;
 
 namespace Tests.ConsoleUi;
@@ -20,7 +21,10 @@ public sealed class StudentMaterialStructureFormTests
     // Struktura: Vežbe (objavljen „Uputstvo”, nacrt „Skica”); u korenu objavljen „Plan rada” i povučen „Zadaci”.
     // Na ekranu su na početku 1 = Vežbe i 2 = Plan rada.
     private static async Task<(bool Success, string Output)> RunFormAsync(
-        string userInput, Guid? userId = null, Guid? offeringId = null)
+        string userInput,
+        Guid? userId = null,
+        Guid? offeringId = null,
+        Func<InMemoryMaterialRepository, Material, TextReader>? createInput = null)
     {
         var folder = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 0);
         var folders = new InMemoryMaterialFolderRepository();
@@ -56,7 +60,7 @@ public sealed class StudentMaterialStructureFormTests
         var form = new StudentMaterialStructureForm(
             new GetMaterialStructureForStudentHandler(materials, folders, memberships),
             detailsView,
-            new StringReader(userInput),
+            createInput is null ? new StringReader(userInput) : createInput(materials, plan),
             output);
 
         var result = await form.RunAsync(userId ?? StudentId, offeringId ?? OfferingId);
@@ -99,6 +103,51 @@ public sealed class StudentMaterialStructureFormTests
             Assert.That(output, Does.Contain("      2. Uputstvo"));
             Assert.That(output, Does.Contain("Opis: Opis uputstva"));
             Assert.That(output, Does.Not.Contain("Skica"));
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_ChoosingOpenFolderAgain_ClosesIt()
+    {
+        var (_, output) = await RunFormAsync("1\n1\n\n");
+
+        var lastScreen = output[output.LastIndexOf("Struktura materijala:", StringComparison.Ordinal)..];
+        Assert.Multiple(() =>
+        {
+            Assert.That(output, Does.Contain("Uputstvo"));
+            Assert.That(lastScreen, Does.Contain("  1. [+] Vežbe"));
+            Assert.That(lastScreen, Does.Not.Contain("Uputstvo"));
+        });
+    }
+
+    // Materijal se povlači dok je student na ekranu sa strukturom, pa ga zatim bira.
+    [Test]
+    public async Task RunAsync_MaterialWithdrawnMeanwhile_IsNotShownAfterReload()
+    {
+        var (success, output) = await RunFormAsync(string.Empty, createInput: (materials, plan) =>
+        {
+            var input = new Mock<TextReader>();
+            var reads = 0;
+            input.Setup(r => r.ReadLine()).Returns(() =>
+            {
+                if (++reads > 1)
+                    return string.Empty;
+
+                plan.Withdraw();
+                materials.UpdateAsync(plan).GetAwaiter().GetResult();
+                return "2";
+            });
+            return input.Object;
+        });
+
+        var lastScreen = output[output.LastIndexOf("Struktura materijala:", StringComparison.Ordinal)..];
+        Assert.Multiple(() =>
+        {
+            Assert.That(success, Is.True);
+            Assert.That(output, Does.Contain("Materijal nije dostupan: ne postoji ili nije objavljen."));
+            Assert.That(output, Does.Not.Contain("Opis plana"));
+            Assert.That(lastScreen, Does.Contain("Vežbe"));
+            Assert.That(lastScreen, Does.Not.Contain("Plan rada"));
         });
     }
 
