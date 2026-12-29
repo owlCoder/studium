@@ -20,8 +20,7 @@ public sealed class MaterialFolderNameRulesTests
     [TestCase("")]
     [TestCase(" ")]
     [TestCase("\t\n")]
-    [TestCase(null)]
-    public void Validate_BlankOrMissingName_FailsWithRequiredMessage(string? name)
+    public void Validate_BlankName_FailsWithRequiredMessage(string name)
     {
         var result = MaterialFolderNameRules.Validate(name);
 

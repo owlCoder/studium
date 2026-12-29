@@ -15,7 +15,7 @@ public static class MaterialFolderNameRules
     /// <summary>
     /// Uspeh ako naziv ima bar jedan znak koji nije razmak, inače <c>fascikla.validacija</c>.
     /// </summary>
-    public static MaterialResult<Unit> Validate(string? name) =>
+    public static MaterialResult<Unit> Validate(string name) =>
         string.IsNullOrWhiteSpace(name)
             ? MaterialResult<Unit>.Failure(RequiredCode, RequiredMessage, new Unit())
             : MaterialResult<Unit>.Success(new Unit());
