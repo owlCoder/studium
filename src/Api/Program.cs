@@ -280,6 +280,9 @@ builder.Services.AddSingleton<Application.Notifications.INotificationReader>(sp 
     sp.GetRequiredService<Infrastructure.Notifications.JsonNotificationRepository>());
 builder.Services.AddSingleton<Application.Notifications.INotificationWriter>(sp =>
     sp.GetRequiredService<Infrastructure.Notifications.JsonNotificationRepository>());
+// ST-017 (zahtevi 4.1 i 4.3): status skladišta, da se "nema obaveštenja" razlikuje od "skladište ne radi".
+builder.Services.AddSingleton<Application.Notifications.INotificationStoreStatus>(sp =>
+    sp.GetRequiredService<Infrastructure.Notifications.JsonNotificationRepository>());
 builder.Services.AddScoped<Application.Notifications.ListMyNotificationsHandler>();
 builder.Services.AddScoped<Application.Notifications.MarkNotificationReadHandler>();
 // ST-017 KT2 (US-07, US-08): otvaranje obaveštenja i razlog kad izvor nije dostupan.

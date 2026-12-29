@@ -15,6 +15,7 @@ Obaveštenja (skladište D1) su se čuvala samo u memoriji, pa su nestajala posl
 - Format fajla, čitanje i upis su u `NotificationsJsonFile`: verzija formata i lista zapisa; zapis se vraća u domen preko `Notification.Create`, pa važe iste domenske provere.
 - Fajl se čita jednom, pri prvom pristupu. Svaka potvrđena promena odmah se upisuje: prvo u privremeni fajl, pa se njime menja stari. Ako upis ne uspe, promena se poništava i vraća se `false`.
 - Nema fajla → prazno skladište. Oštećen fajl, nepoznata verzija, neispravan zapis ili duplikat → skladište je neispravno, upis se odbija i fajl se ne prepisuje.
+- Početni podaci (seed): pri pokretanju API-ja, samo ako fajl ne postoji, upisuju se demo obaveštenja (`DemoNotifications`, `NotificationsJsonFile.EnsureCreated`); postojeći fajl, ispravan ili oštećen, ne dira se. Skripte `scripts/seed-st017.ps1` i `scripts/seed-st017.sh` brišu fajl i ponovo pokreću API.
 - Novi port `INotificationStoreStatus` kaže da li skladište radi, pa handler razlikuje „nema obaveštenja“ od „skladište ne radi“ (4.3), bez menjanja postojećih portova.
 - Prema ADR-0006 nema bacanja izuzetaka. Izuzeci .NET-a pri radu sa fajlom i JSON-om hvataju se samo u `NotificationsJsonFile` (granica sa frameworkom) i odmah postaju ishod sa porukom.
 - Putanja: ključ `Notifications:JsonFilePath`, podrazumevano `App_Data/st-017/obavestenja.json`. Testovi zadaju privremeni fajl.
@@ -31,7 +32,7 @@ Obaveštenja (skladište D1) su se čuvala samo u memoriji, pa su nestajala posl
 - **Pogođeni zahtevi:** ST-017; opšti zahtevi 4.1 i 4.3
 - **Promena javnih ugovora i zavisnosti:** novi port `INotificationStoreStatus`; postojeći portovi nepromenjeni; bez novih paketa
 - **Uticaj na čuvanje i migraciju podataka:** fajl `App_Data/st-017/obavestenja.json`, verzija 1
-- **Testovi koji proveravaju odluku:** testovi JSON skladišta (restart, duplikat, nepostojeći i oštećen fajl); API testovi obaveštenja nad privremenim fajlom
+- **Testovi koji proveravaju odluku:** `NotificationStoreContractTests` (isti ugovor za memorijsko i JSON skladište), `JsonNotificationRepositoryTests` (restart, status „pročitano“, duplikat, nepostojeći, oštećen i fajl nepoznate verzije), `NotificationsSeedTests` (seed ne prepisuje postojeće), API testovi obaveštenja nad privremenim fajlom
 
 ## Razmotrene alternative
 
