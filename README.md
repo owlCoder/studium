@@ -234,7 +234,7 @@ Iz korena repozitorijuma:
 dotnet build Solution.sln
 dotnet test Solution.sln
 node --test "tests/Web/*.test.mjs"
-powershell -ExecutionPolicy Bypass -File scripts/seed-st007-st008.ps1
+powershell -ExecutionPolicy Bypass -File scripts/seed.ps1
 ```
 
 Seed skripta briše postojeće podatke i pokreće Api, koji ih ponovo upisuje. U Development okruženju Api ispisuje demo tokene studenta, nastavnika i asistenta, a na adresi koju ispiše otvara se početna strana, gde se unosi token.
