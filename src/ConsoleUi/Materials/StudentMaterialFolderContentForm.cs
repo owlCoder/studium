@@ -14,37 +14,26 @@ public sealed class StudentMaterialFolderContentForm
 {
     private readonly GetMaterialStructureForStudentHandler _handler;
     private readonly MaterialFolderBrowser _browser;
-    private readonly TextWriter _output;
 
     public StudentMaterialFolderContentForm(
         GetMaterialStructureForStudentHandler handler,
-        MaterialFolderBrowser browser,
-        TextWriter output)
+        MaterialFolderBrowser browser)
     {
         _handler = handler;
         _browser = browser;
-        _output = output;
     }
 
     /// <summary>
-    /// Struktura se učitava jednom. Vraća poslednju prikazanu fasciklu, a kod neuspeha ispisuje razlog
-    /// i vraća grešku iz <see cref="GetMaterialStructureForStudentHandler"/>.
+    /// Vraća poslednju prikazanu fasciklu, a kod neuspeha grešku iz
+    /// <see cref="GetMaterialStructureForStudentHandler"/>.
     /// </summary>
-    public async Task<MaterialResult<MaterialFolderNode>> RunAsync(
+    public Task<MaterialResult<MaterialFolderNode>> RunAsync(
         Guid requestingUserId,
         Guid courseOfferingId,
-        CancellationToken cancellationToken = default)
-    {
-        var structure = await _handler.HandleAsync(
-            new GetMaterialStructureForStudentQuery(requestingUserId, courseOfferingId),
-            cancellationToken);
-
-        if (structure.IsFailure)
-        {
-            _output.WriteLine($"Sadržaj fascikle nije dostupan: {structure.Error.Message}");
-            return structure;
-        }
-
-        return _browser.Browse(structure.Value, material => material.Name);
-    }
+        CancellationToken cancellationToken = default) =>
+        _browser.BrowseAsync(
+            () => _handler.HandleAsync(
+                new GetMaterialStructureForStudentQuery(requestingUserId, courseOfferingId),
+                cancellationToken),
+            material => material.Name);
 }

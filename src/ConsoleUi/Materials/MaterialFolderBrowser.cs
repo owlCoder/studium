@@ -1,17 +1,19 @@
 using Application.Materials;
+using Domain.Materials;
 
 namespace ConsoleUi.Materials;
 
 /// <summary>
-/// Kretanje kroz fascikle jedne učitane strukture, sa putanjom iznad sadržaja (ST-010, US-12).
+/// Kretanje kroz fascikle strukture izvođenja, sa putanjom iznad sadržaja (ST-010, US-12).
 /// Zajedničko je za nastavnika (<see cref="StaffMaterialFolderContentForm"/>) i studenta
-/// (<see cref="StudentMaterialFolderContentForm"/>). Prikazuje samo ono što je u zadatoj strukturi,
+/// (<see cref="StudentMaterialFolderContentForm"/>). Prikazuje samo ono što je u učitanoj strukturi,
 /// pa ni sadržaj ni putanja ne mogu da otkriju nivo koji korisnik nije dobio od sloja Application.
 /// Putanju računa <see cref="MaterialFolderPath"/>.
 /// </summary>
 public sealed class MaterialFolderBrowser
 {
     public const string EmptyFolderMessage = "  (prazna fascikla)";
+    public const string FolderMissingMessage = "Fascikla više ne postoji. Prikazuje se koren izvođenja.";
 
     private const string PathSeparator = " › ";
     private const string PathPartOption = "p";
@@ -28,22 +30,33 @@ public sealed class MaterialFolderBrowser
     /// <summary>
     /// Počinje u korenu i prikazuje sadržaj fascikli dok korisnik ne unese prazan red. Redni broj
     /// otvara podfasciklu, a „p” i broj dela putanje vraća u tu fasciklu ili u koren.
-    /// Koren bez fascikli se samo prikaže. Vraća poslednju prikazanu fasciklu.
+    /// Koren bez fascikli se samo prikaže. Struktura se učitava pre svakog prikaza, pa se materijal
+    /// povučen u međuvremenu više ne vidi, a iz fascikle uklonjene u međuvremenu se prelazi u koren.
+    /// Vraća poslednju prikazanu fasciklu, a kod neuspelog učitavanja ispisuje razlog i vraća tu grešku.
     /// </summary>
-    /// <param name="root">Koren strukture koju korisnik sme da vidi.</param>
+    /// <param name="loadStructure">Učitava strukturu koju korisnik sme da vidi.</param>
     /// <param name="materialLabel">Tekst uz materijal; zavisi od toga ko gleda.</param>
-    public MaterialResult<MaterialFolderNode> Browse(
-        MaterialFolderNode root,
+    public async Task<MaterialResult<MaterialFolderNode>> BrowseAsync(
+        Func<Task<MaterialResult<MaterialFolderNode>>> loadStructure,
         Func<StaffMaterialListItem, string> materialLabel)
     {
-        var currentId = root.Id;
+        var currentId = MaterialFolder.RootId;
 
         while (true)
         {
-            var path = MaterialFolderPath.Find(root, currentId);
+            var structure = await loadStructure();
+            if (structure.IsFailure)
+            {
+                _output.WriteLine($"Sadržaj fascikle nije dostupan: {structure.Error.Message}");
+                return structure;
+            }
+
+            var path = MaterialFolderPath.Find(structure.Value, currentId);
             if (path.IsFailure)
-                return MaterialResult<MaterialFolderNode>.Failure(
-                    path.Error.Code, path.Error.Message, MaterialFolderNode.Empty);
+            {
+                _output.WriteLine(FolderMissingMessage);
+                path = MaterialFolderPath.Find(structure.Value, structure.Value.Id);
+            }
 
             var current = path.Value[^1];
             WritePath(path.Value);

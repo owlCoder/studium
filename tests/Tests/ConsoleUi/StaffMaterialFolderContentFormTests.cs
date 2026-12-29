@@ -40,8 +40,7 @@ public sealed class StaffMaterialFolderContentFormTests
                 materials,
                 folders,
                 new InMemoryOfferingStaffChecker([(TeacherId, OfferingId), (TeacherId, EmptyOfferingId)])),
-            new MaterialFolderBrowser(new StringReader(userInput), output),
-            output);
+            new MaterialFolderBrowser(new StringReader(userInput), output));
 
         var result = await form.RunAsync(userId ?? TeacherId, offeringId ?? OfferingId, cancellationToken);
         return (result, output.ToString());

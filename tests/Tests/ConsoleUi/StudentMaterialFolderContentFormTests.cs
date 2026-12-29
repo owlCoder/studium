@@ -1,8 +1,10 @@
+using Application.Access;
 using Application.Materials;
 using ConsoleUi.Materials;
 using Domain.Materials;
 using Infrastructure.Access;
 using Infrastructure.Materials;
+using Moq;
 using NUnit.Framework;
 
 namespace Tests.ConsoleUi;
@@ -26,7 +28,9 @@ public sealed class StudentMaterialFolderContentFormTests
         string userInput,
         Guid? userId = null,
         Guid? offeringId = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<InMemoryMaterialRepository, InMemoryMaterialFolderRepository, Task>? changeBeforeLastChoice = null,
+        IMembershipReader? membershipReader = null)
     {
         var exercises = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0);
         var first = new MaterialFolder(Guid.NewGuid(), OfferingId, exercises.Id, "Vežba 1", 0);
@@ -45,7 +49,7 @@ public sealed class StudentMaterialFolderContentFormTests
         withdrawn.Withdraw();
         await materials.AddAsync(withdrawn);
 
-        var memberships = new InMemoryMembershipReader(
+        var memberships = membershipReader ?? new InMemoryMembershipReader(
         [
             new OfferingMembership(StudentId, OfferingId, MembershipKind.Student, true),
             new OfferingMembership(StudentId, EmptyOfferingId, MembershipKind.Student, true),
@@ -56,11 +60,42 @@ public sealed class StudentMaterialFolderContentFormTests
         var output = new StringWriter();
         var form = new StudentMaterialFolderContentForm(
             new GetMaterialStructureForStudentHandler(materials, folders, memberships),
-            new MaterialFolderBrowser(new StringReader(userInput), output),
-            output);
+            new MaterialFolderBrowser(
+                changeBeforeLastChoice is null
+                    ? new StringReader(userInput)
+                    : InputWithChange(userInput, () => changeBeforeLastChoice(materials, folders)),
+                output));
 
         var result = await form.RunAsync(userId ?? StudentId, offeringId ?? OfferingId, cancellationToken);
         return (result, output.ToString());
+    }
+
+    // Izmena drugog korisnika nastupa dok student gleda ekran, pre njegovog poslednjeg izbora; zatim je kraj unosa.
+    private static TextReader InputWithChange(string userInput, Func<Task> change)
+    {
+        var choices = new Queue<string>(userInput.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        var input = new Mock<TextReader>();
+        input.Setup(r => r.ReadLine()).Returns(() =>
+        {
+            if (choices.Count == 1)
+                change().GetAwaiter().GetResult();
+            return choices.Count > 0 ? choices.Dequeue() : string.Empty;
+        });
+        return input.Object;
+    }
+
+    private static async Task WithdrawAsync(InMemoryMaterialRepository materials, string name)
+    {
+        var all = await materials.ListByOfferingAsync(OfferingId);
+        var material = all.Value.Single(m => m.Name == name);
+        material.Withdraw();
+        await materials.UpdateAsync(material);
+    }
+
+    private static async Task RemoveFolderAsync(InMemoryMaterialFolderRepository folders, string name)
+    {
+        var all = await folders.ListByOfferingAsync(OfferingId);
+        await folders.RemoveAsync(all.Value.Single(f => f.Name == name).Id);
     }
 
     private static Material Published(string name, Guid folderId)
@@ -122,6 +157,25 @@ public sealed class StudentMaterialFolderContentFormTests
         Assert.That(LastScreen(output)[0], Is.EqualTo(expectedPath));
     }
 
+    // Struktura se učitava pre svakog prikaza, pa povučen materijal nestaje i pre izlaska.
+    [Test]
+    public async Task RunAsync_MaterialWithdrawnWhileBrowsing_IsNotShownOnNextScreen()
+    {
+        var (result, output) = await RunFormAsync("1\n1\np 1\n1\n",
+            changeBeforeLastChoice: (materials, _) => WithdrawAsync(materials, "Zadaci"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(output, Does.Contain("  - Zadaci"));
+            Assert.That(LastScreen(output)[..2], Is.EqualTo(new[]
+            {
+                "Putanja: 0. Koren izvođenja › 1. Vežbe › 2. Vežba 1",
+                MaterialFolderBrowser.EmptyFolderMessage
+            }));
+        });
+    }
+
     // Negativno ponašanje
 
     private static IEnumerable<Guid> UsersWithoutAccess() =>
@@ -138,6 +192,25 @@ public sealed class StudentMaterialFolderContentFormTests
             Assert.That(result.Error.Code, Is.EqualTo("fascikla.pristup_odbijen"));
             Assert.That(output.Trim(), Is.EqualTo(
                 "Sadržaj fascikle nije dostupan: Strukturu materijala vide samo studenti upisani na izvođenje predmeta."));
+        });
+    }
+
+    // Student ispisan tokom pregleda ne vidi sledeći ekran.
+    [Test]
+    public async Task RunAsync_AccessLostWhileBrowsing_StopsWithReason()
+    {
+        var memberships = new Mock<IMembershipReader>();
+        memberships.SetupSequence(m => m.IsActiveStudentAsync(StudentId, OfferingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true)
+            .ReturnsAsync(false);
+
+        var (result, output) = await RunFormAsync("1\n\n", membershipReader: memberships.Object);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error.Code, Is.EqualTo("fascikla.pristup_odbijen"));
+            Assert.That(output, Does.Contain("Sadržaj fascikle nije dostupan:"));
+            Assert.That(output, Does.Not.Contain("› 1. Vežbe"));
         });
     }
 
@@ -181,6 +254,27 @@ public sealed class StudentMaterialFolderContentFormTests
                 MaterialFolderBrowser.EmptyFolderMessage
             }));
             Assert.That(output, Does.Not.Contain("Stari ispit"));
+        });
+    }
+
+    // Uklonjena je fascikla koju student upravo bira („2”) ili ona u kojoj se već nalazi („2”, pa neispravan izbor).
+    [TestCase("2\n")]
+    [TestCase("2\nabc\n")]
+    public async Task RunAsync_FolderRemovedWhileBrowsing_ShowsMessageAndRoot(string userInput)
+    {
+        var (result, output) = await RunFormAsync(userInput,
+            changeBeforeLastChoice: (_, folders) => RemoveFolderAsync(folders, "Ispit"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(output, Does.Contain(MaterialFolderBrowser.FolderMissingMessage));
+            Assert.That(LastScreen(output)[..3], Is.EqualTo(new[]
+            {
+                "Putanja: 0. Koren izvođenja",
+                "  1. Vežbe",
+                "  - Plan rada"
+            }));
         });
     }
 

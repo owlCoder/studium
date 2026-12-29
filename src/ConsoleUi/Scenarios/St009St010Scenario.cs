@@ -199,7 +199,7 @@ public static class St009St010Scenario
         // vraća nastavnika u tu fasciklu ili u koren izvođenja.
         Console.WriteLine();
         var folderBrowser = new MaterialFolderBrowser(Console.In, Console.Out);
-        await new StaffMaterialFolderContentForm(structureHandler, folderBrowser, Console.Out)
+        await new StaffMaterialFolderContentForm(structureHandler, folderBrowser)
             .RunAsync(demoTeacherId, demoMaterial.CourseOfferingId);
 
         // ST-009, US-08: lista materijala izvođenja za nastavnika sa oznakom stanja i dugmetom
@@ -266,7 +266,7 @@ public static class St009St010Scenario
 
         // ST-010, US-12: sadržaj jedne fascikle za studenta; putanja ima samo njemu dostupne nivoe.
         Console.WriteLine();
-        await new StudentMaterialFolderContentForm(studentStructureHandler, folderBrowser, Console.Out)
+        await new StudentMaterialFolderContentForm(studentStructureHandler, folderBrowser)
             .RunAsync(demoStudentId, demoMaterial.CourseOfferingId);
 
         // ST-009, US-09: nastavnik povlači objavljen materijal uz potvrdu; posle povlačenja

@@ -13,39 +13,26 @@ public sealed class StaffMaterialFolderContentForm
 {
     private readonly GetMaterialStructureForStaffHandler _handler;
     private readonly MaterialFolderBrowser _browser;
-    private readonly TextWriter _output;
 
     public StaffMaterialFolderContentForm(
         GetMaterialStructureForStaffHandler handler,
-        MaterialFolderBrowser browser,
-        TextWriter output)
+        MaterialFolderBrowser browser)
     {
         _handler = handler;
         _browser = browser;
-        _output = output;
     }
 
     /// <summary>
-    /// Struktura se učitava jednom. Vraća poslednju prikazanu fasciklu, a kod neuspeha ispisuje razlog
-    /// i vraća grešku iz <see cref="GetMaterialStructureForStaffHandler"/>.
+    /// Vraća poslednju prikazanu fasciklu, a kod neuspeha grešku iz
+    /// <see cref="GetMaterialStructureForStaffHandler"/>.
     /// </summary>
-    public async Task<MaterialResult<MaterialFolderNode>> RunAsync(
+    public Task<MaterialResult<MaterialFolderNode>> RunAsync(
         Guid requestingUserId,
         Guid courseOfferingId,
-        CancellationToken cancellationToken = default)
-    {
-        var structure = await _handler.HandleAsync(
-            new GetMaterialStructureForStaffQuery(requestingUserId, courseOfferingId),
-            cancellationToken);
-
-        if (structure.IsFailure)
-        {
-            _output.WriteLine($"Sadržaj fascikle nije dostupan: {structure.Error.Message}");
-            return structure;
-        }
-
-        return _browser.Browse(
-            structure.Value,
+        CancellationToken cancellationToken = default) =>
+        _browser.BrowseAsync(
+            () => _handler.HandleAsync(
+                new GetMaterialStructureForStaffQuery(requestingUserId, courseOfferingId),
+                cancellationToken),
             material => $"{material.Name} — {StaffMaterialListForm.StateLabel(material.PublicationState)}");
-    }
 }
