@@ -44,7 +44,7 @@ public sealed class GetMaterialDetailsHandlerTests
 
     private GetMaterialDetailsHandler CreateHandler() => new(_materials, _links, _attachments, _memberships);
 
-    private async Task<Material> AddMaterialAsync(bool published, string? description = "Uvod u predmet")
+    private async Task<Material> AddMaterialAsync(bool published, string description = "Uvod u predmet")
     {
         var material = new Material(Guid.NewGuid(), Offering, "Vežbe 1", description);
         if (published)
@@ -109,7 +109,7 @@ public sealed class GetMaterialDetailsHandlerTests
     [Test]
     public async Task HandleAsync_MaterialWithoutDescriptionLinksOrAttachments_ReturnsEmptyValues()
     {
-        var material = await AddMaterialAsync(published: true, description: null);
+        var material = await AddMaterialAsync(published: true, description: string.Empty);
 
         var result = await CreateHandler().HandleAsync(new GetMaterialDetailsQuery(Student, material.Id));
 

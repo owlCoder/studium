@@ -30,7 +30,7 @@ public sealed class UploadMaterialAttachmentsResultTests
         _root = Path.Combine(Path.GetTempPath(), "studium-us06-result-" + Guid.NewGuid().ToString("N"));
         _materials = new InMemoryMaterialRepository();
         _attachments = new InMemoryMaterialAttachmentRepository();
-        _material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", null);
+        _material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", string.Empty);
         await _materials.AddAsync(_material);
     }
 
@@ -110,7 +110,7 @@ public sealed class UploadMaterialAttachmentsResultTests
                 "Datoteka 'a.pdf' je sačuvana.",
                 "Datoteka 'b.pdf' je sačuvana."
             }));
-            Assert.That(files.All(r => r.Attachment is not null), Is.True);
+            Assert.That(files.All(r => r.Attachment.Id != Guid.Empty), Is.True);
         });
     }
 
@@ -142,7 +142,7 @@ public sealed class UploadMaterialAttachmentsResultTests
         Assert.Multiple(() =>
         {
             Assert.That(files.Select(r => r.Saved), Is.EqualTo(new[] { false, false }));
-            Assert.That(files.All(r => r.Attachment is null), Is.True);
+            Assert.That(files.All(r => r.Attachment.Id == Guid.Empty), Is.True);
             Assert.That(stored, Is.Empty);
             Assert.That(StoredFiles(), Is.Empty);
         });
