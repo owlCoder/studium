@@ -11,7 +11,7 @@ Kratka evidencija odluka donetih uz AI alat: šta je traženo, šta je prihvaće
 - **Odluka tima:** prihvaćeno ili odbijeno, sa razlogom.
 - **Provera:** izvršena komanda ili test.
 
-## Mateja Klincov (US-7.1, US-7.7, US-8.1)
+## Mateja Klincov (US-7.1, US-7.7, US-8.1, US-8.7)
 
 Alat: Claude (Anthropic), razgovor.
 
@@ -46,3 +46,55 @@ Alat: Claude (Anthropic), razgovor.
 - **Predlog AI alata:** `is` provere i prazni objekti u C#, `.then(uspeh, neuspeh)` u JavaScript-u, `fake-dom` bez `null`.
 - **Odluka tima:** prihvaćeno; zajednički `Result<T>` (ST-004) nije menjan.
 - **Provera:** Run All i `node --test tests/Web/` (90/90); commit `34b2336`.
+
+### 5. Izgled forme i JavaScript (US-8.7) — prihvaćeno
+
+- **Zadatak:** izgled forme za pisanje obaveštenja i objašnjenje kako JavaScript moduli rade zajedno.
+- **Kontekst:** `obavestenje.html`, `pocetna.css`, `announcement-form.js`.
+- **Predlog AI alata:** raspored forme kroz `flex` u postojećem `pocetna.css`, pravilo `.confirm-panel[hidden]` da se potvrda ne vidi pre klika, i objašnjenje modula, `import`/`export` i fabričke funkcije.
+- **Odluka tima:** prihvaćeno; stil je dodat u postojeći CSS, bez novog fajla.
+- **Provera:** ručno u pregledaču (polja, greške ispod polja, potvrda povlačenja) i `node --test "tests/Web/*.test.mjs"`.
+
+## Marko Đurić (US-7.2, US-7.8, US-8.2, US-8.8)
+
+Alat: Claude (Anthropic), razgovor.
+
+### 1. Usklađivanje ST-007 sa materijalima (US-7.2, US-7.8) — prihvaćeno
+
+- **Zadatak:** prepisati angažovanja i prikaz izvođenja bez izuzetaka, `null` i `record`, po uzoru na Logger Blogger.
+- **Kontekst:** `AGENTS.md`, `Domain.Common.Result`, `TeachingAssignmentService`, `ListMyOfferingsHandler`.
+- **Predlog AI alata:** pravila vraćaju `Result` sa kodom greške, prazan objekat umesto `null`, port `IMyOfferingsQuery` između endpointa i handlera.
+- **Odluka tima:** prihvaćeno; zajednički `Result<T>` (ST-004) nije menjan.
+- **Provera:** Run All i `node --test tests/Web/`; commit `5782759`.
+
+### 2. Angažovanja u JSON fajlu (US-7.2) — prihvaćeno, uz izmenu
+
+- **Zadatak:** angažovanja trajno čuvati umesto u memoriji, kao US-7.1.
+- **Kontekst:** `StudentOfferingsJsonFile.cs` (Mateja), `DemoData.cs`, `Program.cs`.
+- **Predlog AI alata:** `StaffOfferingsJsonFile` sa verzijom i migracijom, `JsonStaffOfferingsReader`, a stara metoda `CreateStaffOfferingsReader` da se zameni.
+- **Odluka tima:** JSON prihvaćen; zamena metode odbijena jer ju je koristio test drugog tima, pa su ostale obe metode.
+- **Provera:** `dotnet test` (0 palih), `curl` za nastavnika i asistentkinju; commitovi `e8efa0a`, `744b9a8`.
+
+### 3. Oštećen JSON fajl (US-7.2, pregled PR 274) — prihvaćeno
+
+- **Zadatak:** oštećen ili nepotpun fajl angažovanja ne sme da obori prijavu.
+- **Kontekst:** primedbe na PR 274, `ActivitiesJsonFile.cs` (Svetislav).
+- **Predlog AI alata:** `catch (JsonException)` i provera tabela daju prazne tabele; zajednički `Infrastructure.Persistence.JsonFile` ne koristiti jer baca izuzetak.
+- **Odluka tima:** prihvaćeno, isto kao u `ActivitiesJsonFile`; postojeći fajl se nikad ne prepisuje.
+- **Provera:** testovi `ListActive_WhenFileIsDamaged_ReturnsEmptyList` i `EnsureCreated_WhenFileIsDamaged_DoesNotOverwriteIt`; commit `922f18c`.
+
+### 4. Čuvanje nacrta (US-8.2) — prvi predlog odbijen
+
+- **Zadatak:** endpoint i slučaj upotrebe za nacrt obaveštenja.
+- **Kontekst:** grana `feature/model-i-pravila`, `Announcement.Validate` (US-8.1), `IAnnouncementAccess` (US-8.4).
+- **Predlog AI alata:** prvo sopstveni repozitorijum u memoriji i posebna provera prava, zatim samo handler nad postojećim portovima.
+- **Odluka tima:** prvi predlog odbijen jer su repozitorijum (JSON) i provera prava već postojali; prihvaćen handler koji koristi Matejin `IAnnouncementRepository` i Tamarin `CanWriteAsync`.
+- **Provera:** `CreateAnnouncementDraftHandlerTests` (8 slučajeva), CI na PR-u; commitovi `171085f`, `2be2948`.
+
+### 5. Lista obaveštenja za osoblje (US-8.8) — prihvaćeno, uz izmenu
+
+- **Zadatak:** lista sa stanjem, autorom, vremenom izmene i filterom po stanju.
+- **Kontekst:** `ListByOfferingAsync` (US-8.1), `IUserDirectory` (drugi tim).
+- **Predlog AI alata:** `AnnouncementStateLabels` za oznake i filter, `StaffAnnouncementDto`, endpoint sa `?stanje=`.
+- **Odluka tima:** prihvaćeno; ime autora iz `IUserDirectory` odbijeno jer je taj imenik u memoriji, pa se prikazuju `AuthorId` i `IsOwn`.
+- **Provera:** `ListStaffAnnouncementsHandlerTests` (15 slučajeva), `dotnet test`; commitovi `bb53613`, `d26b91a`.

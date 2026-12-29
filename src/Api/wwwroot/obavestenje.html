@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="sr-Latn">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>STUDIUM | Novo obaveštenje</title>
+    <link rel="stylesheet" href="css/pocetna.css">
+</head>
+<body>
+    <header class="page-header">
+        <h1>STUDIUM</h1>
+        <a href="/">Početna</a>
+    </header>
+
+    <main class="page">
+        <h2>Novo obaveštenje</h2>
+        <!-- div, a ne form: Enter u polju ne šalje stranicu ponovo. -->
+        <div class="announcement-form">
+            <label for="announcement-title">Naslov</label>
+            <input id="announcement-title" type="text" aria-describedby="announcement-title-error">
+            <p id="announcement-title-error" class="field-error" aria-live="polite"></p>
+
+            <label for="announcement-body">Tekst</label>
+            <textarea id="announcement-body" rows="8" aria-describedby="announcement-body-error"></textarea>
+            <p id="announcement-body-error" class="field-error" aria-live="polite"></p>
+
+            <div class="form-actions">
+                <button id="announcement-save" type="button">Sačuvaj nacrt</button>
+                <button id="announcement-publish" type="button">Objavi</button>
+                <button id="announcement-withdraw" type="button" hidden>Povuci</button>
+            </div>
+
+            <!-- Potvrda povlačenja je dio stranice, ne prozor pregledača. -->
+            <div id="announcement-confirm" class="confirm-panel" role="alertdialog" aria-labelledby="announcement-confirm-text" hidden>
+                <p id="announcement-confirm-text">Povučeno obaveštenje studenti više ne vide. Povući?</p>
+                <button id="announcement-confirm-yes" type="button">Da, povuci</button>
+                <button id="announcement-confirm-no" type="button">Odustani</button>
+            </div>
+        </div>
+        <p id="announcement-status" class="home-status" role="status" aria-live="polite" hidden></p>
+    </main>
+
+    <script type="module" src="js/obavestenje.js"></script>
+</body>
+</html>

@@ -231,9 +231,17 @@ builder.Services.AddScoped<GetAnnouncementHandler>();
 // US-8.2: čuvanje nacrta obaveštenja.
 builder.Services.AddScoped<ICreateAnnouncementDraft, CreateAnnouncementDraftHandler>();
 
+// US-8.8: lista obaveštenja za osoblje.
+builder.Services.AddScoped<IListStaffAnnouncements, ListStaffAnnouncementsHandler>();
+
 // US-8.3: objava i povlačenje obaveštenja.
 builder.Services.AddScoped<PublishAnnouncementHandler>();
 builder.Services.AddScoped<WithdrawAnnouncementHandler>();
+
+// US-8.10: sistemsko obaveštenje studentima pri objavi obaveštenja (ST-017).
+builder.Services.AddScoped<Application.Notifications.INotificationRecorder, Application.Notifications.RecordNotificationHandler>();
+builder.Services.AddScoped<Application.Notifications.INotificationRecipientReader, Infrastructure.Notifications.EnrollmentNotificationRecipientReader>();
+builder.Services.AddScoped<AnnouncementPublishedNotifier>();
 
 
 // US-8.4: ovlašćenja osoblja po izvođenju (angažovanje i pravo objave iz ST-030).
@@ -405,7 +413,11 @@ app.Services.GetRequiredService<IAnnouncementRepository>();
 // US-7.7: početna strana (wwwroot/index.html) i njeni statički fajlovi.
 // Stranica ne sadrži podatke; kartice dobija tek preko zaštićenog GET /pocetna.
 app.UseDefaultFiles();
-app.UseStaticFiles();
+// Pregledač uvek pita server za HTML, JS i CSS (no-cache), pa se izmena vidi odmah, bez brisanja keša.
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = context => context.Context.Response.Headers.CacheControl = "no-cache"
+});
 
 // US-7.7: samo u Development okruženju pravi se sesija demo studenta,
 // da se kartice mogu prikazati dok ST-002 ne uvede prijavu.
@@ -481,6 +493,7 @@ app.MapOfferingStatusEndpoints();
 app.MapHomeEndpoints();
 app.MapEditAnnouncementEndpoint();
 app.MapCreateAnnouncementDraftEndpoint();
+app.MapStaffAnnouncementsEndpoint();
 app.MapAnnouncementPublicationEndpoints();
 app.MapStudentAnnouncementsEndpoint();
 app.MapAnnouncementDetailsEndpoint();

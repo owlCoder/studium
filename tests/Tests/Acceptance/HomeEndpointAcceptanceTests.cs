@@ -20,8 +20,7 @@ namespace Tests.Acceptance;
 [Category("Acceptance")]
 public sealed class HomeEndpointAcceptanceTests
 {
-    private St007Scenario _scenario = null!;
-    private WebApplicationFactory<Program> _factory = null!;
+    private St007Scenario _scenario = new();
 
     [SetUp]
     public void SetUp()
@@ -29,15 +28,9 @@ public sealed class HomeEndpointAcceptanceTests
         _scenario = new St007Scenario();
     }
 
-    [TearDown]
-    public void TearDown()
+    private WebApplicationFactory<Program> StartApi()
     {
-        _factory?.Dispose();
-    }
-
-    private void StartApi()
-    {
-        _factory = new WebApplicationFactory<Program>()
+        return new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
             {
                 builder.UseEnvironment("Testing");
@@ -50,13 +43,13 @@ public sealed class HomeEndpointAcceptanceTests
             });
     }
 
-    private HttpClient LoggedInStudent()
+    private static HttpClient LoggedInStudent(WebApplicationFactory<Program> api)
     {
         var token = Guid.NewGuid().ToString("N");
-        _factory.Services.GetRequiredService<JsonSessionReader>().Register(token, St007Scenario.StudentId);
-        _factory.Services.GetRequiredService<JsonAccountStatusReader>().Activate(St007Scenario.StudentId);
+        api.Services.GetRequiredService<JsonSessionReader>().Register(token, St007Scenario.StudentId);
+        api.Services.GetRequiredService<JsonAccountStatusReader>().Activate(St007Scenario.StudentId);
 
-        var client = _factory.CreateClient();
+        var client = api.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return client;
     }
@@ -65,7 +58,7 @@ public sealed class HomeEndpointAcceptanceTests
     {
         var response = await client.GetAsync("/pocetna");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        return (await response.Content.ReadFromJsonAsync<HomeOverviewDto>())!;
+        return await response.Content.ReadFromJsonAsync<HomeOverviewDto>() is HomeOverviewDto home ? home : new HomeOverviewDto();
     }
 
     [Test]
@@ -75,8 +68,8 @@ public sealed class HomeEndpointAcceptanceTests
         var oib = _scenario.AddEnrolledOffering("OIB", "Osnove informacione bezbednosti");
         var taskId = Guid.NewGuid();
         _scenario.Activities.Add(new Activity(taskId, ers, SupportedFeatures.Assignment, true, DateTimeOffset.UtcNow.AddDays(7)));
-        StartApi();
-        using var client = LoggedInStudent();
+        using var api = StartApi();
+        using var client = LoggedInStudent(api);
 
         var home = await GetHome(client);
 
@@ -100,8 +93,8 @@ public sealed class HomeEndpointAcceptanceTests
         var taskId = Guid.NewGuid();
         _scenario.Activities.Add(new Activity(taskId, ers, SupportedFeatures.Assignment, true,
             DateTimeOffset.UtcNow.AddDays(2)));
-        StartApi();
-        using var client = LoggedInStudent();
+        using var api = StartApi();
+        using var client = LoggedInStudent(api);
 
         var before = await GetHome(client);
         _scenario.Activities.ChangeDeadline(taskId, DateTimeOffset.UtcNow.AddMinutes(-5));
@@ -118,19 +111,20 @@ public sealed class HomeEndpointAcceptanceTests
     public async Task Http_PocetnaSeNeKesira()
     {
         _scenario.AddEnrolledOffering("ERS", "Elementi razvoja softvera");
-        StartApi();
-        using var client = LoggedInStudent();
+        using var api = StartApi();
+        using var client = LoggedInStudent(api);
 
         var response = await client.GetAsync("/pocetna");
+        var headers = response.Headers.ToString() + response.Content.Headers.ToString();
 
         Assert.Multiple(() =>
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That(response.Headers.CacheControl?.MaxAge, Is.Null);
-            Assert.That(response.Headers.CacheControl?.Public ?? false, Is.False);
-            Assert.That(response.Headers.ETag, Is.Null);
-            Assert.That(response.Content.Headers.Expires, Is.Null);
-            Assert.That(response.Content.Headers.LastModified, Is.Null);
+            Assert.That(headers, Does.Not.Contain("max-age").IgnoreCase);
+            Assert.That(headers, Does.Not.Contain("public").IgnoreCase);
+            Assert.That(headers, Does.Not.Contain("ETag").IgnoreCase);
+            Assert.That(headers, Does.Not.Contain("Expires").IgnoreCase);
+            Assert.That(headers, Does.Not.Contain("Last-Modified").IgnoreCase);
         });
     }
 
@@ -148,8 +142,8 @@ public sealed class HomeEndpointAcceptanceTests
                     DateTimeOffset.UtcNow.AddDays(t + 1)));
             }
         }
-        StartApi();
-        using var client = LoggedInStudent();
+        using var api = StartApi();
+        using var client = LoggedInStudent(api);
 
         // Zagrevanje: prvi zahtev uključuje pokretanje i JIT, pa se ne meri.
         var warmUp = await GetHome(client);

@@ -19,6 +19,7 @@ public static class AnnouncementPublicationEndpoints
             Guid id,
             ClaimsPrincipal user,
             PublishAnnouncementHandler handler,
+            AnnouncementPublishedNotifier notifier,
             CancellationToken cancellationToken) =>
         {
             if (!user.TryGetSessionUserId(out var userId))
@@ -27,6 +28,10 @@ public static class AnnouncementPublicationEndpoints
             }
 
             var result = await handler.HandleAsync(userId, id, cancellationToken);
+            if (result.IsSuccess)
+            {
+                await notifier.HandleAsync(id, cancellationToken);
+            }
             return ToHttp(result);
         })
         .RequireAuthorization(HomeEndpoints.SessionOnlyPolicy);

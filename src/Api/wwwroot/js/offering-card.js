@@ -103,6 +103,13 @@ export function createOfferingCard(offering, doc = globalThis.document) {
         role.textContent = model.roleLabel;
         body.append(role);
         card.setAttribute("data-role", model.roleLabel);
+
+        // US-8.7: osoblje sa kartice otvara formu za pisanje obaveštenja tog izvođenja.
+        const write = doc.createElement("a");
+        write.className = `${CARD_CLASS}__link`;
+        write.href = `/obavestenje.html?izvodjenje=${encodeURIComponent(model.id)}`;
+        write.textContent = "Novo obaveštenje";
+        body.append(write);
     }
 
     // US-7.10: veze ka stranici izvođenja i ka svakom otvorenom zadatku.
