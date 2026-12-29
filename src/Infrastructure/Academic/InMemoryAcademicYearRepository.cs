@@ -1,5 +1,6 @@
 using Application.Academic;
 using Domain.Academic;
+using Domain.Common;
 
 namespace Infrastructure.Academic;
 
@@ -19,11 +20,17 @@ public sealed class InMemoryAcademicYearRepository : IAcademicYearRepository
         }
     }
 
-    public Task<AcademicYear?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    public Task<Result<IReadOnlyList<AcademicYear>>> ListByIdAsync(
+        Guid id, CancellationToken cancellationToken = default)
     {
         lock (_lock)
         {
-            return Task.FromResult(_years.FirstOrDefault(y => y.Id == id));
+            IReadOnlyList<AcademicYear> years = _years
+                .Where(y => y.Id == id)
+                .ToList();
+
+            return Task.FromResult(
+                Result<IReadOnlyList<AcademicYear>>.Success(years));
         }
     }
 

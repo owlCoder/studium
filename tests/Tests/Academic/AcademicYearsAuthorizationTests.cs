@@ -78,7 +78,7 @@ public sealed class AcademicYearsAuthorizationTests
         var result = await _update.HandleAsync(UpdateAs(As(UserRole.Administrator), id));
 
         Assert.That(result.IsSuccess, Is.True);
-        Assert.That((await _repository.GetByIdAsync(id))!.Label, Is.EqualTo("2027/2028"));
+        Assert.That((await _repository.ListByIdAsync(id)).Value![0].Label, Is.EqualTo("2027/2028"));
     }
 
     [TestCase(UserRole.Student)]
@@ -92,7 +92,7 @@ public sealed class AcademicYearsAuthorizationTests
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.Not.Empty);
-        Assert.That((await _repository.GetByIdAsync(id))!.Label, Is.EqualTo("2026/2027"));
+        Assert.That((await _repository.ListByIdAsync(id)).Value![0].Label, Is.EqualTo("2026/2027"));
     }
 
     [Test]
@@ -103,6 +103,6 @@ public sealed class AcademicYearsAuthorizationTests
         var result = await _update.HandleAsync(UpdateAs(null, id));
 
         Assert.That(result.IsFailure, Is.True);
-        Assert.That((await _repository.GetByIdAsync(id))!.Label, Is.EqualTo("2026/2027"));
+        Assert.That((await _repository.ListByIdAsync(id)).Value![0].Label, Is.EqualTo("2026/2027"));
     }
 }

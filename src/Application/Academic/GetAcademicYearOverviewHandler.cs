@@ -51,11 +51,24 @@ public sealed class GetAcademicYearOverviewHandler
                 "Samo administrator može videti pregled akademske godine.");
         }
 
-        var year = await _years.GetByIdAsync(query.AcademicYearId, cancellationToken);
-        if (year is null)
+        var yearResult = await _years.ListByIdAsync(
+        query.AcademicYearId, cancellationToken);
+
+        if (yearResult.IsFailure)
         {
-            return Result<AcademicYearOverview>.Failure("Akademska godina ne postoji.");
+            return Result<AcademicYearOverview>.Failure(
+                yearResult.Error);
         }
+
+        var years = yearResult.Value!;
+
+        if (years.Count == 0)
+        {
+            return Result<AcademicYearOverview>.Failure(
+                "Akademska godina ne postoji.");
+        }
+
+        var year = years[0];
 
         var offerings = await _offerings.ListByYearAsync(year.Id, cancellationToken);
         var courses = await _courses.ListAsync(cancellationToken);
@@ -82,16 +95,33 @@ public sealed class GetAcademicYearOverviewHandler
     }
 
     // Odgovorni nastavnik je aktivno angažovanje sa ulogom ResponsibleTeacher; uklonjeni se ne računaju.
-    private async Task<string> ResponsibleTeacherNameAsync(Guid offeringId, CancellationToken cancellationToken)
+    private async Task<string> ResponsibleTeacherNameAsync(
+     Guid offeringId,
+     CancellationToken cancellationToken)
     {
-        var active = await _assignments.ListActiveByOfferingAsync(offeringId, cancellationToken);
-        var responsible = active.FirstOrDefault(a => a.Responsibility == Responsibility.ResponsibleTeacher);
-        if (responsible is null)
+        var active = await _assignments.ListActiveByOfferingAsync(
+            offeringId, cancellationToken);
+
+        foreach (var assignment in active)
         {
-            return NoResponsibleTeacher;
+            if (assignment.Responsibility != Responsibility.ResponsibleTeacher)
+            {
+                continue;
+            }
+
+            var users = await _users.ListByIdAsync(
+                assignment.UserId, cancellationToken);
+
+            if (users.Count == 0)
+            {
+                return NoResponsibleTeacher;
+            }
+
+            var user = users[0];
+
+            return $"{user.FirstName} {user.LastName}";
         }
 
-        var user = await _users.GetByIdAsync(responsible.UserId, cancellationToken);
-        return user is null ? NoResponsibleTeacher : $"{user.FirstName} {user.LastName}";
+        return NoResponsibleTeacher;
     }
 }
