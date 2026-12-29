@@ -128,4 +128,21 @@ public sealed class AssignmentPublishedNotifierTests
 
         Assert.That(created, Is.EqualTo(0));
     }
+
+    [Test]
+    public async Task AssignmentPublishedAsync_AsListener_NotifiesEnrolledStudents()
+    {
+        // Arrange
+        var ana = Guid.NewGuid();
+        var assignment = CreateAssignment(publish: true);
+        var (notifier, notifications) = Create(assignment, Enroll(ana));
+        IAssignmentPublishedListener listener = notifier;
+
+        // Act
+        await listener.AssignmentPublishedAsync(assignment.Id);
+
+        // Assert
+        var mine = await notifications.ListForRecipientAsync(ana);
+        Assert.That(mine, Has.Count.EqualTo(1));
+    }
 }

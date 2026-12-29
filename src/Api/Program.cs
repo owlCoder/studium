@@ -283,6 +283,12 @@ builder.Services.AddSingleton<Application.Notifications.INotificationWriter>(sp 
 // ST-017 (zahtevi 4.1 i 4.3): status skladišta, da se "nema obaveštenja" razlikuje od "skladište ne radi".
 builder.Services.AddSingleton<Application.Notifications.INotificationStoreStatus>(sp =>
     sp.GetRequiredService<Infrastructure.Notifications.JsonNotificationRepository>());
+// ST-017 US-08: obaveštenja pri objavi zadatka (ST-011 poziva IAssignmentPublishedListener).
+builder.Services.AddScoped<Application.Notifications.INotificationRecorder, Application.Notifications.RecordNotificationHandler>();
+builder.Services.AddScoped<Application.Notifications.INotificationRecipientReader, Infrastructure.Notifications.EnrollmentNotificationRecipientReader>();
+builder.Services.AddScoped<Application.Notifications.AssignmentPublishedNotifier>();
+builder.Services.AddScoped<Application.Assignments.IAssignmentPublishedListener>(sp =>
+    sp.GetRequiredService<Application.Notifications.AssignmentPublishedNotifier>());
 builder.Services.AddScoped<Application.Notifications.ListMyNotificationsHandler>();
 builder.Services.AddScoped<Application.Notifications.MarkNotificationReadHandler>();
 // ST-017 KT2 (US-07, US-08): otvaranje obaveštenja i razlog kad izvor nije dostupan.

@@ -8,8 +8,9 @@ namespace Application.Notifications;
 /// Kada nastavnik objavi zadatak (ST-011), obaveštava svakog studenta
 /// sa aktivnim upisom na tom izvođenju predmeta (ST-017, KT2 US-04).
 /// Nacrt zadatka i nepostojeći zadatak ne prave obaveštenje; tada se vraća 0, bez izuzetka.
+/// Sprint 3, US-08: kao <see cref="IAssignmentPublishedListener"/> poziva ga objava zadatka (ST-011).
 /// </summary>
-public sealed class AssignmentPublishedNotifier
+public sealed class AssignmentPublishedNotifier : IAssignmentPublishedListener
 {
     private readonly IAssignmentRepository _assignments;
     private readonly INotificationRecipientReader _recipients;
@@ -51,4 +52,10 @@ public sealed class AssignmentPublishedNotifier
 
         return await _recordNotification.HandleAsync(command, cancellationToken);
     }
+
+    /// <summary>
+    /// Reakcija na objavu zadatka (ST-011, US-08); pozivaocu nije bitan broj obaveštenja.
+    /// </summary>
+    public Task AssignmentPublishedAsync(Guid assignmentId, CancellationToken cancellationToken = default) =>
+        HandleAsync(assignmentId, cancellationToken);
 }
