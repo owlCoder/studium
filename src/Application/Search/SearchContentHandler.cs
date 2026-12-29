@@ -10,9 +10,14 @@ namespace Application.Search;
 /// Neispravan upit vraća razlog bez čitanja izvora i bez izuzetka.
 /// Student vidi samo sadržaj izvođenja na kojima ima aktivan upis (US-18);
 /// to odlučuje IContentAccessPolicy, a pretraga tuđeg izvođenja vraća prazno.
+/// Sprint 3, US-05: rezultati se vraćaju po stranama od najviše <see cref="PageSize"/>,
+/// a ukupan broj pogodaka i dalje broji samo ono što korisnik sme da vidi.
 /// </summary>
 public sealed class SearchContentHandler
 {
+    /// <summary>Najviše rezultata na jednoj strani (sprint 3, US-05).</summary>
+    public const int PageSize = 20;
+
     private readonly IReadOnlyList<ISearchableContentSource> _sources;
     private readonly IContentAccessPolicy _access;
 
@@ -31,6 +36,9 @@ public sealed class SearchContentHandler
     {
         if (request?.User is null)
             return SearchContentResult.Invalid("Korisnik mora biti zadat.");
+
+        if (request.Page < 1)
+            return SearchContentResult.Invalid("Broj strane mora biti 1 ili veći.");
 
         // Proveru teksta, izvođenja i vrsta radi sam upit (SearchQuery.TryCreate), bez izuzetka.
         if (!SearchQuery.TryCreate(request.Text, request.OfferingId, request.Types, out var query, out var queryError))
@@ -51,7 +59,7 @@ public sealed class SearchContentHandler
             decisions[(offeringId, ContentState.Published)] = canViewOffering;
 
             if (!canViewOffering)
-                return SearchContentResult.Found(Array.Empty<SearchResultDto>());
+                return SearchContentResult.Found(Array.Empty<SearchResultDto>(), 0, request.Page, PageSize);
         }
 
         foreach (var source in _sources.Where(s => query.Includes(s.Type)))
@@ -72,11 +80,21 @@ public sealed class SearchContentHandler
             }
         }
 
-        var results = allowed
+        var ordered = allowed
             .OrderBy(i => i.Title, StringComparer.CurrentCultureIgnoreCase)
-            .Select(i => SearchResultDto.FromItem(i, query.Text))
             .ToList();
 
-        return SearchContentResult.Found(results);
+        // Strana posle poslednje vraća praznu listu, bez greške.
+        // long sprečava prelivanje kada je broj strane ogroman.
+        var skip = (long)(request.Page - 1) * PageSize;
+        var pageItems = skip >= ordered.Count
+            ? new List<SearchResultDto>()
+            : ordered
+                .Skip((int)skip)
+                .Take(PageSize)
+                .Select(i => SearchResultDto.FromItem(i, query.Text))
+                .ToList();
+
+        return SearchContentResult.Found(pageItems, ordered.Count, request.Page, PageSize);
     }
 }

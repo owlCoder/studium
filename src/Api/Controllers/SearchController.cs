@@ -8,7 +8,7 @@ using SearchContentType = Domain.Search.ContentType;
 namespace Api.Controllers;
 
 /// <summary>
-/// Pretraga sadržaja (ST-018, KT2 US-16): GET /api/search?q=&amp;offeringId=&amp;types=
+/// Pretraga sadržaja (ST-018, KT2 US-16): GET /api/search?q=&amp;offeringId=&amp;types=&amp;page=
 /// Pretraga samo čita podatke. Neispravan upit vraća 400 sa porukom, bez izuzetka.
 /// </summary>
 [Authorize]
@@ -28,12 +28,14 @@ public sealed class SearchController : ControllerBase
     /// <param name="q">Tekst koji se traži u nazivu i opisu.</param>
     /// <param name="offeringId">Opciono: traži se samo na tom izvođenju.</param>
     /// <param name="types">Opciono: vrste odvojene zarezom, npr. "Assignment,Material".</param>
+    /// <param name="page">Opciono: strana rezultata, od 1 (najviše 20 po strani).</param>
     [HttpGet]
     public async Task<IActionResult> Search(
         [FromQuery] string? q,
         [FromQuery] Guid? offeringId,
         [FromQuery] string? types,
-        CancellationToken cancellationToken)
+        [FromQuery] int page = 1,
+        CancellationToken cancellationToken = default)
     {
         if (!TryGetUserId(out var userId))
             return Unauthorized(new { message = "Korisnik nije autentifikovan." });
@@ -42,7 +44,7 @@ public sealed class SearchController : ControllerBase
             return BadRequest(new { message = "Nepoznata vrsta sadržaja." });
 
         var role = await _roles.GetRoleAsync(userId, cancellationToken);
-        var request = new SearchContentRequest(new UserContext(userId, role), q, offeringId, selectedTypes);
+        var request = new SearchContentRequest(new UserContext(userId, role), q, offeringId, selectedTypes, page);
         var result = await _search.HandleAsync(request, cancellationToken);
 
         if (!result.IsValid)
@@ -51,6 +53,9 @@ public sealed class SearchController : ControllerBase
         return Ok(new
         {
             totalCount = result.TotalCount,
+            page = result.Page,
+            pageSize = result.PageSize,
+            hasNextPage = result.HasNextPage,
             items = result.Items.Select(i => new
             {
                 id = i.Id,
