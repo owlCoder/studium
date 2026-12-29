@@ -226,6 +226,7 @@ builder.Services.AddSingleton<IAnnouncementRepository>(_ => new JsonAnnouncement
 // US-8.6: objavljena obaveštenja za studenta.
 builder.Services.AddScoped<ListStudentAnnouncementsHandler>();
 builder.Services.AddScoped<EditAnnouncementHandler>();
+builder.Services.AddScoped<GetAnnouncementHandler>();
 
 // US-8.2: čuvanje nacrta obaveštenja.
 builder.Services.AddScoped<ICreateAnnouncementDraft, CreateAnnouncementDraftHandler>();
@@ -482,6 +483,7 @@ app.MapEditAnnouncementEndpoint();
 app.MapCreateAnnouncementDraftEndpoint();
 app.MapAnnouncementPublicationEndpoints();
 app.MapStudentAnnouncementsEndpoint();
+app.MapAnnouncementDetailsEndpoint();
 app.MapStudentAssignmentEndpoints();
 
 
