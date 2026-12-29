@@ -29,11 +29,15 @@ public sealed class MaterialStructureForStudentApiTests
     public async Task SetUp()
     {
         var materials = new InMemoryMaterialRepository();
-        var folder = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 0);
-        var published = new Material(Guid.NewGuid(), OfferingId, "Zadaci", null, folder.Id);
+        var folder = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0);
+        var published = new Material(Guid.NewGuid(), OfferingId, "Zadaci", "", folder.Id);
         published.Publish();
         await materials.AddAsync(published);
-        await materials.AddAsync(new Material(Guid.NewGuid(), OfferingId, "Skrivena skica", null, folder.Id));
+        await materials.AddAsync(new Material(Guid.NewGuid(), OfferingId, "Skrivena skica", "", folder.Id));
+        var withdrawn = new Material(Guid.NewGuid(), OfferingId, "Stari kolokvijum", "", folder.Id);
+        withdrawn.Publish();
+        withdrawn.Withdraw();
+        await materials.AddAsync(withdrawn);
 
         // OtherStudentId je student nekog drugog izvođenja.
         var memberships = new InMemoryMembershipReader(
@@ -67,7 +71,7 @@ public sealed class MaterialStructureForStudentApiTests
     }
 
     [Test]
-    public async Task EnrolledStudent_GetsTreeWithoutDraftAndPublicationState()
+    public async Task EnrolledStudent_GetsTreeWithoutHiddenMaterialsAndPublicationState()
     {
         var (status, body) = await GetStructureAsync(StudentId);
 
@@ -77,6 +81,7 @@ public sealed class MaterialStructureForStudentApiTests
             Assert.That(body, Does.Contain("\"folders\""));
             Assert.That(body, Does.Contain("Zadaci"));
             Assert.That(body, Does.Not.Contain("Skrivena skica"));
+            Assert.That(body, Does.Not.Contain("Stari kolokvijum"));
             Assert.That(body, Does.Not.Contain("publicationState"));
         });
     }

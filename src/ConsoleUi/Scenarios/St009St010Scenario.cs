@@ -9,7 +9,7 @@ namespace ConsoleUi.Scenarios;
 /// <summary>
 /// Demonstracija ST-009 (nastavni materijali) i ST-010 (organizacija nastavnih materijala)
 /// nad sintetičkim podacima u memoriji: kreiranje i izmena materijala, otpremanje priloga,
-/// spoljne veze, kreiranje fascikle u korenu izvođenja, kreiranje podfascikle i uklanjanje prazne fascikle u prikazu strukture, kreiranje materijala u izabranoj fascikli, struktura fascikli i materijala, objava materijala iz liste za nastavnika,
+/// spoljne veze, kreiranje fascikle u korenu izvođenja, kreiranje podfascikle i uklanjanje prazne fascikle u prikazu strukture, kreiranje materijala u izabranoj fascikli, struktura fascikli i materijala, sadržaj fascikle sa putanjom, objava materijala iz liste za nastavnika,
 /// lista materijala za studenta i povlačenje materijala sa potvrdom.
 /// Pokretanje: <c>dotnet run --project src/ConsoleUi -- st-009-010</c>.
 /// Stvarna provera osoblja (ST-005) i prijava (ST-002) još nisu integrisane.
@@ -195,6 +195,12 @@ public static class St009St010Scenario
             Console.Out)
             .RunAsync(demoTeacherId, demoMaterial.CourseOfferingId);
 
+        // ST-010, US-12: sadržaj jedne fascikle sa putanjom iznad njega; izbor dela putanje
+        // vraća nastavnika u tu fasciklu ili u koren izvođenja.
+        Console.WriteLine();
+        await new StaffMaterialFolderContentForm(structureHandler, Console.In, Console.Out)
+            .RunAsync(demoTeacherId, demoMaterial.CourseOfferingId);
+
         // ST-009, US-08: lista materijala izvođenja za nastavnika sa oznakom stanja i dugmetom
         // „Objavi” uz nacrt. Objava se odbija ako nekom prilogu nedostaje sačuvana datoteka.
         // Sintetički nastavnik je angažovan na izvođenju demonstracionog materijala.
@@ -233,17 +239,28 @@ public static class St009St010Scenario
         var demoStudentId = Guid.NewGuid();
         // Drugo sintetičko izvođenje bez materijala prikazuje prazno stanje (US-10, tačka 3).
         var demoEmptyOfferingId = Guid.NewGuid();
+        var studentMemberships = new InMemoryMembershipReader(
+        [
+            new OfferingMembership(demoStudentId, demoMaterial.CourseOfferingId, MembershipKind.Student, true),
+            new OfferingMembership(demoStudentId, demoEmptyOfferingId, MembershipKind.Student, true)
+        ]);
         var studentMaterialList = new StudentMaterialListView(
-            new ListPublishedMaterialsForStudentHandler(
-                materials,
-                new InMemoryMembershipReader(
-                [
-                    new OfferingMembership(demoStudentId, demoMaterial.CourseOfferingId, MembershipKind.Student, true),
-                    new OfferingMembership(demoStudentId, demoEmptyOfferingId, MembershipKind.Student, true)
-                ])),
+            new ListPublishedMaterialsForStudentHandler(materials, studentMemberships),
             Console.Out);
         await studentMaterialList.ShowAsync(demoStudentId, demoMaterial.CourseOfferingId);
         await studentMaterialList.ShowAsync(demoStudentId, demoEmptyOfferingId);
+
+        // ST-010, struktura za studenta: iste fascikle, samo objavljeni materijali; izbor rednog
+        // broja materijala otvara njegove detalje.
+        Console.WriteLine();
+        await new StudentMaterialStructureForm(
+            new GetMaterialStructureForStudentHandler(materials, folders, studentMemberships),
+            new MaterialDetailsView(
+                new GetMaterialDetailsHandler(materials, externalLinks, attachments, studentMemberships),
+                Console.Out),
+            Console.In,
+            Console.Out)
+            .RunAsync(demoStudentId, demoMaterial.CourseOfferingId);
 
         // ST-009, US-09: nastavnik povlači objavljen materijal uz potvrdu; posle povlačenja
         // student ga više ne vidi u listi. Sintetički nastavnik je angažovan na izvođenju materijala.

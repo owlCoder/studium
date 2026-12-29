@@ -27,7 +27,7 @@ public sealed class RemoveMaterialFolderFormTests
     {
         _materials = new InMemoryMaterialRepository();
         _folders = new InMemoryMaterialFolderRepository();
-        _folder = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 0);
+        _folder = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0);
         await _folders.AddAsync(_folder);
     }
 

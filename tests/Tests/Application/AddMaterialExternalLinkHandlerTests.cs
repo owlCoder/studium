@@ -25,7 +25,7 @@ public sealed class AddMaterialExternalLinkHandlerTests
     {
         _materials = new InMemoryMaterialRepository();
         _links = new InMemoryMaterialExternalLinkRepository();
-        _material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", null);
+        _material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", string.Empty);
         await _materials.AddAsync(_material);
     }
 
@@ -111,7 +111,7 @@ public sealed class AddMaterialExternalLinkHandlerTests
     [Test]
     public async Task HandleAsync_TeacherOfAnotherOffering_IsDenied()
     {
-        var otherMaterial = new Material(Guid.NewGuid(), Guid.NewGuid(), "Drugi predmet", null);
+        var otherMaterial = new Material(Guid.NewGuid(), Guid.NewGuid(), "Drugi predmet", string.Empty);
         await _materials.AddAsync(otherMaterial);
 
         var result = await AddAsync(TeacherId, "https://example.org/video", otherMaterial.Id);

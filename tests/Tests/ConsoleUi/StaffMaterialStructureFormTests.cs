@@ -29,9 +29,9 @@ public sealed class StaffMaterialStructureFormTests
         await materials.AddAsync(plan);
         await materials.AddAsync(tasks);
 
-        var exercises = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 0);
+        var exercises = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0);
         var first = new MaterialFolder(Guid.NewGuid(), OfferingId, exercises.Id, "Vežba 1", 0);
-        var exam = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Ispit", 1);
+        var exam = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Ispit", 1);
         var folders = new InMemoryMaterialFolderRepository();
         await folders.AddAsync(exercises);
         await folders.AddAsync(first);
@@ -258,10 +258,10 @@ public sealed class StaffMaterialStructureFormTests
     // US-02: fascikle „Vežbe” (1) i „Ispit” (2) u korenu, bez podfascikli.
     private static async Task<(InMemoryMaterialFolderRepository Folders, MaterialFolder Exercises)> CreateFoldersAsync()
     {
-        var exercises = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 0);
+        var exercises = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0);
         var folders = new InMemoryMaterialFolderRepository();
         await folders.AddAsync(exercises);
-        await folders.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Ispit", 1));
+        await folders.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Ispit", 1));
         return (folders, exercises);
     }
 
@@ -355,7 +355,7 @@ public sealed class StaffMaterialStructureFormTests
     [Test]
     public async Task RunAsync_ReloadAfterNewSubfolderFails_ReturnsError()
     {
-        var exercises = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 0);
+        var exercises = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0);
         var folders = new Mock<IMaterialFolderRepository>();
         folders
             .SetupSequence(r => r.ListByOfferingAsync(OfferingId, It.IsAny<CancellationToken>()))
@@ -453,7 +453,7 @@ public sealed class StaffMaterialStructureFormTests
     public async Task RunAsync_RemoveLastFolder_ShowsEmptyState()
     {
         var folders = new InMemoryMaterialFolderRepository();
-        await folders.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 0));
+        await folders.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0));
 
         var (result, output) = await RunFormAsync(new InMemoryMaterialRepository(), folders, "u 1\nd\n");
 

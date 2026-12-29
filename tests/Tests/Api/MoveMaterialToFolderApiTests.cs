@@ -51,12 +51,12 @@ public sealed class MoveMaterialToFolderApiTests
 
     private async Task<MaterialFolder> AddFolderAsync(string name, int sortOrder = 0, Guid? offeringId = null)
     {
-        var folder = new MaterialFolder(Guid.NewGuid(), offeringId ?? OfferingId, null, name, sortOrder);
+        var folder = new MaterialFolder(Guid.NewGuid(), offeringId ?? OfferingId, MaterialFolder.RootId, name, sortOrder);
         Assert.That((await Folders.AddAsync(folder)).IsSuccess, Is.True);
         return folder;
     }
 
-    private async Task<Material> AddMaterialAsync(Guid? folderId = null, Guid? offeringId = null)
+    private async Task<Material> AddMaterialAsync(Guid folderId = default, Guid? offeringId = null)
     {
         var material = new Material(Guid.NewGuid(), offeringId ?? OfferingId, "Vežbe 1", "Opis", folderId);
         Assert.That((await Materials.AddAsync(material)).IsSuccess, Is.True);
@@ -74,7 +74,7 @@ public sealed class MoveMaterialToFolderApiTests
         return _client.SendAsync(request);
     }
 
-    private async Task<Guid?> FolderOfAsync(Material material) =>
+    private async Task<Guid> FolderOfAsync(Material material) =>
         (await Materials.GetByIdAsync(material.Id)).Value.FolderId;
 
     private static async Task<string?> DetailAsync(HttpResponseMessage response)
@@ -111,20 +111,20 @@ public sealed class MoveMaterialToFolderApiTests
     }
 
     [Test]
-    public async Task Move_WithNullFolder_MovesMaterialToRoot()
+    public async Task Move_WithRootId_MovesMaterialToRoot()
     {
         var from = await AddFolderAsync("Vežbe");
         var material = await AddMaterialAsync(from.Id);
 
-        var response = await MoveAsync(TeacherId, material.Id, new { folderId = (Guid?)null });
+        var response = await MoveAsync(TeacherId, material.Id, new { folderId = MaterialFolder.RootId });
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
-        Assert.That(await FolderOfAsync(material), Is.Null);
+        Assert.That(await FolderOfAsync(material), Is.EqualTo(MaterialFolder.RootId));
     }
 
     // --- Odbijeni zahtevi ne menjaju fasciklu materijala ---
 
-    // Koren se bira samo izričitim null; izostavljeno polje je neispravan zahtev.
+    // Koren se bira samo izričitim RootId; izostavljeno polje je neispravan zahtev.
     [Test]
     public async Task Move_WithoutFolderField_Returns400AndChangesNothing()
     {
@@ -136,7 +136,21 @@ public sealed class MoveMaterialToFolderApiTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.That(body.RootElement.GetProperty("errors").GetProperty("folderId")[0].GetString(),
-            Is.EqualTo("Odredišna fascikla nije zadata. Za koren izvođenja pošalji null."));
+            Is.EqualTo("Odredišna fascikla nije zadata. " +
+                "Za koren izvođenja pošalji 00000000-0000-0000-0000-000000000000."));
+        Assert.That(await FolderOfAsync(material), Is.EqualTo(from.Id));
+    }
+
+    // null više nije oznaka korena, pa ne sme prećutno da premesti materijal.
+    [Test]
+    public async Task Move_WithNullFolder_Returns400AndChangesNothing()
+    {
+        var from = await AddFolderAsync("Vežbe");
+        var material = await AddMaterialAsync(from.Id);
+
+        var response = await MoveAsync(TeacherId, material.Id, new { folderId = (Guid?)null });
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         Assert.That(await FolderOfAsync(material), Is.EqualTo(from.Id));
     }
 
@@ -162,7 +176,7 @@ public sealed class MoveMaterialToFolderApiTests
         var response = await MoveAsync(null, material.Id, new { folderId = to.Id });
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
-        Assert.That(await FolderOfAsync(material), Is.Null);
+        Assert.That(await FolderOfAsync(material), Is.EqualTo(MaterialFolder.RootId));
     }
 
     [Test]
@@ -171,7 +185,7 @@ public sealed class MoveMaterialToFolderApiTests
         var from = await AddFolderAsync("Vežbe", offeringId: OtherOfferingId);
         var material = await AddMaterialAsync(from.Id, OtherOfferingId);
 
-        var response = await MoveAsync(TeacherId, material.Id, new { folderId = (Guid?)null });
+        var response = await MoveAsync(TeacherId, material.Id, new { folderId = MaterialFolder.RootId });
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         Assert.That(await DetailAsync(response),
@@ -188,7 +202,7 @@ public sealed class MoveMaterialToFolderApiTests
         var response = await MoveAsync(Guid.NewGuid(), material.Id, new { folderId = to.Id });
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
-        Assert.That(await FolderOfAsync(material), Is.Null);
+        Assert.That(await FolderOfAsync(material), Is.EqualTo(MaterialFolder.RootId));
     }
 
     [Test]
@@ -238,7 +252,7 @@ public sealed class MoveMaterialToFolderApiTests
 
         var request = new HttpRequestMessage(HttpMethod.Put, $"/materials/{material.Id}/folder")
         {
-            Content = JsonContent.Create(new { folderId = (Guid?)null })
+            Content = JsonContent.Create(new { folderId = MaterialFolder.RootId })
         };
         request.Headers.Add(DemoAuthHandler.UserHeader, TeacherId.ToString());
         var response = await client.SendAsync(request);

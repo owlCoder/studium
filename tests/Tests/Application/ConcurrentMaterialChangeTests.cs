@@ -64,7 +64,7 @@ public sealed class ConcurrentMaterialChangeTests
         var handler = new MoveMaterialToFolderHandler(
             _materials, new InMemoryMaterialFolderRepository(), StaffCheckerDuringWhich(m => m.Withdraw()));
 
-        var result = await handler.HandleAsync(new MoveMaterialToFolderCommand(TeacherId, _materialId, null));
+        var result = await handler.HandleAsync(new MoveMaterialToFolderCommand(TeacherId, _materialId, MaterialFolder.RootId));
 
         var stored = await AssertStaleAndLoadStoredAsync(result);
         Assert.Multiple(() =>
@@ -101,7 +101,7 @@ public sealed class ConcurrentMaterialChangeTests
             _materials,
             new InMemoryMaterialAttachmentRepository(),
             new Mock<IAttachmentFileStorage>(MockBehavior.Strict).Object,
-            StaffCheckerDuringWhich(m => m.MoveToFolder(null)));
+            StaffCheckerDuringWhich(m => m.MoveToFolder(MaterialFolder.RootId)));
 
         var result = await handler.HandleAsync(new PublishMaterialCommand(TeacherId, _materialId));
 
@@ -109,7 +109,7 @@ public sealed class ConcurrentMaterialChangeTests
         Assert.Multiple(() =>
         {
             Assert.That(stored.PublicationState, Is.EqualTo(MaterialPublicationState.Draft));
-            Assert.That(stored.FolderId, Is.Null);
+            Assert.That(stored.FolderId, Is.EqualTo(MaterialFolder.RootId));
         });
     }
 
@@ -118,7 +118,7 @@ public sealed class ConcurrentMaterialChangeTests
     {
         await AddMaterialAsync(published: true);
         var handler = new WithdrawMaterialHandler(
-            _materials, StaffCheckerDuringWhich(m => m.MoveToFolder(null)));
+            _materials, StaffCheckerDuringWhich(m => m.MoveToFolder(MaterialFolder.RootId)));
 
         var result = await handler.HandleAsync(new WithdrawMaterialCommand(TeacherId, _materialId));
 
@@ -126,7 +126,7 @@ public sealed class ConcurrentMaterialChangeTests
         Assert.Multiple(() =>
         {
             Assert.That(stored.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
-            Assert.That(stored.FolderId, Is.Null);
+            Assert.That(stored.FolderId, Is.EqualTo(MaterialFolder.RootId));
         });
     }
 }

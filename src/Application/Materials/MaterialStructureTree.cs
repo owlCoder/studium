@@ -21,17 +21,17 @@ public static class MaterialStructureTree
     {
         // Jedinstveni identifikatori garantuju da se rekurzija završava i kada podaci sadrže ciklus.
         var folderIds = folders.Select(f => f.Id).ToHashSet();
-        if (folderIds.Count != folders.Count || folderIds.Contains(Guid.Empty))
+        if (folderIds.Count != folders.Count || folderIds.Contains(MaterialFolder.RootId))
             return Invalid();
 
-        // Koren ima identifikator Guid.Empty; u njemu su fascikle bez nadređene i materijali bez fascikle.
-        var foldersByParent = folders.ToLookup(f => f.ParentFolderId ?? Guid.Empty);
-        var materialsByFolder = materials.ToLookup(m => m.FolderId ?? Guid.Empty);
+        // Koren ima identifikator MaterialFolder.RootId; u njemu su fascikle bez nadređene i materijali bez fascikle.
+        var foldersByParent = folders.ToLookup(f => f.ParentFolderId);
+        var materialsByFolder = materials.ToLookup(m => m.FolderId);
 
-        if (materialsByFolder.Any(group => group.Key != Guid.Empty && !folderIds.Contains(group.Key)))
+        if (materialsByFolder.Any(group => group.Key != MaterialFolder.RootId && !folderIds.Contains(group.Key)))
             return Invalid();
 
-        var root = BuildNode(Guid.Empty, string.Empty, foldersByParent, materialsByFolder);
+        var root = BuildNode(MaterialFolder.RootId, string.Empty, foldersByParent, materialsByFolder);
 
         // Fascikla koja nije dostupna iz korena (nepoznata nadređena ili ciklus) nije ušla u stablo.
         return CountFolders(root) == folders.Count
