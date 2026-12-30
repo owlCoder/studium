@@ -470,6 +470,8 @@ Dijagrami: [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podata
 
     dotnet test Solution.sln --filter "FullyQualifiedName~Tim5ConventionsTests"
 
+**Pravilo „bez null" po folderima.** Test `Tim5NullFreeFolders_WhenScanned_HaveNoNullValues` proverava da u folderima tima koji su već očišćeni nema `is null`, poređenja sa `null`, `return null`, `null!`, `.Value!` ni metoda koje vraćaju vrednost sa `?`. Trenutno važi za `src/Domain/Academic`, `src/Domain/Staff` i `src/Api/Academic`; kad član tima očisti svoj folder, dodaje ga u listu `NullFreeFolders`, pa pravilo od tada važi i za njega.
+
 ## ST-004: akademske godine i izvođenja predmeta (tim 5)
 
 Implementacija sa memorijskim i trajnim (SQLite) skladištem, videti *Trajno čuvanje*. Nije kompletan ST-004 (videti *Ograničenja*).
