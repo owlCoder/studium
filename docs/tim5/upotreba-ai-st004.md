@@ -1,4 +1,6 @@
-# Upotreba alata veštačke inteligencije – ST-004: zajednički Result, ugovori sa drugim timovima, demo toka i dokumentacija (Stefan Duka, tim 5)
+# Upotreba alata veštačke inteligencije – ST-004: zajednički Result, ugovori sa drugim timovima, veb ulaz za stanje izvođenja, provera pravila tima i dokumentacija (Stefan Duka, tim 5)
+
+Pravila tima za rad uz AI: [pravila-za-ai.md](pravila-za-ai.md).
 
 ## Alat
 
@@ -8,6 +10,8 @@ Claude (Anthropic), korišćen kao asistent u razgovoru, sa pristupom za čitanj
 
 - Zajednički tip `Result` / `Result<T>` uveden u tim 5 i odluka ADR-0006 (sam tip je zajednički za više timova).
 - Ugovori sa drugim timovima: `ICourseOfferingLookup` (ST-003), `IOfferingStateReader` (ST-006), `IOfferingStatusReader` i `OfferingStatus` (ST-007), sa memorijskom i SQLite implementacijom i testovima.
+- Veb ulaz za stanje izvođenja: `GetOfferingStatusesQuery` i `GetOfferingStatusesHandler` (samo administrator, najviše 100 izvođenja po zahtevu, bez izuzetaka i bez `null`) i `GET /offerings/statuses` (`OfferingStatusEndpoints`), sa testovima handlera i API testovima za 200, 400, 401 i 403.
+- Automatska provera pravila tima (`Tim5ConventionsTests`): na svakom PR-u proverava da u kodu tima nema izuzetaka i `try/catch`, da Domain i Application zavise samo ka unutra i da reference projekata idu samo ka unutra.
 - Demo celog toka pripreme predmeta (`FullFlowDemo`, `--tok`) i deo `St004Demo`.
 - Objedinjavanje timskih dijagrama (arhitektura i DFD) od delova svih članova; svaki član je dao i proverio svoj deo. README sekcije tima 5.
 
@@ -15,16 +19,12 @@ Otvaranje izvođenja (`CreateCourseOfferingHandler`), `CourseOffering.Create`, p
 
 ## Za šta je AI korišćen
 
-- Čitanje pravila polaganja i kontrolnih tačaka i pravljenje liste šta KT2 zahteva.
-- Predlozi koda: zajednički tip `Result`, prelazak handlera sa izuzetaka na `Result`, interfejsi prema drugim timovima, provera administratora preko `UserContext` (ST-002).
-- Sprint „Dovršavanje funkcionalnosti": analiza da li pregled izvođenja za člana pripada ST-004 ili ST-007; predlog da ST-004 umesto toga ponudi ugovor `IOfferingStatusReader` (stanje i arhiviranost) timu ST-007; predlozi koda za ugovor, obe implementacije i testove.
-- Predlozi testova (pozitivni i negativni scenariji, prazna lista umesto `null`, opstanak podataka posle ponovnog pokretanja).
-- Pregled interfejsa drugih timova na GitHub-u (ST-002, ST-003, ST-006, ST-007) radi usklađivanja ugovora.
-- Provera autorstva u Git istoriji svih članova tima i uputstva za ispravku dijagrama arhitekture i DFD-a (izmene sam crtao sam u draw.io).
-- Pregled Tapiz board-a i predlog ravnomerne raspodele kartica u timu.
-- Pomoć pri spajanju sa `main` granom i pri pisanju opisa PR-ova, ADR-a i README sekcije.
-- Pregled PR-ova drugih članova i timova i predlozi komentara za review.
-- Predlog koda za demo celog toka (`FullFlowDemo`, `--tok`) i smoke test za njega.
+- Tumačenje pravila projekta i kontrolnih tačaka.
+- Predlozi koda koje sam potom sam unosio i proveravao: zajednički `Result`, ugovori sa drugim timovima, handler i veb ulaz za stanje izvođenja, provera pravila tima.
+- Predlozi testova (pozitivni, negativni i granični slučajevi, bez `null`).
+- Pomoć pri pregledu PR-ova, spajanju sa `main` granom i pisanju opisa PR-ova, ADR-a i README-a.
+- Provera autorstva u Git istoriji radi tačnih dijagrama (dijagrame sam crtao sam u draw.io).
+- Pomoć pri planiranju rada tima i raspodeli zadataka.
 
 ## Šta sam radio i proveravao sam
 
@@ -43,6 +43,10 @@ Otvaranje izvođenja (`CreateCourseOfferingHandler`), `CourseOffering.Create`, p
 - Nova grana je bila napravljena od zastarelog lokalnog `main`-a, pa u njoj nije bilo SQLite koda; uočeno kada fajl nije postojao, rešeno spajanjem `origin/main`.
 - Na dijagramima je ranije pisalo da su otvaranje izvođenja i `CourseOffering.Create` moj kod; provera Git istorije je pokazala da su autori Nikola i Sara, pa je autorstvo ispravljeno.
 - Pri ispravci dijagrama AI je pogrešno procenio koja strelica postoji; proverio sam na snimku ekrana i dodao onu koja je stvarno nedostajala.
+- Predlog `using Domain.Users;` u veb ulazu napravio je dvosmislenost, jer `UserRole` postoji i u `Application.Access` i u `Domain.Users`; build je pao, ispravljeno aliasom `using UserErrors = Domain.Users.UserErrors;`.
+- Provera pravila je na grani bez `GetOfferingStatusesQuery` (koji je bio u drugom PR-u) delimično proverena; potvrdio sam je privremenim `throw` u jednom fajlu (test je pao kako treba), pa vratio izmenu.
+- Prva procena doprinosa članova tima brojala je samo PR-ove po nazivu grana tima 5 i propustila ranije PR-ove; ponovo je proverena pretragom po autoru na GitHub-u.
+- U planu rada su prvo stajali zadaci koji su već bili urađeni (handleri osoblja već su koristili `ListByIdAsync`); posle provere koda plan je ispravljen.
 
 ## Pravila koja poštujem
 

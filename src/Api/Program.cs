@@ -8,6 +8,9 @@ using Api.Identity;
 using Api.Materials;
 using Api.Reviews;
 using Api.Courses;
+using Api.Courses.Access;
+using Application.Courses.Access;
+using Infrastructure.Courses.Access;
 using Api.TeachingSessions;
 using Application.Courses;
 using Application.Users;
@@ -84,8 +87,19 @@ builder.Services.AddSingleton<
 builder.Services.AddScoped<CreateCourseHandler>();
 builder.Services.AddSingleton<ICourseReader, InMemoryCourseStoreReader>();
 builder.Services.AddScoped<ListCoursesHandler>();
-builder.Services.AddSingleton<IUserRepository>(_ => new InMemoryUserRepository(DemoUsers.Seed()));
+// ST-002: heširanje lozinki i skladište korisnika (memorija ili JSON, ADR-0009).
+var userStorage = builder.Services.AddUserStorage(builder.Configuration);
+if (userStorage.IsFailure)
+{
+    Console.Error.WriteLine(userStorage.Error);
+    Environment.ExitCode = 1;
+    return;
+}
 builder.Services.AddScoped<AdministratorGuard>();
+// ST-003: provera identiteta, uloge i stanja naloga pri svakom zahtevu (RequireRoles).
+builder.Services.AddScoped<IRequestIdentityResolver, SessionRequestIdentityResolver>();
+builder.Services.AddScoped<IAccountReader, UserRepositoryAccountReader>();
+builder.Services.AddScoped<AuthorizeRequestHandler>();
 builder.Services.AddScoped<SearchCoursesHandler>();
 builder.Services.AddScoped<GetCourseHandler>();
 // Users: status i deaktivacija (Stefan)
@@ -420,6 +434,13 @@ if (app.Environment.IsDevelopment())
         DemoSession.StartForDemoTeacher(sessions, accounts));
     app.Logger.LogInformation("Demo token sesije asistentkinje (samo Development): {DemoToken}",
         DemoSession.StartForDemoAssistant(sessions, accounts));
+
+    // ST-003: demo sesija administratora, za ručnu proveru zaštićenog kataloga.
+    var adminToken = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+    if (sessions.Register(adminToken, DemoUsers.AdminId).IsSuccess)
+    {
+        app.Logger.LogInformation("Demo token sesije administratora (samo Development): {DemoToken}", adminToken);
+    }
 
     // ST-013 (tim 8): demo zadatak na ERS (10 studenata, 7 predaja, 4 pregledane) za demo nastavnika.
     SubmissionReviewDemo.Seed(

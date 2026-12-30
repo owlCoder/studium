@@ -21,7 +21,7 @@ Priloženi **demo katalog predmeta** prikazuje tok `API/ConsoleUi → Applicatio
 
 ## Pretraga i prikaz predmeta (ST-003, tim 9)
 
-Korisnik može da pretraži katalog predmeta po oznaci i nazivu i da otvori detalje jednog predmeta. Svaki ishod je `Result`: uspeh sa podacima ili neuspeh sa šifrom razloga, koju API prevodi u odgovarajući HTTP status.
+Administrator može da pretraži katalog predmeta po oznaci i nazivu i da otvori detalje jednog predmeta (zaštita: [provera identiteta i ovlašćenja](docs/st-003-provera-pristupa.md)). Svaki ishod je `Result`: uspeh sa podacima ili neuspeh sa šifrom razloga, koju API prevodi u odgovarajući HTTP status.
 
 ### Pretraga predmeta
 
@@ -54,7 +54,7 @@ Telo odgovora greške je `{ "error": "poruka", "code": "šifra" }`. Izmena predm
 ### Ograničenja
 
 - Podaci su samo u memoriji i gube se pri ponovnom pokretanju.
-- Pretraga i prikaz (`GET`) još nisu zaštićeni prijavom; zaštita zavisi od integracije ST-002.
+- Pretraga, prikaz i izmena traže `Authorization: Bearer <token>` aktivnog administratora (401 bez sesije, 403 za ostale uloge).
 - Pretraga ne obuhvata opis predmeta, samo oznaku i naziv.
 
 ### Testiranje
@@ -71,20 +71,20 @@ Testovi: `tests/Tests/Application/SearchCoursesHandlerTests.cs`, `tests/Tests/Ap
 
 ### Ručna provera
 
-Pokreni API i u drugom terminalu proveri odgovore:
+Pokreni API i u drugom terminalu proveri odgovore. U `Development` okruženju API pri pokretanju ispisuje demo token sesije administratora:
 
 ```powershell
 dotnet run --project src/Api --configuration Release -- --urls http://127.0.0.1:5098
 ```
 
 ```powershell
-curl.exe -i "http://127.0.0.1:5098/courses"
-curl.exe -i "http://127.0.0.1:5098/courses?query=ers"
-curl.exe -i "http://127.0.0.1:5098/courses/11111111-1111-1111-1111-111111111111"
-curl.exe -i "http://127.0.0.1:5098/courses/00000000-0000-0000-0000-000000000001"
+curl.exe -i -H "Authorization: Bearer <token>" "http://127.0.0.1:5098/courses"
+curl.exe -i -H "Authorization: Bearer <token>" "http://127.0.0.1:5098/courses?query=ers"
+curl.exe -i -H "Authorization: Bearer <token>" "http://127.0.0.1:5098/courses/11111111-1111-1111-1111-111111111111"
+curl.exe -i -H "Authorization: Bearer <token>" "http://127.0.0.1:5098/courses/00000000-0000-0000-0000-000000000001"
 ```
 
-Prva tri odgovora su 200, a poslednji je 404 sa šifrom `CourseNotFound`. Za 400 pošalji upit duži od 100 znakova.
+Prva tri odgovora su 200, a poslednji je 404 sa šifrom `CourseNotFound`. Za 400 pošalji upit duži od 100 znakova. Bez zaglavlja `Authorization` svi odgovori su 401.
 
 ## Aktivacija i deaktivacija predmeta (ST-003, tim 9)
 
@@ -234,7 +234,7 @@ Iz korena repozitorijuma:
 dotnet build Solution.sln
 dotnet test Solution.sln
 node --test "tests/Web/*.test.mjs"
-powershell -ExecutionPolicy Bypass -File scripts/seed-st007-st008.ps1
+powershell -ExecutionPolicy Bypass -File scripts/seed.ps1
 ```
 
 Seed skripta briše postojeće podatke i pokreće Api, koji ih ponovo upisuje. U Development okruženju Api ispisuje demo tokene studenta, nastavnika i asistenta, a na adresi koju ispiše otvara se početna strana, gde se unosi token.
@@ -311,7 +311,7 @@ Rezultati izvršavanja i merenja: [docs/2/us-7.12-testovi-prihvatanja.md](docs/2
 **Testovi:** `dotnet test Solution.sln` pokreće testove za `User`, `InMemoryUserRepository` (uključujući paralelno dodavanje), `AdministratorGuard` i aktivaciju (važeći, istekao i iskorišćen kod, zamena koda, ovlašćenja).
 
 **Ograničenja:**
-- Podaci i kodovi se čuvaju u memoriji i nestaju kad se aplikacija ugasi.
+- Aktivacioni kodovi se čuvaju u memoriji i nestaju kad se aplikacija ugasi. Nalozi se pri `dotnet run` čuvaju trajno (videti ST-002).
 - Kod se vraća administratoru u odgovoru, jer slanje mejlom nije deo ovog zadatka.
 - Identitet aktera dolazi iz demo prijave (`X-Demo-UserId`, samo u Development okruženju), što nije prava autentifikacija.
 - HTTP testovi za rute aktivacije nisu dodati.
@@ -469,6 +469,31 @@ Dijagrami: [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podata
 **Automatska provera pravila tima.** `Tim5ConventionsTests` (tests/Tests/Architecture) pri svakom zahtevu za spajanje proverava da u kodu tima 5 nema `throw`, `ThrowIf`, `try` ni `catch` (greške idu kroz `Result`, ADR-0006) i da slojevi zavise samo ka unutra (Domain ni od koga, Application samo od Domain). Novi fajl u folderima tima automatski ulazi u proveru. Lokalno:
 
     dotnet test Solution.sln --filter "FullyQualifiedName~Tim5ConventionsTests"
+    
+**Pravilo „bez null" po folderima.** Test `Tim5NullFreeFolders_WhenScanned_HaveNoNullValues` proverava da u folderima tima koji su već očišćeni nema `is null` ni `is not null`, poređenja ni dodele `null`, `return null`, `null!`, `default!`, `.Value!` ni tipova koji mogu biti `null` (`T?`, npr. `Course? Find()`, `Task<T?>`, `Task<List<T>?>`). Komentari se ne proveravaju. Trenutno važi za `src/Domain/Academic`, `src/Domain/Staff` i `src/Api/Academic`; kad član tima očisti svoj folder, dodaje ga u listu `NullFreeFolders`, pa pravilo od tada važi i za njega.
+
+### Početni podaci i seed (tim 5)
+
+Za čist početak, iz korena repozitorijuma:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/seed.ps1   # Windows
+sh scripts/seed.sh                                          # Linux / macOS
+```
+
+Zajednička seed skripta briše sačuvane podatke svakog tima (tim 5: SQLite baza `App_Data/studium.db` i njeni pomoćni fajlovi) i na kraju pokreće Api. Pri pokretanju `Tim5Database.OpenAsync` (`src/Infrastructure/Persistance`) pravi bazu i tabele, a praznu bazu puni iz `InitialAcademicData` (`src/Infrastructure/Demo`). Puna baza se ne dira, pa ponovno pokretanje ne pravi duplikate, a ponovljeni seed vraća sve na početak.
+
+Posle seed-a za tim 5 postoje:
+
+- akademska godina 2025/2026 (01.10.2025 – 30.09.2026);
+- izvođenja ERS (Završeno, arhivirano) i OIB (Završeno), oba sa odgovornim nastavnikom Petrom Petrovićem;
+- nalozi Petar Petrović (nastavnik), Ana Anić (asistent) i Marko Marković (nastavnik), upisani preko `IUserRepository` samo ako ne postoje (`InitialAcademicData.AddAccountsAsync`), pa ih imenik osoblja prepoznaje.
+
+Povezivanje baze i naloga sa Api-jem je u `src/Api/Program.cs` (Nikola Gligić, trajno čuvanje). Ceo tok pripreme predmeta (godina 2026/2027, izvođenje, osoblje, pregled) prikazuje `--tok`, [opis](docs/tim5/st-004-tok-baza.md).
+
+Testovi ovog dela:
+
+    dotnet test Solution.sln --filter "FullyQualifiedName~Tim5DatabaseTests|FullyQualifiedName~InitialAcademicDataTests|FullyQualifiedName~InitialAccountsTests|FullyQualifiedName~FullFlowDemoSmokeTests"
 
 ## ST-004: akademske godine i izvođenja predmeta (tim 5)
 
@@ -596,6 +621,8 @@ Testovi ugovora:
 - [Upotreba AI alata (Nikola Gligić: trajno čuvanje i pregled godine)](docs/tim5/upotreba-ai-pregled-godine.md)
 - [Upotreba AI alata (Andrej Stojadinov: pretraga izvođenja po stanju)](docs/tim5/upotreba-ai-st004-pretraga-po-stanju.md)
 - [Upotreba AI alata (ST-005 odgovorni nastavnik)](docs/tim5/upotreba-ai-st005.md)
+- [Upotreba AI alata (Iva Vukanović: saradnici na predmetu, ST-005)](docs/tim5/upotreba-ai-st005-saradnici.md)
+- [Pravila za rad uz AI (tim 5)](docs/tim5/pravila-za-ai.md)
 - [Upotreba AI alata (Sara Samardžić: ceo tok sa trajnim čuvanjem i početni podaci)](docs/tim5/upotreba-ai-tok-baza.md)
 - [Plan tima 5](docs/tim5/plan.md)
 - Timski dijagrami (ST-004 i ST-005, sa autorima delova): [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podataka](docs/tim5/dijagram-toka-podataka.drawio.png)
@@ -853,6 +880,17 @@ Nije povezano: dorada kao nova verzija predaje (`Application/Reviews/Dorada`, `V
 - ST-012 treba da ponudi čitanje svih predaja zadatka, da bi `ISubmittedWorkReader` mogao da čita njihovu evidenciju. To je promena njihovog ugovora i treba je dogovoriti sa njima.
 - Dorada: da li nova verzija rada ide kroz evidenciju predaja ST-012 (nova predaja uz novi rok) ili kroz zaseban model `VerzijaPredaje`? Od toga zavisi povezivanje `PredajDoraduHandler`. `OdobriDoraduHandler` se preklapa sa objavom pregleda sa ishodom Potrebna dorada.
 - Nacrt pregleda pripada prvom nastavniku koji ga sačuva; drugi angažovani nastavnik ne može da ga menja ni objavi. Da li je to namera?
+
+## ST-002: Čuvanje korisnika i lozinki
+
+Pri `dotnet run --project src/Api` i pokretanju iz Visual Studija nalozi se čuvaju u `src/Api/App_Data/st-002/korisnici.json` (podešavanje `Users:JsonFilePath` u `launchSettings.json`) i ostaju posle ponovnog pokretanja. Bez tog podešavanja, kao u testovima, skladište je u memoriji.
+
+- Korisničko ime je jedinstveno bez razlike u veličini slova.
+- Lozinka se čuva samo kao PBKDF2-SHA256 heš sa solju (`IPasswordHasher`, `User.SetPasswordHash`).
+- Neispravan fajl zaustavlja pokretanje API-ja uz poruku i ne prepisuje se.
+- Prijava, odjava i promena lozinke nisu deo ovog dela.
+
+Kod: `src/Domain/Users/User.Password.cs`, `src/Application/Users/IPasswordHasher.cs`, `src/Infrastructure/Security/Pbkdf2PasswordHasher.cs`, `src/Infrastructure/Users/JsonUserRepository.cs`, `src/Api/Users/UserStorageExtensions.cs`. Odluka: [ADR-0009](docs/adr/0009-cuvanje-korisnika-i-lozinki.md).
 
 ## ST-001: Registracija korisnika i verifikacija email adrese
 
