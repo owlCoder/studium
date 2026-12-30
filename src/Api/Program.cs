@@ -61,7 +61,14 @@ builder.Services.AddSingleton<
 builder.Services.AddScoped<CreateCourseHandler>();
 builder.Services.AddSingleton<ICourseReader, InMemoryCourseStoreReader>();
 builder.Services.AddScoped<ListCoursesHandler>();
-builder.Services.AddSingleton<IUserRepository>(_ => new InMemoryUserRepository(DemoUsers.Seed()));
+// ST-002: heširanje lozinki i skladište korisnika (memorija ili JSON, ADR-0009).
+var userStorage = builder.Services.AddUserStorage(builder.Configuration);
+if (userStorage.IsFailure)
+{
+    Console.Error.WriteLine(userStorage.Error);
+    Environment.ExitCode = 1;
+    return;
+}
 builder.Services.AddScoped<AdministratorGuard>();
 builder.Services.AddScoped<SearchCoursesHandler>();
 builder.Services.AddScoped<GetCourseHandler>();
