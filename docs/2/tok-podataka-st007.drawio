@@ -28,19 +28,19 @@
         <mxCell id="c10" parent="1" style="ellipse;whiteSpace=wrap;html=1;" value="5.0 Prikaz kartica&lt;br&gt;i sekcija (pregledač)&lt;br&gt;US-7.7, 7.8, 7.11&lt;br&gt;offering-card.js, home-sections.js" vertex="1">
           <mxGeometry height="130" width="150" x="20" y="300" as="geometry" />
         </mxCell>
-        <mxCell id="c11" parent="1" style="shape=partialRectangle;whiteSpace=wrap;html=1;left=0;right=0;fillColor=none;" value="D1 Sesije - InMemorySessionReader" vertex="1">
+        <mxCell id="c11" parent="1" style="shape=partialRectangle;whiteSpace=wrap;html=1;left=0;right=0;fillColor=none;" value="D1 Sesije - JsonSessionReader (identitet.json)" vertex="1">
           <mxGeometry height="40" width="300" x="700" y="60" as="geometry" />
         </mxCell>
-        <mxCell id="c12" parent="1" style="shape=partialRectangle;whiteSpace=wrap;html=1;left=0;right=0;fillColor=none;" value="D2 Stanje naloga - InMemoryAccountStatusReader" vertex="1">
+        <mxCell id="c12" parent="1" style="shape=partialRectangle;whiteSpace=wrap;html=1;left=0;right=0;fillColor=none;" value="D2 Stanje naloga - JsonAccountStatusReader (+ ST-001)" vertex="1">
           <mxGeometry height="40" width="300" x="700" y="140" as="geometry" />
         </mxCell>
-        <mxCell id="c13" parent="1" style="shape=partialRectangle;whiteSpace=wrap;html=1;left=0;right=0;fillColor=none;" value="D3 Izvođenja i članstva - InMemoryStudentOfferingsReader" vertex="1">
+        <mxCell id="c13" parent="1" style="shape=partialRectangle;whiteSpace=wrap;html=1;left=0;right=0;fillColor=none;" value="D3 Izvođenja i članstva - JsonStudentOfferingsReader (izvodjenja.json)" vertex="1">
           <mxGeometry height="40" width="330" x="1100" y="230" as="geometry" />
         </mxCell>
-        <mxCell id="c14" parent="1" style="shape=partialRectangle;whiteSpace=wrap;html=1;left=0;right=0;fillColor=none;" value="D4 Angažovanja - InMemoryStaffOfferingsReader" vertex="1">
+        <mxCell id="c14" parent="1" style="shape=partialRectangle;whiteSpace=wrap;html=1;left=0;right=0;fillColor=none;" value="D4 Angažovanja - JsonStaffOfferingsReader (angazovanja.json)" vertex="1">
           <mxGeometry height="40" width="330" x="1100" y="300" as="geometry" />
         </mxCell>
-        <mxCell id="c15" parent="1" style="shape=partialRectangle;whiteSpace=wrap;html=1;left=0;right=0;fillColor=none;" value="D5 Aktivnosti, predaje, rokovi - InMemoryActivityStore" vertex="1">
+        <mxCell id="c15" parent="1" style="shape=partialRectangle;whiteSpace=wrap;html=1;left=0;right=0;fillColor=none;" value="D5 Aktivnosti, predaje, rokovi - JsonActivityStore (aktivnosti.json)" vertex="1">
           <mxGeometry height="40" width="330" x="1100" y="420" as="geometry" />
         </mxCell>
         <mxCell id="c16" parent="1" style="shape=partialRectangle;whiteSpace=wrap;html=1;left=0;right=0;fillColor=none;" value="D6 Podržane vrste - SupportedFeatures / FeatureRegistry" vertex="1">
@@ -141,6 +141,12 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="c37" edge="1" parent="1" source="c5" style="endArrow=block;html=1;rounded=0;" target="c9" value="klik na vezu">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c38" parent="1" style="shape=partialRectangle;whiteSpace=wrap;html=1;left=0;right=0;fillColor=none;" value="D7 Stanje izvođenja - ST-004 (IOfferingStatusReader)" vertex="1">
+          <mxGeometry height="40" width="330" x="1100" y="160" as="geometry" />
+        </mxCell>
+        <mxCell id="c39" edge="1" parent="1" source="c38" style="endArrow=block;html=1;rounded=0;exitX=0;exitY=0.5;" target="c7" value="arhivirano? (ne prikazuje se)">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>
