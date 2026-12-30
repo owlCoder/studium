@@ -98,3 +98,40 @@ Alat: Claude (Anthropic), razgovor.
 - **Predlog AI alata:** `AnnouncementStateLabels` za oznake i filter, `StaffAnnouncementDto`, endpoint sa `?stanje=`.
 - **Odluka tima:** prihvaćeno; ime autora iz `IUserDirectory` odbijeno jer je taj imenik u memoriji, pa se prikazuju `AuthorId` i `IsOwn`.
 - **Provera:** `ListStaffAnnouncementsHandlerTests` (15 slučajeva), `dotnet test`; commitovi `bb53613`, `d26b91a`.
+
+
+## Tamara Erić (US-7.4, US-7.10, US-8.4, US-8.10)
+
+Alat: Claude (Anthropic), razgovor.
+
+### 1. Uklanjanje izuzetaka i `null` (US-7.4, US-7.10) — prihvaćeno
+
+- **Zadatak:** servis početnog pregleda i veze ka sadržaju bez `throw`, `null` i `record`.
+- **Kontekst:** `GetHomeOverviewHandler`, `CheckContentAccessHandler`, `OpenTaskLinkReader`, `offering-links.js`.
+- **Predlog AI alata:** `Result` sa kodom greške, prazni objekti, `Where(...).ToArray()` umesto `FirstOrDefault`.
+- **Odluka tima:** prihvaćeno; Uroševe datoteke (ST-011) nisu menjane.
+- **Provera:** Run All i `node --test tests/Web/`; commitovi `8a2a504`, `f5f2046`.
+
+### 2. Ovlašćenja osoblja (US-8.4) — prihvaćeno
+
+- **Zadatak:** obaveštenja piše i objavljuje samo osoblje angažovano na izvođenju.
+- **Kontekst:** `IStaffOfferingsReader` (US-7.2), pravo objave iz ST-030.
+- **Predlog AI alata:** zajednički port `IAnnouncementAccess` (`CanWriteAsync`, `CanPublishAsync`) za sve priče ST-008; provera pre provere stanja, 403 bez sadržaja.
+- **Odluka tima:** prihvaćeno; koriste ga US-8.2, US-8.3 i US-8.5.
+- **Provera:** `StaffAnnouncementAccessTests`; commit `4fa6982`.
+
+### 3. Prava objave u memoriji (US-8.4) — odbijeno
+
+- **Zadatak:** gde čuvati pravo objave asistenta.
+- **Kontekst:** `InMemoryPublishRightStore`, ADR-0008.
+- **Predlog AI alata:** memorijska evidencija prava.
+- **Odluka tima:** odbijeno; tim čuva podatke trajno, pa je napravljen `JsonPublishRightStore`.
+- **Provera:** `JsonPublishRightStoreTests` (pravo ostaje posle restarta); commit `6f0345b`.
+
+### 4. Sistemsko obaveštenje pri objavi (US-8.10) — prihvaćeno, uz izmenu
+
+- **Zadatak:** pri objavi svakom studentu jedno sistemsko obaveštenje (ST-017).
+- **Kontekst:** `INotificationRecorder`, `INotificationRecipientReader` (tim 6), `AnnouncementPublicationEndpoints` (US-8.3).
+- **Predlog AI alata:** `AnnouncementPublishedNotifier` po uzoru na `AssignmentPublishedNotifier`, koji vraća `0` kada nema slanja.
+- **Odluka tima:** povratak `0` odbijen; vraća se `Result` sa kodom `AnnouncementNotPublished`.
+- **Provera:** `AnnouncementPublishedNotifierTests`; commit `2cbd047`.
