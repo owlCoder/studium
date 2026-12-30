@@ -469,7 +469,7 @@ public class CollaboratorTests
         var result = await Remove().HandleAsync(new(_petar.Id, offering, _ana.Id));
 
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.Error, Does.Contain("samo administrator"));
+        Assert.That(result.Error, Is.EqualTo(ResponsibleTeacherMessages.Explain(ResponsibleTeacherErrorCodes.OnlyAdministratorRemoves)));
         Assert.That(await IsActiveAsync(offering, _ana), Is.True);
     }
 

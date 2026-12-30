@@ -90,7 +90,7 @@ public sealed class RemoveCollaboratorHandler
             // odgovornog nastavnika uklanja samo administrator
             if (!actorIsAdministrator)
             {
-                return Result.Failure("Odgovornog nastavnika uklanja samo administrator.");
+                return Result.Failure(ResponsibleTeacherMessages.Explain(ResponsibleTeacherErrorCodes.OnlyAdministratorRemoves));
             }
         }
         else if (!actorIsResponsible)
