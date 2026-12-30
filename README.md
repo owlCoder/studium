@@ -598,6 +598,8 @@ Testovi ugovora:
 - [Upotreba AI alata (Nikola Gligić: trajno čuvanje i pregled godine)](docs/tim5/upotreba-ai-pregled-godine.md)
 - [Upotreba AI alata (Andrej Stojadinov: pretraga izvođenja po stanju)](docs/tim5/upotreba-ai-st004-pretraga-po-stanju.md)
 - [Upotreba AI alata (ST-005 odgovorni nastavnik)](docs/tim5/upotreba-ai-st005.md)
+- [Upotreba AI alata (Iva Vukanović: saradnici na predmetu, ST-005)](docs/tim5/upotreba-ai-st005-saradnici.md)
+- [Pravila za rad uz AI (tim 5)](docs/tim5/pravila-za-ai.md)
 - [Upotreba AI alata (Sara Samardžić: ceo tok sa trajnim čuvanjem i početni podaci)](docs/tim5/upotreba-ai-tok-baza.md)
 - [Plan tima 5](docs/tim5/plan.md)
 - Timski dijagrami (ST-004 i ST-005, sa autorima delova): [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podataka](docs/tim5/dijagram-toka-podataka.drawio.png)
