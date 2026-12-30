@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using System.Text.RegularExpressions;
 
 namespace Tests.Architecture;
 
@@ -87,14 +88,15 @@ public sealed class Tim5ConventionsTests
             foreach (var path in sources)
             {
                 var file = Path.GetRelativePath(root, path);
-                var source = File.ReadAllText(path);
+                // Komentari se ne proveravaju, da pitanje ili reč „null" u komentaru ne obori test.
+                var source = Regex.Replace(File.ReadAllText(path), @"//.*", string.Empty);
 
-                Assert.That(source, Does.Not.Match(@"\bis\s+null\b"), $"{file}: pronađeno 'is null'");
-                Assert.That(source, Does.Not.Match(@"[=!]=\s*null\b"), $"{file}: pronađeno poređenje sa null");
+                Assert.That(source, Does.Not.Match(@"\bis\s+(not\s+)?null\b"), $"{file}: pronađeno 'is null' ili 'is not null'");
+                Assert.That(source, Does.Not.Match(@"=\s*null\b"), $"{file}: pronađeno poređenje ili dodela null");
                 Assert.That(source, Does.Not.Match(@"\breturn\s+null\b"), $"{file}: pronađeno 'return null'");
-                Assert.That(source, Does.Not.Match(@"\bnull!"), $"{file}: pronađeno 'null!'");
+                Assert.That(source, Does.Not.Match(@"\b(null|default)!"), $"{file}: pronađeno 'null!' ili 'default!'");
                 Assert.That(source, Does.Not.Match(@"\.Value!"), $"{file}: pronađeno '.Value!'");
-                Assert.That(source, Does.Not.Match(@"Task<[\w.]+\?>"), $"{file}: metoda vraća vrednost koja može biti null");
+                Assert.That(source, Does.Not.Match(@"[\w>\]]\?[\s>,)]"), $"{file}: pronađen tip koji može biti null (T?)");
             }
         });
     }
