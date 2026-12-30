@@ -1,3 +1,5 @@
+using Domain.Academic;
+
 namespace Domain.Materials;
 
 /// <summary>
@@ -61,6 +63,15 @@ public sealed class MaterialFolder
     /// </summary>
     public MaterialFolder Renamed(string name) =>
         new(Id, CourseOfferingId, ParentFolderId, name, SortOrder);
+
+
+    /// <summary>
+    /// Vraća fasciklu sa novim mestom na istom nivou (ST-010, US-09). Kao i kod
+    /// <see cref="Renamed"/>, pravi se nova vrednost, a sve ostalo ostaje isto.
+    /// Da je mesto slobodno obezbeđuje skladište.
+    /// </summary>
+    public MaterialFolder Reordered(int sortOrder) =>
+        new(Id, CourseOfferingId, ParentFolderId, Name, sortOrder);
 
     /// <summary>
     /// Da li fascikla ima zadati naziv. Okolni razmaci i razlika velikih i malih slova
