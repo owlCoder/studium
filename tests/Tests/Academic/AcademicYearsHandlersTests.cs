@@ -92,7 +92,7 @@ public sealed class AcademicYearsHandlersTests
 
         Assert.That(result.IsSuccess, Is.True, result.Error);
 
-        var updated = await _repository.GetByIdAsync(id);
+        var updated = (await _repository.ListByIdAsync(id)).Value![0];
 
         Assert.That(updated, Is.Not.Null);
         Assert.That(updated!.Id, Is.EqualTo(id));
@@ -145,7 +145,7 @@ public sealed class AcademicYearsHandlersTests
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.Not.Empty);
 
-        var unchanged = await _repository.GetByIdAsync(id);
+        var unchanged = (await _repository.ListByIdAsync(id)).Value![0];
 
         Assert.That(unchanged!.StartsAt, Is.EqualTo(new DateTime(2026, 10, 1)));
         Assert.That(unchanged.EndsAt, Is.EqualTo(new DateTime(2027, 9, 30)));
@@ -166,7 +166,7 @@ public sealed class AcademicYearsHandlersTests
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.Not.Empty);
 
-        var unchanged = await _repository.GetByIdAsync(id);
+        var unchanged = (await _repository.ListByIdAsync(id)).Value![0];
 
         Assert.That(unchanged!.Label, Is.EqualTo("2026/2027"));
     }
@@ -187,7 +187,7 @@ public sealed class AcademicYearsHandlersTests
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.Not.Empty);
 
-        var unchanged = await _repository.GetByIdAsync(secondId);
+        var unchanged = (await _repository.ListByIdAsync(secondId)).Value![0];
 
         Assert.That(unchanged!.Label, Is.EqualTo("2027/2028"));
     }

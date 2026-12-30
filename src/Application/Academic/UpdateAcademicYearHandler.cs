@@ -28,13 +28,22 @@ public sealed class UpdateAcademicYearHandler
         {
             return Result.Failure("Samo administrator može izmeniti akademsku godinu.");
         }
-        var existing = await _repository.GetByIdAsync(
-            command.Id, cancellationToken);
+        var yearResult = await _repository.ListByIdAsync(
+        command.Id, cancellationToken);
 
-        if (existing is null)
+        if (yearResult.IsFailure)
+        {
+            return Result.Failure(yearResult.Error);
+        }
+
+        var years = yearResult.Value!;
+
+        if (years.Count == 0)
         {
             return Result.Failure("Akademska godina ne postoji.");
         }
+
+        var existing = years[0];
 
         var updated = AcademicYear.Create(
             existing.Id,

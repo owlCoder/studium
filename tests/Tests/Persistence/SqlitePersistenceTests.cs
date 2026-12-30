@@ -80,7 +80,13 @@ public class SqlitePersistenceTests
         var year = NewYear();
         Assert.That(await new SqliteAcademicYearRepository(Restart()).TryAddAsync(year), Is.True);
 
-        var loaded = await new SqliteAcademicYearRepository(Restart()).GetByIdAsync(year.Id);
+        var result = await new SqliteAcademicYearRepository(Restart())
+            .ListByIdAsync(year.Id);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error);
+        Assert.That(result.Value, Has.Count.EqualTo(1));
+
+        var loaded = result.Value![0];
 
         Assert.That(loaded, Is.Not.Null);
         Assert.That(loaded!.Label, Is.EqualTo("2026/2027"));
@@ -144,7 +150,13 @@ public class SqlitePersistenceTests
 
         Assert.That(await repository.TryUpdateAsync(clash.Value!), Is.False);
 
-        var loaded = await new SqliteAcademicYearRepository(Restart()).GetByIdAsync(second.Id);
+        var result = await new SqliteAcademicYearRepository(Restart())
+            .ListByIdAsync(second.Id);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error);
+        Assert.That(result.Value, Has.Count.EqualTo(1));
+
+        var loaded = result.Value![0];
         Assert.That(loaded!.Label, Is.EqualTo("2027/2028"));
     }
 
@@ -173,11 +185,13 @@ public class SqlitePersistenceTests
     }
 
     [Test]
-    public async Task Year_GetById_UnknownId_ReturnsNull()
+    public async Task Year_ListById_UnknownId_ReturnsEmptyList()
     {
-        var loaded = await new SqliteAcademicYearRepository(Restart()).GetByIdAsync(Guid.NewGuid());
+        var result = await new SqliteAcademicYearRepository(Restart())
+            .ListByIdAsync(Guid.NewGuid());
 
-        Assert.That(loaded, Is.Null);
+        Assert.That(result.IsSuccess, Is.True, result.Error);
+        Assert.That(result.Value, Is.Empty);
     }
 
     [Test]

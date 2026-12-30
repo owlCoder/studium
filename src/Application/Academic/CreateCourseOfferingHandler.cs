@@ -53,11 +53,23 @@ public sealed class CreateCourseOfferingHandler
                 $"Predmet {course.Code} je deaktiviran i ne može imati novo izvođenje.");
         }
 
-        var year = await _years.GetByIdAsync(command.AcademicYearId, cancellationToken);
-        if (year is null)
+        var yearResult = await _years.ListByIdAsync(
+        command.AcademicYearId, cancellationToken);
+
+        if (yearResult.IsFailure)
         {
-            return Result<Guid>.Failure("Akademska godina ne postoji.");
+            return Result<Guid>.Failure(yearResult.Error);
         }
+
+        var years = yearResult.Value!;
+
+        if (years.Count == 0)
+        {
+            return Result<Guid>.Failure(
+                "Akademska godina ne postoji.");
+        }
+
+        var year = years[0];
 
         var created = CourseOffering.Create(Guid.NewGuid(), course.Id, year.Id);
         if (created.IsFailure)

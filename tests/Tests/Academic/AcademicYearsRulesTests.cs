@@ -103,7 +103,10 @@ public sealed class AcademicYearRulesTests
 
         Assert.That(result.IsSuccess, Is.True);
         Assert.That(result.Value, Is.Not.EqualTo(Guid.Empty));
-        Assert.That(await _years.GetByIdAsync(result.Value), Is.Not.Null);
+        var stored = await _years.ListByIdAsync(result.Value);
+
+        Assert.That(stored.IsSuccess, Is.True, stored.Error);
+        Assert.That(stored.Value, Has.Count.EqualTo(1));
     }
 
     [Test]

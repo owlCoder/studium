@@ -31,3 +31,42 @@ Claude (Anthropic), korišćen kao asistent u razgovoru. AI nije imao pristup mo
 - Novi test fajl za pregled godine koristio je `Domain.Common.Result` i pao na `CS0234` zbog sukoba sa folderom `Tests.Domain`; ispravljeno dodavanjem `using Domain.Common`.
 - AI je jednom netačno rekao ko je odobrio PR #186; proverio sam na GitHub-u i ispravio.
 
+
+## Završni sprint – povezivanje API-ja sa SQLite bazom
+
+Za završni sprint korišćen je ChatGPT sa pristupom
+za čitanje GitHub repozitorijuma.
+
+AI je korišćen za:
+
+- Uklanjanje nullable povratnih vrednosti iz
+  IAcademicYearRepository i prilagođavanje handlera.
+- Prelazak imenika nastavnika na ListByIdAsync.
+- Podešavanje zajedničke putanje do SQLite baze.
+- Proveru integriteta baze preko SQLite povratnih kodova.
+- Registraciju SQLite repozitorijuma u API-ju.
+- Pripremu testova trajnosti podataka i izolaciju testne baze.
+
+Sve izmene sam unosio ručno u Visual Studiju.
+Samostalno sam pokretao build, testove i API.
+
+Tokom rada ispravljena je propuštena referenca na
+GetByIdAsync u testovima i greška vezana za izbor
+appsettings konfiguracionog fajla.
+
+Pri inicijalizaciji baze greške se vraćaju kroz Result.
+Nisu uvedene throw naredbe niti try/catch blokovi.
+
+Zajednička inicijalizacija početnih podataka i ConsoleUi
+usklađeni su sa Sarom.
+
+
+### Dodatne aktivnosti u ovom sprintu
+
+- Povezivanje Api-ja sa zajedničkom SQLite bazom.
+- Usklađivanje inicijalizacije baze sa implementacijom Tim5Database.
+- Povezivanje početnih akademskih podataka sa korisničkim nalozima.
+- Provera predloga AI-ja prema pravilima projekta, uz korišćenje Result obrasca.
+- Provera kompatibilnosti izmena sa radom ostalih članova tima.
+
+[Pravila za rad uz AI](pravila-za-ai.md)

@@ -1,5 +1,6 @@
 
 using Api.Users;
+using Infrastructure.Persistence;
 using System.Security.Claims;
 using Api.Home;
 using Api.Assignments;
@@ -57,6 +58,28 @@ using Api.Academic;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Tim 5 - zajednička SQLite baza (ST-004 i ST-005).
+var databasePath = StudiumDatabasePath.ResolveConnectionString(
+    builder.Configuration.GetConnectionString("Studium")
+    ?? string.Empty);
+
+if (databasePath.IsFailure || databasePath.Value is not string path)
+{
+    Console.Error.WriteLine(databasePath.Error);
+    Environment.ExitCode = 1;
+    return;
+}
+
+var databaseResult = await Tim5Database.OpenAsync(path);
+
+if (databaseResult.IsFailure ||
+    databaseResult.Value is not SqliteStore store)
+{
+    Console.Error.WriteLine(databaseResult.Error);
+    Environment.ExitCode = 1;
+    return;
+}
+
 builder.Services.AddSingleton<InMemoryCourseStore>(_ => DemoData.CreateCourseStore());
 builder.Services.AddSingleton<
     ICourseCreationRepository,
@@ -89,20 +112,8 @@ builder.Services.AddSingleton<
 
 builder.Services.AddScoped<UpdateCourseHandler>();
 
-// Koristi se postojeća provera aktivnih izvođenja.
-builder.Services.AddSingleton<
-    Infrastructure.Academic.InMemoryCourseOfferingRepository>();
-
-builder.Services.AddSingleton<Domain.Courses.ICourseOfferingLookup>(sp =>
-    sp.GetRequiredService<
-        Infrastructure.Academic.InMemoryCourseOfferingRepository>());
-
-
-// ST-004 → ST-007: stanje i arhiviranost izvođenja iz iste evidencije izvođenja.
-builder.Services.AddSingleton<Application.Academic.IOfferingStatusReader>(sp =>
-    sp.GetRequiredService<
-        Infrastructure.Academic.InMemoryCourseOfferingRepository>());
-
+// ST-004 i ST-005 - trajno čuvanje u SQLite bazi.
+builder.Services.AddTim5Persistence(store);
 
 // ST-004: veb ulaz za stanje izvođenja (GET /offerings/statuses, samo administrator).
 builder.Services.AddScoped<Application.Academic.GetOfferingStatusesHandler>();
@@ -399,7 +410,20 @@ builder.Services.AddScoped<ActivateWithCodeHandler>();
 // Skladište (memorija ili JSON) i demo podaci se biraju u sekciji "TeachingSessions" (ADR-0006).
 builder.Services.AddTeachingSessionsAndAttendance(builder.Configuration);
 
+
 var app = builder.Build();
+
+var initialStaffAccounts = await InitialAcademicData.AddAccountsAsync(
+    app.Services.GetRequiredService<IUserRepository>());
+
+if (initialStaffAccounts.IsFailure)
+{
+    app.Logger.LogError(
+        "Početni nalozi tima 5 nisu pripremljeni: {Message}",
+        initialStaffAccounts.Error);
+}
+
+// US-7.7: početna strana (wwwroot/index.html) i njeni statički fajlovi.
 
 // US-7.7: početna strana (wwwroot/index.html) i njeni statički fajlovi.
 // Stranica ne sadrži podatke; kartice dobija tek preko zaštićenog GET /pocetna.

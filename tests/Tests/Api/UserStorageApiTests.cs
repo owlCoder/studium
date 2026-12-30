@@ -45,13 +45,19 @@ public sealed class UserStorageApiTests
     {
         await using (var app = StartApp())
         {
-            Assert.That(await Register(app, "marko"), Is.EqualTo(HttpStatusCode.Created));
+            Assert.That(await Register(app, "marko.test"),
+                Is.EqualTo(HttpStatusCode.Created));
         }
 
         await using var restarted = StartApp();
-        var user = await restarted.Services.GetRequiredService<IUserRepository>().GetByUsernameAsync("marko");
+
+        var user = await restarted.Services
+            .GetRequiredService<IUserRepository>()
+            .GetByUsernameAsync("marko.test");
 
         Assert.That(user?.LastName, Is.EqualTo("Marković"));
-        Assert.That(await Register(restarted, "MARKO"), Is.EqualTo(HttpStatusCode.Conflict));
+
+        Assert.That(await Register(restarted, "MARKO.TEST"),
+            Is.EqualTo(HttpStatusCode.Conflict));
     }
 }
