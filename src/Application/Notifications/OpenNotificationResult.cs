@@ -17,7 +17,10 @@ public enum OpenNotificationOutcome
     Withdrawn,
 
     /// <summary>Korisnik više nema pristup izvođenju (npr. prekinut upis).</summary>
-    NoAccess
+    NoAccess,
+
+    /// <summary>Skladište obaveštenja trenutno ne radi; ništa nije promenjeno (sprint 3, US-04).</summary>
+    Unavailable
 }
 
 /// <summary>
@@ -48,4 +51,7 @@ public sealed class OpenNotificationResult
 
     public static OpenNotificationResult NoAccess() =>
         new(OpenNotificationOutcome.NoAccess, null, "Više nemate pristup ovom predmetu.");
+
+    public static OpenNotificationResult Unavailable() =>
+        new(OpenNotificationOutcome.Unavailable, null, MyNotificationsResult.UnavailableMessage);
 }

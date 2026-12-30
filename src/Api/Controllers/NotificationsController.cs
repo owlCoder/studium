@@ -75,6 +75,7 @@ public sealed class NotificationsController : ControllerBase
     /// <summary>
     /// POST /api/notifications/{id}/read: označi moje obaveštenje kao pročitano.
     /// Tuđe obaveštenje dobija isti odgovor kao nepostojeće; ponovno označavanje nije greška.
+    /// Ako skladište ne radi, 503 sa porukom (sprint 3, US-04).
     /// </summary>
     [HttpPost("{id:guid}/read")]
     public async Task<IActionResult> MarkRead(Guid id, CancellationToken cancellationToken)
@@ -84,16 +85,22 @@ public sealed class NotificationsController : ControllerBase
 
         var result = await _markRead.HandleAsync(id, userId, cancellationToken);
 
-        return result == MarkNotificationReadResult.Marked
-            ? NoContent()
-            : NotFound(new { message = "Obaveštenje nije pronađeno." });
+        return result switch
+        {
+            MarkNotificationReadResult.Marked => NoContent(),
+            // Sprint 3, US-04: skladište ne radi nije isto što i "nije pronađeno".
+            MarkNotificationReadResult.Unavailable =>
+                StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = MyNotificationsResult.UnavailableMessage }),
+            _ => NotFound(new { message = "Obaveštenje nije pronađeno." })
+        };
     }
 
     /// <summary>
     /// POST /api/notifications/{id}/open: otvori moje obaveštenje (US-07, US-08).
     /// Obaveštenje se označi kao pročitano. Ako je izvor dostupan, vraća vezu ka njemu;
     /// inače vraća razlog, bez otkrivanja sadržaja izvora:
-    /// 404 nije pronađeno (i za tuđe), 410 povučeno, 403 više nema pristup.
+    /// 404 nije pronađeno (i za tuđe), 410 povučeno, 403 više nema pristup,
+    /// 503 skladište obaveštenja ne radi (sprint 3, US-04).
     /// </summary>
     [HttpPost("{id:guid}/open")]
     public async Task<IActionResult> Open(Guid id, CancellationToken cancellationToken)
@@ -110,6 +117,7 @@ public sealed class NotificationsController : ControllerBase
                 Ok(new { link = LinkFor(source) }),
             OpenNotificationOutcome.Withdrawn => StatusCode(StatusCodes.Status410Gone, new { message = result.Message }),
             OpenNotificationOutcome.NoAccess => StatusCode(StatusCodes.Status403Forbidden, new { message = result.Message }),
+            OpenNotificationOutcome.Unavailable => StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = result.Message }),
             _ => NotFound(new { message = OpenNotificationResult.NotFound().Message })
         };
     }
