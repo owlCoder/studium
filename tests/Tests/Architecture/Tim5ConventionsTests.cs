@@ -40,6 +40,14 @@ public sealed class Tim5ConventionsTests
         "src/ConsoleUi/Scenarios/St005RemovalScenario.cs"
     };
 
+    // Folderi tima 5 koji su već bez null vrednosti. Kad član tima očisti svoj folder, dodaje se ovde.
+    private static readonly string[] NullFreeFolders =
+    {
+        "src/Domain/Academic",
+        "src/Domain/Staff",
+        "src/Api/Academic"
+    };
+
     [Test]
     public void Tim5Code_WhenScanned_HasNoExceptionsAndNoTryCatch()
     {
@@ -60,6 +68,33 @@ public sealed class Tim5ConventionsTests
                 Assert.That(source, Does.Not.Match(@"\bThrowIf"), $"{file}: pronađen ThrowIf...");
                 Assert.That(source, Does.Not.Match(@"\btry\s*\{"), $"{file}: pronađen try blok");
                 Assert.That(source, Does.Not.Match(@"\bcatch\s*[\(\{]"), $"{file}: pronađen catch blok");
+            }
+        });
+    }
+
+
+    [Test]
+    public void Tim5NullFreeFolders_WhenScanned_HaveNoNullValues()
+    {
+        // Arrange
+        var root = FindRepositoryRoot();
+        var sources = CsFiles(root, NullFreeFolders);
+
+        // Act + Assert
+        Assert.That(sources, Is.Not.Empty, "Nije pronađen nijedan fajl u folderima bez null vrednosti.");
+        Assert.Multiple(() =>
+        {
+            foreach (var path in sources)
+            {
+                var file = Path.GetRelativePath(root, path);
+                var source = File.ReadAllText(path);
+
+                Assert.That(source, Does.Not.Match(@"\bis\s+null\b"), $"{file}: pronađeno 'is null'");
+                Assert.That(source, Does.Not.Match(@"[=!]=\s*null\b"), $"{file}: pronađeno poređenje sa null");
+                Assert.That(source, Does.Not.Match(@"\breturn\s+null\b"), $"{file}: pronađeno 'return null'");
+                Assert.That(source, Does.Not.Match(@"\bnull!"), $"{file}: pronađeno 'null!'");
+                Assert.That(source, Does.Not.Match(@"\.Value!"), $"{file}: pronađeno '.Value!'");
+                Assert.That(source, Does.Not.Match(@"Task<[\w.]+\?>"), $"{file}: metoda vraća vrednost koja može biti null");
             }
         });
     }
