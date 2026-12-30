@@ -201,7 +201,7 @@ public sealed class WithdrawMaterialFormTests
     [Test]
     public async Task RunAsync_Draft_IsNotOfferedForWithdrawal()
     {
-        var draft = new Material(Guid.NewGuid(), _material.CourseOfferingId, "Nacrt", null);
+        var draft = new Material(Guid.NewGuid(), _material.CourseOfferingId, "Nacrt", string.Empty);
         await _repository.AddAsync(draft);
 
         var (withdrawn, output) = await RunFormAsync("d" + Environment.NewLine, materialId: draft.Id);

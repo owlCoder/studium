@@ -4,7 +4,11 @@ using Domain.Academic;
 using Domain.Common;
 using Domain.Staff;
 using Infrastructure.Persistence;
+using Domain.Users;
 using Infrastructure.Staff;
+using Infrastructure.Users;
+using AccessRole = Application.Access.UserRole;
+using AccountRole = Domain.Users.UserRole;
 
 namespace ConsoleUi.Scenarios;
 
@@ -42,13 +46,17 @@ public static class St005ReplacementScenario
             return;
         }
 
-        var users = new InMemoryUserDirectory();
+        // Korisnici su pravi nalozi (ST-001); osoblje ih čita preko UserAccountDirectory.
+        var accounts = new InMemoryUserRepository();
+        var users = new UserAccountDirectory(accounts);
         var names = new Dictionary<Guid, string>();
-        var admin = new UserContext(AddUser(users, names, "Admin", UserRole.Administrator), UserRole.Administrator);
-        var petar = AddUser(users, names, "Petar", UserRole.Teacher);
-        var ana = AddUser(users, names, "Ana", UserRole.Teacher);
-        var ivan = AddUser(users, names, "Ivan", UserRole.Teacher);
-        var marko = AddUser(users, names, "Marko", UserRole.Assistant);
+        var admin = new UserContext(
+            await AddAccountAsync(accounts, names, "Admin", AccountRole.Administrator), AccessRole.Administrator);
+        var petar = await AddAccountAsync(accounts, names, "Petar", AccountRole.Nastavnik);
+        var ana = await AddAccountAsync(accounts, names, "Ana", AccountRole.Nastavnik);
+        var ivan = await AddAccountAsync(accounts, names, "Ivan", AccountRole.Nastavnik);
+        var marko = await AddAccountAsync(accounts, names, "Marko", AccountRole.Asistent);
+        var jovan = await AddAccountAsync(accounts, names, "Jovan", AccountRole.Nastavnik, deactivated: true);
 
         var assign = new AssignResponsibleTeacherHandler(offerings, assignments, users);
         var replace = new ReplaceResponsibleTeacherHandler(offerings, assignments, users, TimeProvider.System);
@@ -59,7 +67,7 @@ public static class St005ReplacementScenario
             replace.HandleAsync(new ReplaceResponsibleTeacherCommand(admin, offering.Value, current, next));
 
         Print("Petar (nastavnik) pokušava sebe da dodijeli",
-            await Assign(new UserContext(petar, UserRole.Teacher), petar));
+            await Assign(new UserContext(petar, AccessRole.Teacher), petar));
         Print("Admin dodjeljuje Petra", await Assign(admin, petar));
 
         // Saradnike dodaje drugi dio ST-005; ovdje se samo priprema stanje.
@@ -72,6 +80,7 @@ public static class St005ReplacementScenario
         Print("Admin mijenja Petra asistentom Markom", await Replace(petar, marko));
         Print("Admin mijenja Petra Anom, koja je već nastavnik na izvođenju", await Replace(petar, ana));
         Print("Admin mijenja Anu Ivanom, koji nije na izvođenju", await Replace(ana, ivan));
+        Print("Admin mijenja Ivana Jovanom, čiji je nalog deaktiviran", await Replace(ivan, jovan));
 
         // "Ponovno pokretanje": nova veza nad istim fajlom, ništa se ne čita iz memorije.
         var reopened = SqliteStore.Create(path);
@@ -109,13 +118,24 @@ public static class St005ReplacementScenario
             : Result<Guid>.Failure("Godina i izvođenje nisu upisani.");
     }
 
-    private static Guid AddUser(
-        InMemoryUserDirectory users, Dictionary<Guid, string> names, string name, UserRole role)
+    private static async Task<Guid> AddAccountAsync(
+        InMemoryUserRepository accounts,
+        Dictionary<Guid, string> names,
+        string name,
+        AccountRole role,
+        bool deactivated = false)
     {
-        var user = new UserInfo(Guid.NewGuid(), name.ToLowerInvariant(), name, "Test", role, IsActive: true);
-        users.Add(user);
-        names[user.Id] = name;
-        return user.Id;
+        var created = User.Create(Guid.NewGuid(), name, "Test", name.ToLowerInvariant(), role);
+        if (created.IsFailure)
+            return Guid.Empty;
+
+        var account = created.Value!;
+        if (deactivated)
+            account.TryDeactivate();
+
+        await accounts.AddAsync(account);
+        names[account.Id] = name;
+        return account.Id;
     }
 
     private static void Print(string description, Result result)

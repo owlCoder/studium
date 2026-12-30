@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Application.Users;
 using Domain.Users;
 using Api.Home;
+using Api.Courses.Access;
 
 namespace Api.Users;
 
@@ -11,9 +12,21 @@ public static class UserEndpoints
     {
         app.MapPost("/users", async (
             RegisterUserRequest request,
+            HttpContext httpContext,
             CreateUserHandler handler,
             CancellationToken cancellationToken) =>
         {
+            // Nalog sa ulogom višom od studenta pravi samo aktivan administrator.
+            // Izostavljena uloga je 0 (Administrator), pa i ona traži administratora.
+            if (request.Role != UserRole.Student)
+            {
+                var denied = await EndpointAccess.DenyUnlessAsync(httpContext, [UserRole.Administrator]);
+                if (denied is not null)
+                {
+                    return denied;
+                }
+            }
+
             try
             {
                 var command = new CreateUserCommand(

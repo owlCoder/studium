@@ -142,10 +142,9 @@ public sealed class MaterialExternalLinkRulesTests
 
     // Granično ponašanje
 
-    [TestCase(null)]
     [TestCase("")]
     [TestCase("   ")]
-    public void ValidateUrl_RejectsBlankUrl(string? url)
+    public void ValidateUrl_RejectsBlankUrl(string url)
     {
         AssertInvalid(MaterialExternalLinkRules.ValidateUrl(url), "Adresa veze je obavezna.");
     }

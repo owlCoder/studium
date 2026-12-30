@@ -31,7 +31,7 @@ public sealed class RemoveMaterialSourceFormTests
         _materials = new InMemoryMaterialRepository();
         _attachments = new InMemoryMaterialAttachmentRepository();
         _links = new InMemoryMaterialExternalLinkRepository();
-        _material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", null);
+        _material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", string.Empty);
         await _materials.AddAsync(_material);
     }
 

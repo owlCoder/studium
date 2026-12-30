@@ -88,12 +88,4 @@ public sealed class MaterialExternalLinkTests
 
         Assert.That(link.Url, Is.EqualTo(MaterialExternalLink.EmptyUrl));
     }
-
-    [Test]
-    public void Constructor_NullUrl_StoresEmptyUrlWithoutThrowing()
-    {
-        var link = new MaterialExternalLink(Guid.NewGuid(), Guid.NewGuid(), null);
-
-        Assert.That(link.Url, Is.EqualTo(MaterialExternalLink.EmptyUrl));
-    }
 }

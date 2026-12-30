@@ -21,7 +21,7 @@ Priloženi **demo katalog predmeta** prikazuje tok `API/ConsoleUi → Applicatio
 
 ## Pretraga i prikaz predmeta (ST-003, tim 9)
 
-Korisnik može da pretraži katalog predmeta po oznaci i nazivu i da otvori detalje jednog predmeta. Svaki ishod je `Result`: uspeh sa podacima ili neuspeh sa šifrom razloga, koju API prevodi u odgovarajući HTTP status.
+Administrator može da pretraži katalog predmeta po oznaci i nazivu i da otvori detalje jednog predmeta (zaštita: [provera identiteta i ovlašćenja](docs/st-003-provera-pristupa.md)). Svaki ishod je `Result`: uspeh sa podacima ili neuspeh sa šifrom razloga, koju API prevodi u odgovarajući HTTP status.
 
 ### Pretraga predmeta
 
@@ -54,7 +54,7 @@ Telo odgovora greške je `{ "error": "poruka", "code": "šifra" }`. Izmena predm
 ### Ograničenja
 
 - Podaci su samo u memoriji i gube se pri ponovnom pokretanju.
-- Pretraga i prikaz (`GET`) još nisu zaštićeni prijavom; zaštita zavisi od integracije ST-002.
+- Pretraga, prikaz i izmena traže `Authorization: Bearer <token>` aktivnog administratora (401 bez sesije, 403 za ostale uloge).
 - Pretraga ne obuhvata opis predmeta, samo oznaku i naziv.
 
 ### Testiranje
@@ -71,20 +71,20 @@ Testovi: `tests/Tests/Application/SearchCoursesHandlerTests.cs`, `tests/Tests/Ap
 
 ### Ručna provera
 
-Pokreni API i u drugom terminalu proveri odgovore:
+Pokreni API i u drugom terminalu proveri odgovore. U `Development` okruženju API pri pokretanju ispisuje demo token sesije administratora:
 
 ```powershell
 dotnet run --project src/Api --configuration Release -- --urls http://127.0.0.1:5098
 ```
 
 ```powershell
-curl.exe -i "http://127.0.0.1:5098/courses"
-curl.exe -i "http://127.0.0.1:5098/courses?query=ers"
-curl.exe -i "http://127.0.0.1:5098/courses/11111111-1111-1111-1111-111111111111"
-curl.exe -i "http://127.0.0.1:5098/courses/00000000-0000-0000-0000-000000000001"
+curl.exe -i -H "Authorization: Bearer <token>" "http://127.0.0.1:5098/courses"
+curl.exe -i -H "Authorization: Bearer <token>" "http://127.0.0.1:5098/courses?query=ers"
+curl.exe -i -H "Authorization: Bearer <token>" "http://127.0.0.1:5098/courses/11111111-1111-1111-1111-111111111111"
+curl.exe -i -H "Authorization: Bearer <token>" "http://127.0.0.1:5098/courses/00000000-0000-0000-0000-000000000001"
 ```
 
-Prva tri odgovora su 200, a poslednji je 404 sa šifrom `CourseNotFound`. Za 400 pošalji upit duži od 100 znakova.
+Prva tri odgovora su 200, a poslednji je 404 sa šifrom `CourseNotFound`. Za 400 pošalji upit duži od 100 znakova. Bez zaglavlja `Authorization` svi odgovori su 401.
 
 ## Aktivacija i deaktivacija predmeta (ST-003, tim 9)
 
@@ -234,7 +234,7 @@ Iz korena repozitorijuma:
 dotnet build Solution.sln
 dotnet test Solution.sln
 node --test "tests/Web/*.test.mjs"
-powershell -ExecutionPolicy Bypass -File scripts/seed-st007-st008.ps1
+powershell -ExecutionPolicy Bypass -File scripts/seed.ps1
 ```
 
 Seed skripta briše postojeće podatke i pokreće Api, koji ih ponovo upisuje. U Development okruženju Api ispisuje demo tokene studenta, nastavnika i asistenta, a na adresi koju ispiše otvara se početna strana, gde se unosi token.
@@ -345,7 +345,7 @@ Kada osoblje objavi obaveštenje, svaki student sa aktivnim upisom na tom izvođ
 **Testovi:** `dotnet test Solution.sln` pokreće testove za `User`, `InMemoryUserRepository` (uključujući paralelno dodavanje), `AdministratorGuard` i aktivaciju (važeći, istekao i iskorišćen kod, zamena koda, ovlašćenja).
 
 **Ograničenja:**
-- Podaci i kodovi se čuvaju u memoriji i nestaju kad se aplikacija ugasi.
+- Aktivacioni kodovi se čuvaju u memoriji i nestaju kad se aplikacija ugasi. Nalozi se pri `dotnet run` čuvaju trajno (videti ST-002).
 - Kod se vraća administratoru u odgovoru, jer slanje mejlom nije deo ovog zadatka.
 - Identitet aktera dolazi iz demo prijave (`X-Demo-UserId`, samo u Development okruženju), što nije prava autentifikacija.
 - HTTP testovi za rute aktivacije nisu dodati.
@@ -503,6 +503,31 @@ Dijagrami: [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podata
 **Automatska provera pravila tima.** `Tim5ConventionsTests` (tests/Tests/Architecture) pri svakom zahtevu za spajanje proverava da u kodu tima 5 nema `throw`, `ThrowIf`, `try` ni `catch` (greške idu kroz `Result`, ADR-0006) i da slojevi zavise samo ka unutra (Domain ni od koga, Application samo od Domain). Novi fajl u folderima tima automatski ulazi u proveru. Lokalno:
 
     dotnet test Solution.sln --filter "FullyQualifiedName~Tim5ConventionsTests"
+    
+**Pravilo „bez null" po folderima.** Test `Tim5NullFreeFolders_WhenScanned_HaveNoNullValues` proverava da u folderima tima koji su već očišćeni nema `is null` ni `is not null`, poređenja ni dodele `null`, `return null`, `null!`, `default!`, `.Value!` ni tipova koji mogu biti `null` (`T?`, npr. `Course? Find()`, `Task<T?>`, `Task<List<T>?>`). Komentari se ne proveravaju. Trenutno važi za `src/Domain/Academic`, `src/Domain/Staff` i `src/Api/Academic`; kad član tima očisti svoj folder, dodaje ga u listu `NullFreeFolders`, pa pravilo od tada važi i za njega.
+
+### Početni podaci i seed (tim 5)
+
+Za čist početak, iz korena repozitorijuma:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/seed.ps1   # Windows
+sh scripts/seed.sh                                          # Linux / macOS
+```
+
+Zajednička seed skripta briše sačuvane podatke svakog tima (tim 5: SQLite baza `App_Data/studium.db` i njeni pomoćni fajlovi) i na kraju pokreće Api. Pri pokretanju `Tim5Database.OpenAsync` (`src/Infrastructure/Persistance`) pravi bazu i tabele, a praznu bazu puni iz `InitialAcademicData` (`src/Infrastructure/Demo`). Puna baza se ne dira, pa ponovno pokretanje ne pravi duplikate, a ponovljeni seed vraća sve na početak.
+
+Posle seed-a za tim 5 postoje:
+
+- akademska godina 2025/2026 (01.10.2025 – 30.09.2026);
+- izvođenja ERS (Završeno, arhivirano) i OIB (Završeno), oba sa odgovornim nastavnikom Petrom Petrovićem;
+- nalozi Petar Petrović (nastavnik), Ana Anić (asistent) i Marko Marković (nastavnik), upisani preko `IUserRepository` samo ako ne postoje (`InitialAcademicData.AddAccountsAsync`), pa ih imenik osoblja prepoznaje.
+
+Povezivanje baze i naloga sa Api-jem je u `src/Api/Program.cs` (Nikola Gligić, trajno čuvanje). Ceo tok pripreme predmeta (godina 2026/2027, izvođenje, osoblje, pregled) prikazuje `--tok`, [opis](docs/tim5/st-004-tok-baza.md).
+
+Testovi ovog dela:
+
+    dotnet test Solution.sln --filter "FullyQualifiedName~Tim5DatabaseTests|FullyQualifiedName~InitialAcademicDataTests|FullyQualifiedName~InitialAccountsTests|FullyQualifiedName~FullFlowDemoSmokeTests"
 
 ## ST-004: akademske godine i izvođenja predmeta (tim 5)
 
@@ -630,10 +655,12 @@ Testovi ugovora:
 - [Upotreba AI alata (Nikola Gligić: trajno čuvanje i pregled godine)](docs/tim5/upotreba-ai-pregled-godine.md)
 - [Upotreba AI alata (Andrej Stojadinov: pretraga izvođenja po stanju)](docs/tim5/upotreba-ai-st004-pretraga-po-stanju.md)
 - [Upotreba AI alata (ST-005 odgovorni nastavnik)](docs/tim5/upotreba-ai-st005.md)
+- [Upotreba AI alata (Iva Vukanović: saradnici na predmetu, ST-005)](docs/tim5/upotreba-ai-st005-saradnici.md)
+- [Pravila za rad uz AI (tim 5)](docs/tim5/pravila-za-ai.md)
 - [Upotreba AI alata (Sara Samardžić: ceo tok sa trajnim čuvanjem i početni podaci)](docs/tim5/upotreba-ai-tok-baza.md)
 - [Plan tima 5](docs/tim5/plan.md)
 - Timski dijagrami (ST-004 i ST-005, sa autorima delova): [arhitektura](docs/tim5/dijagram-arhitekture.drawio.png), [tok podataka](docs/tim5/dijagram-toka-podataka.drawio.png)
-- [ST-005: Odgovorni nastavnik (pravila, dodela i zamena, pokretanje)](docs/tim5/st-005-odgovorni-nastavnik.md): administrator dodeljuje i menja odgovornog nastavnika; zamena je u jednoj transakciji, pa izvođenje nikad ne ostaje bez odgovornog
+- [ST-005: Odgovorni nastavnik (pravila, dodela i zamena, pokretanje)](docs/tim5/st-005-odgovorni-nastavnik.md): administrator dodeljuje i menja odgovornog nastavnika; zamena je u jednoj transakciji, pa izvođenje nikad ne ostaje bez odgovornog; osoblje se bira iz stvarnih korisničkih naloga (`UserAccountDirectory`)
 - [ST-004: Izvođenja predmeta (pravila, pokretanje, testovi)](docs/tim5/st-004-izvodjenja.md)
 - [ST-004: Ceo tok sa trajnim čuvanjem i početnim podacima (pokretanje, odbijeni koraci, testovi)](docs/tim5/st-004-tok-baza.md)
 
@@ -699,15 +726,15 @@ Za ST-005 (deo "saradnici") implementiran je **in-memory tok** (dodavanje, pregl
 
 Pojedinačni dijagrami su uklonjeni jer se na vežbama tražio zajednički dijagram tima.
 
-## ST-009: Nastavni materijali
+## ST-009 i ST-010: Nastavni materijali i njihova organizacija
 
-Nastavno osoblje izvođenja kreira materijal, menja naziv i opis, prilaže datoteke, dodaje spoljne veze i objavljuje materijal. Delimična in-memory implementacija; nije kompletan ST-009 (videti *Ograničenja*). Poslovni scenario, pravila i preostali rad: [poslovni-scenario.md](docs/st-009-st-010/poslovni-scenario.md).
+Nastavno osoblje izvođenja kreira materijal, menja naziv i opis, prilaže datoteke, dodaje spoljne veze, objavljuje i povlači materijal i kreira fascikle i podfascikle. Delimična in-memory implementacija; nisu kompletni ni ST-009 ni ST-010 (videti *Ograničenja*). Poslovni scenario, pravila i preostali rad: [poslovni-scenario.md](docs/st-009-st-010/poslovni-scenario.md).
 
 ### Pokretanje
 
 ```bash
-dotnet run --project src/ConsoleUi -- st-009   # kreiranje, izmena, prilozi i spoljna veza
-dotnet run --project src/Api                   # HTTP endpointi (tabela ispod)
+dotnet run --project src/ConsoleUi -- st-009-010   # ST-009 materijali i ST-010 fascikle i struktura (radi i st-009)
+dotnet run --project src/Api                       # HTTP endpointi (tabela ispod)
 dotnet test Solution.sln --filter "FullyQualifiedName~Material|FullyQualifiedName~Attachment"
 ```
 
@@ -715,32 +742,40 @@ Konzolni scenario radi sa sintetičkim nastavnikom i izvođenjem; prilozi se ču
 
 ### Urađeno
 
-- **Domain:** `Material` (nacrt, objavljen, povučen), `MaterialAttachment`, `MaterialExternalLink`.
-- **Application:** `CreateMaterialHandler`, `UpdateMaterialDetailsHandler`, `PublishMaterialHandler`, `UploadMaterialAttachmentsHandler` i `AttachFileToMaterialHandler`, `RemoveMaterialAttachmentHandler`, `AddMaterialExternalLinkHandler`; `AttachmentUploadPolicy` (tip i veličina priloga).
-- **Portovi:** `IMaterialRepository`, `IMaterialAttachmentRepository`, `IAttachmentFileStorage`, `IMaterialExternalLinkRepository`, `IOfferingStaffChecker`.
-- **Infrastructure:** InMemory repozitorijumi, `LocalDiskAttachmentFileStorage` ([ADR-0001](docs/adr/0001-skladistenje-priloga-materijala.md)), privremeni `InMemoryOfferingStaffChecker`.
-- **Api:** `MaterialEndpoints` (kreiranje, otpremanje i uklanjanje priloga); registracija u `src/Api/Program.cs`.
-- **ConsoleUi:** `St009Scenario` sa formama za kreiranje, izmenu, otpremanje i spoljnu vezu.
-- **Greške:** slučajevi upotrebe vraćaju `MaterialResult` umesto izuzetaka ([ADR-0005](docs/adr/0005-material-result-umesto-izuzetaka-st-009.md)); preostali izuzeci (pri pokretanju u `src/Api/Program.cs`, u konstruktoru `LocalDiskAttachmentFileStorage` i `NotSupportedException` u `ByteCountingStream`) navedeni su kao otvorena pitanja u ADR-0005.
+- **Domain:** `Material` (nacrt, objavljen, povučen), `MaterialAttachment`, `MaterialExternalLink`; ST-010: `MaterialFolder` (fascikla).
+- **Application:** `CreateMaterialHandler`, `UpdateMaterialDetailsHandler`, `PublishMaterialHandler`, `WithdrawMaterialHandler`, `UploadMaterialAttachmentsHandler` i `AttachFileToMaterialHandler`, `RemoveMaterialAttachmentHandler`, `AddMaterialExternalLinkHandler`, `RemoveMaterialExternalLinkHandler`; za čitanje `ListMaterialsForStaffHandler`, `GetMaterialForStaffHandler`, `ListPublishedMaterialsForStudentHandler`, `GetMaterialDetailsHandler`, `DownloadMaterialAttachmentHandler`; `AttachmentUploadPolicy` (tip i veličina priloga); ST-010: `CreateMaterialFolderHandler`, `RenameMaterialFolderHandler` (preimenovanje fascikle), `MoveMaterialToFolderHandler` (premeštanje materijala), za čitanje `GetMaterialStructureForStaffHandler` (stablo fascikli i materijala).
+- **Portovi:** `IMaterialRepository`, `IMaterialAttachmentRepository`, `IAttachmentFileStorage`, `IMaterialExternalLinkRepository`, `IOfferingStaffChecker`; ST-010: `IMaterialFolderRepository`.
+- **Infrastructure:** InMemory repozitorijumi (za fascikle `InMemoryMaterialFolderRepository`), `LocalDiskAttachmentFileStorage` ([ADR-0001](docs/adr/0001-skladistenje-priloga-materijala.md)), privremeni `InMemoryOfferingStaffChecker`.
+- **Api:** `MaterialEndpoints` (kreiranje, lista za studenta, otpremanje, preuzimanje i uklanjanje priloga, uklanjanje veze); `MaterialFolderEndpoints` (ST-010: kreiranje i preimenovanje fascikle, premeštanje materijala i čitanje strukture); registracija u `src/Api/Program.cs`.
+- **ConsoleUi:** `St009St010Scenario` sa formama za kreiranje (sa izborom fascikle, ST-010), izmenu, otpremanje, spoljnu vezu, uklanjanje priloga i veza, objavu i povlačenje, listom za studenta, formama za kreiranje i preimenovanje fascikle, akcijom „Premesti u…” za materijal i prikazom strukture za nastavnika, sa opcijom za novu podfasciklu (ST-010).
+- **Greške:** slučajevi upotrebe vraćaju `MaterialResult` umesto izuzetaka ([ADR-0005](docs/adr/0005-material-result-umesto-izuzetaka-st-009.md)); preostali `NotSupportedException` u `ByteCountingStream` naveden je kao otvoreno pitanje u ADR-0005.
 
 ### HTTP endpointi
 
 | Ruta | Namena | Ishodi |
 | --- | --- | --- |
-| `POST /offerings/{offeringId}/materials` | kreiranje materijala (nacrt) | `201`; `400` neispravan unos; `403` nije osoblje izvođenja |
-| `POST /materials/{materialId}/attachments` | otpremanje jedne ili više datoteka | `201`; `200` ako deo datoteka nije sačuvan; `400`; `403`; `404` |
+| `POST /offerings/{offeringId}/materials` | kreiranje materijala (nacrt) u korenu ili, uz opcioni `folderId`, u fascikli (ST-010) | `201`; `400` neispravan unos ili je `folderId` `null`; `403` nije osoblje izvođenja; `404` fascikla ne postoji na tom izvođenju |
+| `POST /materials/{materialId}/attachments` | otpremanje jedne ili više datoteka | `201`; `200` ako deo datoteka nije sačuvan (te datoteke imaju `saved: false` i prazan `attachment`); `400`; `403`; `404` |
 | `DELETE /materials/{materialId}/attachments/{attachmentId}` | uklanjanje priloga | `204`; `400`; `403`; `404` |
+| `DELETE /materials/{materialId}/links/{linkId}` | uklanjanje spoljne veze | `204`; `400`; `403`; `404` |
+| `GET /offerings/{offeringId}/materials` | lista objavljenih materijala za studenta izvođenja | `200`; `403` nije aktivan student izvođenja |
+| `GET /materials/{materialId}/attachments/{attachmentId}` | preuzimanje priloga (osoblje ili student izvođenja) | `200`; `403`; `404`; `500` greška čitanja datoteke |
+| `POST /offerings/{offeringId}/material-folders` | ST-010: kreiranje fascikle u korenu izvođenja ili, uz opcioni `parentFolderId`, u nadređenoj fascikli | `201`; `400` prazan naziv ili je `parentFolderId` `null`; `403` nije osoblje izvođenja; `404` nadređena fascikla ne postoji na tom izvođenju; `409` naziv ili mesto već zauzeto |
+| `PUT /material-folders/{folderId}/name` | ST-010: preimenovanje fascikle (telo `{"name": "..."}`) | `200`; `400` prazan naziv; `403` nije osoblje izvođenja; `404` fascikla ne postoji; `409` naziv već zauzet na tom nivou |
+| `PUT /materials/{materialId}/folder` | ST-010: premeštanje materijala u fasciklu (telo `{"folderId": "..."}`) ili u koren izvođenja (`folderId` je izričito `00000000-0000-0000-0000-000000000000`, `MaterialFolder.RootId`) | `204`; `400` `folderId` nije poslat ili je `null`; `403` nije osoblje izvođenja materijala; `404` materijal ne postoji ili fascikla ne postoji na izvođenju materijala; `409` drugi zahtev je u međuvremenu izmenio materijal |
+| `GET /offerings/{offeringId}/material-folders` | ST-010: struktura fascikli i materijala za nastavnika, sa stanjem objave | `200`; `403` nije osoblje izvođenja; `500` neispravni podaci o fasciklama |
 
-Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje demo prijava tima ST-006 (samo Development), dok ST-002 ne doda pravu prijavu. Greške prevodi `MaterialEndpoints.ToHttp`.
+Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje demo prijava tima ST-006 (samo Development), dok ST-002 ne doda pravu prijavu. Greške prevodi `MaterialEndpoints.ToHttp`, a za fascikle `MaterialFolderEndpoints.ToHttp`.
 
 ### Poslovna pravila
 
 - Materijal pripada konkretnom izvođenju predmeta; naziv je obavezan, opis nije. Novi materijal je nacrt.
 - Uređivati sme samo nastavno osoblje tog izvođenja; pravo se proverava u Application sloju nad konkretnim zapisom.
-- Objavljuje se samo nacrt.
+- Objavljuje se nacrt ili povučen materijal; objava se odbija ako nekom prilogu nedostaje datoteka.
 - Dozvoljeni tipovi i najveća veličina priloga su u `src/Api/appsettings.json` (`MaterialAttachments`, [ADR-0002](docs/adr/0002-ogranicenje-tipa-i-velicine-priloga.md)). Konfiguraciju proverava `AttachmentUploadPolicy.Create`; neispravna konfiguracija (kod `konfiguracija.neispravna`) zaustavlja pokretanje.
 - Neuspelo slanje ne prijavljuje uspeh i ne ostavlja zapis priloga bez datoteke.
 - Spoljna veza mora biti puna adresa.
+- Izmena materijala se čuva samo ako ga niko nije izmenio posle učitavanja (`Material.Version`); inače se odbija (kod `materijal.zastarela_verzija`), a ranija izmena ostaje.
 - Odbijena operacija ne menja prethodno važeće stanje.
 
 ### Integracija sa drugim delovima
@@ -748,15 +783,16 @@ Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje dem
 | Deo | Smer | Interfejs | Status |
 | --- | --- | --- | --- |
 | ST-002 prijava | ST-009 koristi | identitet korisnika (`ClaimTypes.NameIdentifier`) | privremeno demo prijava ST-006 |
-| ST-005 nastavnici i saradnici | ST-009 koristi | `IOfferingStaffChecker` | privremeni `InMemoryOfferingStaffChecker` |
-| ST-006 upis studenata | ST-009 koristi | članstvo studenta u izvođenju | planirano |
-| ST-010 organizacija materijala | ST-010 koristi ST-009 | `Material.Id` | planirano |
+| ST-005 nastavnici i saradnici | ST-009 koristi | `IOfferingStaffChecker` | privremeni `InMemoryOfferingStaffChecker`; interfejs ST-005 postoji (`ITeachingStaffQueries`), nedostaje naš adapter |
+| ST-006 upis studenata | ST-009 koristi | članstvo studenta u izvođenju (`IMembershipReader` iz ST-018) | povezano u API-ju (`EnrollmentMembershipReader`) |
+| ST-010 organizacija materijala | ST-010 koristi ST-009 | `Material.Id` | planirano; urađeno kreiranje fascikle u korenu izvođenja (HTTP i ConsoleUi), kreiranje podfascikle (HTTP i ConsoleUi), preimenovanje fascikle (HTTP i ConsoleUi), izbor fascikle pri kreiranju materijala (HTTP i ConsoleUi), premeštanje materijala (HTTP i ConsoleUi) i prikaz strukture za nastavnika (HTTP i ConsoleUi) |
 
 ### Ograničenja
 
-- Objava postoji samo u Application sloju (nema HTTP ni konzolnog ulaza); proverava se testom `PublishMaterialHandlerTests`.
-- Izmena materijala i spoljne veze imaju samo konzolni ulaz.
-- Povlačenje materijala i pregled/preuzimanje za studente nisu implementirani.
+- Izmena, objava i povlačenje materijala i dodavanje spoljne veze imaju samo konzolni ulaz (nema HTTP endpointa).
+- Detalji materijala za studenta nemaju HTTP endpoint; `MaterialDetailsView` i `AttachmentDownloadView` nisu uključeni u konzolni scenario.
+- U API-ju uređivanje materijala i fascikli za sada vraća `403`, jer privremeni `InMemoryOfferingStaffChecker` nema angažovanja. Potreban interfejs tima ST-005 već postoji (`ITeachingStaffQueries.IsStaffOnOfferingAsync`); nedostaje naš adapter koji ga povezuje sa `IOfferingStaffChecker`.
+- ST-010: uklanjanje fascikle, promena redosleda, premeštanje fascikli i prikaz studentu nisu implementirani. Preimenovanje menja samo naziv fascikle, ne i njeno mesto.
 - Podaci su u memoriji i gube se po zaustavljanju; datoteke priloga su na lokalnom disku.
 
 ### Dijagrami i dokumenti
@@ -878,6 +914,17 @@ Nije povezano: dorada kao nova verzija predaje (`Application/Reviews/Dorada`, `V
 - ST-012 treba da ponudi čitanje svih predaja zadatka, da bi `ISubmittedWorkReader` mogao da čita njihovu evidenciju. To je promena njihovog ugovora i treba je dogovoriti sa njima.
 - Dorada: da li nova verzija rada ide kroz evidenciju predaja ST-012 (nova predaja uz novi rok) ili kroz zaseban model `VerzijaPredaje`? Od toga zavisi povezivanje `PredajDoraduHandler`. `OdobriDoraduHandler` se preklapa sa objavom pregleda sa ishodom Potrebna dorada.
 - Nacrt pregleda pripada prvom nastavniku koji ga sačuva; drugi angažovani nastavnik ne može da ga menja ni objavi. Da li je to namera?
+
+## ST-002: Čuvanje korisnika i lozinki
+
+Pri `dotnet run --project src/Api` i pokretanju iz Visual Studija nalozi se čuvaju u `src/Api/App_Data/st-002/korisnici.json` (podešavanje `Users:JsonFilePath` u `launchSettings.json`) i ostaju posle ponovnog pokretanja. Bez tog podešavanja, kao u testovima, skladište je u memoriji.
+
+- Korisničko ime je jedinstveno bez razlike u veličini slova.
+- Lozinka se čuva samo kao PBKDF2-SHA256 heš sa solju (`IPasswordHasher`, `User.SetPasswordHash`).
+- Neispravan fajl zaustavlja pokretanje API-ja uz poruku i ne prepisuje se.
+- Prijava, odjava i promena lozinke nisu deo ovog dela.
+
+Kod: `src/Domain/Users/User.Password.cs`, `src/Application/Users/IPasswordHasher.cs`, `src/Infrastructure/Security/Pbkdf2PasswordHasher.cs`, `src/Infrastructure/Users/JsonUserRepository.cs`, `src/Api/Users/UserStorageExtensions.cs`. Odluka: [ADR-0009](docs/adr/0009-cuvanje-korisnika-i-lozinki.md).
 
 ## ST-001: Registracija korisnika i verifikacija email adrese
 

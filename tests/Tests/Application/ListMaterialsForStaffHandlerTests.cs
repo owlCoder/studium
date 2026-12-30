@@ -29,7 +29,7 @@ public sealed class ListMaterialsForStaffHandlerTests
 
     private async Task<Material> AddAsync(string name, bool publish = false, Guid? offeringId = null)
     {
-        var material = new Material(Guid.NewGuid(), offeringId ?? OfferingId, name, null);
+        var material = new Material(Guid.NewGuid(), offeringId ?? OfferingId, name, string.Empty);
         if (publish)
             material.Publish();
         await _materials.AddAsync(material);
@@ -60,10 +60,10 @@ public sealed class ListMaterialsForStaffHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
-            Assert.That(result.Value, Is.EqualTo(new[]
+            Assert.That(result.Value.Select(m => (m.Id, m.Name, m.PublicationState)), Is.EqualTo(new[]
             {
-                new StaffMaterialListItem(draft.Id, "Nacrt predavanja", MaterialPublicationState.Draft),
-                new StaffMaterialListItem(published.Id, "Predavanje 1", MaterialPublicationState.Published)
+                (draft.Id, "Nacrt predavanja", MaterialPublicationState.Draft),
+                (published.Id, "Predavanje 1", MaterialPublicationState.Published)
             }));
         });
     }
@@ -77,9 +77,9 @@ public sealed class ListMaterialsForStaffHandlerTests
 
         var result = await CreateHandler().HandleAsync(new ListMaterialsForStaffQuery(TeacherId, OfferingId));
 
-        Assert.That(result.Value, Is.EqualTo(new[]
+        Assert.That(result.Value.Select(m => (m.Id, m.Name, m.PublicationState)), Is.EqualTo(new[]
         {
-            new StaffMaterialListItem(withdrawn.Id, "Stara skripta", MaterialPublicationState.Withdrawn)
+            (withdrawn.Id, "Stara skripta", MaterialPublicationState.Withdrawn)
         }));
     }
 

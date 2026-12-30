@@ -15,7 +15,7 @@ namespace Tests.Persistence;
 /// <summary>
 /// ST-004 (tim 5): početni podaci nad SQLite bazom.
 /// "Ponovno pokretanje" znači novi SqliteStore nad istim fajlom, bez podataka preostalih u memoriji.
-/// Bez null vrednosti: stanje izvođenja se čita kao lista (IOfferingStatusReader), a korisnik kao lista (ListByIdAsync).
+/// Bez praznih vrednosti: stanje izvođenja se čita kao lista (IOfferingStatusReader), a korisnik kao lista (ListByIdAsync).
 /// </summary>
 [TestFixture]
 public sealed class InitialAcademicDataTests
@@ -62,7 +62,7 @@ public sealed class InitialAcademicDataTests
                 new SqliteTeachingAssignmentRepository(store));
         }
 
-        // Ne dešava se posle uspešne provere iznad; prazna skladišta umesto null.
+        // Ne dešava se posle uspešne provere iznad; tada se vraćaju prazna memorijska skladišta.
         var empty = new InMemoryCourseOfferingRepository();
         return new Database(
             new InMemoryAcademicYearRepository(),

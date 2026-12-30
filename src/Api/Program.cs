@@ -7,6 +7,9 @@ using Api.Identity;
 using Api.Materials;
 using Api.Reviews;
 using Api.Courses;
+using Api.Courses.Access;
+using Application.Courses.Access;
+using Infrastructure.Courses.Access;
 using Api.TeachingSessions;
 using Application.Courses;
 using Application.Users;
@@ -64,8 +67,19 @@ builder.Services.AddSingleton<
 builder.Services.AddScoped<CreateCourseHandler>();
 builder.Services.AddSingleton<ICourseReader, InMemoryCourseStoreReader>();
 builder.Services.AddScoped<ListCoursesHandler>();
-builder.Services.AddSingleton<IUserRepository>(_ => new InMemoryUserRepository(DemoUsers.Seed()));
+// ST-002: heširanje lozinki i skladište korisnika (memorija ili JSON, ADR-0009).
+var userStorage = builder.Services.AddUserStorage(builder.Configuration);
+if (userStorage.IsFailure)
+{
+    Console.Error.WriteLine(userStorage.Error);
+    Environment.ExitCode = 1;
+    return;
+}
 builder.Services.AddScoped<AdministratorGuard>();
+// ST-003: provera identiteta, uloge i stanja naloga pri svakom zahtevu (RequireRoles).
+builder.Services.AddScoped<IRequestIdentityResolver, SessionRequestIdentityResolver>();
+builder.Services.AddScoped<IAccountReader, UserRepositoryAccountReader>();
+builder.Services.AddScoped<AuthorizeRequestHandler>();
 builder.Services.AddScoped<SearchCoursesHandler>();
 builder.Services.AddScoped<GetCourseHandler>();
 // Users: status i deaktivacija (Stefan)
@@ -95,6 +109,9 @@ builder.Services.AddSingleton<Application.Academic.IOfferingStatusReader>(sp =>
 
 // ST-004: veb ulaz za stanje izvođenja (GET /offerings/statuses, samo administrator).
 builder.Services.AddScoped<Application.Academic.GetOfferingStatusesHandler>();
+
+// ST-005: nastavno osoblje se bira iz stvarnih korisničkih naloga (ST-001).
+builder.Services.AddSingleton<Application.Staff.IUserDirectory, Infrastructure.Staff.UserAccountDirectory>();
 
 // Iz main (ST-006): upisi i pristup izvođenju preko kontrolera.
 builder.Services.AddControllers();
@@ -311,6 +328,14 @@ builder.Services.AddScoped<CreateMaterialHandler>();
 // ST-005 još nije integrisan: privremeni adapter bez angažovanja odbija sve (403).
 builder.Services.AddSingleton<IOfferingStaffChecker>(_ => new InMemoryOfferingStaffChecker());
 
+// ST-010 (US-01): fascikle materijala; memorijsko skladište do odluke o bazi (ADR).
+// Pravo proverava isti IOfferingStaffChecker kao ST-009.
+builder.Services.AddSingleton<IMaterialFolderRepository, InMemoryMaterialFolderRepository>();
+builder.Services.AddScoped<CreateMaterialFolderHandler>();
+builder.Services.AddScoped<RenameMaterialFolderHandler>();
+builder.Services.AddScoped<MoveMaterialToFolderHandler>();
+builder.Services.AddScoped<GetMaterialStructureForStaffHandler>();
+
 // ST-009 (US-10): lista objavljenih materijala za upisanog studenta (ST-006).
 // Članstvo proverava IMembershipReader registrovan gore za ST-018 (EnrollmentMembershipReader,
 // stvarni upisi iz ST-006); ST-009 ne registruje sopstveni adapter za taj port.
@@ -437,6 +462,13 @@ if (app.Environment.IsDevelopment())
     app.Logger.LogInformation("Demo token sesije asistentkinje (samo Development): {DemoToken}",
         DemoSession.StartForDemoAssistant(sessions, accounts));
 
+    // ST-003: demo sesija administratora, za ručnu proveru zaštićenog kataloga.
+    var adminToken = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+    if (sessions.Register(adminToken, DemoUsers.AdminId).IsSuccess)
+    {
+        app.Logger.LogInformation("Demo token sesije administratora (samo Development): {DemoToken}", adminToken);
+    }
+
     // ST-013 (tim 8): demo zadatak na ERS (10 studenata, 7 predaja, 4 pregledane) za demo nastavnika.
     SubmissionReviewDemo.Seed(
         app.Services.GetRequiredService<InMemorySubmissionReviewStore>(),
@@ -502,6 +534,9 @@ app.MapStudentAssignmentEndpoints();
 
 // ST-009: endpointi za nastavne materijale i priloge (src/Api/Materials/MaterialEndpoints.cs).
 app.MapMaterialEndpoints();
+
+// ST-010: endpointi za fascikle materijala (src/Api/Materials/MaterialFolderEndpoints.cs).
+app.MapMaterialFolderEndpoints();
 
 // ST-014: endpointi za pregled rada (src/Api/Reviews/ReviewEndpoints.cs).
 app.MapReviewEndpoints();
