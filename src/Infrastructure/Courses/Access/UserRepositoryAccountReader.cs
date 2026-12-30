@@ -1,5 +1,7 @@
 using Application.Courses.Access;
 using Application.Users;
+using Domain.Common;
+using Domain.Users;
 
 namespace Infrastructure.Courses.Access;
 
@@ -16,12 +18,13 @@ public sealed class UserRepositoryAccountReader : IAccountReader
         _users = users;
     }
 
-    public async Task<AccountInfo?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<Result<AccountInfo>> FindByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var user = await _users.GetByIdAsync(id, cancellationToken);
 
         return user is null
-            ? null
-            : new AccountInfo(user.Id, user.Role, user.IsActive, user.IsActivated);
+            ? Result<AccountInfo>.Failure(UserErrorCodes.UserNotFound)
+            : Result<AccountInfo>.Success(
+                new AccountInfo(user.Id, user.Role, user.IsActive, user.IsActivated));
     }
 }
