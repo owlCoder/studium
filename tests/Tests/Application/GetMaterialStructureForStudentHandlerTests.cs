@@ -49,16 +49,16 @@ public sealed class GetMaterialStructureForStudentHandlerTests
                 cancellationToken);
     }
 
-    private async Task<MaterialFolder> AddFolderAsync(string name, Guid? parentId = null, Guid? offeringId = null)
+    private async Task<MaterialFolder> AddFolderAsync(string name, Guid parentId = default, Guid? offeringId = null)
     {
         var folder = new MaterialFolder(Guid.NewGuid(), offeringId ?? OfferingId, parentId, name, 0);
         await _folders.AddAsync(folder);
         return folder;
     }
 
-    private async Task<Material> AddMaterialAsync(string name, Guid? folderId, bool publish = true)
+    private async Task<Material> AddMaterialAsync(string name, Guid folderId, bool publish = true)
     {
-        var material = new Material(Guid.NewGuid(), OfferingId, name, null, folderId);
+        var material = new Material(Guid.NewGuid(), OfferingId, name, "", folderId);
         if (publish)
             material.Publish();
         await _materials.AddAsync(material);
@@ -82,7 +82,7 @@ public sealed class GetMaterialStructureForStudentHandlerTests
     {
         var parent = await AddFolderAsync("Vežbe");
         var child = await AddFolderAsync("Vežba 1", parent.Id);
-        var inRoot = await AddMaterialAsync("Plan rada", folderId: null);
+        var inRoot = await AddMaterialAsync("Plan rada", folderId: MaterialFolder.RootId);
         var inChild = await AddMaterialAsync("Zadaci", child.Id);
 
         var result = await HandleAsync(StudentId);
@@ -125,6 +125,21 @@ public sealed class GetMaterialStructureForStudentHandlerTests
         Assert.That(result.Value.Folders.Single().Materials, Is.Empty);
     }
 
+    [Test]
+    public async Task HandleAsync_HiddenMaterialsInRoot_AreNotInTree()
+    {
+        var published = await AddMaterialAsync("Plan rada", folderId: MaterialFolder.RootId);
+        await AddMaterialAsync("Nacrt", folderId: MaterialFolder.RootId, publish: false);
+        var withdrawn = await AddMaterialAsync("Povučen", folderId: MaterialFolder.RootId);
+        withdrawn.Withdraw();
+        Assert.That((await _materials.UpdateAsync(withdrawn)).IsSuccess, Is.True);
+
+        var result = await HandleAsync(StudentId);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error.Message);
+        Assert.That(result.Value.Materials.Select(m => m.Id), Is.EqualTo(new[] { published.Id }));
+    }
+
     // Negativno ponašanje
 
     [Test]
@@ -153,6 +168,20 @@ public sealed class GetMaterialStructureForStudentHandlerTests
     }
 
     // Granični slučaj
+
+    // Skriven materijal se izostavlja pre sastavljanja stabla, pa ni njegova neispravna
+    // fascikla ne utiče na odgovor studentu.
+    [Test]
+    public async Task HandleAsync_HiddenMaterialInMissingFolder_DoesNotBreakTree()
+    {
+        await AddFolderAsync("Vežbe");
+        await AddMaterialAsync("Nacrt", Guid.NewGuid(), publish: false);
+
+        var result = await HandleAsync(StudentId);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error.Message);
+        Assert.That(result.Value.Folders.Single().Materials, Is.Empty);
+    }
 
     [Test]
     public async Task HandleAsync_OfferingWithoutContent_ReturnsEmptyTree()

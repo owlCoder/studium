@@ -64,7 +64,7 @@ public sealed class CreateMaterialHandlerTests
         var handler = new CreateMaterialHandler(repository, _folders, StaffOnOffering());
 
         var result = await handler.HandleAsync(
-            new CreateMaterialCommand(TeacherId, OfferingId, "Predavanje 1", null));
+            new CreateMaterialCommand(TeacherId, OfferingId, "Predavanje 1", string.Empty));
 
         Assert.That(result.IsSuccess, Is.True);
         var saved = await repository.GetByIdAsync(result.Value);
@@ -79,7 +79,7 @@ public sealed class CreateMaterialHandlerTests
         var repository = new InMemoryMaterialRepository();
         var handler = new CreateMaterialHandler(repository, _folders, StaffOnOffering());
 
-        var result = await handler.HandleAsync(new CreateMaterialCommand(TeacherId, OfferingId, "A", null));
+        var result = await handler.HandleAsync(new CreateMaterialCommand(TeacherId, OfferingId, "A", string.Empty));
 
         Assert.That(result.IsSuccess, Is.True);
         var saved = (await repository.GetByIdAsync(result.Value)).Value;
@@ -89,14 +89,13 @@ public sealed class CreateMaterialHandlerTests
     // Ranije Material_Constructor_RejectsBlankName: pravilo je prešlo iz Material u handler.
     [TestCase("")]
     [TestCase("   ")]
-    [TestCase(null)]
-    public async Task HandleAsync_RejectsBlankNameAndSavesNothing(string? name)
+    public async Task HandleAsync_RejectsBlankNameAndSavesNothing(string name)
     {
         var repository = RepositoryMock();
         var handler = new CreateMaterialHandler(repository.Object, _folders, StaffOnOffering());
 
         var result = await handler.HandleAsync(
-            new CreateMaterialCommand(TeacherId, OfferingId, name!, "Opis"));
+            new CreateMaterialCommand(TeacherId, OfferingId, name, "Opis"));
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error.Code, Is.EqualTo("materijal.validacija"));
@@ -113,8 +112,8 @@ public sealed class CreateMaterialHandlerTests
         var repository = new InMemoryMaterialRepository();
         var handler = new CreateMaterialHandler(repository, _folders, StaffOnOffering());
 
-        var first = await handler.HandleAsync(new CreateMaterialCommand(TeacherId, OfferingId, "Vezbe", null));
-        var second = await handler.HandleAsync(new CreateMaterialCommand(TeacherId, OfferingId, "Vezbe", null));
+        var first = await handler.HandleAsync(new CreateMaterialCommand(TeacherId, OfferingId, "Vezbe", string.Empty));
+        var second = await handler.HandleAsync(new CreateMaterialCommand(TeacherId, OfferingId, "Vezbe", string.Empty));
 
         Assert.That(first.IsSuccess, Is.True);
         Assert.That(second.IsSuccess, Is.True);
@@ -132,7 +131,7 @@ public sealed class CreateMaterialHandlerTests
         var handler = new CreateMaterialHandler(repository.Object, _folders, StaffOnOffering());
 
         var result = await handler.HandleAsync(
-            new CreateMaterialCommand(TeacherId, OfferingId, "Predavanje 1", null));
+            new CreateMaterialCommand(TeacherId, OfferingId, "Predavanje 1", string.Empty));
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error.Code, Is.EqualTo("materijal.duplikat"));
@@ -152,7 +151,7 @@ public sealed class CreateMaterialHandlerTests
         cts.Cancel();
 
         var result = await handler.HandleAsync(
-            new CreateMaterialCommand(TeacherId, OfferingId, "Predavanje 1", null), cts.Token);
+            new CreateMaterialCommand(TeacherId, OfferingId, "Predavanje 1", string.Empty), cts.Token);
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error.Code, Is.EqualTo("zahtev.otkazan"));
@@ -174,7 +173,7 @@ public sealed class CreateMaterialHandlerTests
         var handler = new CreateMaterialHandler(repository.Object, _folders, StaffOnOffering());
 
         var result = await handler.HandleAsync(
-            new CreateMaterialCommand(Guid.NewGuid(), OfferingId, "Predavanje 1", null));
+            new CreateMaterialCommand(Guid.NewGuid(), OfferingId, "Predavanje 1", string.Empty));
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
@@ -192,7 +191,7 @@ public sealed class CreateMaterialHandlerTests
         var otherOffering = Guid.NewGuid();
 
         var result = await handler.HandleAsync(
-            new CreateMaterialCommand(TeacherId, otherOffering, "Predavanje 1", null));
+            new CreateMaterialCommand(TeacherId, otherOffering, "Predavanje 1", string.Empty));
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
@@ -209,7 +208,7 @@ public sealed class CreateMaterialHandlerTests
         var handler = new CreateMaterialHandler(repository.Object, _folders, checker.Object);
 
         var result = await handler.HandleAsync(
-            new CreateMaterialCommand(Guid.Empty, OfferingId, "Predavanje 1", null));
+            new CreateMaterialCommand(Guid.Empty, OfferingId, "Predavanje 1", string.Empty));
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
@@ -229,7 +228,7 @@ public sealed class CreateMaterialHandlerTests
         var handler = new CreateMaterialHandler(repository.Object, _folders, StaffOnOffering());
 
         var result = await handler.HandleAsync(
-            new CreateMaterialCommand(TeacherId, Guid.Empty, "Predavanje 1", null));
+            new CreateMaterialCommand(TeacherId, Guid.Empty, "Predavanje 1", string.Empty));
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
@@ -246,7 +245,7 @@ public sealed class CreateMaterialHandlerTests
 
         // Korisnik van osoblja dobija odbijanje pristupa, ne grešku validacije.
         var result = await handler.HandleAsync(
-            new CreateMaterialCommand(Guid.NewGuid(), OfferingId, "   ", null));
+            new CreateMaterialCommand(Guid.NewGuid(), OfferingId, "   ", string.Empty));
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
@@ -261,7 +260,7 @@ public sealed class CreateMaterialHandlerTests
             .ReturnsAsync(true);
         var handler = new CreateMaterialHandler(repository.Object, _folders, checker.Object);
 
-        var result = await handler.HandleAsync(new CreateMaterialCommand(TeacherId, OfferingId, "Predavanje 1", null));
+        var result = await handler.HandleAsync(new CreateMaterialCommand(TeacherId, OfferingId, "Predavanje 1", string.Empty));
 
         Assert.That(result.IsSuccess, Is.True);
         checker.Verify(x => x.IsStaffOnOfferingAsync(
@@ -270,7 +269,7 @@ public sealed class CreateMaterialHandlerTests
 
     // --- Fascikla materijala (ST-010, US-05) ---
 
-    private async Task<Guid> AddFolderAsync(Guid offeringId, Guid? parentId = null)
+    private async Task<Guid> AddFolderAsync(Guid offeringId, Guid parentId = default)
     {
         var folder = new MaterialFolder(Guid.NewGuid(), offeringId, parentId, "Vežbe", 0);
         Assert.That((await _folders.AddAsync(folder)).IsSuccess, Is.True);
@@ -284,10 +283,10 @@ public sealed class CreateMaterialHandlerTests
         var folders = new Mock<IMaterialFolderRepository>(MockBehavior.Strict);
         var handler = new CreateMaterialHandler(repository, folders.Object, StaffOnOffering());
 
-        var result = await handler.HandleAsync(new CreateMaterialCommand(TeacherId, OfferingId, "Zadaci", null));
+        var result = await handler.HandleAsync(new CreateMaterialCommand(TeacherId, OfferingId, "Zadaci", string.Empty));
 
         Assert.That(result.IsSuccess, Is.True);
-        Assert.That((await repository.GetByIdAsync(result.Value)).Value.FolderId, Is.Null);
+        Assert.That((await repository.GetByIdAsync(result.Value)).Value.FolderId, Is.EqualTo(MaterialFolder.RootId));
         folders.VerifyNoOtherCalls();
     }
 
@@ -302,7 +301,7 @@ public sealed class CreateMaterialHandlerTests
         var handler = new CreateMaterialHandler(repository, _folders, StaffOnOffering());
 
         var result = await handler.HandleAsync(
-            new CreateMaterialCommand(TeacherId, OfferingId, "Zadaci", null, folderId));
+            new CreateMaterialCommand(TeacherId, OfferingId, "Zadaci", string.Empty, folderId));
 
         Assert.That(result.IsSuccess, Is.True);
         Assert.That((await repository.GetByIdAsync(result.Value)).Value.FolderId, Is.EqualTo(folderId));
@@ -318,7 +317,7 @@ public sealed class CreateMaterialHandlerTests
         var handler = new CreateMaterialHandler(repository.Object, _folders, StaffOnOffering());
 
         var result = await handler.HandleAsync(
-            new CreateMaterialCommand(TeacherId, OfferingId, "Zadaci", null, folderId));
+            new CreateMaterialCommand(TeacherId, OfferingId, "Zadaci", string.Empty, folderId));
 
         Assert.Multiple(() =>
         {
@@ -330,18 +329,20 @@ public sealed class CreateMaterialHandlerTests
         repository.Verify(x => x.AddAsync(It.IsAny<Material>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    // Prazan identifikator nije isto što i koren (null), pa se ne prihvata prećutno.
+    // Izričito izabran koren je isto što i izostavljena fascikla: koren se ne traži u skladištu.
     [Test]
-    public async Task HandleAsync_EmptyFolderId_IsRejected()
+    public async Task HandleAsync_RootId_CreatesMaterialInRootWithoutReadingFolders()
     {
-        var repository = RepositoryMock();
-        var handler = new CreateMaterialHandler(repository.Object, _folders, StaffOnOffering());
+        var repository = new InMemoryMaterialRepository();
+        var folders = new Mock<IMaterialFolderRepository>(MockBehavior.Strict);
+        var handler = new CreateMaterialHandler(repository, folders.Object, StaffOnOffering());
 
         var result = await handler.HandleAsync(
-            new CreateMaterialCommand(TeacherId, OfferingId, "Zadaci", null, Guid.Empty));
+            new CreateMaterialCommand(TeacherId, OfferingId, "Zadaci", string.Empty, MaterialFolder.RootId));
 
-        Assert.That(result.Error.Code, Is.EqualTo("fascikla.nije_pronadjena"));
-        repository.Verify(x => x.AddAsync(It.IsAny<Material>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That((await repository.GetByIdAsync(result.Value)).Value.FolderId, Is.EqualTo(MaterialFolder.RootId));
+        folders.VerifyNoOtherCalls();
     }
 
     [Test]
@@ -352,7 +353,7 @@ public sealed class CreateMaterialHandlerTests
         var handler = new CreateMaterialHandler(repository.Object, folders.Object, StaffOnOffering());
 
         var result = await handler.HandleAsync(
-            new CreateMaterialCommand(Guid.NewGuid(), OfferingId, "Zadaci", null, Guid.NewGuid()));
+            new CreateMaterialCommand(Guid.NewGuid(), OfferingId, "Zadaci", string.Empty, Guid.NewGuid()));
 
         Assert.That(result.Error.Code, Is.EqualTo("materijal.pristup_odbijen"));
         folders.VerifyNoOtherCalls();
@@ -370,7 +371,7 @@ public sealed class CreateMaterialHandlerTests
         var handler = new CreateMaterialHandler(repository.Object, folders.Object, StaffOnOffering());
 
         var result = await handler.HandleAsync(
-            new CreateMaterialCommand(TeacherId, OfferingId, "Zadaci", null, Guid.NewGuid()));
+            new CreateMaterialCommand(TeacherId, OfferingId, "Zadaci", string.Empty, Guid.NewGuid()));
 
         Assert.That(result.Error.Code, Is.EqualTo("zahtev.otkazan"));
         repository.Verify(x => x.AddAsync(It.IsAny<Material>(), It.IsAny<CancellationToken>()), Times.Never);

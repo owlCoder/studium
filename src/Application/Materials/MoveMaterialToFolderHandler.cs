@@ -1,3 +1,5 @@
+using Domain.Materials;
+
 namespace Application.Materials;
 
 /// <summary>
@@ -53,10 +55,10 @@ public sealed class MoveMaterialToFolderHandler
         if (!isStaff)
             return Failure("materijal.pristup_odbijen", "Samo nastavno osoblje izvođenja može premestiti materijal.");
 
-        // Koren izvođenja (null) uvek postoji; fascikla se traži samo kad je zadata.
-        if (command.TargetFolderId is Guid targetFolderId)
+        // Koren izvođenja uvek postoji; fascikla se traži samo kad je zadata.
+        if (command.TargetFolderId != MaterialFolder.RootId)
         {
-            var target = await _folders.GetByIdAsync(targetFolderId, cancellationToken);
+            var target = await _folders.GetByIdAsync(command.TargetFolderId, cancellationToken);
             if (target.IsFailure && target.Error.Code != "fascikla.nije_pronadjena")
                 return Failure(target.Error.Code, target.Error.Message);
 

@@ -23,9 +23,9 @@ public sealed class StaffMaterialFolderContentFormTests
         Guid? offeringId = null,
         CancellationToken cancellationToken = default)
     {
-        var exercises = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 0);
+        var exercises = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0);
         var first = new MaterialFolder(Guid.NewGuid(), OfferingId, exercises.Id, "Vežba 1", 0);
-        var exam = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Ispit", 1);
+        var exam = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Ispit", 1);
         var folders = new InMemoryMaterialFolderRepository();
         foreach (var folder in new[] { exercises, first, exam })
             await folders.AddAsync(folder);
@@ -40,8 +40,7 @@ public sealed class StaffMaterialFolderContentFormTests
                 materials,
                 folders,
                 new InMemoryOfferingStaffChecker([(TeacherId, OfferingId), (TeacherId, EmptyOfferingId)])),
-            new StringReader(userInput),
-            output);
+            new MaterialFolderBrowser(new StringReader(userInput), output));
 
         var result = await form.RunAsync(userId ?? TeacherId, offeringId ?? OfferingId, cancellationToken);
         return (result, output.ToString());
@@ -88,7 +87,7 @@ public sealed class StaffMaterialFolderContentFormTests
         Assert.That(LastScreen(output)[..2], Is.EqualTo(new[]
         {
             "Putanja: 0. Koren izvođenja › 1. Ispit",
-            StaffMaterialFolderContentForm.EmptyFolderMessage
+            MaterialFolderBrowser.EmptyFolderMessage
         }));
     }
 
@@ -169,7 +168,7 @@ public sealed class StaffMaterialFolderContentFormTests
         Assert.That(LastScreen(output), Is.EqualTo(new[]
         {
             "Putanja: 0. Koren izvođenja",
-            StaffMaterialFolderContentForm.EmptyFolderMessage
+            MaterialFolderBrowser.EmptyFolderMessage
         }));
     }
 

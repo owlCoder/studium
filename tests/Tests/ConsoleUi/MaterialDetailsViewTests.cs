@@ -46,7 +46,7 @@ public sealed class MaterialDetailsViewTests
         return (result, output.ToString());
     }
 
-    private async Task<Material> AddPublishedMaterialAsync(string? description)
+    private async Task<Material> AddPublishedMaterialAsync(string description)
     {
         var material = new Material(Guid.NewGuid(), Offering, "Vežbe 1", description);
         material.Publish();
@@ -115,7 +115,7 @@ public sealed class MaterialDetailsViewTests
     [Test]
     public async Task ShowAsync_EmptyMaterial_PrintsEmptyStates()
     {
-        var material = await AddPublishedMaterialAsync(description: null);
+        var material = await AddPublishedMaterialAsync(description: string.Empty);
 
         var (_, output) = await ShowAsync(Student, material.Id);
 

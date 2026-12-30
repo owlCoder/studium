@@ -47,7 +47,7 @@ public sealed class RenameMaterialFolderApiTests
     private IMaterialFolderRepository Folders => _factory.Services.GetRequiredService<IMaterialFolderRepository>();
 
     private async Task<MaterialFolder> AddFolderAsync(
-        string name, int sortOrder = 0, Guid? offeringId = null, Guid? parentId = null)
+        string name, int sortOrder = 0, Guid? offeringId = null, Guid parentId = default)
     {
         var folder = new MaterialFolder(Guid.NewGuid(), offeringId ?? OfferingId, parentId, name, sortOrder);
         Assert.That((await Folders.AddAsync(folder)).IsSuccess, Is.True);
@@ -71,10 +71,10 @@ public sealed class RenameMaterialFolderApiTests
     private static async Task<JsonDocument> ReadJsonAsync(HttpResponseMessage response) =>
         JsonDocument.Parse(await response.Content.ReadAsStringAsync());
 
-    private static async Task<string?> DetailAsync(HttpResponseMessage response)
+    private static async Task<string> DetailAsync(HttpResponseMessage response)
     {
         using var body = await ReadJsonAsync(response);
-        return body.RootElement.GetProperty("detail").GetString();
+        return body.RootElement.GetProperty("detail").GetString() ?? string.Empty;
     }
 
     [Test]
@@ -150,12 +150,13 @@ public sealed class RenameMaterialFolderApiTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public async Task Rename_BlankOrMissingName_Returns400UnderName(bool sendName)
+    private static IEnumerable<object> BodiesWithoutName() =>
+        [new { name = "   " }, new { name = (string?)null }, new { }];
+
+    [TestCaseSource(nameof(BodiesWithoutName))]
+    public async Task Rename_BlankNullOrMissingName_Returns400UnderName(object request)
     {
         var folder = await AddFolderAsync("Vežbe");
-        object request = sendName ? new { name = "   " } : new { };
 
         var response = await RenameAsync(TeacherId, folder.Id, request);
 

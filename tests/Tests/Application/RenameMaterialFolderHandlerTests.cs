@@ -30,7 +30,7 @@ public sealed class RenameMaterialFolderHandlerTests
     private static InMemoryOfferingStaffChecker Staff() => new([(TeacherId, OfferingId)]);
 
     private async Task<MaterialFolder> AddAsync(
-        string name, int sortOrder = 0, Guid? parentId = null, Guid? offeringId = null)
+        string name, int sortOrder = 0, Guid parentId = default, Guid? offeringId = null)
     {
         var folder = new MaterialFolder(Guid.NewGuid(), offeringId ?? OfferingId, parentId, name, sortOrder);
         Assert.That((await _repository.AddAsync(folder)).IsSuccess, Is.True);
@@ -142,12 +142,11 @@ public sealed class RenameMaterialFolderHandlerTests
     [TestCase("")]
     [TestCase("   ")]
     [TestCase("\t\n")]
-    [TestCase(null)]
-    public async Task HandleAsync_RejectsBlankNameAndChangesNothing(string? name)
+    public async Task HandleAsync_RejectsBlankNameAndChangesNothing(string name)
     {
         var folder = await AddAsync("Vežbe");
 
-        var result = await _handler.HandleAsync(Command(folder, name!));
+        var result = await _handler.HandleAsync(Command(folder, name));
 
         AssertFailure(result, "fascikla.validacija", "Naziv fascikle je obavezan.");
         Assert.That(await NameOfAsync(folder), Is.EqualTo("Vežbe"));
@@ -267,7 +266,7 @@ public sealed class RenameMaterialFolderHandlerTests
     [Test]
     public async Task HandleAsync_PassesRenameFailureUpward()
     {
-        var folder = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 0);
+        var folder = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0);
         var repository = new Mock<IMaterialFolderRepository>();
         repository
             .Setup(x => x.GetByIdAsync(folder.Id, It.IsAny<CancellationToken>()))

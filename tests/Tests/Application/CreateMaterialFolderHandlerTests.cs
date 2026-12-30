@@ -34,11 +34,11 @@ public sealed class CreateMaterialFolderHandlerTests
         string name,
         Guid? userId = null,
         Guid? offeringId = null,
-        Guid? parentFolderId = null) =>
+        Guid parentFolderId = default) =>
         new(userId ?? TeacherId, offeringId ?? OfferingId, name, parentFolderId);
 
     private async Task<IReadOnlyList<MaterialFolder>> RootFoldersAsync(Guid offeringId) =>
-        (await _repository.ListByParentAsync(offeringId, null)).Value;
+        (await _repository.ListByParentAsync(offeringId, MaterialFolder.RootId)).Value;
 
     private static void AssertFailure(MaterialResult<MaterialFolder> result, string code, string message) =>
         Assert.Multiple(() =>
@@ -63,7 +63,7 @@ public sealed class CreateMaterialFolderHandlerTests
             Assert.That(saved, Is.SameAs(result.Value));
             Assert.That(saved.Id, Is.Not.EqualTo(Guid.Empty));
             Assert.That(saved.CourseOfferingId, Is.EqualTo(OfferingId));
-            Assert.That(saved.ParentFolderId, Is.Null);
+            Assert.That(saved.ParentFolderId, Is.EqualTo(MaterialFolder.RootId));
             Assert.That(saved.Name, Is.EqualTo("Vežbe"));
             Assert.That(saved.SortOrder, Is.Zero);
         });
@@ -73,7 +73,7 @@ public sealed class CreateMaterialFolderHandlerTests
     public async Task HandleAsync_PlacesNextFolderAtTheEnd()
     {
         // Mesto 5 (a ne 0) pokazuje da se gleda najveći redosled, a ne broj fascikli.
-        await _repository.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Predavanja", 5));
+        await _repository.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Predavanja", 5));
 
         var result = await _handler.HandleAsync(Command("Vežbe"));
 
@@ -83,7 +83,7 @@ public sealed class CreateMaterialFolderHandlerTests
     [Test]
     public async Task HandleAsync_IgnoresSubfoldersWhenChoosingNameAndOrder()
     {
-        var parent = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Predavanja", 0);
+        var parent = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Predavanja", 0);
         await _repository.AddAsync(parent);
         await _repository.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, parent.Id, "Vežbe", 3));
 
@@ -97,7 +97,7 @@ public sealed class CreateMaterialFolderHandlerTests
     [Test]
     public async Task HandleAsync_ParentRemovedBeforeSaving_ReturnsNotFoundAndSavesNothing()
     {
-        var parent = new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Vežbe", 0);
+        var parent = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0);
         await _repository.AddAsync(parent);
         var repository = new Mock<IMaterialFolderRepository>();
         repository
@@ -158,9 +158,9 @@ public sealed class CreateMaterialFolderHandlerTests
     public async Task HandleAsync_PlacesNextSubfolderAtTheEndOfItsLevel()
     {
         var parentId = Guid.NewGuid();
-        await _repository.AddAsync(new MaterialFolder(parentId, OfferingId, null, "Vežbe", 0));
+        await _repository.AddAsync(new MaterialFolder(parentId, OfferingId, MaterialFolder.RootId, "Vežbe", 0));
         // Veći redosled u korenu ne sme da utiče na redosled u nadređenoj fascikli.
-        await _repository.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, null, "Predavanja", 9));
+        await _repository.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Predavanja", 9));
 
         var first = await _handler.HandleAsync(Command("Vežba 1", parentFolderId: parentId));
         await _repository.AddAsync(new MaterialFolder(Guid.NewGuid(), OfferingId, parentId, "Vežba 2", 5));
@@ -192,14 +192,22 @@ public sealed class CreateMaterialFolderHandlerTests
 
     // --- Nadređena fascikla (US-02) ---
 
-    private static IEnumerable<Guid> UnknownParentIds() => [Guid.NewGuid(), Guid.Empty];
+    // Koren uvek postoji, pa se ne traži u skladištu kao nadređena fascikla.
+    [Test]
+    public async Task HandleAsync_RootIdAsParent_CreatesFolderInRoot()
+    {
+        var result = await _handler.HandleAsync(Command("Vežbe", parentFolderId: MaterialFolder.RootId));
 
-    [TestCaseSource(nameof(UnknownParentIds))]
-    public async Task HandleAsync_RejectsUnknownParentAndSavesNothing(Guid parentId)
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That((await RootFoldersAsync(OfferingId)).Select(f => f.Id), Is.EqualTo(new[] { result.Value.Id }));
+    }
+
+    [Test]
+    public async Task HandleAsync_RejectsUnknownParentAndSavesNothing()
     {
         await _handler.HandleAsync(Command("Vežbe"));
 
-        var result = await _handler.HandleAsync(Command("Vežba 1", parentFolderId: parentId));
+        var result = await _handler.HandleAsync(Command("Vežba 1", parentFolderId: Guid.NewGuid()));
 
         AssertFailure(result, "fascikla.nije_pronadjena", "Nadređena fascikla ne postoji.");
         Assert.That((await _repository.ListByOfferingAsync(OfferingId)).Value, Has.Count.EqualTo(1));
@@ -259,10 +267,9 @@ public sealed class CreateMaterialFolderHandlerTests
     [TestCase("")]
     [TestCase("   ")]
     [TestCase("\t\n")]
-    [TestCase(null)]
-    public async Task HandleAsync_RejectsBlankNameAndSavesNothing(string? name)
+    public async Task HandleAsync_RejectsBlankNameAndSavesNothing(string name)
     {
-        var result = await _handler.HandleAsync(Command(name!));
+        var result = await _handler.HandleAsync(Command(name));
 
         AssertFailure(result, "fascikla.validacija", "Naziv fascikle je obavezan.");
         Assert.That(await RootFoldersAsync(OfferingId), Is.Empty);
@@ -352,7 +359,7 @@ public sealed class CreateMaterialFolderHandlerTests
     {
         var repository = new Mock<IMaterialFolderRepository>();
         repository
-            .Setup(x => x.ListByParentAsync(OfferingId, null, It.IsAny<CancellationToken>()))
+            .Setup(x => x.ListByParentAsync(OfferingId, MaterialFolder.RootId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(MaterialResult<IReadOnlyList<MaterialFolder>>.Success([]));
         repository
             .Setup(x => x.AddAsync(It.IsAny<MaterialFolder>(), It.IsAny<CancellationToken>()))
@@ -369,7 +376,7 @@ public sealed class CreateMaterialFolderHandlerTests
     {
         var repository = new Mock<IMaterialFolderRepository>();
         repository
-            .Setup(x => x.ListByParentAsync(OfferingId, null, It.IsAny<CancellationToken>()))
+            .Setup(x => x.ListByParentAsync(OfferingId, MaterialFolder.RootId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(MaterialResult<IReadOnlyList<MaterialFolder>>.Failure(
                 "zahtev.otkazan", "Zahtev je otkazan.", []));
         var handler = new CreateMaterialFolderHandler(repository.Object, Staff());

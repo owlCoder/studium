@@ -38,8 +38,8 @@ public sealed class InMemoryMaterialRepositoryTests
     {
         var repository = new InMemoryMaterialRepository();
         var id = Guid.NewGuid();
-        var original = new Material(id, Guid.NewGuid(), "Original", null);
-        var duplicate = new Material(id, Guid.NewGuid(), "Duplikat", null);
+        var original = new Material(id, Guid.NewGuid(), "Original", string.Empty);
+        var duplicate = new Material(id, Guid.NewGuid(), "Duplikat", string.Empty);
         await repository.AddAsync(original);
 
         var result = await repository.AddAsync(duplicate);
@@ -58,7 +58,7 @@ public sealed class InMemoryMaterialRepositoryTests
     public async Task AddAsync_CancelledRequest_ReturnsCancelledAndSavesNothing()
     {
         var repository = new InMemoryMaterialRepository();
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", null);
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", string.Empty);
 
         var result = await repository.AddAsync(material, new CancellationToken(canceled: true));
         var stored = await repository.GetByIdAsync(material.Id);
@@ -93,7 +93,7 @@ public sealed class InMemoryMaterialRepositoryTests
     public async Task GetByIdAsync_CancelledRequest_ReturnsCancelledEvenForExistingMaterial()
     {
         var repository = new InMemoryMaterialRepository();
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", null);
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", string.Empty);
         await repository.AddAsync(material);
 
         var loaded = await repository.GetByIdAsync(material.Id, new CancellationToken(canceled: true));
@@ -111,7 +111,7 @@ public sealed class InMemoryMaterialRepositoryTests
     public async Task AddAsync_LaterChangeOfAddedMaterial_DoesNotChangeStoredMaterial()
     {
         var repository = new InMemoryMaterialRepository();
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", null);
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", string.Empty);
         await repository.AddAsync(material);
 
         material.Publish();
@@ -125,7 +125,7 @@ public sealed class InMemoryMaterialRepositoryTests
     {
         var repository = new InMemoryMaterialRepository();
         var id = Guid.NewGuid();
-        await repository.AddAsync(new Material(id, Guid.NewGuid(), "Naziv", null));
+        await repository.AddAsync(new Material(id, Guid.NewGuid(), "Naziv", string.Empty));
 
         (await repository.GetByIdAsync(id)).Value.Publish();
 
@@ -138,7 +138,7 @@ public sealed class InMemoryMaterialRepositoryTests
     {
         var repository = new InMemoryMaterialRepository();
         var offeringId = Guid.NewGuid();
-        await repository.AddAsync(new Material(Guid.NewGuid(), offeringId, "Naziv", null));
+        await repository.AddAsync(new Material(Guid.NewGuid(), offeringId, "Naziv", string.Empty));
 
         (await repository.ListByOfferingAsync(offeringId)).Value.Single().Publish();
 
@@ -150,7 +150,7 @@ public sealed class InMemoryMaterialRepositoryTests
     public async Task UpdateAsync_LaterChangeOfSavedMaterial_DoesNotChangeStoredMaterial()
     {
         var repository = new InMemoryMaterialRepository();
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", null);
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", string.Empty);
         await repository.AddAsync(material);
         material.Publish();
         await repository.UpdateAsync(material);
@@ -168,7 +168,7 @@ public sealed class InMemoryMaterialRepositoryTests
     {
         var repository = new InMemoryMaterialRepository();
         var folderId = Guid.NewGuid();
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", null, folderId);
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", string.Empty, folderId);
         material.Publish();
         await repository.AddAsync(material);
         var loadedByA = (await repository.GetByIdAsync(material.Id)).Value;
@@ -176,7 +176,7 @@ public sealed class InMemoryMaterialRepositoryTests
 
         loadedByB.Withdraw();
         var savedByB = await repository.UpdateAsync(loadedByB);
-        loadedByA.MoveToFolder(null);
+        loadedByA.MoveToFolder(MaterialFolder.RootId);
         var savedByA = await repository.UpdateAsync(loadedByA);
 
         var stored = (await repository.GetByIdAsync(material.Id)).Value;
@@ -196,7 +196,7 @@ public sealed class InMemoryMaterialRepositoryTests
     public async Task UpdateAsync_AfterRejection_ReloadedMaterialIsSavedWithBothChanges()
     {
         var repository = new InMemoryMaterialRepository();
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", null, Guid.NewGuid());
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", string.Empty, Guid.NewGuid());
         material.Publish();
         await repository.AddAsync(material);
         var stale = (await repository.GetByIdAsync(material.Id)).Value;
@@ -206,7 +206,7 @@ public sealed class InMemoryMaterialRepositoryTests
         await repository.UpdateAsync(stale);
 
         var reloaded = (await repository.GetByIdAsync(material.Id)).Value;
-        reloaded.MoveToFolder(null);
+        reloaded.MoveToFolder(MaterialFolder.RootId);
         var result = await repository.UpdateAsync(reloaded);
 
         var stored = (await repository.GetByIdAsync(material.Id)).Value;
@@ -214,7 +214,7 @@ public sealed class InMemoryMaterialRepositoryTests
         {
             Assert.That(result.IsSuccess, Is.True);
             Assert.That(stored.PublicationState, Is.EqualTo(MaterialPublicationState.Withdrawn));
-            Assert.That(stored.FolderId, Is.Null);
+            Assert.That(stored.FolderId, Is.EqualTo(MaterialFolder.RootId));
         });
     }
 
@@ -223,7 +223,7 @@ public sealed class InMemoryMaterialRepositoryTests
     public async Task UpdateAsync_SameCopySavedTwice_SecondSaveIsRejected()
     {
         var repository = new InMemoryMaterialRepository();
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", null);
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", string.Empty);
         await repository.AddAsync(material);
 
         var first = await repository.UpdateAsync(material);
@@ -245,7 +245,7 @@ public sealed class InMemoryMaterialRepositoryTests
     {
         var repository = new InMemoryMaterialRepository();
         var id = Guid.NewGuid();
-        await repository.AddAsync(new Material(id, Guid.NewGuid(), "Naziv", null));
+        await repository.AddAsync(new Material(id, Guid.NewGuid(), "Naziv", string.Empty));
 
         var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(async () =>
         {
@@ -271,7 +271,7 @@ public sealed class InMemoryMaterialRepositoryTests
     public async Task UpdateAsync_StoresChangesOfExistingMaterial()
     {
         var repository = new InMemoryMaterialRepository();
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Staro", null);
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Staro", string.Empty);
         await repository.AddAsync(material);
 
         material.UpdateDetails("Novo", "Novi opis", DateTimeOffset.UtcNow);
@@ -289,7 +289,7 @@ public sealed class InMemoryMaterialRepositoryTests
     public async Task UpdateAsync_UnknownMaterial_ReturnsNotFoundAndDoesNotAddIt()
     {
         var repository = new InMemoryMaterialRepository();
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", null);
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", string.Empty);
 
         var result = await repository.UpdateAsync(material);
         var stored = await repository.GetByIdAsync(material.Id);
@@ -308,8 +308,8 @@ public sealed class InMemoryMaterialRepositoryTests
     {
         var repository = new InMemoryMaterialRepository();
         var id = Guid.NewGuid();
-        await repository.AddAsync(new Material(id, Guid.NewGuid(), "Staro", null));
-        var changed = new Material(id, Guid.NewGuid(), "Novo", null);
+        await repository.AddAsync(new Material(id, Guid.NewGuid(), "Staro", string.Empty));
+        var changed = new Material(id, Guid.NewGuid(), "Novo", string.Empty);
 
         var result = await repository.UpdateAsync(changed, new CancellationToken(canceled: true));
         var stored = (await repository.GetByIdAsync(id)).Value;

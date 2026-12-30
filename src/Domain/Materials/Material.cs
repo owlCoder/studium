@@ -21,10 +21,10 @@ public sealed class Material
 
     /// <summary>
     /// Identifikator fascikle u kojoj je materijal (ST-010, US-05).
-    /// <c>null</c> znači da je materijal u korenu izvođenja.
+    /// <see cref="MaterialFolder.RootId"/> znači da je materijal u korenu izvođenja.
     /// Menja se samo premeštanjem (<see cref="MoveToFolder"/>, US-06).
     /// </summary>
-    public Guid? FolderId { get; private set; }
+    public Guid FolderId { get; private set; }
 
     public string Name { get; private set; } = string.Empty;
     public string Description { get; private set; } = string.Empty;
@@ -53,14 +53,14 @@ public sealed class Material
     /// Novi materijal je uvek nacrt. Pravila (identifikator, izvođenje i naziv su obavezni)
     /// proverava <c>CreateMaterialHandler</c> pre poziva (ADR-0005).
     /// </summary>
-    /// <param name="folderId">Fascikla materijala; bez nje je materijal u korenu izvođenja (ST-010, US-05).</param>
-    public Material(Guid id, Guid courseOfferingId, string name, string? description, Guid? folderId = null)
+    /// <param name="folderId">Fascikla materijala; podrazumevano je koren izvođenja, <see cref="MaterialFolder.RootId"/> (ST-010, US-05).</param>
+    public Material(Guid id, Guid courseOfferingId, string name, string description, Guid folderId = default)
     {
         Id = id;
         CourseOfferingId = courseOfferingId;
         FolderId = folderId;
         Name = name.Trim();
-        Description = description?.Trim() ?? string.Empty;
+        Description = description.Trim();
         PublicationState = MaterialPublicationState.Draft;
     }
 
@@ -71,10 +71,10 @@ public sealed class Material
     /// <c>UpdateMaterialDetailsHandler</c> pre poziva, pa neuspela izmena ne menja ništa.
     /// </summary>
     /// <param name="modifiedAt">Trenutak izmene; zadaje ga pozivalac (izvor vremena).</param>
-    public void UpdateDetails(string name, string? description, DateTimeOffset modifiedAt)
+    public void UpdateDetails(string name, string description, DateTimeOffset modifiedAt)
     {
         Name = name.Trim();
-        Description = description?.Trim() ?? string.Empty;
+        Description = description.Trim();
         LastModifiedAt = modifiedAt.ToUniversalTime();
     }
 
@@ -101,8 +101,8 @@ public sealed class Material
     /// uz materijal. Postojanje fascikle i pravo korisnika proverava
     /// <c>MoveMaterialToFolderHandler</c> pre poziva (ADR-0005).
     /// </summary>
-    /// <param name="folderId">Odredišna fascikla; <c>null</c> znači koren izvođenja.</param>
-    public void MoveToFolder(Guid? folderId) => FolderId = folderId;
+    /// <param name="folderId">Odredišna fascikla; <see cref="MaterialFolder.RootId"/> znači koren izvođenja.</param>
+    public void MoveToFolder(Guid folderId) => FolderId = folderId;
 
     /// <summary>
     /// Nezavisna kopija sa istim podacima i istim identifikatorom: izmena kopije ne menja original.

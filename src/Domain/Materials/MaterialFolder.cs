@@ -11,6 +11,13 @@ namespace Domain.Materials;
 /// </summary>
 public sealed class MaterialFolder
 {
+    /// <summary>
+    /// Oznaka korena izvođenja tamo gde se očekuje identifikator fascikle (nadređena fascikla,
+    /// fascikla materijala, odredište premeštanja). Koren nije fascikla: uvek postoji i ne čuva se
+    /// u skladištu, pa se njegovo postojanje ne proverava.
+    /// </summary>
+    public static readonly Guid RootId = Guid.Empty;
+
     public Guid Id { get; }
 
     /// <summary>
@@ -20,9 +27,9 @@ public sealed class MaterialFolder
 
     /// <summary>
     /// Identifikator nadređene fascikle.
-    /// <c>null</c> znači da je fascikla u korenu izvođenja.
+    /// <see cref="RootId"/> znači da je fascikla u korenu izvođenja.
     /// </summary>
-    public Guid? ParentFolderId { get; }
+    public Guid ParentFolderId { get; }
 
     public string Name { get; } = string.Empty;
 
@@ -44,7 +51,7 @@ public sealed class MaterialFolder
     public MaterialFolder(
         Guid id,
         Guid courseOfferingId,
-        Guid? parentFolderId,
+        Guid parentFolderId,
         string name,
         int sortOrder)
     {
