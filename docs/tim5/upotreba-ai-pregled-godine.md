@@ -59,3 +59,14 @@ Nisu uvedene throw naredbe niti try/catch blokovi.
 
 Zajednička inicijalizacija početnih podataka i ConsoleUi
 usklađeni su sa Sarom.
+
+
+### Dodatne aktivnosti u ovom sprintu
+
+- Povezivanje Api-ja sa zajedničkom SQLite bazom.
+- Usklađivanje inicijalizacije baze sa implementacijom Tim5Database.
+- Povezivanje početnih akademskih podataka sa korisničkim nalozima.
+- Provera predloga AI-ja prema pravilima projekta, uz korišćenje Result obrasca.
+- Provera kompatibilnosti izmena sa radom ostalih članova tima.
+
+[Pravila za rad uz AI](pravila-za-ai.md)

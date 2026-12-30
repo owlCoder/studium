@@ -584,7 +584,14 @@ Provera da podaci prežive restart (pokrenuti dvaput):
 
 Prvi put upisuje godinu 2026/2027 i izvođenje, drugi put ih čita iz fajla `data/studium-demo.db` i odbija duplikat. Za novi početak obrisati taj fajl (nije u Git-u). Testovi: `dotnet test Solution.sln --filter "FullyQualifiedName~Persistence"`.
 
-**Ograničenje:** Api i postojeći scenariji ST-004 i dalje koriste in-memory; SQLite je povezan u `--demo-baza`, `st-005-zamjena`, `--tok` (ceo tok sa početnim podacima, fajl `data/studium-tok.db`) i testovima. Nema migracija šeme.
+Api koristi SQLite bazu `App_Data/studium.db`.
+Putanja se podešava preko `ConnectionStrings:Studium` u
+`src/Api/appsettings.json` i računa se od korena repozitorijuma.
+Pri pokretanju aplikacije automatski se priprema šema baze
+i upisuju početni akademski podaci ako ne postoje.
+
+**Ograničenje:** Nema migracija šeme. Prebacivanje `--tok` demoa
+na zajedničku putanju baze predviđeno je u narednom PR-u.
 
 ### Pregled akademske godine (ST-004, tim 5)
 

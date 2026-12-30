@@ -63,14 +63,14 @@ var databasePath = StudiumDatabasePath.ResolveConnectionString(
     builder.Configuration.GetConnectionString("Studium")
     ?? string.Empty);
 
-if (databasePath.IsFailure)
+if (databasePath.IsFailure || databasePath.Value is not string path)
 {
     Console.Error.WriteLine(databasePath.Error);
     Environment.ExitCode = 1;
     return;
 }
 
-var databaseResult = SqliteStore.Create(databasePath.Value!);
+var databaseResult = await Tim5Database.OpenAsync(path);
 
 if (databaseResult.IsFailure ||
     databaseResult.Value is not SqliteStore store)
@@ -410,7 +410,20 @@ builder.Services.AddScoped<ActivateWithCodeHandler>();
 // Skladište (memorija ili JSON) i demo podaci se biraju u sekciji "TeachingSessions" (ADR-0006).
 builder.Services.AddTeachingSessionsAndAttendance(builder.Configuration);
 
+
 var app = builder.Build();
+
+var initialStaffAccounts = await InitialAcademicData.AddAccountsAsync(
+    app.Services.GetRequiredService<IUserRepository>());
+
+if (initialStaffAccounts.IsFailure)
+{
+    app.Logger.LogError(
+        "Početni nalozi tima 5 nisu pripremljeni: {Message}",
+        initialStaffAccounts.Error);
+}
+
+// US-7.7: početna strana (wwwroot/index.html) i njeni statički fajlovi.
 
 // US-7.7: početna strana (wwwroot/index.html) i njeni statički fajlovi.
 // Stranica ne sadrži podatke; kartice dobija tek preko zaštićenog GET /pocetna.

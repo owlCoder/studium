@@ -12,6 +12,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NUnit.Framework;
+using Application.Staff;
+using Infrastructure.Demo;
 
 namespace Tests.Api;
 
@@ -183,6 +185,43 @@ public sealed class OfferingStatusEndpointsTests
         {
         new StatusDto(offeringId, "U pripremi", false)
     }));
+    }
+
+    [Test]
+    public async Task Startup_LoadsInitialDataAndStaffAccounts()
+    {
+        var admin = ActiveUser("admin", UserRole.Administrator);
+
+        using var factory = CreateFactory(admin);
+        using var client = factory.CreateClient();
+
+        var directory = factory.Services
+            .GetRequiredService<IUserDirectory>();
+
+        var staff = await directory.ListByIdAsync(
+            InitialAcademicData.PetarId);
+
+        Assert.That(staff, Has.Count.EqualTo(1));
+        Assert.That(staff.Select(u => u.IsActive),
+            Is.EqualTo(new[] { true }));
+
+        var years = factory.Services
+            .GetRequiredService<IAcademicYearRepository>();
+
+        var result = await years.ListByIdAsync(
+            InitialAcademicData.PreviousYearId);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error);
+        Assert.That(result.Value, Has.Count.EqualTo(1));
+
+        var assignments = factory.Services
+            .GetRequiredService<ITeachingAssignmentRepository>();
+
+        var active = await assignments.ListActiveByOfferingAsync(
+            InitialAcademicData.ErsPreviousOfferingId);
+
+        Assert.That(active.Select(a => a.UserId),
+            Does.Contain(InitialAcademicData.PetarId));
     }
 
 }
