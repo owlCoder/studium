@@ -25,8 +25,8 @@ Kod greške handler vraća praznu listu, pa nema `null` vrednosti ni izuzetaka.
  
 ## Gde se čuva
  
-Trajno, u JSON fajlu `src/Api/App_Data/st-007/izvodjenja.json` (putanja `StudentOfferings:JsonFilePath`). Fajl ima predmete (`courses`), izvođenja (`offerings`) i članstva (`memberships`, stanje `Active` ili `Terminated`). Ako fajla nema, `StudentOfferingsJsonFile.EnsureCreated` ga pri pokretanju Api-ja napravi sa početnim podacima. `App_Data` je u `.gitignore`. Početni podaci se vraćaju skriptom `scripts/seed-st007-st008.sh` (ili `.ps1`).
- 
+Trajno, u JSON fajlu `src/Api/App_Data/st-007/izvodjenja.json` (putanja `StudentOfferings:JsonFilePath`). Fajl ima predmete (`courses`), izvođenja (`offerings`) i članstva (`memberships`, stanje `Active` ili `Terminated`). Ako fajla nema, `StudentOfferingsJsonFile.EnsureCreated` ga pri pokretanju Api-ja napravi sa početnim podacima. `App_Data` je u `.gitignore`. Početni podaci se vraćaju skriptom `scripts/seed.ps1` (ili `seed.sh`).
+
 Demo student je upisan na ERS 2026/27 i OIB 2026/27, a članstvo na ERS 2025/26 je prekinuto, pa dobija dva izvođenja.
  
 ## Zavisnosti
