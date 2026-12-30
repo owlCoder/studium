@@ -3,10 +3,19 @@ namespace Application.Materials;
 /// <summary>
 /// Zahtev za uklanjanje jedne spoljne veze iz materijala (ST-009, US-07).
 /// </summary>
-public sealed record RemoveMaterialExternalLinkCommand(
-    Guid RequestingUserId,
-    Guid MaterialId,
-    Guid LinkId);
+public sealed class RemoveMaterialExternalLinkCommand
+{
+    public RemoveMaterialExternalLinkCommand(Guid requestingUserId, Guid materialId, Guid linkId)
+    {
+        RequestingUserId = requestingUserId;
+        MaterialId = materialId;
+        LinkId = linkId;
+    }
+
+    public Guid RequestingUserId { get; }
+    public Guid MaterialId { get; }
+    public Guid LinkId { get; }
+}
 
 /// <summary>
 /// Slučaj upotrebe: nastavnik uklanja spoljnu vezu iz materijala (ST-009, US-07, tačka 1).

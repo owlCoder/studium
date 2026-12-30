@@ -5,7 +5,17 @@ namespace Application.Materials;
 /// <summary>
 /// Zahtev za objavu materijala (ST-009, US-08).
 /// </summary>
-public sealed record PublishMaterialCommand(Guid RequestingUserId, Guid MaterialId);
+public sealed class PublishMaterialCommand
+{
+    public PublishMaterialCommand(Guid requestingUserId, Guid materialId)
+    {
+        RequestingUserId = requestingUserId;
+        MaterialId = materialId;
+    }
+
+    public Guid RequestingUserId { get; }
+    public Guid MaterialId { get; }
+}
 
 /// <summary>
 /// Slučaj upotrebe: nastavnik objavljuje materijal (ST-009, US-08).

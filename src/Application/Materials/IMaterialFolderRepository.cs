@@ -1,0 +1,64 @@
+using Domain.Materials;
+
+namespace Application.Materials;
+
+/// <summary>
+/// Port za čuvanje fascikli nastavnih materijala (ST-010).
+/// Trajna implementacija (baza) dodaje se tek nakon ADR odluke o skladištu.
+/// Greške se vraćaju kroz <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005).
+/// </summary>
+public interface IMaterialFolderRepository
+{
+    /// <summary>
+    /// Dodaje novu fasciklu. Provera i upis su jedna nedeljiva operacija, pa dva istovremena
+    /// zahteva ne mogu da naprave isti naziv ili isto mesto na istom nivou.
+    /// Neuspeh (ništa se ne menja): <c>fascikla.duplikat</c> ako identifikator već postoji,
+    /// <c>fascikla.naziv_zauzet</c> ili <c>fascikla.redosled_zauzet</c> ako na istom nivou već postoji
+    /// fascikla sa tim nazivom ili mestom, <c>zahtev.otkazan</c> ako je zahtev otkazan.
+    /// </summary>
+    Task<MaterialResult<Unit>> AddAsync(
+        MaterialFolder folder,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Vraća fasciklu po identifikatoru (ST-010, preimenovanje foldera).
+    /// Neuspeh (vrednost je prazna fascikla bez identifikatora): <c>fascikla.nije_pronadjena</c>
+    /// ako ne postoji, <c>zahtev.otkazan</c> ako je zahtev otkazan.
+    /// </summary>
+    Task<MaterialResult<MaterialFolder>> GetByIdAsync(
+        Guid id,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Menja naziv fascikle i vraća izmenjenu fasciklu (ST-010, preimenovanje foldera). Provera da naziv nije
+    /// zauzet i izmena su jedna nedeljiva operacija, kao kod <see cref="AddAsync"/>, pa dve
+    /// istovremene izmene ne mogu da naprave isti naziv na istom nivou. Sama fascikla se pri
+    /// proveri zanemaruje, pa promena samo velikih i malih slova ili ponovljen isti naziv nisu sukob.
+    /// Menja se samo naziv: identifikator, izvođenje, nadređena fascikla i redosled ostaju isti.
+    /// Neuspeh (ništa se ne menja, vrednost je prazna fascikla): <c>fascikla.nije_pronadjena</c>,
+    /// <c>fascikla.naziv_zauzet</c>, <c>zahtev.otkazan</c>.
+    /// </summary>
+    Task<MaterialResult<MaterialFolder>> RenameAsync(
+        Guid id,
+        string newName,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Vraća fascikle jednog nivoa: istog izvođenja i iste nadređene fascikle
+    /// (<see cref="MaterialFolder.RootId"/> = koren izvođenja). Redosled liste nije zagarantovan.
+    /// Neuspeh (vrednost je prazna lista): <c>zahtev.otkazan</c> ako je zahtev otkazan.
+    /// </summary>
+    Task<MaterialResult<IReadOnlyList<MaterialFolder>>> ListByParentAsync(
+        Guid courseOfferingId,
+        Guid parentFolderId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Vraća sve fascikle jednog izvođenja, sa svih nivoa, jednim čitanjem.
+    /// Redosled liste nije zagarantovan.
+    /// Neuspeh (vrednost je prazna lista): <c>zahtev.otkazan</c> ako je zahtev otkazan.
+    /// </summary>
+    Task<MaterialResult<IReadOnlyList<MaterialFolder>>> ListByOfferingAsync(
+        Guid courseOfferingId,
+        CancellationToken cancellationToken = default);
+}

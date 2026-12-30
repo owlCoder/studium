@@ -24,6 +24,10 @@ za čitanje i provjeru. Ostale izmjene sam unosila i commitovala sama u Visual S
 - Predlog teksta dokumentacije, uključujući i ovaj dokument.
 - Pregled grane i izmjena prije commita.
 
+**Sprint „Završetak projekta“ (osoblje iz korisničkih naloga)**
+- Predlog klase `UserAccountDirectory`, prevođenja uloga između naloga i ST-005, testova i izmene demoa `st-005-zamjena`.
+- Plan rada pročitan iz timskog dokumenta; odluka da stara metoda `GetByIdAsync` ostane dok se pregled godine ne prebaci.
+
 ## Šta sam radila i provjeravala sama
 - Unosila sam predložene izmjene, pokretala build i testove i commitovala po koracima.
 - Pokrenula sam sve testove projekta (17.12.2026.: 2065 uspješnih, 0 neuspješnih) i demo sa SQLite bazom.

@@ -94,6 +94,28 @@ Demo: `dotnet run --project src/ConsoleUi -- st-005-zamjena`
 
 Svi testovi projekta, 17.12.2026.: 2065 uspješnih, 0 neuspješnih.
 
+## Nastavno osoblje iz korisničkih naloga
+Odgovorni nastavnik i saradnici biraju se iz stvarnih korisničkih naloga (ST-001), a ne iz privremenog spiska.
+`UserAccountDirectory` (`src/Infrastructure/Staff`) implementira `IUserDirectory` preko `IUserRepository`:
+nalog prevodi u `UserInfo` (ime, uloga, aktivan ili ne). Nepostojeći nalog daje praznu listu, bez null vrednosti.
+
+| Uloga naloga (ST-001) | Uloga u ST-005 |
+| --- | --- |
+| `Administrator` | `Administrator` |
+| `Nastavnik` | `Teacher` |
+| `Asistent` | `Assistant` |
+| `Student` | `Student` |
+
+Deaktiviran nalog, nalog koji nije nastavnik i nepostojeći nalog ne mogu biti dodeljeni, uz jasnu poruku.
+Ta pravila su u handlerima; `UserAccountDirectory` im samo daje tačne podatke o nalogu.
+
+Registracija u `src/Api/Program.cs`: `IUserDirectory` → `UserAccountDirectory`.
+Testovi: `tests/Tests/Staff/UserAccountDirectoryTests.cs`. Demo: `dotnet run --project src/ConsoleUi -- st-005-zamjena`
+
+![Demo sa korisničkim nalozima](st-005-osoblje-iz-naloga-demo.png)
+
+Svi testovi projekta, 28.12.2026.: 2513 uspješnih, 0 neuspješnih.
+
 ## Dijagrami
 
 - [Dijagram arhitekture](st-005-arhitektura.png) ([izvor](st-005-arhitektura.drawio))
@@ -108,4 +130,5 @@ Svi testovi projekta, 17.12.2026.: 2065 uspješnih, 0 neuspješnih.
 ## Ograničenja (nije obuhvaćeno)
 - Demo `st-005` radi u memoriji; `st-005-zamjena` koristi SQLite.
 - Dodjela i zamjena nisu povezane sa `Api`. Handleri provjeravaju ulogu administratora, ali se prijavljeni korisnik u demou zadaje ručno.
-- Korisnici se čitaju iz privremenog `InMemoryUserDirectory`, dok se ne poveže sa ST-001.
+- `IUserDirectory` još ima staru metodu `GetByIdAsync` (vraća `UserInfo?`), jer je koristi pregled akademske godine; izbacuje se kad se on prebaci na `ListByIdAsync`.
+- Demo scenariji `--demo-st005` i `st-005-uklanjanje` (saradnici) i početni podaci i dalje koriste `InMemoryUserDirectory`.

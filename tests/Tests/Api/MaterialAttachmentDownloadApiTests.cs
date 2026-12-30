@@ -46,7 +46,7 @@ public sealed class MaterialAttachmentDownloadApiTests
         var attachments = new InMemoryMaterialAttachmentRepository();
         var storage = new DownloadMaterialAttachmentHandlerTests.InMemoryAttachmentFileStorage();
 
-        _material = new Material(Guid.NewGuid(), OfferingId, "Predavanje 1", null);
+        _material = new Material(Guid.NewGuid(), OfferingId, "Predavanje 1", string.Empty);
         _material.Publish();
         await materials.AddAsync(_material);
         var key = (await storage.SaveAsync(new MemoryStream(FileBytes))).Value;
@@ -54,7 +54,7 @@ public sealed class MaterialAttachmentDownloadApiTests
             Guid.NewGuid(), _material.Id, "skripta.pdf", "application/pdf", FileBytes.Length, key);
         await attachments.AddAsync(_attachment);
 
-        _draft = new Material(Guid.NewGuid(), OfferingId, "Nacrt vežbi", null);
+        _draft = new Material(Guid.NewGuid(), OfferingId, "Nacrt vežbi", string.Empty);
         await materials.AddAsync(_draft);
         var draftKey = (await storage.SaveAsync(new MemoryStream(FileBytes))).Value;
         _draftAttachment = new MaterialAttachment(

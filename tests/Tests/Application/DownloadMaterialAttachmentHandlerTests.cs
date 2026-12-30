@@ -37,7 +37,7 @@ public sealed class DownloadMaterialAttachmentHandlerTests
         _storage = new InMemoryAttachmentFileStorage();
 
         // Tačka 2: student vidi samo objavljen materijal, pa je osnovni materijal objavljen.
-        _material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", null);
+        _material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", string.Empty);
         _material.Publish();
         await _materials.AddAsync(_material);
         _attachment = await AddAttachmentAsync(_material.Id);
@@ -45,7 +45,7 @@ public sealed class DownloadMaterialAttachmentHandlerTests
 
     private async Task<(Material Draft, MaterialAttachment Attachment)> AddDraftWithAttachmentAsync()
     {
-        var draft = new Material(Guid.NewGuid(), _material.CourseOfferingId, "Nacrt vežbi", null);
+        var draft = new Material(Guid.NewGuid(), _material.CourseOfferingId, "Nacrt vežbi", string.Empty);
         await _materials.AddAsync(draft);
         return (draft, await AddAttachmentAsync(draft.Id));
     }
@@ -287,6 +287,7 @@ public sealed class DownloadMaterialAttachmentHandlerTests
 
         var before = await handler.HandleAsync(Command(StudentId, attachment.Id, draft.Id));
         draft.Publish();
+        await _materials.UpdateAsync(draft);
         var after = await handler.HandleAsync(Command(StudentId, attachment.Id, draft.Id));
         after.Value.Content.Dispose();
 
@@ -320,7 +321,7 @@ public sealed class DownloadMaterialAttachmentHandlerTests
     {
         // Student ima pravo nad ovim materijalom, ali traži prilog tuđeg materijala
         // (npr. materijala drugog izvođenja) preko adrese ovog materijala.
-        var foreignMaterial = new Material(Guid.NewGuid(), Guid.NewGuid(), "Tuđi materijal", null);
+        var foreignMaterial = new Material(Guid.NewGuid(), Guid.NewGuid(), "Tuđi materijal", string.Empty);
         await _materials.AddAsync(foreignMaterial);
         var foreignAttachment = await AddAttachmentAsync(foreignMaterial.Id);
 

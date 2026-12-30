@@ -62,7 +62,7 @@ public sealed class AttachmentDownloadViewTests
 
     private async Task<Material> AddMaterialAsync(bool published)
     {
-        var material = new Material(Guid.NewGuid(), Offering, "Vežbe 1", null);
+        var material = new Material(Guid.NewGuid(), Offering, "Vežbe 1", string.Empty);
         if (published)
             material.Publish();
         await _materials.AddAsync(material);

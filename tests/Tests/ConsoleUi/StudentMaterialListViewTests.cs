@@ -41,7 +41,7 @@ public sealed class StudentMaterialListViewTests
                 ])),
             _output);
 
-    private async Task<Material> AddAsync(string name, string? description, bool publish = true)
+    private async Task<Material> AddAsync(string name, string description, bool publish = true)
     {
         var material = new Material(Guid.NewGuid(), OfferingId, name, description);
         if (publish)
@@ -125,7 +125,7 @@ public sealed class StudentMaterialListViewTests
     [Test]
     public async Task ShowAsync_MaterialWithoutDescription_ShowsOnlyName()
     {
-        await AddAsync("Predavanje 1", null);
+        await AddAsync("Predavanje 1", string.Empty);
 
         await CreateView().ShowAsync(StudentId, OfferingId);
 
@@ -287,7 +287,7 @@ public sealed class StudentMaterialListViewTests
     public async Task ShowAsync_OnlyDrafts_ShowsSameEmptyStateWithoutRevealingDrafts()
     {
         await AddAsync("Tajni nacrt", "Opis nacrta", publish: false);
-        await AddAsync("Drugi nacrt", null, publish: false);
+        await AddAsync("Drugi nacrt", string.Empty, publish: false);
 
         var shown = await CreateView().ShowAsync(StudentId, OfferingId);
 
@@ -383,7 +383,7 @@ public sealed class StudentMaterialListViewTests
     [Test]
     public async Task ShowAsync_EmptyStateDoesNotChangeMaterials()
     {
-        var draft = await AddAsync("Nacrt", null, publish: false);
+        var draft = await AddAsync("Nacrt", string.Empty, publish: false);
 
         await CreateView().ShowAsync(StudentId, OfferingId);
 
