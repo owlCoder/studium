@@ -15,5 +15,7 @@ public interface IAnnouncementRepository
 
     Task<IReadOnlyList<Announcement>> ListByOfferingAsync(Guid offeringId, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<Announcement>> ListAllAsync(CancellationToken cancellationToken = default);
+
     Task<Result> UpdateAsync(Announcement announcement, CancellationToken cancellationToken = default);
 }

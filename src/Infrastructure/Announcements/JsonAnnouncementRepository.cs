@@ -62,6 +62,16 @@ public sealed class JsonAnnouncementRepository : IAnnouncementRepository
         }
     }
 
+
+    public Task<IReadOnlyList<Announcement>> ListAllAsync(CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+        {
+            IReadOnlyList<Announcement> rows = _rows.OrderBy(row => row.CreatedAt).ToArray();
+            return Task.FromResult(rows);
+        }
+    }
+
     public Task<Result> UpdateAsync(Announcement announcement, CancellationToken cancellationToken = default)
     {
         lock (_gate)

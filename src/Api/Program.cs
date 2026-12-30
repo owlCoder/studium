@@ -165,7 +165,7 @@ builder.Services.AddSingleton<IAssignmentListReader>(_ => new InMemoryAssignment
 builder.Services.AddSingleton<ISearchableContentSource, OfferingSearchSource>();
 builder.Services.AddSingleton<ISearchableContentSource, AssignmentSearchSource>();
 builder.Services.AddSingleton<ISearchableContentSource>(_ => new InMemoryMaterialSearchSource(SearchDemoCatalog.CreateMaterials()));
-builder.Services.AddSingleton<ISearchableContentSource>(_ => SearchDemoData.CreateAnnouncementSource());
+builder.Services.AddSingleton<ISearchableContentSource>(sp => new AnnouncementSearchSource(sp.GetRequiredService<IAnnouncementRepository>()));
 // Uloge dok se ne integriše ST-001/ST-002: demo nastavnik ERS-a je nastavnik, svi ostali su studenti.
 builder.Services.AddSingleton<IUserRoleReader>(_ => new InMemoryUserRoleReader(new[] { (DemoData.ErsTeacherId, UserRole.Teacher) }));
 builder.Services.AddScoped<SearchContentHandler>();
