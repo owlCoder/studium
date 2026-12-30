@@ -1,5 +1,7 @@
 # Upotreba alata veštačke inteligencije – ST-004: zajednički Result, ugovori sa drugim timovima, veb ulaz za stanje izvođenja, provera pravila tima i dokumentacija (Stefan Duka, tim 5)
 
+Pravila tima za rad uz AI: [pravila-za-ai.md](pravila-za-ai.md).
+
 ## Alat
 
 Claude (Anthropic), korišćen kao asistent u razgovoru, sa pristupom za čitanje repozitorijuma i lokalnog projekta. AI nije menjao fajlove u repozitorijumu; sve izmene sam unosio, proveravao i commit-ovao sam u Visual Studiju.

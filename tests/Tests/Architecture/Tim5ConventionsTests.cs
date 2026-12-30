@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using System.Text.RegularExpressions;
 
 namespace Tests.Architecture;
 
@@ -40,6 +41,14 @@ public sealed class Tim5ConventionsTests
         "src/ConsoleUi/Scenarios/St005RemovalScenario.cs"
     };
 
+    // Folderi tima 5 koji su već bez null vrednosti. Kad član tima očisti svoj folder, dodaje se ovde.
+    private static readonly string[] NullFreeFolders =
+    {
+        "src/Domain/Academic",
+        "src/Domain/Staff",
+        "src/Api/Academic"
+    };
+
     [Test]
     public void Tim5Code_WhenScanned_HasNoExceptionsAndNoTryCatch()
     {
@@ -60,6 +69,34 @@ public sealed class Tim5ConventionsTests
                 Assert.That(source, Does.Not.Match(@"\bThrowIf"), $"{file}: pronađen ThrowIf...");
                 Assert.That(source, Does.Not.Match(@"\btry\s*\{"), $"{file}: pronađen try blok");
                 Assert.That(source, Does.Not.Match(@"\bcatch\s*[\(\{]"), $"{file}: pronađen catch blok");
+            }
+        });
+    }
+
+
+    [Test]
+    public void Tim5NullFreeFolders_WhenScanned_HaveNoNullValues()
+    {
+        // Arrange
+        var root = FindRepositoryRoot();
+        var sources = CsFiles(root, NullFreeFolders);
+
+        // Act + Assert
+        Assert.That(sources, Is.Not.Empty, "Nije pronađen nijedan fajl u folderima bez null vrednosti.");
+        Assert.Multiple(() =>
+        {
+            foreach (var path in sources)
+            {
+                var file = Path.GetRelativePath(root, path);
+                // Komentari se ne proveravaju, da pitanje ili reč „null" u komentaru ne obori test.
+                var source = Regex.Replace(File.ReadAllText(path), @"//.*", string.Empty);
+
+                Assert.That(source, Does.Not.Match(@"\bis\s+(not\s+)?null\b"), $"{file}: pronađeno 'is null' ili 'is not null'");
+                Assert.That(source, Does.Not.Match(@"=\s*null\b"), $"{file}: pronađeno poređenje ili dodela null");
+                Assert.That(source, Does.Not.Match(@"\breturn\s+null\b"), $"{file}: pronađeno 'return null'");
+                Assert.That(source, Does.Not.Match(@"\b(null|default)!"), $"{file}: pronađeno 'null!' ili 'default!'");
+                Assert.That(source, Does.Not.Match(@"\.Value!"), $"{file}: pronađeno '.Value!'");
+                Assert.That(source, Does.Not.Match(@"[\w>\]]\?[\s>,)]"), $"{file}: pronađen tip koji može biti null (T?)");
             }
         });
     }
