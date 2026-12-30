@@ -14,7 +14,8 @@ namespace ConsoleUi;
 /// početni podaci → akademska godina → izvođenje → odgovorni nastavnik → aktiviranje → saradnici → pregled godine.
 /// Prvo pokretanje prolazi ceo tok, a svako sledeće čita iste podatke iz baze i ništa ne duplira.
 /// Koristi postojeće handlere i pravila drugih članova tima, bez izmena u njima.
-/// Greške se prikazuju iz Result-a, bez try/catch i bez null vrednosti.
+/// Bazu otvara i praznu puni Tim5Database, isto kao Api.
+/// Greške se prikazuju iz Result-a, bez izuzetaka i bez praznih vrednosti.
 /// Pokretanje: dotnet run --project src/ConsoleUi -- --tok
 /// Novi početak: obriši fajl data/studium-tok.db
 /// </summary>
@@ -33,7 +34,9 @@ public static class FullFlowDemo
         // Trajno skladište: jedan SQLite fajl
         Console.WriteLine($"Baza: {Path.GetFullPath(path)}");
 
-        var opened = SqliteStore.Create(path);
+        // Pre otvaranja pamtimo da li fajl postoji, samo za ispis u koraku 0.
+        var isNewDatabase = !File.Exists(path);
+        var opened = await Tim5Database.OpenAsync(path);
         if (opened.IsFailure || opened.Value is not SqliteStore store)
         {
             Console.WriteLine($"   Baza nije dostupna: {opened.Error}");
@@ -73,15 +76,9 @@ public static class FullFlowDemo
 
         var course = activeCourses[0];
 
+        // Početne podatke je već upisao Tim5Database, ako je baza bila nova.
         Console.WriteLine("0. Početni podaci");
-        var seeded = await InitialAcademicData.SeedAsync(years, offerings, assignments);
-        if (seeded.IsFailure)
-        {
-            Console.WriteLine($"   ODBIJENO: {seeded.Error}");
-            return;
-        }
-
-        Console.WriteLine(seeded.Value
+        Console.WriteLine(isNewDatabase
             ? $"   Upisani: godina {InitialAcademicData.PreviousYearLabel} sa izvođenjima ERS (arhivirano) i OIB."
             : "   Već postoje u bazi, ništa nije upisano ponovo.");
 

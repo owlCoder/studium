@@ -1,10 +1,14 @@
 using Application.Academic;
 using Application.Access;
 using Application.Staff;
+using Application.Users;
 using Domain.Academic;
 using Domain.Common;
 using Domain.Staff;
 using Infrastructure.Staff;
+using AccountRole = Domain.Users.UserRole;
+using UserAccount = Domain.Users.User;
+using AccountError = Domain.Results.Error;
 
 namespace Infrastructure.Demo;
 
@@ -12,7 +16,7 @@ namespace Infrastructure.Demo;
 /// ST-004 (tim 5): početni podaci za demonstraciju celog toka pripreme predmeta.
 /// Upisuju se samo ako u bazi još nema godine 2025/2026, pa ponovno pokretanje
 /// ne briše i ne duplira postojeće podatke. Identifikatori su stalni, pa se i posle
-/// ponovnog pokretanja zna ko je ko. Podaci su sintetički. Greške idu kroz Result, bez null vrednosti.
+/// ponovnog pokretanja zna ko je ko. Podaci su sintetički. Greške idu kroz Result, bez praznih vrednosti.
 /// </summary>
 public static class InitialAcademicData
 {
@@ -27,6 +31,9 @@ public static class InitialAcademicData
     public static readonly Guid AnaId = Guid.Parse("c0000000-0000-0000-0000-000000000003");
     public static readonly Guid MarkoId = Guid.Parse("c0000000-0000-0000-0000-000000000004");
 
+    // Isti trenutak aktivacije kao kod demo naloga tima za naloge (DemoUsers).
+    private static readonly DateTimeOffset AccountsActivatedAtUtc = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
     /// <summary>
     /// Korisnici pripadaju ST-001/002, pa se ne čuvaju u našoj bazi.
     /// Svako pokretanje pravi iste korisnike sa istim identifikatorima.
@@ -39,6 +46,57 @@ public static class InitialAcademicData
         users.Add(new UserInfo(AnaId, "ana", "Ana", "Anić", UserRole.Assistant, true));
         users.Add(new UserInfo(MarkoId, "marko", "Marko", "Marković", UserRole.Teacher, true));
         return users;
+    }
+
+    /// <summary>
+    /// Petar, Ana i Marko kao stvarni nalozi (ST-001), da ih Api prepozna kao osoblje iz početnih podataka.
+    /// Upisuje se samo nalog čiji Id još ne postoji, pa ponovno pokretanje ništa ne duplira i ne menja.
+    /// Fajlove tima za naloge ne menja: koristi samo njihov IUserRepository.AddAsync.
+    /// </summary>
+    public static async Task<Result> AddAccountsAsync(
+        IUserRepository accounts,
+        CancellationToken cancellationToken = default)
+    {
+        var staff = new[]
+        {
+            (Id: PetarId, FirstName: "Petar", LastName: "Petrović", Username: "petar", Role: AccountRole.Nastavnik),
+            (Id: AnaId, FirstName: "Ana", LastName: "Anić", Username: "ana", Role: AccountRole.Asistent),
+            (Id: MarkoId, FirstName: "Marko", LastName: "Marković", Username: "marko", Role: AccountRole.Nastavnik)
+        };
+
+        foreach (var person in staff)
+        {
+            // 1. Nalog već postoji: ne dira se.
+            if (await accounts.GetByIdAsync(person.Id, cancellationToken) is UserAccount)
+            {
+                continue;
+            }
+
+            // 2. Novi nalog prolazi kroz ista pravila kao svaki drugi (User.Create, Activate).
+            var created = UserAccount.Create(person.Id, person.FirstName, person.LastName, person.Username, person.Role);
+            if (created.IsFailure || created.Value is not UserAccount account)
+            {
+                return Result.Failure(created.Error);
+            }
+
+            // Activate je iz modela naloga i vraća njihov Result (Domain.Results), pa se poruka prevodi u naš.
+            var activated = account.Activate(AccountsActivatedAtUtc);
+            if (!activated.IsSuccess)
+            {
+                return Result.Failure(activated.Error is AccountError error
+                    ? error.Message
+                    : "Nalog nije aktiviran.");
+            }
+
+            // 3. Upis preko repozitorijuma naloga
+            var added = await accounts.AddAsync(account, cancellationToken);
+            if (added.IsFailure)
+            {
+                return added;
+            }
+        }
+
+        return Result.Success();
     }
 
     /// <summary>

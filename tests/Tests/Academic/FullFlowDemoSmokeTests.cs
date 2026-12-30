@@ -11,16 +11,21 @@ namespace Tests.Academic;
 public sealed class FullFlowDemoSmokeTests
 {
     private string _path = string.Empty;
+    private TextWriter _originalOut = TextWriter.Null;
 
     [SetUp]
     public void SetUp()
     {
         _path = Path.Combine(Path.GetTempPath(), $"studium-tok-test-{Guid.NewGuid():N}.db");
+        _originalOut = Console.Out;
     }
 
     [TearDown]
     public void TearDown()
     {
+        // Konzola se uvek vraća na staru ovde, pa testu ne treba blok koji hvata greške.
+        Console.SetOut(_originalOut);
+
         if (File.Exists(_path))
         {
             File.Delete(_path);
@@ -29,19 +34,12 @@ public sealed class FullFlowDemoSmokeTests
 
     private async Task<string> RunDemoAsync()
     {
-        var original = Console.Out;
         var writer = new StringWriter();
         Console.SetOut(writer);
 
-        try
-        {
-            await FullFlowDemo.RunAsync(_path);
-        }
-        finally
-        {
-            Console.SetOut(original);
-        }
+        await FullFlowDemo.RunAsync(_path);
 
+        Console.SetOut(_originalOut);
         return writer.ToString();
     }
 
