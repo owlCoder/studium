@@ -1,4 +1,5 @@
 using Application.Courses.Access;
+using Domain.Common;
 using Domain.Users;
 using Moq;
 using NUnit.Framework;
@@ -20,12 +21,18 @@ public sealed class AuthorizeRequestHandlerTests
         bool isActivated = true) =>
         new(id, role, isActive, isActivated);
 
+    private static Result<AccountInfo> Found(AccountInfo account) =>
+        Result<AccountInfo>.Success(account);
+
+    private static Result<AccountInfo> NotFound() =>
+        Result<AccountInfo>.Failure(UserErrorCodes.UserNotFound);
+
     private static (AuthorizeRequestHandler Handler, Mock<IAccountReader> Accounts) Create(
         AccountInfo? existingAccount)
     {
         var accounts = new Mock<IAccountReader>();
         accounts.Setup(x => x.FindByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(existingAccount);
+            .ReturnsAsync(existingAccount is null ? NotFound() : Found(existingAccount));
 
         return (new AuthorizeRequestHandler(accounts.Object), accounts);
     }
@@ -118,6 +125,35 @@ public sealed class AuthorizeRequestHandlerTests
             Times.Once);
     }
 
+    // ---------- Prazna lista i više dozvoljenih uloga ----------
+
+    [Test]
+    public async Task HandleAsync_ReturnsForbidden_WhenAllowedRolesAreEmpty()
+    {
+        var userId = Guid.NewGuid();
+        var (handler, _) = Create(Account(userId));
+
+        var decision = await handler.HandleAsync(userId, Array.Empty<UserRole>());
+
+        Assert.That(decision, Is.EqualTo(AccessDecision.Forbidden));
+    }
+
+    [TestCase(UserRole.Administrator, AccessDecision.Allowed)]
+    [TestCase(UserRole.Nastavnik, AccessDecision.Allowed)]
+    [TestCase(UserRole.Asistent, AccessDecision.Forbidden)]
+    [TestCase(UserRole.Student, AccessDecision.Forbidden)]
+    public async Task HandleAsync_ChecksRole_AgainstAllAllowedRoles(
+        UserRole role, AccessDecision expected)
+    {
+        var userId = Guid.NewGuid();
+        var (handler, _) = Create(Account(userId, role));
+
+        var decision = await handler.HandleAsync(
+            userId, [UserRole.Administrator, UserRole.Nastavnik]);
+
+        Assert.That(decision, Is.EqualTo(expected));
+    }
+
     // ---------- Provera pri svakom zahtevu ----------
 
     [Test]
@@ -126,8 +162,8 @@ public sealed class AuthorizeRequestHandlerTests
         var userId = Guid.NewGuid();
         var accounts = new Mock<IAccountReader>();
         accounts.SetupSequence(x => x.FindByIdAsync(userId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Account(userId))
-            .ReturnsAsync(Account(userId, isActive: false));
+            .ReturnsAsync(Found(Account(userId)))
+            .ReturnsAsync(Found(Account(userId, isActive: false)));
         var handler = new AuthorizeRequestHandler(accounts.Object);
 
         var before = await handler.HandleAsync(userId, AdminOnly);

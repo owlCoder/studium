@@ -20,9 +20,9 @@ public sealed class AuthorizeRequestHandler
             return AccessDecision.Unauthenticated;
 
         // citanje iz baze podataka svaki put
-        var account = await _accounts.FindByIdAsync(userId.Value, cancellationToken);
+        var found = await _accounts.FindByIdAsync(userId.Value, cancellationToken);
 
-        if (account is null || !account.IsActive || !account.IsActivated)
+        if (found.Value is not AccountInfo account || !account.IsActive || !account.IsActivated)
             return AccessDecision.Unauthenticated;
 
         return allowedRoles.Contains(account.Role)
