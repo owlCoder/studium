@@ -33,4 +33,14 @@ Ovaj dokument je za AI asistenta (Claude, ChatGPT i slično) koji pomaže na kod
 
 ## 4. Primer upotrebe na stvarnoj izmeni
 
-(Popunjava se posle probe.)
+Izmena je rađena u `RemoveCollaboratorHandler`. AI je predložio da se poruka „Odgovornog nastavnika uklanja samo administrator." ne piše ručno, nego da se uzme postojeća zajednička poruka: `ResponsibleTeacherMessages.Explain(ResponsibleTeacherErrorCodes.OnlyAdministratorRemoves)`.
+
+Šta je provereno i šta je ispravljeno:
+
+- Konstanta `OnlyAdministratorRemoves` stvarno postoji u `ResponsibleTeacherErrorCodes` (provereno preko Go To Definition), znači AI je nije izmislio.
+- Rebuild Solution je prošao bez grešaka.
+- `CollaboratorTests` su prošli, ali sam primetila da stari test proverava samo `Does.Contain("samo administrator")`. Takav test bi prošao i sa starom porukom, pa ne dokazuje da je izmena primenjena. Ispravila sam ga da koristi `Is.EqualTo(ResponsibleTeacherMessages.Explain(ResponsibleTeacherErrorCodes.OnlyAdministratorRemoves))`.
+- `Tim5ConventionsTests` (3 testa) su prošli.
+- Pretragom cele solucije nema reči `null` ni `throw` u izmenjenim fajlovima.
+
+Zaključak: predlog AI-ja je bio ispravan, ali ga je trebalo proveriti, a slabo pokriven test sam morala ja da popravim.
