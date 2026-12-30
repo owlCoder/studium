@@ -39,8 +39,8 @@ Izmena je rađena u `RemoveCollaboratorHandler`. AI je predložio da se poruka �
 
 - Konstanta `OnlyAdministratorRemoves` stvarno postoji u `ResponsibleTeacherErrorCodes` (provereno preko Go To Definition), znači AI je nije izmislio.
 - Rebuild Solution je prošao bez grešaka.
-- `CollaboratorTests` su prošli, ali sam primetila da stari test proverava samo `Does.Contain("samo administrator")`. Takav test bi prošao i sa starom porukom, pa ne dokazuje da je izmena primenjena. Ispravila sam ga da koristi `Is.EqualTo(ResponsibleTeacherMessages.Explain(ResponsibleTeacherErrorCodes.OnlyAdministratorRemoves))`.
+- `CollaboratorTests` su prošli. Stari test je proveravao samo deo poruke (`Does.Contain("samo administrator")`), pa sam ga pooštrila da proverava celu poruku: `Is.EqualTo(ResponsibleTeacherMessages.Explain(ResponsibleTeacherErrorCodes.OnlyAdministratorRemoves))`. Tekst poruke je isti pre i posle izmene, pa test ne razlikuje staru i novu verziju koda. Prednost je to što poruka u testu i u kodu sada dolazi iz istog izvora.
 - `Tim5ConventionsTests` (3 testa) su prošli.
 - Pretragom cele solucije nema reči `null` ni `throw` u izmenjenim fajlovima.
 
-Zaključak: predlog AI-ja je bio ispravan, ali ga je trebalo proveriti, a slabo pokriven test sam morala ja da popravim.
+Zaključak: predlog AI-ja je bio ispravan, ali sam ga proveravala korak po korak, a test sam ja pooštrila.
