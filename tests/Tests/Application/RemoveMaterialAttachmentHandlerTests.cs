@@ -30,7 +30,7 @@ public sealed class RemoveMaterialAttachmentHandlerTests
         _storage = new LocalDiskAttachmentFileStorage(_root);
         _materials = new InMemoryMaterialRepository();
         _attachments = new InMemoryMaterialAttachmentRepository();
-        _material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", null);
+        _material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", string.Empty);
         await _materials.AddAsync(_material);
     }
 
@@ -209,7 +209,7 @@ public sealed class RemoveMaterialAttachmentHandlerTests
     [Test]
     public async Task HandleAsync_AttachmentOfAnotherMaterial_IsNotRemoved()
     {
-        var otherMaterial = new Material(Guid.NewGuid(), _material.CourseOfferingId, "Predavanje 2", null);
+        var otherMaterial = new Material(Guid.NewGuid(), _material.CourseOfferingId, "Predavanje 2", string.Empty);
         await _materials.AddAsync(otherMaterial);
         var foreign = await AddAttachmentAsync(otherMaterial.Id);
 
@@ -224,7 +224,7 @@ public sealed class RemoveMaterialAttachmentHandlerTests
     public async Task HandleAsync_AttachmentOfAnotherMaterial_LooksExactlyLikeUnknownAttachment()
     {
         // Odgovor ne sme da otkrije da prilog postoji, ali pripada drugom materijalu.
-        var otherMaterial = new Material(Guid.NewGuid(), _material.CourseOfferingId, "Predavanje 2", null);
+        var otherMaterial = new Material(Guid.NewGuid(), _material.CourseOfferingId, "Predavanje 2", string.Empty);
         await _materials.AddAsync(otherMaterial);
         var foreign = await AddAttachmentAsync(otherMaterial.Id);
         var handler = CreateHandler();
@@ -257,7 +257,7 @@ public sealed class RemoveMaterialAttachmentHandlerTests
     [Test]
     public async Task HandleAsync_StaffOfAnotherOffering_IsDenied()
     {
-        var otherMaterial = new Material(Guid.NewGuid(), Guid.NewGuid(), "Tudji materijal", null);
+        var otherMaterial = new Material(Guid.NewGuid(), Guid.NewGuid(), "Tudji materijal", string.Empty);
         await _materials.AddAsync(otherMaterial);
         var attachment = await AddAttachmentAsync(otherMaterial.Id);
 
@@ -381,7 +381,7 @@ public sealed class RemoveMaterialAttachmentHandlerTests
     [Test]
     public async Task HandleAsync_AttachmentOfAnotherMaterial_FileStays()
     {
-        var otherMaterial = new Material(Guid.NewGuid(), _material.CourseOfferingId, "Predavanje 2", null);
+        var otherMaterial = new Material(Guid.NewGuid(), _material.CourseOfferingId, "Predavanje 2", string.Empty);
         await _materials.AddAsync(otherMaterial);
         var foreign = await AddAttachmentAsync(otherMaterial.Id);
 

@@ -32,3 +32,9 @@ Sve izmene sam unosila, gradila, testirala i commitovala sama u Visual Studiju.
 ## Pravila koja poštujem
 - Za kod koji predajem treba da mogu samostalno da objasnim šta radi i zašto.
 - Na kontrolnim tačkama i odbrani AI ne koristim, osim uz izričito odobrenje asistenta.
+
+## Sprint 4: pravila za rad uz AI
+
+Za rad uz AI u timu 5 postoji zajednički dokument sa pravilima: [pravila-za-ai.md](pravila-za-ai.md). Ovaj dokument sam pisala po njemu.
+
+U ovom sprintu AI mi je pomogao da napišem `pravila-za-ai.md`: predložio je nacrt, a ja sam pravila uporedila sa stvarnim testom `Tim5ConventionsTests` (šta on zaista proverava) i napisala pošteno koje se pravilo proverava automatski, a koje pregledom koda. Primer upotrebe na pravoj izmeni (`RemoveCollaboratorHandler`) opisan je u delu 4 tog dokumenta, zajedno sa onim što sam ja ispravila (strožiji test).

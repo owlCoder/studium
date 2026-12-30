@@ -37,7 +37,7 @@ public sealed class MaterialVisibilityTests
     [Test]
     public void NewMaterial_IsNotVisibleToStudents()
     {
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", null);
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", string.Empty);
 
         Assert.That(material.PublicationState.IsVisibleToStudents(), Is.False);
     }
@@ -45,7 +45,7 @@ public sealed class MaterialVisibilityTests
     [Test]
     public void PublishedMaterial_IsVisibleToStudents()
     {
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", null);
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", string.Empty);
         material.Publish();
 
         Assert.That(material.PublicationState.IsVisibleToStudents(), Is.True);

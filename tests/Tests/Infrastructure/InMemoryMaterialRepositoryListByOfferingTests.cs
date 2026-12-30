@@ -17,11 +17,11 @@ public sealed class InMemoryMaterialRepositoryListByOfferingTests
     {
         var repository = new InMemoryMaterialRepository();
         var offeringId = Guid.NewGuid();
-        var first = new Material(Guid.NewGuid(), offeringId, "Predavanje 1", null);
-        var second = new Material(Guid.NewGuid(), offeringId, "Predavanje 2", null);
+        var first = new Material(Guid.NewGuid(), offeringId, "Predavanje 1", string.Empty);
+        var second = new Material(Guid.NewGuid(), offeringId, "Predavanje 2", string.Empty);
         await repository.AddAsync(first);
         await repository.AddAsync(second);
-        await repository.AddAsync(new Material(Guid.NewGuid(), Guid.NewGuid(), "Tuđi predmet", null));
+        await repository.AddAsync(new Material(Guid.NewGuid(), Guid.NewGuid(), "Tuđi predmet", string.Empty));
 
         var result = (await repository.ListByOfferingAsync(offeringId)).Value;
 
@@ -33,8 +33,8 @@ public sealed class InMemoryMaterialRepositoryListByOfferingTests
     {
         var repository = new InMemoryMaterialRepository();
         var offeringId = Guid.NewGuid();
-        var draft = new Material(Guid.NewGuid(), offeringId, "Nacrt", null);
-        var published = new Material(Guid.NewGuid(), offeringId, "Objavljen", null);
+        var draft = new Material(Guid.NewGuid(), offeringId, "Nacrt", string.Empty);
+        var published = new Material(Guid.NewGuid(), offeringId, "Objavljen", string.Empty);
         published.Publish();
         await repository.AddAsync(draft);
         await repository.AddAsync(published);
@@ -50,7 +50,7 @@ public sealed class InMemoryMaterialRepositoryListByOfferingTests
     public async Task ListByOfferingAsync_CanceledToken_ReturnsCancelledWithEmptyList()
     {
         var repository = new InMemoryMaterialRepository();
-        await repository.AddAsync(new Material(Guid.NewGuid(), Guid.NewGuid(), "A", null));
+        await repository.AddAsync(new Material(Guid.NewGuid(), Guid.NewGuid(), "A", string.Empty));
 
         var result = await repository.ListByOfferingAsync(Guid.NewGuid(), new CancellationToken(canceled: true));
 
@@ -76,7 +76,7 @@ public sealed class InMemoryMaterialRepositoryListByOfferingTests
     public async Task ListByOfferingAsync_OfferingWithoutMaterialsReturnsEmptyList()
     {
         var repository = new InMemoryMaterialRepository();
-        await repository.AddAsync(new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje", null));
+        await repository.AddAsync(new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje", string.Empty));
 
         Assert.That((await repository.ListByOfferingAsync(Guid.NewGuid())).Value, Is.Empty);
     }
@@ -85,7 +85,7 @@ public sealed class InMemoryMaterialRepositoryListByOfferingTests
     public async Task ListByOfferingAsync_EmptyOfferingIdReturnsEmptyList()
     {
         var repository = new InMemoryMaterialRepository();
-        await repository.AddAsync(new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje", null));
+        await repository.AddAsync(new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje", string.Empty));
 
         Assert.That((await repository.ListByOfferingAsync(Guid.Empty)).Value, Is.Empty);
     }

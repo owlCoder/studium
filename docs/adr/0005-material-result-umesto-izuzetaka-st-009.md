@@ -47,13 +47,14 @@ Kod je string oblika `oblast.razlog`. Pozivalac odlučuje na osnovu koda, a kori
 
 | Kod | Značenje | HTTP |
 | --- | --- | --- |
-| `materijal.nije_pronadjen` | materijal ne postoji (US-11, US-12: ili za studenta nije objavljen) | 404 |
-| `materijal.pristup_odbijen` | korisnik nije nastavno osoblje izvođenja (US-10, US-11: nije aktivan student izvođenja) | 403 |
+| `materijal.nije_pronadjen` | materijal ne postoji (US-11, US-12: ili za studenta nije objavljen; i ST-010 US-06) | 404 |
+| `materijal.pristup_odbijen` | korisnik nije nastavno osoblje izvođenja (US-10, US-11: nije aktivan student izvođenja; i ST-010 US-06) | 403 |
 | `materijal.validacija` | neispravni podaci materijala | 400 |
 | `materijal.nije_nacrt` | US-08, objava materijala koji je već objavljen (nacrt i povučen materijal smeju da se objave, US-09) | otvoreno pitanje (400/409) |
 | `materijal.nedostaju_datoteke` | US-08, objava odbijena jer nekom prilogu nedostaje sačuvana datoteka; poruka navodi nazive tih priloga | otvoreno pitanje (400/409) |
 | `materijal.nije_objavljen` | US-09, povlačenje materijala koji nije objavljen (nacrt ili već povučen) | — (objava i povlačenje još nemaju endpoint; isto otvoreno pitanje kao `materijal.nije_nacrt`) |
 | `materijal.duplikat` | materijal sa istim id već postoji | 400 |
+| `materijal.zastarela_verzija` | US-02, US-08, US-09 i ST-010 US-06, drugi zahtev je sačuvao materijal posle učitavanja (`Material.Version`), pa se izmena ne čuva | 409 |
 | `prilog.nije_pronadjen` | prilog ne postoji ili pripada drugom materijalu | 404 |
 | `prilog.validacija` | nedostaje naziv, tip ili datoteka | 400 |
 | `prilog.tip_nije_dozvoljen` | US-05, nedozvoljen tip (ranije `AttachmentRejectionReason.UnsupportedType`) | 400 |
@@ -66,8 +67,15 @@ Kod je string oblika `oblast.razlog`. Pozivalac odlučuje na osnovu koda, a kori
 | `veza.duplikat` | veza sa istim id već postoji | 400 |
 | `veza.nije_pronadjena` | US-07, veza ne postoji, već je uklonjena ili pripada drugom materijalu | 404 |
 | `veza.nije_uneta` | US-03, konzola: korisnik je pritisnuo Enter bez adrese | — (samo konzola) |
-| `izbor.nije_unet` | US-07, konzola: korisnik je pritisnuo Enter bez izbora priloga ili veze | — (samo konzola) |
-| `unos.prekinut` | US-01, US-03, US-04, US-07, konzola: kraj ulaza pre unosa naziva materijala, veze, izbora datoteka ili izbora stavke | — (samo konzola) |
+| `fascikla.nije_pronadjena` | ST-010 US-03, fascikla ne postoji; US-02, nadređena fascikla ne postoji ili pripada drugom izvođenju; US-05, isto za fasciklu izabranu pri kreiranju materijala; US-06, odredišna fascikla ne postoji ili pripada drugom izvođenju materijala | 404 |
+| `fascikla.pristup_odbijen` | ST-010 US-01, US-03 i US-04, korisnik nije nastavno osoblje izvođenja | 403 |
+| `fascikla.validacija` | ST-010 US-01 i US-03, naziv fascikle nije zadat ili ima samo razmake | 400 |
+| `fascikla.naziv_zauzet` | ST-010 US-01 i US-03, druga fascikla sa istim nazivom već postoji na istom nivou | 409 |
+| `fascikla.redosled_zauzet` | ST-010 US-01, istovremeni zahtev je zauzeo isto mesto na nivou | 409 |
+| `fascikla.duplikat` | ST-010, fascikla sa istim id već postoji | 400 |
+| `izbor.nije_unet` | US-07, konzola: korisnik je pritisnuo Enter bez izbora priloga ili veze; ST-010 US-02, konzola: kraj pregleda strukture bez izbora fascikle za novu podfasciklu | — (samo konzola) |
+| `unos.prekinut` | US-01, US-03, US-04, US-07 i ST-010 US-01, US-02, US-03 i US-06, konzola: kraj ulaza pre unosa naziva materijala ili fascikle, veze, izbora datoteka ili izbora stavke (US-06: i prazan red pri izboru odredišta) | — (samo konzola) |
+| `struktura.neispravna` | ST-010 US-04, fascikla ne može da se poveže sa korenom strukture (nepostojeća nadređena fascikla, ciklus, ponovljen identifikator); US-05, materijal je u nepostojećoj fascikli | 500 |
 | `konfiguracija.neispravna` | neispravna podešavanja | greška pri pokretanju |
 | `zahtev.otkazan` | `CancellationToken` je otkazan | otvoreno pitanje (trenutno 400) |
 
@@ -155,7 +163,9 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - (US-04, US-05, nikolah712, treći deo) `src/Api/Program.cs`, samo blok ST-009: neispravna `AttachmentUploadPolicy` i nezadat `MaterialAttachments:StorageRootPath` više ne bacaju `InvalidOperationException`, nego ispisuju istu poruku na standardni izlaz za greške, postavljaju `Environment.ExitCode = 1` i zaustavljaju pokretanje sa `return` (isti obrazac kao ST-007, US-7.6). Aplikacija se i dalje ne pokreće sa neispravnom konfiguracijom;
   - (US-06, US-08, US-11, US-12, Seciii, treći deo) `IAttachmentFileStorage.OpenReadAsync` vraća `Task<MaterialResult<Stream>>` umesto `Stream?` sa `null` (kod neuspeha `Stream.Null`). Kodovi: `prilog.sadrzaj_nedostaje` (nema datoteke ili ključ nije u formatu skladišta), `zahtev.otkazan` (više se ne baca `OperationCanceledException`) i novi `prilog.citanje_neuspesno` (`IOException` i `UnauthorizedAccessException` pri otvaranju; poruka ne sadrži putanju). Konstruktor `LocalDiskAttachmentFileStorage` više ne baca `ArgumentException` i ne dira disk: `Directory.CreateDirectory` je premešten u `SaveAsync`, unutar `try`, a nezadat korenski direktorijum operacije prijavljuju kao `prilog.cuvanje_neuspesno` (čuvanje i brisanje) ili `prilog.citanje_neuspesno` (čitanje); ispravnost podešavanja proverava `Program.cs` pri pokretanju. `DownloadMaterialAttachmentHandler` grešku skladišta prosleđuje. `PublishMaterialHandler` kao datoteku koja nedostaje računa samo `prilog.sadrzaj_nedostaje`, a ostale greške skladišta zaustavljaju objavu i prosleđuju se;
   - (US-02, US-03, US-07–US-12, nikolah712, treći deo) `IMaterialRepository.GetByIdAsync` vraća `Task<MaterialResult<Material>>` umesto `Material?` (kodovi `materijal.nije_pronadjen` sa porukom „Materijal ne postoji.” i `zahtev.otkazan`; kod neuspeha prazan materijal), a `ListByOfferingAsync` vraća `Task<MaterialResult<IReadOnlyList<Material>>>` (kod `zahtev.otkazan` umesto `OperationCanceledException`; kod neuspeha prazna lista). `IMaterialExternalLinkRepository.GetByIdAsync` vraća `Task<MaterialResult<MaterialExternalLink>>` (kodovi `veza.nije_pronadjena` i `zahtev.otkazan`; kod neuspeha prazna veza); `RemoveAsync` zadržava `bool`. Svih 11 handlera koji čitaju materijal za `materijal.nije_pronadjen` vraćaju svoju dosadašnju poruku, a ostale greške repozitorijuma prosleđuju nepromenjene; isto važi za vezu u `RemoveMaterialExternalLinkHandler`. Liste materijala prosleđuju grešku repozitorijuma. `ListPublishedMaterialsForStudentHandler` više ne preskače `null` stavke, jer ih ugovor ne dozvoljava. Novih kodova nema; tekstovi poruka i HTTP ponašanje su isti;
-  - HTTP ponašanje endpointa se ne menja (isti statusi, isti ključevi i tekstovi poruka), osim novog koda `prilog.citanje_neuspesno`, koji preuzimanje priloga vraća kao 500 (ranije je takva greška diska bila neuhvaćen izuzetak).
+  - (US-02, US-08, US-09, ST-010 US-06, nikolah712) `Material` ima broj verzije (`Version`), a `IMaterialRepository.UpdateAsync` čuva samo izmenu poslednje sačuvane verzije i povećava broj; zastarelu kopiju odbija novim kodom `materijal.zastarela_verzija`. Handleri kod prosleđuju nepromenjen, a `ToHttp` ga prevodi u 409. Ranije je poslednje čuvanje pregazilo prethodno, pa je npr. premeštanje moglo da vrati povučen materijal u objavljen;
+  - (US-06, nikolah712) `AttachmentUploadResult.Attachment` više nije `null` za nesačuvanu datoteku, nego prazan `UploadedAttachment` (isto pravilo kao fallback u `MaterialResult`). U JSON odgovoru je zato `attachment` uvek objekat, a ishod se čita iz `saved`;
+  - HTTP ponašanje endpointa se ne menja (isti statusi, isti ključevi i tekstovi poruka), osim novog koda `prilog.citanje_neuspesno`, koji preuzimanje priloga vraća kao 500 (ranije je takva greška diska bila neuhvaćen izuzetak), i dve izmene iznad (409 pri premeštanju materijala i prazan `attachment`).
 - **Uticaj na čuvanje i migraciju podataka:** nema.
 - **Testovi koji proveravaju odluku:**
   - `tests/Tests/Application/MaterialResultTests.cs`
@@ -169,7 +179,8 @@ ADR-0002 navodi da se odbijanje priloga prijavljuje izuzetkom `AttachmentRejecte
   - `tests/Tests/Application/MaterialExternalLinkRulesTests.cs`, `tests/Tests/Application/AddMaterialExternalLinkHandlerTests.cs`, `tests/Tests/Infrastructure/InMemoryMaterialExternalLinkRepositoryTests.cs`, `tests/Tests/Domain/MaterialExternalLinkTests.cs`, `tests/Tests/ConsoleUi/ExternalLinkFieldTests.cs`, `tests/Tests/ConsoleUi/ExternalLinkListViewTests.cs` (US-03)
   - `tests/Tests/Application/AttachFileToMaterialHandlerTests.cs` (provere izuzetaka zamenjene proverom koda; dodati testovi otkazivanja)
   - `tests/Tests/Infrastructure/LocalDiskAttachmentFileStorageTests.cs` i `LocalDiskAttachmentFileStorageDeleteTests.cs` (granica infrastrukture: greška diska, otkazivanje pre i tokom čuvanja, poruka bez putanje; u trećem delu: `OpenReadAsync` vraća kodove umesto `null` i izuzetaka, zaključana datoteka daje `prilog.citanje_neuspesno`, nezadat korenski direktorijum ne obara konstruktor, a direktorijum se pravi tek pri čuvanju; test `Constructor_WithoutRootPath_Throws` je obrisan), `tests/Tests/Application/DownloadMaterialAttachmentHandlerTests.cs` i `tests/Tests/Application/PublishMaterialHandlerTests.cs` (greška čitanja iz skladišta se prosleđuje; objava je ne računa kao datoteku koja nedostaje)
-  - `tests/Tests/Infrastructure/InMemoryMaterialRepositoryTests.cs`
+  - `tests/Tests/Infrastructure/InMemoryMaterialRepositoryTests.cs` (i zastarela verzija i istovremeno čuvanje)
+  - `tests/Tests/Application/ConcurrentMaterialChangeTests.cs` (tuđa izmena između učitavanja i čuvanja, za sva četiri handlera) i `tests/Tests/Api/MoveMaterialToFolderApiTests.cs` (409)
   - `tests/Tests/Application/UpdateMaterialDetailsHandlerTests.cs`
   - `tests/Tests/Application/PublishMaterialHandlerTests.cs`
   - `tests/Tests/Domain/MaterialTests.cs`
