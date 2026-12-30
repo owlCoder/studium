@@ -5,7 +5,8 @@ namespace ConsoleUi.Materials;
 /// <summary>
 /// Konzolni prikaz strukture fascikli i materijala za nastavnika (ST-010, US-04).
 /// Fascikle su na početku zatvorene; unos rednog broja otvara ili zatvara fasciklu,
-/// „n” i redni broj pravi novu podfasciklu u njoj (US-02), a „u” i redni broj uklanja tu fasciklu (US-10).
+/// „n” i redni broj pravi novu podfasciklu u njoj (US-02), „g” ili „d” i redni broj
+/// pomera fasciklu gore ili dole (US-09), a „u” i redni broj uklanja tu fasciklu (US-10).
 /// Uz materijal stoji oznaka stanja (nacrt, objavljen, povučen).
 /// Prazna struktura i greška pri učitavanju imaju različite poruke.
 /// Ovo je prezentacija, ne bezbednosna kontrola: pravo proverava
@@ -16,12 +17,10 @@ public sealed class StaffMaterialStructureForm
 {
     public const string EmptyStateMessage = "  (nema fascikli ni materijala)";
 
-    private const string NewSubfolderOption = "n";
-    private const string RemoveOption = "u";
-
     private readonly GetMaterialStructureForStaffHandler _handler;
     private readonly CreateMaterialFolderForm _createFolderForm;
     private readonly RemoveMaterialFolderForm _removeFolderForm;
+    private readonly ReorderMaterialFolderForm _reorderFolderForm;
     private readonly TextReader _input;
     private readonly TextWriter _output;
 
@@ -29,12 +28,14 @@ public sealed class StaffMaterialStructureForm
         GetMaterialStructureForStaffHandler handler,
         CreateMaterialFolderForm createFolderForm,
         RemoveMaterialFolderForm removeFolderForm,
+        ReorderMaterialFolderForm reorderFolderForm,
         TextReader input,
         TextWriter output)
     {
         _handler = handler;
         _createFolderForm = createFolderForm;
         _removeFolderForm = removeFolderForm;
+        _reorderFolderForm = reorderFolderForm;
         _input = input;
         _output = output;
     }
@@ -75,19 +76,33 @@ public sealed class StaffMaterialStructureForm
                 return result;
 
             var folder = choice.Value.Folder;
-            if (choice.Value.IsRemoval)
+
+            // Ishod ispisuje forma radnje; ponovno učitavanje prikazuje stvarno stanje.
+            switch (choice.Value.Kind)
             {
-                // Ishod ispisuje forma; ponovno učitavanje prikazuje stvarno stanje.
-                await _removeFolderForm.RunAsync(requestingUserId, folder, cancellationToken);
-                continue;
+                case FolderActionKind.Remove:
+                    await _removeFolderForm.RunAsync(requestingUserId, folder, cancellationToken);
+                    break;
+
+                case FolderActionKind.MoveUp:
+                    await _reorderFolderForm.RunAsync(
+                        requestingUserId, folder, ReorderDirection.Up, cancellationToken);
+                    break;
+
+                case FolderActionKind.MoveDown:
+                    await _reorderFolderForm.RunAsync(
+                        requestingUserId, folder, ReorderDirection.Down, cancellationToken);
+                    break;
+
+                case FolderActionKind.NewSubfolder:
+                    var created = await _createFolderForm.RunInFolderAsync(
+                        requestingUserId, courseOfferingId, folder, cancellationToken);
+
+                    // Nadređena fascikla se otvara da bi se nova podfascikla odmah videla.
+                    if (created.IsSuccess)
+                        openFolders.Add(folder.Id);
+                    break;
             }
-
-            var created = await _createFolderForm.RunInFolderAsync(
-                requestingUserId, courseOfferingId, folder, cancellationToken);
-
-            // Nadređena fascikla se otvara da bi se nova podfascikla odmah videla.
-            if (created.IsSuccess)
-                openFolders.Add(folder.Id);
         }
     }
 
@@ -111,16 +126,13 @@ public sealed class StaffMaterialStructureForm
 
             _output.WriteLine("Nova podfascikla: „n” i redni broj fascikle, na primer „n 1”.");
             _output.WriteLine("Uklanjanje fascikle: „u” i redni broj fascikle, na primer „u 1”.");
+            _output.WriteLine("Promena redosleda: „g” (gore) ili „d” (dole) i redni broj fascikle, na primer „g 2”.");
             _output.Write("Redni broj fascikle za otvaranje ili zatvaranje (Enter = kraj): ");
             var choice = _input.ReadLine();
             if (string.IsNullOrWhiteSpace(choice))
                 return BrowsingEnded();
 
-            choice = choice.Trim();
-            var isNewSubfolder = choice.StartsWith(NewSubfolderOption, StringComparison.OrdinalIgnoreCase);
-            var isRemoval = choice.StartsWith(RemoveOption, StringComparison.OrdinalIgnoreCase);
-            // Obe oznake radnje imaju jedno slovo; ostatak unosa je redni broj.
-            var numberText = isNewSubfolder || isRemoval ? choice[1..] : choice;
+            var (kind, numberText) = ParseChoice(choice.Trim());
 
             if (!int.TryParse(numberText, out var number) || number < 1 || number > shownFolders.Count)
             {
@@ -129,13 +141,24 @@ public sealed class StaffMaterialStructureForm
             }
 
             var selected = shownFolders[number - 1];
-            if (isNewSubfolder || isRemoval)
-                return MaterialResult<FolderAction>.Success(new FolderAction(selected, isRemoval));
+            if (kind != FolderActionKind.Toggle)
+                return MaterialResult<FolderAction>.Success(new FolderAction(selected, kind));
 
             if (!openFolders.Remove(selected.Id))
                 openFolders.Add(selected.Id);
         }
     }
+
+    // Oznaka radnje je jedno slovo ispred rednog broja; bez nje se fascikla otvara ili zatvara.
+    private static (FolderActionKind Kind, string NumberText) ParseChoice(string choice) =>
+        char.ToLowerInvariant(choice[0]) switch
+        {
+            'n' => (FolderActionKind.NewSubfolder, choice[1..]),
+            'u' => (FolderActionKind.Remove, choice[1..]),
+            'g' => (FolderActionKind.MoveUp, choice[1..]),
+            'd' => (FolderActionKind.MoveDown, choice[1..]),
+            _ => (FolderActionKind.Toggle, choice)
+        };
 
     private static MaterialResult<FolderAction> BrowsingEnded() =>
         MaterialResult<FolderAction>.Failure(
@@ -169,19 +192,28 @@ public sealed class StaffMaterialStructureForm
         }
     }
 
-    /// <summary>Izabrana fascikla i radnja nad njom: uklanjanje ili nova podfascikla.</summary>
+    private enum FolderActionKind
+    {
+        Toggle,
+        NewSubfolder,
+        Remove,
+        MoveUp,
+        MoveDown
+    }
+
+    /// <summary>Izabrana fascikla i radnja nad njom.</summary>
     private sealed class FolderAction
     {
-        public FolderAction(MaterialFolderNode folder, bool isRemoval)
+        public FolderAction(MaterialFolderNode folder, FolderActionKind kind)
         {
             Folder = folder;
-            IsRemoval = isRemoval;
+            Kind = kind;
         }
 
         // Prazan izbor koji rezultat nosi kod neuspeha (ADR-0005).
-        public static readonly FolderAction Empty = new(MaterialFolderNode.Empty, isRemoval: false);
+        public static readonly FolderAction Empty = new(MaterialFolderNode.Empty, FolderActionKind.Toggle);
 
         public MaterialFolderNode Folder { get; }
-        public bool IsRemoval { get; }
+        public FolderActionKind Kind { get; }
     }
 }
