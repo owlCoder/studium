@@ -1,0 +1,194 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="Arhitektura ST-008" id="0">
+    <mxGraphModel dx="1637" dy="958" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="c3" parent="1" style="text;html=1;fontSize=16;fontStyle=1;" value="STUDIUM - ST-008 Obaveštenja na izvođenju - arhitektura (stanje koda, sprint 4)" vertex="1">
+          <mxGeometry height="30" width="1200" x="20" y="10" as="geometry" />
+        </mxCell>
+        <mxCell id="c4" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Nastavno osoblje&lt;br&gt;(nastavnik / asistent)" vertex="1">
+          <mxGeometry height="60" width="170" x="20" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="c5" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Student" vertex="1">
+          <mxGeometry height="50" width="170" x="20" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="c6" parent="1" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=6;fontStyle=1;fillColor=none;" value="Pregledač (wwwroot)" vertex="1">
+          <mxGeometry height="110" width="1400" x="220" y="50" as="geometry" />
+        </mxCell>
+        <mxCell id="c7" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="obavestenje.html, announcement-form.js,&lt;br&gt;announcement-api.js  (US-8.7 forma za pisanje)" vertex="1">
+          <mxGeometry height="60" width="420" x="240" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c8" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="offering-card.js&lt;br&gt;link „Novo obaveštenje” (US-8.7)" vertex="1">
+          <mxGeometry height="60" width="280" x="680" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c9" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Prikaz obaveštenja studentu&lt;br&gt;(US-8.9)" vertex="1">
+          <mxGeometry height="60" width="300" x="980" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c10" edge="1" parent="1" source="c4" style="endArrow=block;html=1;rounded=0;" target="c8" value="otvara">
+          <mxGeometry relative="1" x="0.0193" y="9" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c11" edge="1" parent="1" source="c5" style="endArrow=block;html=1;rounded=0;" target="c9" value="otvara">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c12" parent="1" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=6;fontStyle=1;fillColor=none;" value="Api (ulazni adapteri, HTTP + Authorization: Bearer)" vertex="1">
+          <mxGeometry height="130" width="1600" x="20" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="c13" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="POST /api/izvodjenja/{id}/obavestenja&lt;br&gt;CreateAnnouncementDraftEndpoint" vertex="1">
+          <mxGeometry height="70" width="300" x="40" y="235" as="geometry" />
+        </mxCell>
+        <mxCell id="c14" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="PUT /api/obavestenja/{id}&lt;br&gt;EditAnnouncementEndpoint" vertex="1">
+          <mxGeometry height="70" width="240" x="360" y="235" as="geometry" />
+        </mxCell>
+        <mxCell id="c15" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="POST /api/obavestenja/{id}/objava | /povlacenje&lt;br&gt;AnnouncementPublicationEndpoints" vertex="1">
+          <mxGeometry height="70" width="320" x="620" y="235" as="geometry" />
+        </mxCell>
+        <mxCell id="c16" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="GET /api/izvodjenja/{id}/obavestenja&lt;br&gt;StaffAnnouncementsEndpoint" vertex="1">
+          <mxGeometry height="70" width="270" x="960" y="235" as="geometry" />
+        </mxCell>
+        <mxCell id="c17" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="GET /api/obavestenja&lt;br&gt;StudentAnnouncementsEndpoint" vertex="1">
+          <mxGeometry height="70" width="170" x="1250" y="235" as="geometry" />
+        </mxCell>
+        <mxCell id="c18" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="GET /api/obavestenja/{id}&lt;br&gt;AnnouncementDetailsEndpoint" vertex="1">
+          <mxGeometry height="70" width="170" x="1440" y="235" as="geometry" />
+        </mxCell>
+        <mxCell id="c19" edge="1" parent="1" source="c7" style="endArrow=block;html=1;rounded=0;" target="c13" value="JSON">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c20" edge="1" parent="1" source="c7" style="endArrow=block;html=1;rounded=0;" target="c14" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c21" edge="1" parent="1" source="c7" style="endArrow=block;html=1;rounded=0;" target="c15" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c22" edge="1" parent="1" source="c9" style="endArrow=block;html=1;rounded=0;" target="c17" value="JSON">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c23" parent="1" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=6;fontStyle=1;fillColor=none;" value="Application (slučajevi upotrebe i portovi)" vertex="1">
+          <mxGeometry height="260" width="1600" x="20" y="370" as="geometry" />
+        </mxCell>
+        <mxCell id="c24" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="CreateAnnouncementDraftHandler&lt;br&gt;US-8.2 nacrt" vertex="1">
+          <mxGeometry height="60" width="240" x="40" y="405" as="geometry" />
+        </mxCell>
+        <mxCell id="c25" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="EditAnnouncementHandler&lt;br&gt;US-8.5 izmena" vertex="1">
+          <mxGeometry height="60" width="220" x="300" y="405" as="geometry" />
+        </mxCell>
+        <mxCell id="c26" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Publish / WithdrawAnnouncementHandler&lt;br&gt;US-8.3 objava i povlačenje" vertex="1">
+          <mxGeometry height="60" width="280" x="540" y="405" as="geometry" />
+        </mxCell>
+        <mxCell id="c27" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="ListStaffAnnouncementsHandler&lt;br&gt;US-8.8 lista za osoblje" vertex="1">
+          <mxGeometry height="60" width="240" x="840" y="405" as="geometry" />
+        </mxCell>
+        <mxCell id="c28" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="ListStudentAnnouncementsHandler&lt;br&gt;US-8.6 lista za studenta" vertex="1">
+          <mxGeometry height="60" width="240" x="1100" y="405" as="geometry" />
+        </mxCell>
+        <mxCell id="c29" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="GetAnnouncementHandler&lt;br&gt;US-8.11 zaštita preko ID-a" vertex="1">
+          <mxGeometry height="60" width="240" x="1360" y="405" as="geometry" />
+        </mxCell>
+        <mxCell id="c30" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="StaffAnnouncementAccess : IAnnouncementAccess&lt;br&gt;US-8.4 ko sme da piše i objavljuje" vertex="1">
+          <mxGeometry height="60" width="360" x="40" y="490" as="geometry" />
+        </mxCell>
+        <mxCell id="c31" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="AnnouncementPublishedNotifier&lt;br&gt;US-8.10 sistemsko obaveštenje pri objavi" vertex="1">
+          <mxGeometry height="60" width="330" x="420" y="490" as="geometry" />
+        </mxCell>
+        <mxCell id="c32" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Portovi: IAnnouncementRepository (US-8.1), IPublishRightReader,&lt;br&gt;IStaffOfferingsReader (US-7.2), IStudentOfferingsReader (US-7.1),&lt;br&gt;INotificationRecipientReader, INotificationRecorder (ST-017)" vertex="1">
+          <mxGeometry height="120" width="560" x="780" y="490" as="geometry" />
+        </mxCell>
+        <mxCell id="c33" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="IAnnouncementAuthorNames&lt;br&gt;US-8.9 ime autora&lt;br&gt;(nepoznat: „Nastavno osoblje”)" vertex="1">
+          <mxGeometry height="70" width="240" x="1360" y="490" as="geometry" />
+        </mxCell>
+        <mxCell id="c34" edge="1" parent="1" source="c28" style="endArrow=block;html=1;rounded=0;" target="c33" value="ime autora">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c35" edge="1" parent="1" source="c13" style="endArrow=block;html=1;rounded=0;" target="c24" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c36" edge="1" parent="1" source="c14" style="endArrow=block;html=1;rounded=0;" target="c25" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c37" edge="1" parent="1" source="c15" style="endArrow=block;html=1;rounded=0;" target="c26" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c38" edge="1" parent="1" source="c16" style="endArrow=block;html=1;rounded=0;" target="c27" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c39" edge="1" parent="1" source="c17" style="endArrow=block;html=1;rounded=0;" target="c28" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c40" edge="1" parent="1" source="c18" style="endArrow=block;html=1;rounded=0;" target="c29" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c41" edge="1" parent="1" source="c15" style="endArrow=block;html=1;rounded=0;" target="c31" value="posle objave">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c42" parent="1" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=6;fontStyle=1;fillColor=none;" value="Domain (model i pravila)" vertex="1">
+          <mxGeometry height="150" width="780" x="20" y="670" as="geometry" />
+        </mxCell>
+        <mxCell id="c43" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Announcement&lt;br&gt;CreateDraft, Restore, Validate (US-8.1)" vertex="1">
+          <mxGeometry height="60" width="240" x="40" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="c44" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="AnnouncementState&lt;br&gt;Draft, Published, Withdrawn" vertex="1">
+          <mxGeometry height="60" width="220" x="300" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="c45" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="AnnouncementPublication&lt;br&gt;pravila objave i povlačenja (US-8.3)" vertex="1">
+          <mxGeometry height="60" width="240" x="540" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="c46" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Result / Result&lt;T&gt;&lt;br&gt;(Domain.Common)" vertex="1">
+          <mxGeometry height="40" width="240" x="40" y="770" as="geometry" />
+        </mxCell>
+        <mxCell id="c47" edge="1" parent="1" source="c24" style="endArrow=block;html=1;rounded=0;exitX=0.5;exitY=1;" target="c43" value="koristi model">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c48" parent="1" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=6;fontStyle=1;fillColor=none;" value="Infrastructure (izlazni adapteri, JSON fajlovi u App_Data)" vertex="1">
+          <mxGeometry height="150" width="800" x="820" y="670" as="geometry" />
+        </mxCell>
+        <mxCell id="c49" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="JsonAnnouncementRepository&lt;br&gt;(st-008/obavestenja.json)" vertex="1">
+          <mxGeometry height="60" width="240" x="840" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="c50" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="JsonPublishRightStore&lt;br&gt;(st-008/prava-objave.json)" vertex="1">
+          <mxGeometry height="60" width="230" x="1100" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="c51" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="JsonStaffOfferingsReader,&lt;br&gt;NonArchived → JsonStudentOfferingsReader (ST-007)" vertex="1">
+          <mxGeometry height="60" width="250" x="1350" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="c52" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="EnrollmentNotificationRecipientReader&lt;br&gt;(primaoci iz upisa)" vertex="1">
+          <mxGeometry height="40" width="240" x="840" y="770" as="geometry" />
+        </mxCell>
+        <mxCell id="c53" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="UserAnnouncementAuthorNames&lt;br&gt;nad IUserRepository (ST-001 nalozi)" vertex="1">
+          <mxGeometry height="40" width="250" x="1100" y="770" as="geometry" />
+        </mxCell>
+        <mxCell id="c54" edge="1" parent="1" source="c53" style="endArrow=block;html=1;rounded=0;dashed=1;" target="c33" value="implementira">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c55" edge="1" parent="1" source="c49" style="endArrow=block;html=1;rounded=0;dashed=1;" target="c32" value="implementira">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c56" edge="1" parent="1" source="c50" style="endArrow=block;html=1;rounded=0;dashed=1;" target="c32" value="implementira">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c57" edge="1" parent="1" source="c51" style="endArrow=block;html=1;rounded=0;dashed=1;" target="c32" value="implementira">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c58" edge="1" parent="1" source="c52" style="endArrow=block;html=1;rounded=0;dashed=1;" target="c32" value="implementira">
+          <mxGeometry relative="1" x="0.0091" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="1020" y="720" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c59" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="ST-017 obaveštenja korisniku&lt;br&gt;(INotificationRecorder)" vertex="1">
+          <mxGeometry height="55" width="240" x="1100" y="860" as="geometry" />
+        </mxCell>
+        <mxCell id="c60" edge="1" parent="1" source="c59" style="endArrow=block;html=1;rounded=0;" target="c32" value="povezano">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c61" parent="1" style="text;html=1;align=left;" value="Isprekidana strelica = adapter implementira port. Sva pravila vraćaju Result, bez izuzetaka i null." vertex="1">
+          <mxGeometry height="55" width="780" x="20" y="860" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

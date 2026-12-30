@@ -129,22 +129,22 @@
         <mxCell id="c41" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Result / Result&amp;lt;T&amp;gt;&lt;br&gt;(Domain.Common, ST-004)" vertex="1">
           <mxGeometry height="55" width="230" x="290" y="720" as="geometry" />
         </mxCell>
-        <mxCell id="c42" parent="1" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=6;fontStyle=1;fillColor=none;" value="Infrastructure (izlazni adapteri, memorija)" vertex="1">
+        <mxCell id="c42" parent="1" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=6;fontStyle=1;fillColor=none;" value="Infrastructure (izlazni adapteri, JSON fajlovi u App_Data/st-007)" vertex="1">
           <mxGeometry height="170" width="790" x="820" y="620" as="geometry" />
         </mxCell>
-        <mxCell id="c43" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="InMemoryStudentOfferingsReader&lt;br&gt;(članstva i izvođenja)" vertex="1">
+        <mxCell id="c43" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="NonArchivedStudentOfferingsReader&lt;br&gt;→ JsonStudentOfferingsReader (izvodjenja.json)" vertex="1">
           <mxGeometry height="55" width="240" x="850" y="650" as="geometry" />
         </mxCell>
-        <mxCell id="c44" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="InMemoryStaffOfferingsReader&lt;br&gt;(angažovanja)" vertex="1">
+        <mxCell id="c44" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="JsonStaffOfferingsReader&lt;br&gt;(angazovanja.json)" vertex="1">
           <mxGeometry height="55" width="240" x="1110" y="650" as="geometry" />
         </mxCell>
-        <mxCell id="c45" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="InMemoryActivityStore&lt;br&gt;(aktivnosti, predaje, rokovi)" vertex="1">
+        <mxCell id="c45" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="JsonActivityStore&lt;br&gt;(aktivnosti.json: aktivnosti, predaje, rokovi)" vertex="1">
           <mxGeometry height="55" width="230" x="1370" y="650" as="geometry" />
         </mxCell>
-        <mxCell id="c46" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="InMemorySessionReader&lt;br&gt;(SHA-256 heš tokena)" vertex="1">
+        <mxCell id="c46" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="JsonSessionReader&lt;br&gt;(identitet.json, SHA-256 heš tokena)" vertex="1">
           <mxGeometry height="55" width="240" x="850" y="720" as="geometry" />
         </mxCell>
-        <mxCell id="c47" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="InMemoryAccountStatusReader" vertex="1">
+        <mxCell id="c47" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="JsonAccountStatusReader&lt;br&gt;(identitet.json + nalog iz ST-001)" vertex="1">
           <mxGeometry height="55" width="240" x="1110" y="720" as="geometry" />
         </mxCell>
         <mxCell id="c48" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="SupportedFeatures, DemoData" vertex="1">
@@ -179,26 +179,22 @@
             <mxPoint x="270" y="775.0011640211642" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="c56" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;" value="ST-002 prijava i sesije&lt;br&gt;(zamenjuje InMemorySessionReader)" vertex="1">
-          <mxGeometry height="55" width="240" x="850" y="830" as="geometry" />
-        </mxCell>
-        <mxCell id="c57" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;" value="ST-001 nalozi&lt;br&gt;(zamenjuje InMemoryAccountStatusReader)" vertex="1">
+        <mxCell id="c57" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="ST-001 nalozi&lt;br&gt;(stanje naloga)" vertex="1">
           <mxGeometry height="55" width="240" x="1110" y="830" as="geometry" />
         </mxCell>
-        <mxCell id="c58" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;" value="ST-005 / ST-006&lt;br&gt;angažovanja i članstva" vertex="1">
-          <mxGeometry height="55" width="230" x="1370" y="830" as="geometry" />
-        </mxCell>
-        <mxCell id="c59" edge="1" parent="1" source="c56" style="endArrow=block;html=1;rounded=0;dashed=1;" target="c46" value="planirano">
+        <mxCell id="c60" edge="1" parent="1" source="c57" style="endArrow=block;html=1;rounded=0;" target="c47" value="povezano">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="c60" edge="1" parent="1" source="c57" style="endArrow=block;html=1;rounded=0;dashed=1;" target="c47" value="planirano">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="c61" edge="1" parent="1" source="c58" style="endArrow=block;html=1;rounded=0;dashed=1;" target="c44" value="izvorni podaci">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="c62" parent="1" style="text;html=1;align=left;" value="Isprekidano = planirana integracija sa drugim timovima." vertex="1">
+        <mxCell id="c62" parent="1" style="text;html=1;align=left;" value="Isprekidana strelica = adapter implementira port; puna = poziv ili veza sa drugim timom (ST-001, ST-004)." vertex="1">
           <mxGeometry height="55" width="780" x="20" y="830" as="geometry" />
+        </mxCell>
+        <mxCell id="c63" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="ST-004 izvođenja&lt;br&gt;IOfferingStatusReader (arhivirano)" vertex="1">
+          <mxGeometry height="55" width="240" x="850" y="910" as="geometry" />
+        </mxCell>
+        <mxCell id="c64" edge="1" parent="1" source="c63" style="endArrow=block;html=1;rounded=0;exitX=0;exitY=0.5;entryX=0;entryY=0.5;" target="c43" value="povezano">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="830" y="937" /><mxPoint x="830" y="677" /></Array>
+          </mxGeometry>
         </mxCell>
       </root>
     </mxGraphModel>
