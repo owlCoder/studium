@@ -46,6 +46,21 @@ public interface IMaterialFolderRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Pomera fasciklu za jedno mesto na njenom nivou: zamenjuje mesta nje i susedne fascikle
+    /// (ST-010, US-09). Izbor suseda i zamena su jedna nedeljiva operacija, pa dva istovremena
+    /// zahteva ne mogu da ostave dve fascikle na istom mestu. Drugi nivoi se ne menjaju.
+    /// Neuspeh (ništa se ne menja): <c>fascikla.nije_pronadjena</c>, <c>fascikla.na_granici_nivoa</c>
+    /// ako je fascikla već prva (gore) ili poslednja (dole), <c>zahtev.otkazan</c>.
+    /// </summary>
+    ///
+
+    Task<MaterialResult<Unit>> ReorderAsync(
+            Guid id,
+            ReorderDirection direction,
+            CancellationToken cancellationToken = default
+        );
+
+    /// <summary>
     /// Uklanja fasciklu (ST-010, US-10). Redosled ostalih fascikli na nivou se ne menja.
     /// Provera da nema podfascikli i uklanjanje su jedna nedeljiva operacija, kao kod <see cref="AddAsync"/>.
     /// Materijale ne proverava, jer nisu u ovom skladištu; to pre poziva radi slučaj upotrebe.
