@@ -19,10 +19,10 @@
         <mxCell id="c7" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="obavestenje.html, announcement-form.js,&lt;br&gt;announcement-api.js  (US-8.7 forma za pisanje)" vertex="1">
           <mxGeometry height="60" width="420" x="240" y="80" as="geometry" />
         </mxCell>
-        <mxCell id="c8" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="offering-card.js&lt;br&gt;link „Novo obaveštenje” (US-8.7)" vertex="1">
+        <mxCell id="c8" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="offering-card.js&lt;br&gt;„Novo obaveštenje” (US-8.7), „Obaveštenja predmeta” (US-8.9)" vertex="1">
           <mxGeometry height="60" width="280" x="680" y="80" as="geometry" />
         </mxCell>
-        <mxCell id="c9" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Prikaz obaveštenja studentu&lt;br&gt;(US-8.9)" vertex="1">
+        <mxCell id="c9" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="obavestenja.html, obavestenja.js,&lt;br&gt;student-announcements.js (US-8.9 prikaz studentu)" vertex="1">
           <mxGeometry height="60" width="300" x="980" y="80" as="geometry" />
         </mxCell>
         <mxCell id="c10" edge="1" parent="1" source="c4" style="endArrow=block;html=1;rounded=0;" target="c8" value="otvara">
