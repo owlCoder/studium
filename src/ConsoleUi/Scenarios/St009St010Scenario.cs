@@ -9,7 +9,7 @@ namespace ConsoleUi.Scenarios;
 /// <summary>
 /// Demonstracija ST-009 (nastavni materijali) i ST-010 (organizacija nastavnih materijala)
 /// nad sintetičkim podacima u memoriji: kreiranje i izmena materijala, otpremanje priloga,
-/// spoljne veze, kreiranje fascikle u korenu izvođenja, kreiranje podfascikle, promena redosleda i uklanjanje prazne fascikle u prikazu strukture, kreiranje materijala u izabranoj fascikli, struktura fascikli i materijala, sadržaj fascikle sa putanjom, objava materijala iz liste za nastavnika,
+/// spoljne veze, kreiranje fascikle u korenu izvođenja, kreiranje podfascikle, promena redosleda, premeštanje i uklanjanje prazne fascikle u prikazu strukture, kreiranje materijala u izabranoj fascikli, struktura fascikli i materijala, sadržaj fascikle sa putanjom, objava materijala iz liste za nastavnika,
 /// lista i struktura materijala za studenta, sadržaj fascikle sa putanjom za studenta i povlačenje materijala sa potvrdom.
 /// Pokretanje: <c>dotnet run --project src/ConsoleUi -- st-009-010</c>.
 /// Stvarna provera osoblja (ST-005) i prijava (ST-002) još nisu integrisane.
@@ -181,7 +181,7 @@ public static class St009St010Scenario
 
         // ST-010, US-04: struktura fascikli i materijala izvođenja za nastavnika,
         // sa opcijama za novu podfasciklu u izabranoj fascikli (US-02), za pomeranje
-        // fascikle gore ili dole (US-09) i za uklanjanje prazne fascikle uz potvrdu (US-10, podrazumevano „ne”).
+        // fascikle gore ili dole (US-09), za premeštanje fascikle sa sadržajem (US-08) i za uklanjanje prazne fascikle uz potvrdu (US-10, podrazumevano „ne”).
         Console.WriteLine();
         var removeFolderForm = new RemoveMaterialFolderForm(
             new RemoveMaterialFolderHandler(materials, folders, folderStaffChecker),
@@ -190,11 +190,16 @@ public static class St009St010Scenario
         var reorderFolderForm = new ReorderMaterialFolderForm(
             new ReorderMaterialFolderHandler(folders, folderStaffChecker),
             Console.Out);
+        var moveFolderForm = new MoveMaterialFolderForm(
+            new MoveMaterialFolderHandler(folders, folderStaffChecker),
+            Console.In,
+            Console.Out);
         await new StaffMaterialStructureForm(
             structureHandler,
             createFolderForm,
             removeFolderForm,
             reorderFolderForm,
+            moveFolderForm,
             Console.In,
             Console.Out)
             .RunAsync(demoTeacherId, demoMaterial.CourseOfferingId);

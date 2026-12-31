@@ -249,6 +249,7 @@ public sealed class StaffMaterialStructureFormTests
             new RemoveMaterialFolderForm(
                 new RemoveMaterialFolderHandler(materials, folders, staffChecker), input, output),
             new ReorderMaterialFolderForm(new ReorderMaterialFolderHandler(folders, staffChecker), output),
+            new MoveMaterialFolderForm(new MoveMaterialFolderHandler(folders, staffChecker), input, output),
             input,
             output);
     }
@@ -523,5 +524,84 @@ public sealed class StaffMaterialStructureFormTests
             Assert.That(LastScreen(output), Does.Contain("  1. [+] Vežbe"));
             Assert.That(LastScreen(output), Does.Contain("  2. [+] Ispit"));
         });
+    }
+
+    // US-08. Odredišta: 0. koren, 1. Vežbe, 2. Vežba 1 (u Vežbama), 3. Ispit.
+    private static async Task<(InMemoryMaterialFolderRepository Folders, MaterialFolder Exercises, MaterialFolder Exercise1)>
+        CreateNestedFoldersAsync()
+    {
+        var (folders, exercises) = await CreateFoldersAsync();
+        var exercise1 = new MaterialFolder(Guid.NewGuid(), OfferingId, exercises.Id, "Vežba 1", 0);
+        await folders.AddAsync(exercise1);
+        return (folders, exercises, exercise1);
+    }
+
+    [TestCase("p 1")]
+    [TestCase(" P1 ")]
+    public async Task RunAsync_MoveFolder_IsShownWithContentInOpenedDestination(string choice)
+    {
+        var (folders, exercises, exercise1) = await CreateNestedFoldersAsync();
+
+        // „Vežbe” se prvo otvore, pa premeste u „Ispit” (odredište 3).
+        var (result, output) = await RunFormAsync(
+            new InMemoryMaterialRepository(), folders, $"1\n{choice}\n3\n\n");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(output, Does.Contain("  0. Koren izvođenja"));
+            Assert.That(output, Does.Contain("Fascikla „Vežbe” je premeštena u: Ispit."));
+            Assert.That(LastScreen(output), Does.Contain("  1. [-] Ispit"));
+            Assert.That(LastScreen(output), Does.Contain("      2. [-] Vežbe"));
+            Assert.That(LastScreen(output), Does.Contain("          3. [+] Vežba 1"));
+            Assert.That(result.Value.Folders.Single().Folders.Single().Id, Is.EqualTo(exercises.Id));
+            Assert.That(result.Value.Folders.Single().Folders.Single().Folders.Single().Id, Is.EqualTo(exercise1.Id));
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_MoveSubfolderToRoot_PutsItLast()
+    {
+        var (folders, _, _) = await CreateNestedFoldersAsync();
+
+        var (_, output) = await RunFormAsync(new InMemoryMaterialRepository(), folders, "1\np 2\n0\n\n");
+
+        Assert.That(output, Does.Contain("Fascikla „Vežba 1” je premeštena u: Koren izvođenja."));
+        Assert.That(
+            await SubfolderNamesAsync(folders, MaterialFolder.RootId),
+            Is.EqualTo(new[] { "Vežbe", "Ispit", "Vežba 1" }));
+    }
+
+    // Poslovni scenario, korak 8: „Vežbe” u samu sebe (1) i u „Vežba 1” (2); pa odustajanje i pogrešan broj.
+    [TestCase("p 1\n1", "Fascikla nije premeštena: Fascikla ne može da se premesti u samu sebe ni u svoju podfasciklu.")]
+    [TestCase("p 1\n2", "Fascikla nije premeštena: Fascikla ne može da se premesti u samu sebe ni u svoju podfasciklu.")]
+    [TestCase("p 1\n", "Premeštanje je prekinuto. Fascikla nije premeštena.")]
+    [TestCase("p 1\n4\n-1\nabc\n", "Neispravan izbor.")]
+    [TestCase("p 9", "Neispravan izbor.")]
+    public async Task RunAsync_FolderNotMoved_ShowsReasonAndKeepsStructure(string input, string message)
+    {
+        var (folders, exercises, _) = await CreateNestedFoldersAsync();
+
+        var (result, output) = await RunFormAsync(new InMemoryMaterialRepository(), folders, $"{input}\n\n");
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(output, Does.Contain(message));
+        Assert.That(
+            await SubfolderNamesAsync(folders, MaterialFolder.RootId),
+            Is.EqualTo(new[] { "Vežbe", "Ispit" }));
+        Assert.That(await SubfolderNamesAsync(folders, exercises.Id), Is.EqualTo(new[] { "Vežba 1" }));
+    }
+
+    [Test]
+    public async Task RunAsync_MoveFolderAndInputEnds_ChangesNothing()
+    {
+        var (folders, _, _) = await CreateNestedFoldersAsync();
+
+        var (result, output) = await RunFormAsync(new InMemoryMaterialRepository(), folders, "p 1\n");
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(output, Does.Contain("Premeštanje je prekinuto."));
+        Assert.That(
+            await SubfolderNamesAsync(folders, MaterialFolder.RootId),
+            Is.EqualTo(new[] { "Vežbe", "Ispit" }));
     }
 }
