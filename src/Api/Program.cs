@@ -243,6 +243,8 @@ builder.Services.AddSingleton<IAnnouncementRepository>(_ => new JsonAnnouncement
 
 // US-8.6: objavljena obaveštenja za studenta.
 builder.Services.AddScoped<ListStudentAnnouncementsHandler>();
+// US-8.9: ime autora obaveštenja za studenta, iz korisničkih naloga.
+builder.Services.AddSingleton<IAnnouncementAuthorNames, UserAnnouncementAuthorNames>();
 builder.Services.AddScoped<EditAnnouncementHandler>();
 builder.Services.AddScoped<GetAnnouncementHandler>();
 
