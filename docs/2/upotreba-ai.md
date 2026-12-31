@@ -181,3 +181,39 @@ Alat: Claude (Anthropic), razgovor.
 - **Odluka tima:** prihvaćeno; zamenska vrednost `Guid.Empty` odbijena, ID se čita iz sačuvanog zapisa.
 - **Provera:** `St008AcceptanceTests` (3 od 3 prošla); commitovi `50031c6`, `c90c00f`; izveštaj `docs/2/us-8.12-testovi-prihvatanja.md`.
 
+
+## Svetislav Dimitrijević (US-7.3, US-7.9, US-8.3, US-8.9)
+
+Alat: Claude (Anthropic), razgovor.
+
+### 1. Uklanjanje `null`, `??`, `?.` i `!` (US-7.3, US-7.9) — prihvaćeno
+
+- **Zadatak:** ukloniti `??`, `?.`, nullable tipove i `null!` iz modela, pravila i testova otvorenih aktivnosti, kao i `null` iz JS testa bedža.
+- **Kontekst:** `Activity`, `OpenActivityRule`, testovi brojača i pravila, `OpenActivitiesConventionsTests`, `offering-card-badge.test.mjs`.
+- **Predlog AI alata:** vrsta aktivnosti bez `?.` i `??`, `EffectiveDeadline` preko niza rokova umesto `DateTimeOffset?`, polja testova inicijalizovana odmah, `FindRepositoryRoot` po Matejinom obrascu, JS test bez polja umesto `null`.
+- **Odluka tima:** prihvaćeno; ponašanje pravila nije promenjeno.
+- **Provera:** Run All u Visual Studiju, `node --test "tests/Web/*.test.mjs"`; commitovi `d3a90ed`, `a7ad112`.
+
+### 2. JSON skladište aktivnosti (US-7.3, US-7.9) — prihvaćeno, uz izmenu
+
+- **Zadatak:** prebaciti aktivnosti, predaje i pojedinačne rokove iz memorije u trajni JSON fajl.
+- **Kontekst:** `InMemoryActivityStore`, Matejin `StudentOfferingsJsonFile` (US-7.1), `Program.cs`, pregled PR 274 (Nikola).
+- **Predlog AI alata:** `ActivitiesJsonFile` i `JsonActivityStore` nad istim tri porta, migracija pri pokretanju, bez izmene brojača i pravila; prvi predlog je oštećen JSON ostavljao bez obrade uz obrazloženje da ADR-0006 zabranjuje `try/catch`.
+- **Odluka tima:** prihvaćeno, uz izmenu posle pregleda: fajl druge verzije ili bez tabele se ne prepisuje (`ActivitiesStorageUnavailable`), prazni redovi se preskaču, a oštećen JSON se hvata samo na granici prema fajlu (`catch (JsonException)`, kao ADR-0005), jer obrazloženje o ADR-0006 nije bilo tačno. Uz to je vraćena registracija `TimeProvider`, koju je izmena `Program.cs` slučajno uklonila.
+- **Provera:** `JsonActivityStoreTests`, Run All (2457 testova), pokretanje Api-ja; commitovi `19c5cb9`, `2b7b435`, `eced7be`, `3fb17e7`, `9b90678`, `90f0e6c`, `1e9d2a3`.
+
+### 3. Objava i povlačenje obaveštenja (US-8.3) — prihvaćeno, uz izmenu
+
+- **Zadatak:** prelazi Nacrt → Objavljeno i Objavljeno → Povučeno, odbijanje ostalih prelaza i ponovljena objava bez duplikata.
+- **Kontekst:** model `Announcement` (US-8.1), `IAnnouncementRepository`, `IAnnouncementAccess.CanPublishAsync` (US-8.4).
+- **Predlog AI alata:** domenski servis `AnnouncementPublication`, dva handlera i dva endpointa, nedozvoljen prelaz kao 409 sa kodom i porukom.
+- **Odluka tima:** prihvaćeno; posle dogovora tima `result.Value!` zamenjen sa `is not Announcement`.
+- **Provera:** `AnnouncementPublicationTests` (6), `PublishAnnouncementHandlerTests` (5), `WithdrawAnnouncementHandlerTests` (4); commitovi `7f33218`, `c274859`, `1b5489c`, `d17db1a`, `8ccf077`.
+
+### 4. Prikaz obaveštenja studentu (US-8.9) — prihvaćeno, uz izmenu
+
+- **Zadatak:** stranica sa obaveštenjima izvođenja za studenta (naslov, tekst, autor, datum), razlika između prazne liste i neuspeha, prikaz za uzak ekran.
+- **Kontekst:** `GET /api/obavestenja` (US-8.6), `offering-card.js`, `formatLocalDateTime`, dijagrami ST-008.
+- **Predlog AI alata:** stranica `obavestenja.html` i modul `student-announcements.js` sa rezultatom `{ ok, status, items }`, port za ime autora uz Milenin handler, i preusmerenje postojeće veze „Obaveštenja” na novu stranicu.
+- **Odluka tima:** stranica, modul i port prihvaćeni; preusmerenje odbijeno, jer veza „Obaveštenja” ima svoju ulogu (provera pristupa, US-7.10), pa je dodata posebna veza „Obaveštenja predmeta” na studentskoj kartici. `GET /api/obavestenja/{id}` se ne koristi, jer lista već ima ceo tekst. Mateji i Tamari javljeno je da je njihov test `offering-links.test.mjs` prilagođen novoj vezi.
+- **Provera:** `node --test "tests/Web/*.test.mjs"` (104 od 104), `StudentAnnouncementAuthorTests`, `UserAnnouncementAuthorNamesTests`, ručno u pregledaču; commitovi `3fdf998`, `43929b7`.
