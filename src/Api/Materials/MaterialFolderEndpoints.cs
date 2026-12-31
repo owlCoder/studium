@@ -30,6 +30,10 @@ public static class MaterialFolderEndpoints
         app.MapPost("/material-folders/{folderId:guid}/move-up", MoveFolderUpAsync);
         app.MapPost("/material-folders/{folderId:guid}/move-down", MoveFolderDownAsync);
 
+        // US-08: premeštanje fascikle, sa svim sadržajem, u drugu fasciklu ili u koren izvođenja
+        // (MaterialFolder.RootId). Izostavljen parentFolderId i null se odbijaju.
+        app.MapPut("/material-folders/{folderId:guid}/parent", MoveFolderAsync);
+
         // US-10: uklanjanje prazne fascikle. Izvođenje se čita iz fascikle, pa ga adresa ne nosi.
         app.MapDelete("/material-folders/{folderId:guid}", RemoveFolderAsync);
 
@@ -178,6 +182,36 @@ public static class MaterialFolderEndpoints
             : Results.NoContent();
     }
 
+    // 401 bez identiteta → 400 ako parentFolderId nije poslat → 404 ako fascikla ne postoji
+    // → 403 ako korisnik nije nastavno osoblje izvođenja fascikle (ST-005) → 404 ako odredište
+    // ne postoji ili pripada drugom izvođenju (isti odgovor, da se ne otkrije tuđa fascikla)
+    // → 409 ako je odredište sama fascikla ili njena podfascikla, ili je naziv tamo zauzet → 204.
+    private static async Task<IResult> MoveFolderAsync(
+        Guid folderId,
+        MoveMaterialFolderRequest request,
+        HttpContext httpContext,
+        MoveMaterialFolderHandler handler,
+        CancellationToken cancellationToken)
+    {
+        if (!MaterialEndpoints.TryGetUserId(httpContext, out var userId))
+            return Results.Unauthorized();
+
+        // Koren se bira samo izričitim RootId, da pogrešno ime polja ne bi premestilo fasciklu u koren.
+        if (!request.IsParentFolderIdProvided)
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["parentFolderId"] = [$"Odredišna fascikla nije zadata. Za koren izvođenja pošalji {MaterialFolder.RootId}."]
+            });
+
+        var result = await handler.HandleAsync(
+            new MoveMaterialFolderCommand(userId, folderId, request.ParentFolderId),
+            cancellationToken);
+
+        return result.IsFailure
+            ? ToHttp(result.Error, validationKey: "parentFolderId")
+            : Results.NoContent();
+    }
+
     // 401 bez identiteta → 404 ako fascikla ne postoji → 403 ako korisnik nije nastavno osoblje
     // izvođenja fascikle (ST-005) → 409 ako fascikla ima podfascikle ili materijale → 204.
     private static async Task<IResult> RemoveFolderAsync(
@@ -233,7 +267,7 @@ public static class MaterialFolderEndpoints
     /// Prevodi grešku slučaja upotrebe ST-010 u HTTP odgovor prema kodu:
     /// <c>fascikla.nije_pronadjena</c> i <c>materijal.nije_pronadjen</c> → 404,
     /// <c>fascikla.pristup_odbijen</c> i <c>materijal.pristup_odbijen</c> → 403, <c>fascikla.naziv_zauzet</c>,
-    /// <c>fascikla.redosled_zauzet</c>, <c>fascikla.nije_prazna</c>, <c>fascikla.na_granici_nivoa</c> i <c>materijal.zastarela_verzija</c> → 409 (zahtev je ispravan, ali
+    /// <c>fascikla.redosled_zauzet</c>, <c>fascikla.nije_prazna</c>, <c>fascikla.na_granici_nivoa</c>, <c>fascikla.ciklus</c> i <c>materijal.zastarela_verzija</c> → 409 (zahtev je ispravan, ali
     /// se sukobljava sa postojećim stanjem), <c>struktura.neispravna</c> → 500 (neispravni su sačuvani podaci, a ne zahtev),
     /// svaki drugi kod → 400 sa porukom pod ključem <paramref name="validationKey"/>.
     /// </summary>
@@ -242,7 +276,7 @@ public static class MaterialFolderEndpoints
         {
             "fascikla.nije_pronadjena" or "materijal.nije_pronadjen" => Results.NotFound(),
             "fascikla.pristup_odbijen" or "materijal.pristup_odbijen" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status403Forbidden),
-            "fascikla.naziv_zauzet" or "fascikla.redosled_zauzet" or "fascikla.nije_prazna" or "fascikla.na_granici_nivoa" or "materijal.zastarela_verzija" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status409Conflict),
+            "fascikla.naziv_zauzet" or "fascikla.redosled_zauzet" or "fascikla.nije_prazna" or "fascikla.na_granici_nivoa" or "fascikla.ciklus" or "materijal.zastarela_verzija" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status409Conflict),
             "struktura.neispravna" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status500InternalServerError),
             _ => Results.ValidationProblem(new Dictionary<string, string[]> { [validationKey] = [error.Message] }),
         };
@@ -289,6 +323,28 @@ internal sealed class RenameMaterialFolderResponse
     public Guid Id { get; }
     public string Name { get; }
     public int SortOrder { get; }
+}
+
+/// <summary>
+/// Nova nadređena fascikla (US-08); <see cref="MaterialFolder.RootId"/> = koren izvođenja.
+/// Izostavljeno polje se razlikuje od korena, isto kao u <see cref="MoveMaterialToFolderRequest"/>.
+/// </summary>
+internal sealed class MoveMaterialFolderRequest
+{
+    private readonly Guid _parentFolderId;
+
+    public Guid ParentFolderId
+    {
+        get => _parentFolderId;
+        init
+        {
+            _parentFolderId = value;
+            IsParentFolderIdProvided = true;
+        }
+    }
+
+    [JsonIgnore]
+    public bool IsParentFolderIdProvided { get; private init; }
 }
 
 /// <summary>
