@@ -135,3 +135,49 @@ Alat: Claude (Anthropic), razgovor.
 - **Predlog AI alata:** `AnnouncementPublishedNotifier` po uzoru na `AssignmentPublishedNotifier`, koji vraća `0` kada nema slanja.
 - **Odluka tima:** povratak `0` odbijen; vraća se `Result` sa kodom `AnnouncementNotPublished`.
 - **Provera:** `AnnouncementPublishedNotifierTests`; commit `2cbd047`.
+
+
+## Milena Resanović (US-7.6, US-7.12, US-8.6, US-8.12)
+
+Alat: Claude (Anthropic), razgovor.
+
+### 1. Registar podržanih funkcija (US-7.6) — prihvaćeno
+
+- **Zadatak:** jedno mesto koje odlučuje koje vrste aktivnosti sistem podržava i kako izgleda veza ka njima, da se nepodržane vrste ne broje i nemaju vezu.
+- **Kontekst:** `OpenActivityRule` (US-7.3), `GetHomeOverviewHandler` (US-7.4), slojevi Domain, Application i Infrastructure.
+- **Predlog AI alata:** `FeatureRegistry` u Domain sloju sa rečnikom po oznaci vrste, konkretna lista u `SupportedFeatures` (Infrastructure), šablon veze u svakoj vrsti, a `Create` vraća `Result` sa kodom greške i praznim registrom umesto izuzetka.
+- **Odluka tima:** prihvaćeno; nova vrsta aktivnosti dodaje se jednim redom u listu, bez izmene registra.
+- **Provera:** `FeatureRegistryTests`, `FilterSupportedActivitiesHandlerTests`, `SupportedFeaturesConventionsTests`; commitovi `6a44321`, `cb600e3`, `8e25809`, `f18b6e0`.
+
+### 2. Testovi prihvatanja ST-007 (US-7.12) — prihvaćeno, uz izmenu
+
+- **Zadatak:** proveriti ceo početni pregled nad pravim komponentama tima, promenu roka, odsustvo keša i vreme odgovora za 10 izvođenja.
+- **Kontekst:** komponente US-7.1–US-7.10, specifikacija ST-007.
+- **Predlog AI alata:** fake izvor `MutableActivitySource` sa promenom roka, testovi servisa i HTTP testovi preko `WebApplicationFactory`; uz to middleware za zabranu keša, test predaje zadatka i prag od 200 ms za vreme odgovora.
+- **Odluka tima:** testovi prihvaćeni; middleware, test predaje i prag odbijeni, jer ih kriterijumi priče ne traže, a specifikacija ne navodi granicu vremena odgovora.
+- **Provera:** `St007AcceptanceTests`, `HomeEndpointAcceptanceTests`; medijana 2,2 ms i p95 8,4 ms na commitu `142d28f`; commit `67af3a4` (uklonjen prag); obrisani testovi vraćeni kroz PR 174.
+
+### 3. Lista obaveštenja za studenta (US-8.6) — prvi predlog odbijen
+
+- **Zadatak:** objavljena obaveštenja izvođenja na kojima student ima aktivno članstvo, najnovija prvo.
+- **Kontekst:** `IAnnouncementRepository` (US-8.1), `IStudentOfferingsReader.ListActiveForStudentAsync` (US-7.1).
+- **Predlog AI alata:** handler nad postojećim portovima i test sa Moq za oba porta; DTO kao `record`, bez endpointa i bez dokumentacije.
+- **Odluka tima:** handler i test prihvaćeni; posle Markovog pregleda `record` zamenjen klasom (pravilo tima), dodati `GET /api/obavestenja` i dokumentacija. U dokumentaciji ispravljena tvrdnja da moj test proverava aktivno članstvo; to proverava test US-7.1 `PrekinutoClanstvo_SeIzostavlja`.
+- **Provera:** `ListStudentAnnouncementsHandlerTests`; commitovi `7e56aa6`, `b79847f`, `2659891`, `1fbad0a`, `f0f392c`.
+
+### 4. Uklanjanje `null`, `??`, `?.` i `!` (US-7.6, US-7.12, US-8.12) — prihvaćeno
+
+- **Zadatak:** ukloniti sve `null` vrednosti, `??`, `?.`, `!` i `string?` iz mog koda i testova.
+- **Kontekst:** moji fajlovi na grani `feature/prikaz-i-zastita`, testovi konvencija tima.
+- **Predlog AI alata:** ukloniti provere na `null` i kodove `ActivityTypesRequired`, `ActivityTypeRequired` i `ActivitiesRequired` koji su postojali samo zbog njih; handler filtriranja vraća pregled bez `Result`, jer više nema neuspeha; test konvencija brani `null`, `??`, `?.` i `string?`; HTTP testovi proveravaju zaglavlja kao tekst.
+- **Odluka tima:** prihvaćeno; zajednički `Result<T>` (ST-004) nije menjan.
+- **Provera:** Run All u Visual Studiju (svi testovi prošli); commit `c90c00f`.
+
+### 5. Testovi prihvatanja ST-008 (US-8.12) — prihvaćeno, uz izmenu
+
+- **Zadatak:** proveriti tok nacrt → objava → izmena → povlačenje sa vremenom svakog koraka i listu obaveštenja za studenta.
+- **Kontekst:** handleri US-8.2–US-8.6, `JsonAnnouncementRepository`, `JsonStudentOfferingsReader`.
+- **Predlog AI alata:** testovi na nivou servisa nad pravim komponentama, privremeni JSON fajlovi i sat koji test pomera; ID nacrta čitan iz `AnnouncementDraftDto`, uz `Guid.Empty` kao zamensku vrednost.
+- **Odluka tima:** prihvaćeno; zamenska vrednost `Guid.Empty` odbijena, ID se čita iz sačuvanog zapisa.
+- **Provera:** `St008AcceptanceTests` (3 od 3 prošla); commitovi `50031c6`, `c90c00f`; izveštaj `docs/2/us-8.12-testovi-prihvatanja.md`.
+
