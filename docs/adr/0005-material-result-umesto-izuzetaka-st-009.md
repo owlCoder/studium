@@ -67,16 +67,17 @@ Kod je string oblika `oblast.razlog`. Pozivalac odlučuje na osnovu koda, a kori
 | `veza.duplikat` | veza sa istim id već postoji | 400 |
 | `veza.nije_pronadjena` | US-07, veza ne postoji, već je uklonjena ili pripada drugom materijalu | 404 |
 | `veza.nije_uneta` | US-03, konzola: korisnik je pritisnuo Enter bez adrese | — (samo konzola) |
-| `fascikla.nije_pronadjena` | ST-010 US-03, US-09 i US-10, fascikla ne postoji; US-02, nadređena fascikla ne postoji (i kada je istovremeni zahtev ukloni pre upisa) ili pripada drugom izvođenju; US-05, isto za fasciklu izabranu pri kreiranju materijala; US-06, odredišna fascikla ne postoji ili pripada drugom izvođenju materijala | 404 |
-| `fascikla.pristup_odbijen` | ST-010 US-01, US-03, US-04, US-09 i US-10, korisnik nije nastavno osoblje izvođenja; struktura za studenta, korisnik nije aktivan student izvođenja | 403 |
+| `fascikla.nije_pronadjena` | ST-010 US-03, US-08, US-09 i US-10, fascikla ne postoji; US-02, nadređena fascikla ne postoji (i kada je istovremeni zahtev ukloni pre upisa) ili pripada drugom izvođenju; US-05, isto za fasciklu izabranu pri kreiranju materijala; US-06, odredišna fascikla ne postoji ili pripada drugom izvođenju materijala; US-08, isto za odredište fascikle | 404 |
+| `fascikla.pristup_odbijen` | ST-010 US-01, US-03, US-04, US-08, US-09 i US-10, korisnik nije nastavno osoblje izvođenja; struktura za studenta, korisnik nije aktivan student izvođenja | 403 |
 | `fascikla.validacija` | ST-010 US-01 i US-03, naziv fascikle nije zadat ili ima samo razmake | 400 |
-| `fascikla.naziv_zauzet` | ST-010 US-01 i US-03, druga fascikla sa istim nazivom već postoji na istom nivou | 409 |
+| `fascikla.naziv_zauzet` | ST-010 US-01, US-03 i US-08 (na novom nivou), druga fascikla sa istim nazivom već postoji na istom nivou | 409 |
 | `fascikla.redosled_zauzet` | ST-010 US-01, istovremeni zahtev je zauzeo isto mesto na nivou | 409 |
 | `fascikla.nije_prazna` | ST-010 US-10, fascikla ima podfascikle ili materijale (u bilo kom stanju objave), pa se ne uklanja | 409 |
+| `fascikla.ciklus` | ST-010 US-08, fascikla se premešta u samu sebe ili u svog potomka, pa se struktura ne menja | 409 |
 | `fascikla.na_granici_nivoa` | ST-010 US-09, fascikla je već prva (pomeranje gore) ili poslednja (pomeranje dole) na svom nivou, pa se redosled ne menja | 409 |
 | `fascikla.duplikat` | ST-010, fascikla sa istim id već postoji | 400 |
-| `izbor.nije_unet` | US-07, konzola: korisnik je pritisnuo Enter bez izbora priloga ili veze; ST-010 US-02, konzola: kraj pregleda strukture bez izbora fascikle za novu podfasciklu, za pomeranje (US-09) ili za uklanjanje (US-10); kraj pregleda strukture za studenta | — (samo konzola) |
-| `unos.prekinut` | US-01, US-03, US-04, US-07 i ST-010 US-01, US-02, US-03, US-06 i US-10, konzola: kraj ulaza pre unosa naziva materijala ili fascikle, veze, izbora datoteka ili izbora stavke (US-06: i prazan red pri izboru odredišta; US-10: svaki odgovor koji nije potvrda uklanjanja) | — (samo konzola) |
+| `izbor.nije_unet` | US-07, konzola: korisnik je pritisnuo Enter bez izbora priloga ili veze; ST-010 US-02, konzola: kraj pregleda strukture bez izbora fascikle za novu podfasciklu, za pomeranje (US-09), za premeštanje (US-08) ili za uklanjanje (US-10); kraj pregleda strukture za studenta | — (samo konzola) |
+| `unos.prekinut` | US-01, US-03, US-04, US-07 i ST-010 US-01, US-02, US-03, US-06, US-08 i US-10, konzola: kraj ulaza pre unosa naziva materijala ili fascikle, veze, izbora datoteka ili izbora stavke (US-06 i US-08: i prazan red pri izboru odredišta; US-10: svaki odgovor koji nije potvrda uklanjanja) | — (samo konzola) |
 | `struktura.neispravna` | ST-010 US-04, fascikla ne može da se poveže sa korenom strukture (nepostojeća nadređena fascikla, ciklus, ponovljen identifikator); US-05, materijal je u nepostojećoj fascikli | 500 |
 | `konfiguracija.neispravna` | neispravna podešavanja | greška pri pokretanju |
 | `zahtev.otkazan` | `CancellationToken` je otkazan | otvoreno pitanje (trenutno 400) |

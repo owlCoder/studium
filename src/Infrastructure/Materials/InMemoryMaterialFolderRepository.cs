@@ -138,6 +138,54 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
         return Task.FromResult(MaterialResult<Unit>.Success(new Unit()));
     }
 
+    public Task<MaterialResult<Unit>> MoveAsync(
+        Guid id,
+        Guid targetFolderId,
+        CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromResult(Failure("zahtev.otkazan", "Zahtev je otkazan."));
+
+        lock (_lock)
+        {
+            if (!_folders.TryGetValue(id, out var folder))
+                return Task.FromResult(Failure("fascikla.nije_pronadjena", "Fascikla ne postoji."));
+
+            // Ista greška za nepostojeću fasciklu i fasciklu drugog izvođenja, da odgovor
+            // ne otkriva da fascikla postoji na drugom izvođenju.
+            var targetExists = targetFolderId == MaterialFolder.RootId
+                || (_folders.TryGetValue(targetFolderId, out var target)
+                    && target.CourseOfferingId == folder.CourseOfferingId);
+            if (!targetExists)
+                return Task.FromResult(Failure("fascikla.nije_pronadjena", "Odredišna fascikla ne postoji."));
+
+            if (MaterialFolderHierarchy.IsSelfOrDescendant(_folders.Values, id, targetFolderId))
+            {
+                return Task.FromResult(Failure(
+                    "fascikla.ciklus",
+                    "Fascikla ne može da se premesti u samu sebe ni u svoju podfasciklu."));
+            }
+
+            // Fascikla je već na tom nivou, pa zadržava svoje mesto.
+            if (folder.ParentFolderId == targetFolderId)
+                return Task.FromResult(MaterialResult<Unit>.Success(new Unit()));
+
+            var level = OnLevel(folder.CourseOfferingId, targetFolderId);
+            if (level.Any(f => f.HasName(folder.Name)))
+            {
+                return Task.FromResult(Failure(
+                    "fascikla.naziv_zauzet",
+                    "Fascikla sa tim nazivom već postoji na ovom nivou."));
+            }
+
+            // Najveći + 1, a ne broj fascikli: posle uklanjanja ostaju rupe u brojevima.
+            var lastPlace = level.Length == 0 ? 0 : level.Max(f => f.SortOrder) + 1;
+            _folders[id] = folder.MovedTo(targetFolderId, lastPlace);
+        }
+
+        return Task.FromResult(MaterialResult<Unit>.Success(new Unit()));
+    }
+
     public Task<MaterialResult<Unit>> RemoveAsync(Guid id, CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested)
