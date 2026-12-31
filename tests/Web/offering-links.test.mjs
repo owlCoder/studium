@@ -51,15 +51,18 @@ function anchors(element) {
 
 test("kartica ima vezu ka stranici izvođenja i ka svakom otvorenom zadatku", () => {
   const card = createOfferingCard(ers, fakeDocument);
-  const hrefs = anchors(card).map(a => a.getAttribute("href"));
+  const contentLinks = anchors(card).filter(a => a.getAttribute("data-content-link") === "true");
+  const hrefs = contentLinks.map(a => a.getAttribute("href"));
 
   assert.deepEqual(hrefs, [
     `/offerings/${ERS}`,
     `/offerings/${ERS}/assignments`,
     `/offerings/${ERS}/assignments/${TASK}`
   ]);
-  assert.equal(anchors(card)[0].textContent, "Otvori predmet");
-  assert.ok(anchors(card).every(a => a.getAttribute("data-content-link") === "true"));
+  assert.equal(contentLinks[0].textContent, "Otvori predmet");
+  // US-8.9: jedina veza van provere sadržaja je stranica obaveštenja predmeta.
+  const otherLinks = anchors(card).filter(a => a.getAttribute("data-content-link") !== "true");
+  assert.deepEqual(otherLinks.map(a => a.getAttribute("href")), [`/obavestenja.html?izvodjenje=${ERS}`]);
 });
 
 test("veza ka zadatku nosi rok u formatu dd.MM.yyyy. HH:mm", () => {
