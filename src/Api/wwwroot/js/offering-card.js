@@ -111,6 +111,14 @@ export function createOfferingCard(offering, doc = globalThis.document) {
         write.textContent = "Novo obaveštenje";
         body.append(write);
     }
+    else {
+        // US-8.9: student sa kartice otvara obaveštenja tog izvođenja.
+        const read = doc.createElement("a");
+        read.className = `${CARD_CLASS}__link`;
+        read.setAttribute("href", `/obavestenja.html?izvodjenje=${encodeURIComponent(model.id)}`);
+        read.textContent = "Obaveštenja predmeta";
+        body.append(read);
+    }
 
     // US-7.10: veze ka stranici izvođenja i ka svakom otvorenom zadatku.
     if (hasOfferingLinks(offering)) {
