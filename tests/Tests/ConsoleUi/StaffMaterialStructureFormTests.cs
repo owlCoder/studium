@@ -248,6 +248,7 @@ public sealed class StaffMaterialStructureFormTests
             new CreateMaterialFolderForm(new CreateMaterialFolderHandler(folders, staffChecker), input, output),
             new RemoveMaterialFolderForm(
                 new RemoveMaterialFolderHandler(materials, folders, staffChecker), input, output),
+            new ReorderMaterialFolderForm(new ReorderMaterialFolderHandler(folders, staffChecker), output),
             input,
             output);
     }
@@ -485,6 +486,42 @@ public sealed class StaffMaterialStructureFormTests
             Assert.That(success, Is.False);
             Assert.That(output.Trim(), Is.EqualTo(
                 "Struktura materijala nije dostupna: Strukturu materijala vidi samo nastavno osoblje izvođenja."));
+        });
+    }
+
+    // US-09: „Vežbe” (1) i „Ispit” (2) menjaju mesta; prikaz se ponovo učitava.
+    [TestCase("g 2", "Fascikla „Ispit” je pomerena gore.")]
+    [TestCase(" D1 ", "Fascikla „Vežbe” je pomerena dole.")]
+    public async Task RunAsync_Reorder_ChangesOrderAndRefreshesView(string choice, string message)
+    {
+        var (folders, _) = await CreateFoldersAsync();
+
+        var (result, output) = await RunFormAsync(new InMemoryMaterialRepository(), folders, $"{choice}\n\n");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(output, Does.Contain(message));
+            Assert.That(LastScreen(output), Does.Contain("  1. [+] Ispit"));
+            Assert.That(LastScreen(output), Does.Contain("  2. [+] Vežbe"));
+        });
+    }
+
+    [TestCase("g 1", "Redosled nije promenjen: Fascikla je već prva na svom nivou.")]
+    [TestCase("d 2", "Redosled nije promenjen: Fascikla je već poslednja na svom nivou.")]
+    [TestCase("g 3", "Neispravan izbor.")]
+    [TestCase("d", "Neispravan izbor.")]
+    public async Task RunAsync_ReorderNotPossible_ShowsReasonAndKeepsOrder(string choice, string message)
+    {
+        var (folders, _) = await CreateFoldersAsync();
+
+        var (_, output) = await RunFormAsync(new InMemoryMaterialRepository(), folders, $"{choice}\n\n");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(output, Does.Contain(message));
+            Assert.That(LastScreen(output), Does.Contain("  1. [+] Vežbe"));
+            Assert.That(LastScreen(output), Does.Contain("  2. [+] Ispit"));
         });
     }
 }

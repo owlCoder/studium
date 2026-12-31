@@ -686,7 +686,7 @@ Konzolni scenario radi sa sintetičkim nastavnikom i izvođenjem; prilozi se ču
 - **Portovi:** `IMaterialRepository`, `IMaterialAttachmentRepository`, `IAttachmentFileStorage`, `IMaterialExternalLinkRepository`, `IOfferingStaffChecker`; ST-010: `IMaterialFolderRepository`.
 - **Infrastructure:** InMemory repozitorijumi (za fascikle `InMemoryMaterialFolderRepository`), `LocalDiskAttachmentFileStorage` ([ADR-0001](docs/adr/0001-skladistenje-priloga-materijala.md)), `EngagementOfferingStaffChecker` (ST-010, US-07: nastavno osoblje iz evidencije angažovanja); `InMemoryOfferingStaffChecker` koriste ConsoleUi i testovi.
 - **Api:** `MaterialEndpoints` (kreiranje, lista za studenta, otpremanje, preuzimanje i uklanjanje priloga, uklanjanje veze); `MaterialFolderEndpoints` (ST-010: kreiranje, preimenovanje i uklanjanje fascikle, premeštanje materijala i čitanje strukture); registracija u `src/Api/Program.cs`.
-- **ConsoleUi:** `St009St010Scenario` sa formama za kreiranje (sa izborom fascikle, ST-010), izmenu, otpremanje, spoljnu vezu, uklanjanje priloga i veza, objavu i povlačenje, listom za studenta, strukturom za studenta sa otvaranjem materijala i sadržajem fascikle sa putanjom (ST-010, US-12), formama za kreiranje i preimenovanje fascikle, akcijom „Premesti u…” za materijal i prikazom strukture za nastavnika, sa opcijama za novu podfasciklu i za uklanjanje prazne fascikle uz potvrdu, i sadržajem jedne fascikle sa putanjom kroz koju se vraća nazad (ST-010, US-12).
+- **ConsoleUi:** `St009St010Scenario` sa formama za kreiranje (sa izborom fascikle, ST-010), izmenu, otpremanje, spoljnu vezu, uklanjanje priloga i veza, objavu i povlačenje, listom za studenta, strukturom za studenta sa otvaranjem materijala i sadržajem fascikle sa putanjom (ST-010, US-12), formama za kreiranje i preimenovanje fascikle, akcijom „Premesti u…” za materijal i prikazom strukture za nastavnika, sa opcijama za novu podfasciklu, za pomeranje fascikle gore ili dole (US-09) i za uklanjanje prazne fascikle uz potvrdu, i sadržajem jedne fascikle sa putanjom kroz koju se vraća nazad (ST-010, US-12).
 - **Greške:** slučajevi upotrebe vraćaju `MaterialResult` umesto izuzetaka ([ADR-0005](docs/adr/0005-material-result-umesto-izuzetaka-st-009.md)); preostali `NotSupportedException` u `ByteCountingStream` naveden je kao otvoreno pitanje u ADR-0005.
 
 ### HTTP endpointi
@@ -701,6 +701,7 @@ Konzolni scenario radi sa sintetičkim nastavnikom i izvođenjem; prilozi se ču
 | `GET /materials/{materialId}/attachments/{attachmentId}` | preuzimanje priloga (osoblje ili student izvođenja) | `200`; `403`; `404`; `500` greška čitanja datoteke |
 | `POST /offerings/{offeringId}/material-folders` | ST-010: kreiranje fascikle u korenu izvođenja ili, uz opcioni `parentFolderId`, u nadređenoj fascikli | `201`; `400` prazan naziv ili je `parentFolderId` `null`; `403` nije osoblje izvođenja; `404` nadređena fascikla ne postoji na tom izvođenju; `409` naziv ili mesto već zauzeto |
 | `PUT /material-folders/{folderId}/name` | ST-010: preimenovanje fascikle (telo `{"name": "..."}`) | `200`; `400` prazan naziv; `403` nije osoblje izvođenja; `404` fascikla ne postoji; `409` naziv već zauzet na tom nivou |
+| `POST /material-folders/{folderId}/move-up`, `POST /material-folders/{folderId}/move-down` | ST-010: pomeranje fascikle za jedno mesto gore ili dole na njenom nivou, bez tela zahteva (US-09) | `204`; `403` nije osoblje izvođenja; `404` fascikla ne postoji; `409` fascikla je već prva ili poslednja na nivou |
 | `DELETE /material-folders/{folderId}` | ST-010: uklanjanje prazne fascikle (US-10) | `204`; `403` nije osoblje izvođenja; `404` fascikla ne postoji; `409` fascikla ima podfascikle ili materijale |
 | `PUT /materials/{materialId}/folder` | ST-010: premeštanje materijala u fasciklu (telo `{"folderId": "..."}`) ili u koren izvođenja (`folderId` je izričito `00000000-0000-0000-0000-000000000000`, `MaterialFolder.RootId`) | `204`; `400` `folderId` nije poslat ili je `null`; `403` nije osoblje izvođenja materijala; `404` materijal ne postoji ili fascikla ne postoji na izvođenju materijala; `409` drugi zahtev je u međuvremenu izmenio materijal |
 | `GET /offerings/{offeringId}/material-folders` | ST-010: struktura fascikli i materijala za nastavnika, sa stanjem objave | `200`; `403` nije osoblje izvođenja; `500` neispravni podaci o fasciklama |
@@ -717,6 +718,7 @@ Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje dem
 - Neuspelo slanje ne prijavljuje uspeh i ne ostavlja zapis priloga bez datoteke.
 - Spoljna veza mora biti puna adresa.
 - Izmena materijala se čuva samo ako ga niko nije izmenio posle učitavanja (`Material.Version`); inače se odbija (kod `materijal.zastarela_verzija`), a ranija izmena ostaje.
+- ST-010: fascikla menja mesto samo sa susednom fasciklom na istom nivou; ostali nivoi se ne menjaju. Prva ne može gore, a poslednja ne može dole (kod `fascikla.na_granici_nivoa`).
 - ST-010: uklanja se samo prazna fascikla. Podfascikla ili materijal u bilo kom stanju objave sprečava uklanjanje (kod `fascikla.nije_prazna`); materijali se prvo premeštaju, a podfascikle uklanjaju.
 - Odbijena operacija ne menja prethodno važeće stanje.
 
@@ -727,7 +729,7 @@ Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje dem
 | ST-002 prijava | ST-009 koristi | identitet korisnika (`ClaimTypes.NameIdentifier`) | privremeno demo prijava ST-006 |
 | ST-005 nastavnici i saradnici | ST-009 i ST-010 koriste | `IOfferingStaffChecker`; angažovanja iz `IStaffOfferingsReader` (US-7.2) | povezano u API-ju (`EngagementOfferingStaffChecker`) |
 | ST-006 upis studenata | ST-009 koristi | članstvo studenta u izvođenju (`IMembershipReader` iz ST-018) | povezano u API-ju (`EnrollmentMembershipReader`) |
-| ST-010 organizacija materijala | ST-010 koristi ST-009 | `Material.Id` | planirano; urađeno kreiranje fascikle u korenu izvođenja (HTTP i ConsoleUi), kreiranje podfascikle (HTTP i ConsoleUi), preimenovanje fascikle (HTTP i ConsoleUi), uklanjanje prazne fascikle (HTTP i ConsoleUi, uz potvrdu), izbor fascikle pri kreiranju materijala (HTTP i ConsoleUi), premeštanje materijala (HTTP i ConsoleUi) i prikaz strukture za nastavnika (HTTP i ConsoleUi) i za upisanog studenta (HTTP i ConsoleUi), putanja i navigacija kroz fascikle za nastavnika i studenta (ConsoleUi, US-12) |
+| ST-010 organizacija materijala | ST-010 koristi ST-009 | `Material.Id` | planirano; urađeno kreiranje fascikle u korenu izvođenja (HTTP i ConsoleUi), kreiranje podfascikle (HTTP i ConsoleUi), preimenovanje fascikle (HTTP i ConsoleUi), promena redosleda fascikli na istom nivou (HTTP i ConsoleUi, US-09), uklanjanje prazne fascikle (HTTP i ConsoleUi, uz potvrdu), izbor fascikle pri kreiranju materijala (HTTP i ConsoleUi), premeštanje materijala (HTTP i ConsoleUi) i prikaz strukture za nastavnika (HTTP i ConsoleUi) i za upisanog studenta (HTTP i ConsoleUi), putanja i navigacija kroz fascikle za nastavnika i studenta (ConsoleUi, US-12) |
 
 ### Ograničenja
 
@@ -736,7 +738,8 @@ Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje dem
 - ST-010 (US-07): `IStaffOfferingsReader` vraća aktivna angažovanja, ali ne proverava da li je nalog korisnika aktivan. To proverava `ITeachingStaffQueries.IsStaffOnOfferingAsync` (ST-005), koji još nije registrovan u API-ju.
 - ST-010 (US-10): pošto premeštanje fascikli ne postoji, prazne podfascikle se uklanjaju odozdo naviše. Potvrdu traži samo ConsoleUi; HTTP `DELETE` uklanja praznu fasciklu odmah.
 - ST-010 (US-10): fascikle i materijali su u odvojenim memorijskim skladištima, bez zajedničke transakcije. Materijal koji istovremeni zahtev doda ili premesti u fasciklu tačno između provere i uklanjanja može ostati bez fascikle, pa struktura postaje neispravna (`struktura.neispravna`). U bazi to treba da spreči strani ključ sa `ON DELETE RESTRICT`. Podfascikle nemaju taj rizik, jer se proveravaju nedeljivo sa upisom i uklanjanjem.
-- ST-010: promena redosleda, premeštanje fascikli nisu implementirani. Preimenovanje menja samo naziv fascikle, ne i njeno mesto.
+- ST-010 (US-09): redosled se menja samo fasciklama. Materijali nemaju sačuvan redosled, nego se prikazuju po nazivu, posle fascikli.
+- ST-010: premeštanje fascikli nije implementirano. Preimenovanje menja samo naziv fascikle, ne i njeno mesto.
 - Podaci su u memoriji i gube se po zaustavljanju; datoteke priloga su na lokalnom disku.
 
 ### Dijagrami i dokumenti

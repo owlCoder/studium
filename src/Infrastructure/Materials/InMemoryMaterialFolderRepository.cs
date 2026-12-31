@@ -101,6 +101,43 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
         }
     }
 
+    public Task<MaterialResult<Unit>> ReorderAsync(
+        Guid id,
+        ReorderDirection direction,
+        CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromResult(Failure("zahtev.otkazan", "Zahtev je otkazan."));
+
+        lock (_lock)
+        {
+            if (!_folders.TryGetValue(id, out var folder))
+                return Task.FromResult(Failure("fascikla.nije_pronadjena", "Fascikla ne postoji."));
+
+            var level = OnLevel(folder.CourseOfferingId, folder.ParentFolderId)
+                .OrderBy(f => f.SortOrder)
+                .ToArray();
+            var index = Array.FindIndex(level, f => f.Id == id);
+            var neighborIndex = direction == ReorderDirection.Up ? index - 1 : index + 1;
+
+            if (neighborIndex < 0 || neighborIndex >= level.Length)
+            {
+                return Task.FromResult(Failure(
+                    "fascikla.na_granici_nivoa",
+                    direction == ReorderDirection.Up
+                        ? "Fascikla je već prva na svom nivou."
+                        : "Fascikla je već poslednja na svom nivou."));
+            }
+
+            // Menjaju se samo dva mesta, pa rupe u brojevima (posle uklanjanja) ne smetaju.
+            var neighbor = level[neighborIndex];
+            _folders[folder.Id] = folder.Reordered(neighbor.SortOrder);
+            _folders[neighbor.Id] = neighbor.Reordered(folder.SortOrder);
+        }
+
+        return Task.FromResult(MaterialResult<Unit>.Success(new Unit()));
+    }
+
     public Task<MaterialResult<Unit>> RemoveAsync(Guid id, CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested)

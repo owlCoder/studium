@@ -286,6 +286,7 @@ builder.Services.AddSingleton<IMaterialFolderRepository, InMemoryMaterialFolderR
 builder.Services.AddScoped<CreateMaterialFolderHandler>();
 builder.Services.AddScoped<RenameMaterialFolderHandler>();
 builder.Services.AddScoped<RemoveMaterialFolderHandler>();
+builder.Services.AddScoped<ReorderMaterialFolderHandler>();
 builder.Services.AddScoped<MoveMaterialToFolderHandler>();
 builder.Services.AddScoped<GetMaterialStructureForStaffHandler>();
 builder.Services.AddScoped<GetMaterialStructureForStudentHandler>();
