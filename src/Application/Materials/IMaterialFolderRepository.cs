@@ -58,6 +58,21 @@ public interface IMaterialFolderRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Premešta fasciklu, sa svim sadržajem, na kraj nivoa <paramref name="targetFolderId"/>
+    /// (<see cref="MaterialFolder.RootId"/> = koren izvođenja) (ST-010, US-08).
+    /// Provere i izmena su jedna nedeljiva operacija, pa ni dva istovremena premeštanja ne mogu
+    /// da naprave ciklus. Ako je fascikla već na tom nivou, uspeh je i ništa se ne menja.
+    /// Neuspeh (ništa se ne menja): <c>fascikla.nije_pronadjena</c> ako fascikla ne postoji ili
+    /// odredište ne postoji na njenom izvođenju, <c>fascikla.ciklus</c> ako je odredište sama
+    /// fascikla ili njen potomak, <c>fascikla.naziv_zauzet</c> ako na novom nivou već postoji
+    /// fascikla sa tim nazivom, <c>zahtev.otkazan</c>.
+    /// </summary>
+    Task<MaterialResult<Unit>> MoveAsync(
+        Guid id,
+        Guid targetFolderId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Uklanja fasciklu (ST-010, US-10). Redosled ostalih fascikli na nivou se ne menja.
     /// Provera da nema podfascikli i uklanjanje su jedna nedeljiva operacija, kao kod <see cref="AddAsync"/>.
     /// Materijale ne proverava, jer nisu u ovom skladištu; to pre poziva radi slučaj upotrebe.

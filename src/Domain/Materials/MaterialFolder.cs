@@ -78,6 +78,14 @@ public sealed class MaterialFolder
         new(Id, CourseOfferingId, ParentFolderId, Name, sortOrder);
 
     /// <summary>
+    /// Vraća fasciklu sa novom nadređenom fasciklom i mestom na novom nivou (ST-010, US-08).
+    /// Identifikator ostaje isti, pa podfascikle i materijali idu zajedno sa fasciklom.
+    /// Da je premeštanje dozvoljeno proverava skladište (<see cref="MaterialFolderHierarchy"/>).
+    /// </summary>
+    public MaterialFolder MovedTo(Guid parentFolderId, int sortOrder) =>
+        new(Id, CourseOfferingId, parentFolderId, Name, sortOrder);
+
+    /// <summary>
     /// Da li fascikla ima zadati naziv. Okolni razmaci i razlika velikih i malih slova
     /// se zanemaruju, pa su „Vežbe” i „ vežbe ” isti naziv.
     /// </summary>
