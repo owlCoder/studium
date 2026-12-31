@@ -1,5 +1,3 @@
-using Domain.Academic;
-
 namespace Domain.Materials;
 
 /// <summary>
@@ -70,7 +68,6 @@ public sealed class MaterialFolder
     /// </summary>
     public MaterialFolder Renamed(string name) =>
         new(Id, CourseOfferingId, ParentFolderId, name, SortOrder);
-
 
     /// <summary>
     /// Vraća fasciklu sa novim mestom na istom nivou (ST-010, US-09). Kao i kod

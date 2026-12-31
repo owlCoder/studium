@@ -11,7 +11,8 @@ namespace ConsoleUi.Materials;
 /// Prazna struktura i greška pri učitavanju imaju različite poruke.
 /// Ovo je prezentacija, ne bezbednosna kontrola: pravo proverava
 /// <see cref="GetMaterialStructureForStaffHandler"/>, unos i kreiranje podfascikle vodi
-/// <see cref="CreateMaterialFolderForm"/>, a potvrdu i uklanjanje <see cref="RemoveMaterialFolderForm"/>.
+/// <see cref="CreateMaterialFolderForm"/>, pomeranje <see cref="ReorderMaterialFolderForm"/>,
+/// a potvrdu i uklanjanje <see cref="RemoveMaterialFolderForm"/>.
 /// </summary>
 public sealed class StaffMaterialStructureForm
 {
@@ -41,8 +42,8 @@ public sealed class StaffMaterialStructureForm
     }
 
     /// <summary>
-    /// Prikazuje strukturu dok korisnik ne unese prazan red. Posle kreiranja podfascikle ili
-    /// uklanjanja fascikle (i kada korisnik odustane) struktura se ponovo učitava.
+    /// Prikazuje strukturu dok korisnik ne unese prazan red. Posle kreiranja podfascikle,
+    /// pomeranja ili uklanjanja fascikle (i kada radnja ne uspe ili korisnik odustane) struktura se ponovo učitava.
     /// Vraća rezultat poslednjeg učitavanja: prazna struktura je uspeh, a kod neuspeha se ispisuje razlog.
     /// </summary>
     public async Task<MaterialResult<MaterialFolderNode>> RunAsync(
@@ -107,7 +108,8 @@ public sealed class StaffMaterialStructureForm
     }
 
     /// <summary>
-    /// Otvara i zatvara fascikle dok korisnik ne izabere fasciklu za novu podfasciklu ili za uklanjanje.
+    /// Otvara i zatvara fascikle dok korisnik ne izabere fasciklu za novu podfasciklu,
+    /// za pomeranje gore ili dole ili za uklanjanje.
     /// Kraj pregleda je neuspeh <c>izbor.nije_unet</c>.
     /// </summary>
     private MaterialResult<FolderAction> BrowseUntilAction(

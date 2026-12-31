@@ -52,13 +52,10 @@ public interface IMaterialFolderRepository
     /// Neuspeh (ništa se ne menja): <c>fascikla.nije_pronadjena</c>, <c>fascikla.na_granici_nivoa</c>
     /// ako je fascikla već prva (gore) ili poslednja (dole), <c>zahtev.otkazan</c>.
     /// </summary>
-    ///
-
     Task<MaterialResult<Unit>> ReorderAsync(
-            Guid id,
-            ReorderDirection direction,
-            CancellationToken cancellationToken = default
-        );
+        Guid id,
+        ReorderDirection direction,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Uklanja fasciklu (ST-010, US-10). Redosled ostalih fascikli na nivou se ne menja.

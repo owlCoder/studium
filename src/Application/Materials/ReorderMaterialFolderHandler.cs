@@ -9,7 +9,6 @@ namespace Application.Materials;
 /// <c>zahtev.otkazan</c>, <c>fascikla.nije_pronadjena</c>, <c>fascikla.pristup_odbijen</c>,
 /// <c>fascikla.na_granici_nivoa</c> i greške repozitorijuma.
 /// </summary>
-
 public sealed class ReorderMaterialFolderHandler
 {
     private readonly IMaterialFolderRepository _folders;
@@ -21,10 +20,9 @@ public sealed class ReorderMaterialFolderHandler
         _staffChecker = staffChecker;
     }
 
-    public async Task<MaterialResult<Unit>> HandleAsync (
-            ReorderMaterialFolderCommand command,
-            CancellationToken cancellationToken = default
-        )
+    public async Task<MaterialResult<Unit>> HandleAsync(
+        ReorderMaterialFolderCommand command,
+        CancellationToken cancellationToken = default)
     {
         // Otkazan zahtev se proverava prvi, da se ne prijavi kao odbijen pristup.
         if (cancellationToken.IsCancellationRequested)

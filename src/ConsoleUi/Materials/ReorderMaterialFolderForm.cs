@@ -1,4 +1,5 @@
 using Application.Materials;
+
 namespace ConsoleUi.Materials;
 
 /// <summary>
@@ -6,7 +7,6 @@ namespace ConsoleUi.Materials;
 /// Forma samo poziva <see cref="ReorderMaterialFolderHandler"/> i ispisuje ishod:
 /// pravo pristupa (ST-005) i granice nivoa ne proverava sama.
 /// </summary>
-
 public sealed class ReorderMaterialFolderForm
 {
     private readonly ReorderMaterialFolderHandler _handler;
