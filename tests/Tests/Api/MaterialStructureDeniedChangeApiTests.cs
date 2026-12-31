@@ -117,6 +117,13 @@ public sealed class MaterialStructureDeniedChangeApiTests
             Content = JsonContent.Create(new { folderId = _emptyFolder.Id })
         };
 
+    // „Vežbe” su druge, a „Predavanja” prva fascikla, pa nijedno pomeranje nije na granici nivoa.
+    private HttpRequestMessage MoveUpRequest() =>
+        new(HttpMethod.Post, $"/material-folders/{_emptyFolder.Id}/move-up");
+
+    private HttpRequestMessage MoveDownRequest() =>
+        new(HttpMethod.Post, $"/material-folders/{_lectures.Id}/move-down");
+
     private HttpRequestMessage RemoveRequest() =>
         new(HttpMethod.Delete, $"/material-folders/{_emptyFolder.Id}");
 
@@ -154,6 +161,14 @@ public sealed class MaterialStructureDeniedChangeApiTests
         AssertDeniedAsync(MoveRequest(), userId, "Samo nastavno osoblje izvođenja može premestiti materijal.");
 
     [TestCaseSource(nameof(DeniedUsers))]
+    public Task MoveFolderUp_Denied_Returns403AndStructureStaysSame(Guid userId) =>
+        AssertDeniedAsync(MoveUpRequest(), userId, "Samo nastavno osoblje izvođenja može menjati redosled fascikli.");
+
+    [TestCaseSource(nameof(DeniedUsers))]
+    public Task MoveFolderDown_Denied_Returns403AndStructureStaysSame(Guid userId) =>
+        AssertDeniedAsync(MoveDownRequest(), userId, "Samo nastavno osoblje izvođenja može menjati redosled fascikli.");
+
+    [TestCaseSource(nameof(DeniedUsers))]
     public Task RemoveFolder_Denied_Returns403AndStructureStaysSame(Guid userId) =>
         AssertDeniedAsync(RemoveRequest(), userId, "Samo nastavno osoblje izvođenja može ukloniti fasciklu.");
 
@@ -172,6 +187,12 @@ public sealed class MaterialStructureDeniedChangeApiTests
     [Test]
     public async Task Teacher_SameRequestsSucceed()
     {
+        // Pomeranje gore vraća redosled posle pomeranja dole, pa oba zahteva uspevaju.
+        var moveDown = await SendAsync(MoveDownRequest(), TeacherId);
+        var moveUp = await SendAsync(new HttpRequestMessage(HttpMethod.Post, $"/material-folders/{_lectures.Id}/move-up"), TeacherId);
+        Assert.That(moveDown.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That(moveUp.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+
         var create = await SendAsync(CreateRequest(), TeacherId);
         var move = await SendAsync(MoveRequest(), TeacherId);
         Assert.That(create.StatusCode, Is.EqualTo(HttpStatusCode.Created));
