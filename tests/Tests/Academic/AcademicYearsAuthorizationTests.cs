@@ -105,4 +105,26 @@ public sealed class AcademicYearsAuthorizationTests
         Assert.That(result.IsFailure, Is.True);
         Assert.That((await _repository.GetByIdAsync(id))!.Label, Is.EqualTo("2026/2027"));
     }
+
+    [Test]
+    public async Task Create_InvalidUser_IsRejected_AndNothingIsSaved()
+    {
+        var result = await _create.HandleAsync(CreateAs(new UserContext(Guid.Empty, UserRole.Administrator)));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo("Korisnik nije prijavljen."));
+        Assert.That(await _repository.ListAsync(), Is.Empty);
+    }
+
+    [Test]
+    public async Task Update_InvalidUser_IsRejected_AndYearIsUnchanged()
+    {
+        var id = await CreateYearAsAdmin();
+
+        var result = await _update.HandleAsync(UpdateAs(new UserContext(Guid.Empty, UserRole.Administrator), id));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo("Korisnik nije prijavljen."));
+        Assert.That((await _repository.ListAsync()).Single().Label, Is.EqualTo("2026/2027"));
+    }
 }

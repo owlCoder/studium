@@ -40,7 +40,7 @@ public sealed class GetAcademicYearOverviewHandler
         GetAcademicYearOverviewQuery query,
         CancellationToken cancellationToken = default)
     {
-        if (query is null || query.RequestedBy is null)
+        if (query is null || query.RequestedBy is null || !query.RequestedBy.IsValid)
         {
             return Result<AcademicYearOverview>.Failure("Korisnik nije prijavljen.");
         }

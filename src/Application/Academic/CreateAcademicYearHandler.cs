@@ -18,7 +18,7 @@ public sealed class CreateAcademicYearHandler
         CancellationToken cancellationToken = default)
     {
         
-        if (command.RequestedBy is null)
+        if (command.RequestedBy is null || !command.RequestedBy.IsValid)
         {
             return Result<Guid>.Failure("Korisnik nije prijavljen.");
         }

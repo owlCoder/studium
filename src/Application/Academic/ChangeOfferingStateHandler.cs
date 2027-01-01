@@ -21,7 +21,7 @@ public sealed class ChangeOfferingStateHandler
         CancellationToken cancellationToken = default)
     {
         // ST-002: stanje izvođenja može menjati samo prijavljen administrator.
-        if (command.RequestedBy is null)
+        if (command.RequestedBy is null || !command.RequestedBy.IsValid)
         {
             return Result.Failure("Korisnik nije prijavljen.");
         }

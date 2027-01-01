@@ -201,4 +201,15 @@ public sealed class AcademicYearOverviewTests
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Does.Contain("Samo administrator"));
     }
+
+    [Test]
+    public async Task InvalidUser_IsRejected()
+    {
+        var year = await AddYear("2026/2027", 2026);
+
+        var result = await Overview(new UserContext(Guid.Empty, UserRole.Administrator), year.Id);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo("Korisnik nije prijavljen."));
+    }
 }

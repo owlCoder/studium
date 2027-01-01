@@ -173,4 +173,15 @@ public class OfferingSearchByStateTests
         Assert.That(stored.State, Is.EqualTo(OfferingState.Active));
         Assert.That(stored.IsArchived, Is.False);
     }
+
+    [Test]
+    public async Task Search_InvalidUser_IsRejected()
+    {
+        await AddOfferingAsync(OfferingState.Active);
+
+        var result = await SearchAsUserAsync(new UserContext(Guid.Empty, UserRole.Administrator), OfferingState.Active);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo("Korisnik nije prijavljen."));
+    }
 }

@@ -57,4 +57,20 @@ public sealed class OfferingAuthorizationTests
         Assert.That(result.Error, Is.EqualTo("Samo administrator može otvoriti izvođenje predmeta."));
         Assert.That(await _offerings.ExistsAsync(_courseId, _yearId), Is.False);
     }
+
+    [Test]
+    public async Task InvalidUser_IsRejected_AndNothingIsSaved()
+    {
+        // Arrange
+        var notLoggedIn = new UserContext(Guid.Empty, UserRole.Administrator);
+
+        // Act
+        var result = await _createOffering.HandleAsync(
+            new CreateCourseOfferingCommand(notLoggedIn, _courseId, _yearId));
+
+        // Assert
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo("Korisnik nije prijavljen."));
+        Assert.That(await _offerings.ExistsAsync(_courseId, _yearId), Is.False);
+    }
 }

@@ -21,7 +21,7 @@ public sealed class SearchOfferingsByStateHandler
         SearchOfferingsByStateQuery query,
         CancellationToken cancellationToken = default)
     {
-        if (query is null || query.RequestedBy is null)
+        if (query is null || query.RequestedBy is null || !query.RequestedBy.IsValid)
         {
             return Result<IReadOnlyList<CourseOffering>>.Failure("Korisnik nije prijavljen.");
         }
