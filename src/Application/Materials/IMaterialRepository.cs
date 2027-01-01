@@ -14,7 +14,9 @@ namespace Application.Materials;
 public interface IMaterialRepository
 {
     /// <summary>
-    /// Dodaje novi materijal. Provera fascikle i upis su jedna nedeljiva operacija (ST-010, US-10).
+    /// Dodaje novi materijal na poslednje mesto u njegovoj fascikli (ST-010, US-09).
+    /// Provera fascikle, izbor mesta i upis su jedna nedeljiva operacija (ST-010, US-10).
+    /// Prosleđeni materijal se ne menja.
     /// Neuspeh (ništa se ne menja): <c>materijal.duplikat</c> ako materijal sa istim identifikatorom
     /// već postoji, <c>fascikla.nije_pronadjena</c> ako fascikla materijala ne postoji na njegovom
     /// izvođenju, <c>zahtev.otkazan</c> ako je zahtev otkazan.
@@ -38,7 +40,8 @@ public interface IMaterialRepository
     /// <c>materijal.zastarela_verzija</c> ako je materijal sačuvan posle učitavanja ove kopije
     /// (ranija izmena ostaje), <c>fascikla.nije_pronadjena</c> ako fascikla materijala ne postoji na
     /// njegovom izvođenju, <c>zahtev.otkazan</c> ako je zahtev otkazan.
-    /// Za promenu fascikle koristi se <see cref="MoveAsync"/>.
+    /// Za promenu fascikle koristi se <see cref="MoveAsync"/>, a za promenu mesta <see cref="ReorderAsync"/>:
+    /// <see cref="Material.SortOrder"/> prosleđenog materijala se ne čuva.
     /// </summary>
     Task<MaterialResult<Unit>> UpdateAsync(
         Material material,
@@ -48,12 +51,25 @@ public interface IMaterialRepository
     /// Premešta učitan materijal u fasciklu <paramref name="targetFolderId"/>
     /// (<see cref="MaterialFolder.RootId"/> = koren izvođenja) (ST-010, US-06).
     /// Provera odredišta i izmena su jedna nedeljiva operacija, pa odredište ne može da bude uklonjeno
-    /// između njih. Prosleđeni materijal se ne menja. Verzija i neuspesi su isti kao kod
+    /// između njih. Materijal dobija poslednje mesto na novom nivou, a u istoj fascikli zadržava svoje (US-09).
+    /// Prosleđeni materijal se ne menja. Verzija i neuspesi su isti kao kod
     /// <see cref="UpdateAsync"/>.
     /// </summary>
     Task<MaterialResult<Unit>> MoveAsync(
         Material material,
         Guid targetFolderId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Pomera materijal za jedno mesto gore ili dole u njegovoj fascikli (ST-010, US-09).
+    /// Izbor susednog materijala i zamena mesta su jedna nedeljiva operacija. Povećava se verzija oba
+    /// materijala, da kopija učitana pre pomeranja ne bi bila sačuvana preko njega.
+    /// Neuspeh (ništa se ne menja): <c>materijal.nije_pronadjen</c>, <c>materijal.na_granici_nivoa</c>
+    /// ako je materijal već prvi (gore) ili poslednji (dole), <c>zahtev.otkazan</c>.
+    /// </summary>
+    Task<MaterialResult<Unit>> ReorderAsync(
+        Guid id,
+        ReorderDirection direction,
         CancellationToken cancellationToken = default);
 
     /// <summary>

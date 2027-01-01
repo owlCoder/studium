@@ -702,6 +702,7 @@ Konzolni scenario radi sa sintetičkim nastavnikom i izvođenjem; prilozi se ču
 | `POST /offerings/{offeringId}/material-folders` | ST-010: kreiranje fascikle u korenu izvođenja ili, uz opcioni `parentFolderId`, u nadređenoj fascikli | `201`; `400` prazan naziv ili je `parentFolderId` `null`; `403` nije osoblje izvođenja; `404` nadređena fascikla ne postoji na tom izvođenju; `409` naziv ili mesto već zauzeto |
 | `PUT /material-folders/{folderId}/name` | ST-010: preimenovanje fascikle (telo `{"name": "..."}`) | `200`; `400` prazan naziv; `403` nije osoblje izvođenja; `404` fascikla ne postoji; `409` naziv već zauzet na tom nivou |
 | `POST /material-folders/{folderId}/move-up`, `POST /material-folders/{folderId}/move-down` | ST-010: pomeranje fascikle za jedno mesto gore ili dole na njenom nivou, bez tela zahteva (US-09) | `204`; `403` nije osoblje izvođenja; `404` fascikla ne postoji; `409` fascikla je već prva ili poslednja na nivou |
+| `POST /materials/{materialId}/move-up`, `POST /materials/{materialId}/move-down` | ST-010: pomeranje materijala za jedno mesto gore ili dole u njegovoj fascikli, bez tela zahteva (US-09) | `204`; `403` nije osoblje izvođenja; `404` materijal ne postoji; `409` materijal je već prvi ili poslednji na nivou |
 | `DELETE /material-folders/{folderId}` | ST-010: uklanjanje prazne fascikle (US-10) | `204`; `403` nije osoblje izvođenja; `404` fascikla ne postoji; `409` fascikla ima podfascikle ili materijale |
 | `PUT /material-folders/{folderId}/parent` | ST-010: premeštanje fascikle sa svim sadržajem u drugu fasciklu (telo `{"parentFolderId": "..."}`) ili u koren izvođenja (`parentFolderId` je izričito `00000000-0000-0000-0000-000000000000`), na kraj nivoa (US-08) | `204`; `400` `parentFolderId` nije poslat ili je `null`; `403` nije osoblje izvođenja; `404` fascikla ne postoji ili odredište ne postoji na tom izvođenju; `409` odredište je sama fascikla ili njena podfascikla, ili je naziv tamo zauzet |
 | `PUT /materials/{materialId}/folder` | ST-010: premeštanje materijala u fasciklu (telo `{"folderId": "..."}`) ili u koren izvođenja (`folderId` je izričito `00000000-0000-0000-0000-000000000000`, `MaterialFolder.RootId`) | `204`; `400` `folderId` nije poslat ili je `null`; `403` nije osoblje izvođenja materijala; `404` materijal ne postoji ili fascikla ne postoji na izvođenju materijala; `409` drugi zahtev je u međuvremenu izmenio materijal |
@@ -720,6 +721,7 @@ Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje dem
 - Spoljna veza mora biti puna adresa.
 - Izmena materijala se čuva samo ako ga niko nije izmenio posle učitavanja (`Material.Version`); inače se odbija (kod `materijal.zastarela_verzija`), a ranija izmena ostaje.
 - ST-010: fascikla menja mesto samo sa susednom fasciklom na istom nivou; ostali nivoi se ne menjaju. Prva ne može gore, a poslednja ne može dole (kod `fascikla.na_granici_nivoa`).
+- ST-010: isto važi za materijale (kod `materijal.na_granici_nivoa`). Imaju svoj redosled, odvojen od fascikli, i prikazuju se posle njih. Nov ili premešten materijal dobija poslednje mesto; premeštanje u istu fasciklu ga ne menja (US-09).
 - ST-010: fascikla se premešta sa svim sadržajem i dobija poslednje mesto na novom nivou. Ne može u samu sebe ni u svoju podfasciklu (kod `fascikla.ciklus`), ni na drugo izvođenje. Ako je već na izabranom nivou, zadržava svoje mesto (US-08).
 - ST-010: uklanja se samo prazna fascikla. Podfascikla ili materijal u bilo kom stanju objave sprečava uklanjanje (kod `fascikla.nije_prazna`); materijali se prvo premeštaju, a podfascikle uklanjaju.
 - Odbijena operacija ne menja prethodno važeće stanje.
@@ -740,7 +742,7 @@ Bez prijavljenog korisnika svaki zahtev dobija `401`. Identitet za sada daje dem
 - ST-010 (US-07): `IStaffOfferingsReader` vraća aktivna angažovanja, ali ne proverava da li je nalog korisnika aktivan. To proverava `ITeachingStaffQueries.IsStaffOnOfferingAsync` (ST-005), koji još nije registrovan u API-ju.
 - ST-010 (US-10): fascikla sa podfasciklama se ne uklanja; podfascikle se prvo premeste (US-08) ili uklone. Potvrdu traži samo ConsoleUi; HTTP `DELETE` uklanja praznu fasciklu odmah.
 - ST-010 (US-10): fascikle i materijali dele jedno memorijsko skladište (`InMemoryMaterialStore`), pa se fascikla ne može ukloniti dok se u nju istovremeno dodaje ili premešta materijal: uspeva tačno jedna od te dve radnje. To važi u okviru jednog pokrenutog procesa; u bazi isto treba da obezbedi strani ključ sa `ON DELETE RESTRICT`.
-- ST-010 (US-09): redosled se menja samo fasciklama. Materijali nemaju sačuvan redosled, nego se prikazuju po nazivu, posle fascikli.
+- ST-010 (US-09): redosled materijala se menja samo preko HTTP-a; u konzolnom prikazu strukture pomeraju se samo fascikle.
 - ST-010: preimenovanje menja samo naziv fascikle, ne i njeno mesto.
 - Podaci su u memoriji i gube se po zaustavljanju; datoteke priloga su na lokalnom disku.
 

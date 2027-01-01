@@ -113,7 +113,7 @@ public sealed class InMemoryMaterialStoreTests
     public async Task UpdateMaterial_WithMissingFolder_IsRejectedAndChangesNothing()
     {
         var material = await AddMaterialAsync(OfferingId);
-        material.MoveToFolder(Guid.NewGuid());
+        material.MoveToFolder(Guid.NewGuid(), sortOrder: 0);
 
         var result = await _materials.UpdateAsync(material);
 

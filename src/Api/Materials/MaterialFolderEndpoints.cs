@@ -41,6 +41,10 @@ public static class MaterialFolderEndpoints
         // Izostavljen folderId i null se odbijaju. Izvođenje se čita iz materijala, pa adresa ne nosi izvođenje.
         app.MapPut("/materials/{materialId:guid}/folder", MoveMaterialAsync);
 
+        // US-09: pomeranje materijala za jedno mesto u njegovoj fascikli, isto kao za fascikle.
+        app.MapPost("/materials/{materialId:guid}/move-up", MoveMaterialUpAsync);
+        app.MapPost("/materials/{materialId:guid}/move-down", MoveMaterialDownAsync);
+
         return app;
     }
 
@@ -236,7 +240,7 @@ public static class MaterialFolderEndpoints
     // izvođenja materijala (ST-005) → 404 ako odredišna fascikla ne postoji ili pripada drugom
     // izvođenju (isti odgovor, da se ne otkrije tuđa fascikla) → 409 ako je drugi zahtev u
     // međuvremenu izmenio materijal → 204.
-    // Menja se samo fascikla materijala, pa identifikator, prilozi i veze ostaju isti.
+    // Menjaju se samo fascikla materijala i mesto u njoj, pa identifikator, prilozi i veze ostaju isti.
     private static async Task<IResult> MoveMaterialAsync(
         Guid materialId,
         MoveMaterialToFolderRequest request,
@@ -263,11 +267,47 @@ public static class MaterialFolderEndpoints
             : Results.NoContent();
     }
 
+    private static Task<IResult> MoveMaterialUpAsync(
+        Guid materialId,
+        HttpContext httpContext,
+        ReorderMaterialHandler handler,
+        CancellationToken cancellationToken) =>
+        ReorderMaterialAsync(materialId, ReorderDirection.Up, httpContext, handler, cancellationToken);
+
+    private static Task<IResult> MoveMaterialDownAsync(
+        Guid materialId,
+        HttpContext httpContext,
+        ReorderMaterialHandler handler,
+        CancellationToken cancellationToken) =>
+        ReorderMaterialAsync(materialId, ReorderDirection.Down, httpContext, handler, cancellationToken);
+
+    // 401 bez identiteta → 404 ako materijal ne postoji → 403 ako korisnik nije nastavno osoblje
+    // izvođenja materijala (ST-005) → 409 ako je materijal već prvi ili poslednji na nivou → 204.
+    private static async Task<IResult> ReorderMaterialAsync(
+        Guid materialId,
+        ReorderDirection direction,
+        HttpContext httpContext,
+        ReorderMaterialHandler handler,
+        CancellationToken cancellationToken)
+    {
+        if (!MaterialEndpoints.TryGetUserId(httpContext, out var userId))
+            return Results.Unauthorized();
+
+        var result = await handler.HandleAsync(
+            new ReorderMaterialCommand(userId, materialId, direction),
+            cancellationToken);
+
+        return result.IsFailure
+            ? ToHttp(result.Error, validationKey: "materialId")
+            : Results.NoContent();
+    }
+
     /// <summary>
     /// Prevodi grešku slučaja upotrebe ST-010 u HTTP odgovor prema kodu:
     /// <c>fascikla.nije_pronadjena</c> i <c>materijal.nije_pronadjen</c> → 404,
     /// <c>fascikla.pristup_odbijen</c> i <c>materijal.pristup_odbijen</c> → 403, <c>fascikla.naziv_zauzet</c>,
-    /// <c>fascikla.redosled_zauzet</c>, <c>fascikla.nije_prazna</c>, <c>fascikla.na_granici_nivoa</c>, <c>fascikla.ciklus</c> i <c>materijal.zastarela_verzija</c> → 409 (zahtev je ispravan, ali
+    /// <c>fascikla.redosled_zauzet</c>, <c>fascikla.nije_prazna</c>, <c>fascikla.na_granici_nivoa</c>, <c>fascikla.ciklus</c>,
+    /// <c>materijal.na_granici_nivoa</c> i <c>materijal.zastarela_verzija</c> → 409 (zahtev je ispravan, ali
     /// se sukobljava sa postojećim stanjem), <c>struktura.neispravna</c> → 500 (neispravni su sačuvani podaci, a ne zahtev),
     /// svaki drugi kod → 400 sa porukom pod ključem <paramref name="validationKey"/>.
     /// </summary>
@@ -276,7 +316,7 @@ public static class MaterialFolderEndpoints
         {
             "fascikla.nije_pronadjena" or "materijal.nije_pronadjen" => Results.NotFound(),
             "fascikla.pristup_odbijen" or "materijal.pristup_odbijen" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status403Forbidden),
-            "fascikla.naziv_zauzet" or "fascikla.redosled_zauzet" or "fascikla.nije_prazna" or "fascikla.na_granici_nivoa" or "fascikla.ciklus" or "materijal.zastarela_verzija" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status409Conflict),
+            "fascikla.naziv_zauzet" or "fascikla.redosled_zauzet" or "fascikla.nije_prazna" or "fascikla.na_granici_nivoa" or "fascikla.ciklus" or "materijal.na_granici_nivoa" or "materijal.zastarela_verzija" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status409Conflict),
             "struktura.neispravna" => Results.Problem(detail: error.Message, statusCode: StatusCodes.Status500InternalServerError),
             _ => Results.ValidationProblem(new Dictionary<string, string[]> { [validationKey] = [error.Message] }),
         };

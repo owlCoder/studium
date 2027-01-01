@@ -184,7 +184,7 @@ public sealed class InMemoryMaterialRepositoryTests
 
         loadedByB.Withdraw();
         var savedByB = await repository.UpdateAsync(loadedByB);
-        loadedByA.MoveToFolder(MaterialFolder.RootId);
+        loadedByA.MoveToFolder(MaterialFolder.RootId, sortOrder: 0);
         var savedByA = await repository.UpdateAsync(loadedByA);
 
         var stored = (await repository.GetByIdAsync(material.Id)).Value;
@@ -214,7 +214,7 @@ public sealed class InMemoryMaterialRepositoryTests
         await repository.UpdateAsync(stale);
 
         var reloaded = (await repository.GetByIdAsync(material.Id)).Value;
-        reloaded.MoveToFolder(MaterialFolder.RootId);
+        reloaded.MoveToFolder(MaterialFolder.RootId, sortOrder: 0);
         var result = await repository.UpdateAsync(reloaded);
 
         var stored = (await repository.GetByIdAsync(material.Id)).Value;

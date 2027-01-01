@@ -55,6 +55,7 @@ Kod je string oblika `oblast.razlog`. Pozivalac odlučuje na osnovu koda, a kori
 | `materijal.nije_objavljen` | US-09, povlačenje materijala koji nije objavljen (nacrt ili već povučen) | — (objava i povlačenje još nemaju endpoint; isto otvoreno pitanje kao `materijal.nije_nacrt`) |
 | `materijal.duplikat` | materijal sa istim id već postoji | 400 |
 | `materijal.zastarela_verzija` | US-02, US-08, US-09 i ST-010 US-06, drugi zahtev je sačuvao materijal posle učitavanja (`Material.Version`), pa se izmena ne čuva | 409 |
+| `materijal.na_granici_nivoa` | ST-010 US-09, materijal je već prvi (pomeranje gore) ili poslednji (pomeranje dole) na svom nivou, pa se redosled ne menja | 409 |
 | `prilog.nije_pronadjen` | prilog ne postoji ili pripada drugom materijalu | 404 |
 | `prilog.validacija` | nedostaje naziv, tip ili datoteka | 400 |
 | `prilog.tip_nije_dozvoljen` | US-05, nedozvoljen tip (ranije `AttachmentRejectionReason.UnsupportedType`) | 400 |

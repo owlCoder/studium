@@ -105,8 +105,9 @@ public sealed class GetMaterialStructureForStaffHandlerTests
         });
     }
 
+    // US-09: materijali idu redom kojim su dodati, a ne po nazivu.
     [Test]
-    public async Task HandleAsync_FoldersByOrderAndMaterialsByName()
+    public async Task HandleAsync_FoldersAndMaterialsByOrder()
     {
         await AddMaterialAsync("vežbe");
         await AddMaterialAsync("Animacije");
@@ -116,7 +117,7 @@ public sealed class GetMaterialStructureForStaffHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(result.Value.Folders.Select(f => f.Name), Is.EqualTo(new[] { "B", "A" }));
-            Assert.That(result.Value.Materials.Select(m => m.Name), Is.EqualTo(new[] { "Animacije", "vežbe" }));
+            Assert.That(result.Value.Materials.Select(m => m.Name), Is.EqualTo(new[] { "vežbe", "Animacije" }));
         });
     }
 
@@ -142,7 +143,7 @@ public sealed class GetMaterialStructureForStaffHandlerTests
         {
             Assert.That(result.Value.Materials.Select(m => m.Name), Is.EqualTo(new[] { "Plan rada" }));
             Assert.That(exercisesNode.Materials.Select(m => m.Name), Is.EqualTo(new[] { "Uputstvo" }));
-            Assert.That(firstNode.Materials.Select(m => m.Name), Is.EqualTo(new[] { "Primeri", "Zadaci" }));
+            Assert.That(firstNode.Materials.Select(m => m.Name), Is.EqualTo(new[] { "Zadaci", "Primeri" }));
         });
     }
 

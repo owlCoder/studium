@@ -76,9 +76,10 @@ public sealed class MaterialTests
         var target = Guid.NewGuid();
         var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", string.Empty, Guid.NewGuid());
 
-        material.MoveToFolder(target);
+        material.MoveToFolder(target, sortOrder: 3);
 
         Assert.That(material.FolderId, Is.EqualTo(target));
+        Assert.That(material.SortOrder, Is.EqualTo(3));
     }
 
     [Test]
@@ -87,7 +88,7 @@ public sealed class MaterialTests
         var target = Guid.NewGuid();
         var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", string.Empty);
 
-        material.MoveToFolder(target);
+        material.MoveToFolder(target, sortOrder: 0);
 
         Assert.That(material.FolderId, Is.EqualTo(target));
     }
@@ -97,7 +98,7 @@ public sealed class MaterialTests
     {
         var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", string.Empty, Guid.NewGuid());
 
-        material.MoveToFolder(MaterialFolder.RootId);
+        material.MoveToFolder(MaterialFolder.RootId, sortOrder: 0);
 
         Assert.That(material.FolderId, Is.EqualTo(MaterialFolder.RootId));
     }
@@ -112,7 +113,7 @@ public sealed class MaterialTests
         material.UpdateDetails("Naziv", "Opis", EditTime);
         material.Publish();
 
-        material.MoveToFolder(Guid.NewGuid());
+        material.MoveToFolder(Guid.NewGuid(), sortOrder: 0);
 
         Assert.Multiple(() =>
         {
@@ -280,6 +281,33 @@ public sealed class MaterialTests
         });
     }
 
+    // --- Mesto u fascikli (ST-010, US-09) ---
+
+    [Test]
+    public void Reordered_ChangesOnlyPlaceOfCopy()
+    {
+        var folderId = Guid.NewGuid();
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", "Opis", folderId);
+        material.UpdateDetails("Naziv", "Opis", EditTime);
+        material.Publish();
+
+        var reordered = material.Reordered(4);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(material.SortOrder, Is.Zero);
+            Assert.That(reordered.SortOrder, Is.EqualTo(4));
+            Assert.That(reordered.Id, Is.EqualTo(material.Id));
+            Assert.That(reordered.CourseOfferingId, Is.EqualTo(material.CourseOfferingId));
+            Assert.That(reordered.FolderId, Is.EqualTo(folderId));
+            Assert.That(reordered.Name, Is.EqualTo("Naziv"));
+            Assert.That(reordered.Description, Is.EqualTo("Opis"));
+            Assert.That(reordered.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
+            Assert.That(reordered.LastModifiedAt, Is.EqualTo(EditTime));
+            Assert.That(reordered.Version, Is.EqualTo(material.Version));
+        });
+    }
+
     // --- Broj verzije (za istovremene izmene) ---
 
     [Test]
@@ -290,7 +318,7 @@ public sealed class MaterialTests
         material.UpdateDetails("Drugo", string.Empty, EditTime);
         material.Publish();
         material.Withdraw();
-        material.MoveToFolder(Guid.NewGuid());
+        material.MoveToFolder(Guid.NewGuid(), sortOrder: 0);
 
         Assert.That(material.Version, Is.Zero);
     }
@@ -327,7 +355,7 @@ public sealed class MaterialTests
         var copy = material.Copy();
         material.UpdateDetails("Drugo", string.Empty, EditTime.AddDays(1));
         material.Withdraw();
-        material.MoveToFolder(MaterialFolder.RootId);
+        material.MoveToFolder(MaterialFolder.RootId, sortOrder: 0);
 
         Assert.Multiple(() =>
         {

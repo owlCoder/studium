@@ -4,7 +4,7 @@ namespace Application.Materials;
 
 /// <summary>
 /// Sastavlja stablo od fascikli i materijala jednog izvođenja (ST-010, US-04).
-/// Na svakom nivou fascikle idu po redosledu, pa po nazivu, a materijali po nazivu.
+/// Na svakom nivou prvo idu fascikle, pa materijali; i jedni i drugi po svom redosledu (US-09), pa po nazivu.
 /// Materijal je u svojoj fascikli, a bez fascikle je u korenu (US-05).
 /// </summary>
 public static class MaterialStructureTree
@@ -54,7 +54,8 @@ public static class MaterialStructureTree
                 .Select(f => BuildNode(f.Id, f.Name, foldersByParent, materialsByFolder))
                 .ToArray(),
             materialsByFolder[id]
-                .OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(m => m.SortOrder)
+                .ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(m => m.Id)
                 .Select(m => new StaffMaterialListItem(m.Id, m.Name, m.PublicationState))
                 .ToArray());
