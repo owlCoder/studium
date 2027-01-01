@@ -1,4 +1,5 @@
 using Application.Materials;
+using Domain.Materials;
 
 namespace ConsoleUi.Materials;
 
@@ -29,10 +30,10 @@ public sealed class MoveMaterialForm
     }
 
     /// <summary>
-    /// Vraća uspeh ako je materijal premešten. Ako ništa nije izmenjeno, vraća neuspeh:
-    /// <c>unos.prekinut</c> kad korisnik odustane, a inače grešku iz handlera.
+    /// Vraća identifikator nove fascikle materijala (<see cref="MaterialFolder.RootId"/> = koren izvođenja).
+    /// Ako ništa nije izmenjeno, vraća neuspeh: <c>unos.prekinut</c> kad korisnik odustane, a inače grešku iz handlera.
     /// </summary>
-    public async Task<MaterialResult<Unit>> RunAsync(
+    public async Task<MaterialResult<Guid>> RunAsync(
         Guid requestingUserId,
         Guid courseOfferingId,
         Guid materialId,
@@ -47,7 +48,7 @@ public sealed class MoveMaterialForm
         if (structure.IsFailure)
         {
             _output.WriteLine($"Materijal nije premešten: {structure.Error.Message}");
-            return MaterialResult<Unit>.Failure(structure.Error.Code, structure.Error.Message, new Unit());
+            return Failure(structure.Error.Code, structure.Error.Message);
         }
 
         var destinations = MaterialFolderDestination.ListFrom(structure.Value);
@@ -65,7 +66,7 @@ public sealed class MoveMaterialForm
                     _output.WriteLine();
                 const string message = "Premeštanje je prekinuto. Materijal nije premešten.";
                 _output.WriteLine(message);
-                return MaterialResult<Unit>.Failure("unos.prekinut", message, new Unit());
+                return Failure("unos.prekinut", message);
             }
 
             if (!int.TryParse(choice.Trim(), out var number) || number < 0 || number >= destinations.Count)
@@ -79,10 +80,17 @@ public sealed class MoveMaterialForm
                 new MoveMaterialToFolderCommand(requestingUserId, materialId, destination.FolderId),
                 cancellationToken);
 
-            _output.WriteLine(result.IsSuccess
-                ? $"Materijal je premešten u: {destination.Name}."
-                : $"Materijal nije premešten: {result.Error.Message}");
-            return result;
+            if (result.IsFailure)
+            {
+                _output.WriteLine($"Materijal nije premešten: {result.Error.Message}");
+                return Failure(result.Error.Code, result.Error.Message);
+            }
+
+            _output.WriteLine($"Materijal je premešten u: {destination.Name}.");
+            return MaterialResult<Guid>.Success(destination.FolderId);
         }
     }
+
+    private static MaterialResult<Guid> Failure(string code, string message) =>
+        MaterialResult<Guid>.Failure(code, message, MaterialFolder.RootId);
 }

@@ -42,7 +42,7 @@ public sealed class MoveMaterialFormTests
         await _materials.AddAsync(_material);
     }
 
-    private async Task<(MaterialResult<Unit> Result, string Output)> RunFormAsync(string userInput, Guid? userId = null)
+    private async Task<(MaterialResult<Guid> Result, string Output)> RunFormAsync(string userInput, Guid? userId = null)
     {
         var staff = new InMemoryOfferingStaffChecker([(TeacherId, OfferingId)]);
         var output = new StringWriter();

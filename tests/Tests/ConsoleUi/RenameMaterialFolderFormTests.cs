@@ -12,7 +12,7 @@ namespace Tests.ConsoleUi;
 [TestFixture]
 public sealed class RenameMaterialFolderFormTests
 {
-    private const string Prompt = "Novi naziv (obavezno): ";
+    private const string Prompt = "Novi naziv (Enter = odustani): ";
     private const string NameTakenMessage = "Fascikla sa tim nazivom već postoji na ovom nivou.";
 
     private static readonly Guid TeacherId = Guid.NewGuid();
@@ -75,18 +75,30 @@ public sealed class RenameMaterialFolderFormTests
         Assert.That(await SavedNameAsync(), Is.EqualTo("A"));
     }
 
+    // Drugi red ulaza bi bio pročitan kao naziv da forma pogrešno ponovi pitanje.
     [TestCase("\n")]
     [TestCase("   \n")]
-    public async Task RunAsync_AsksAgainForBlankNameThenRenames(string blankName)
+    public async Task RunAsync_BlankName_CancelsWithoutAskingAgain(string blankName)
     {
         var (result, output) = await RunFormAsync($"{blankName}Laboratorija\n");
 
+        Assert.That(await SavedNameAsync(), Is.EqualTo("Vežbe"));
         Assert.Multiple(() =>
         {
-            Assert.That(result.IsSuccess, Is.True);
-            Assert.That(output, Does.Contain("Naziv fascikle je obavezan."));
-            Assert.That(PromptCount(output), Is.EqualTo(2));
+            Assert.That(result.Error.Code, Is.EqualTo("unos.prekinut"));
+            Assert.That(output, Does.Contain("Preimenovanje je prekinuto. Fascikla nije preimenovana."));
+            Assert.That(PromptCount(output), Is.EqualTo(1));
         });
+    }
+
+    [Test]
+    public async Task RunAsync_BlankNameAfterTakenName_Cancels()
+    {
+        var (result, output) = await RunFormAsync("Predavanja\n\nLaboratorija\n");
+
+        Assert.That(result.Error.Code, Is.EqualTo("unos.prekinut"));
+        Assert.That(PromptCount(output), Is.EqualTo(2));
+        Assert.That(await SavedNameAsync(), Is.EqualTo("Vežbe"));
     }
 
     [Test]
@@ -113,14 +125,13 @@ public sealed class RenameMaterialFolderFormTests
         Assert.That(await SavedNameAsync(), Is.EqualTo("Vežbe"));
     }
 
-    [TestCase("")]
-    [TestCase("   \n")]
-    public async Task RunAsync_ChangesNothingWhenInputEndsWithoutName(string userInput)
+    [Test]
+    public async Task RunAsync_ChangesNothingWhenInputEndsWithoutName()
     {
-        var (result, output) = await RunFormAsync(userInput);
+        var (result, output) = await RunFormAsync(string.Empty);
 
         Assert.That(result.Error.Code, Is.EqualTo("unos.prekinut"));
-        Assert.That(output, Does.Contain("Unos je prekinut. Fascikla nije preimenovana."));
+        Assert.That(output, Does.Contain("Preimenovanje je prekinuto. Fascikla nije preimenovana."));
         Assert.That(await SavedNameAsync(), Is.EqualTo("Vežbe"));
     }
 

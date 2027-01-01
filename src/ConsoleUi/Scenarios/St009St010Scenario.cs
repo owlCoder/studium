@@ -143,16 +143,16 @@ public static class St009St010Scenario
         await createFolderForm.RunAsync(demoTeacherId, demoMaterial.CourseOfferingId);
 
         // ST-010, preimenovanje foldera „Predavanja”; struktura ispod prikazuje novi naziv.
+        var renameFolderForm = new RenameMaterialFolderForm(
+            new RenameMaterialFolderHandler(
+                folders,
+                new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)])),
+            Console.In,
+            Console.Out);
         if (demoFolder.IsSuccess)
         {
             Console.WriteLine();
-            await new RenameMaterialFolderForm(
-                new RenameMaterialFolderHandler(
-                    folders,
-                    new InMemoryOfferingStaffChecker([(demoTeacherId, demoMaterial.CourseOfferingId)])),
-                Console.In,
-                Console.Out)
-                .RunAsync(demoTeacherId, demoFolder.Value.Id);
+            await renameFolderForm.RunAsync(demoTeacherId, demoFolder.Value.Id);
         }
 
         // ST-010, US-05: ista forma za kreiranje, sada na izvođenju koje ima fascikle, pa nudi
@@ -174,16 +174,17 @@ public static class St009St010Scenario
             return;
         }
         Console.WriteLine($"Premeštanje materijala „{materialToMove.Value.Name}”.");
-        await new MoveMaterialForm(
+        var moveMaterialForm = new MoveMaterialForm(
             structureHandler,
             new MoveMaterialToFolderHandler(materials, folderStaffChecker),
             Console.In,
-            Console.Out)
-            .RunAsync(demoTeacherId, demoMaterial.CourseOfferingId, demoMaterial.Id);
+            Console.Out);
+        await moveMaterialForm.RunAsync(demoTeacherId, demoMaterial.CourseOfferingId, demoMaterial.Id);
 
         // ST-010, US-04: struktura fascikli i materijala izvođenja za nastavnika,
-        // sa opcijama za novu podfasciklu u izabranoj fascikli (US-02), za pomeranje
-        // fascikle gore ili dole (US-09), za premeštanje fascikle sa sadržajem (US-08) i za uklanjanje prazne fascikle uz potvrdu (US-10, podrazumevano „ne”).
+        // sa opcijama za novu podfasciklu u izabranoj fascikli (US-02), za preimenovanje fascikle (US-03),
+        // za pomeranje fascikle ili materijala gore ili dole (US-09), za premeštanje fascikle sa sadržajem (US-08)
+        // ili materijala (US-06) i za uklanjanje prazne fascikle uz potvrdu (US-10, podrazumevano „ne”).
         Console.WriteLine();
         var removeFolderForm = new RemoveMaterialFolderForm(
             new RemoveMaterialFolderHandler(folders, folderStaffChecker),
@@ -198,10 +199,14 @@ public static class St009St010Scenario
             Console.Out);
         await new StaffMaterialStructureForm(
             structureHandler,
-            createFolderForm,
-            removeFolderForm,
-            reorderFolderForm,
-            moveFolderForm,
+            new StaffMaterialStructureActions(
+                createFolderForm,
+                renameFolderForm,
+                removeFolderForm,
+                reorderFolderForm,
+                moveFolderForm,
+                new ReorderMaterialForm(new ReorderMaterialHandler(materials, folderStaffChecker), Console.Out),
+                moveMaterialForm),
             Console.In,
             Console.Out)
             .RunAsync(demoTeacherId, demoMaterial.CourseOfferingId);
