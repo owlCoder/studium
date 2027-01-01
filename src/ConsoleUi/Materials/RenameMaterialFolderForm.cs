@@ -5,10 +5,9 @@ namespace ConsoleUi.Materials;
 
 /// <summary>
 /// Konzolna forma za unos novog naziva fascikle (ST-010, preimenovanje foldera).
-/// Prazan ili zauzet naziv ponavlja pitanje, a kraj ulaza odustaje bez izmene.
+/// Zauzet naziv ponavlja pitanje, a prazan red ili kraj ulaza odustaje bez izmene.
 /// Forma je samo prezentacija: pravo pristupa (ST-005), jedinstvenost naziva na nivou i izmenu
-/// sprovodi <see cref="RenameMaterialFolderHandler"/>; pravilo o obaveznom nazivu je u
-/// <see cref="MaterialFolderNameRules"/> i deli se sa kreiranjem fascikle.
+/// sprovodi <see cref="RenameMaterialFolderHandler"/>.
 /// </summary>
 public sealed class RenameMaterialFolderForm
 {
@@ -28,7 +27,7 @@ public sealed class RenameMaterialFolderForm
 
     /// <summary>
     /// Vraća preimenovanu fasciklu. Ako ništa nije izmenjeno, vraća neuspeh: <c>unos.prekinut</c>
-    /// za kraj ulaza, a inače grešku iz <see cref="RenameMaterialFolderHandler"/>.
+    /// kad korisnik odustane, a inače grešku iz <see cref="RenameMaterialFolderHandler"/>.
     /// </summary>
     public async Task<MaterialResult<MaterialFolder>> RunAsync(
         Guid requestingUserId,
@@ -39,22 +38,16 @@ public sealed class RenameMaterialFolderForm
 
         while (true)
         {
-            _output.Write("Novi naziv (obavezno): ");
+            _output.Write("Novi naziv (Enter = odustani): ");
             var name = _input.ReadLine();
 
-            if (name is null)
+            if (string.IsNullOrWhiteSpace(name))
             {
-                _output.WriteLine();
-                const string message = "Unos je prekinut. Fascikla nije preimenovana.";
+                if (name is null)
+                    _output.WriteLine();
+                const string message = "Preimenovanje je prekinuto. Fascikla nije preimenovana.";
                 _output.WriteLine(message);
                 return MaterialResult<MaterialFolder>.Failure("unos.prekinut", message, new MaterialFolder());
-            }
-
-            var validName = MaterialFolderNameRules.Validate(name);
-            if (validName.IsFailure)
-            {
-                _output.WriteLine(validName.Error.Message);
-                continue;
             }
 
             var result = await _handler.HandleAsync(

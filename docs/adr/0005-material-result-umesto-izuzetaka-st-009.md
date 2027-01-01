@@ -78,7 +78,7 @@ Kod je string oblika `oblast.razlog`. Pozivalac odlučuje na osnovu koda, a kori
 | `fascikla.na_granici_nivoa` | ST-010 US-09, fascikla je već prva (pomeranje gore) ili poslednja (pomeranje dole) na svom nivou, pa se redosled ne menja | 409 |
 | `fascikla.duplikat` | ST-010, fascikla sa istim id već postoji | 400 |
 | `izbor.nije_unet` | US-07, konzola: korisnik je pritisnuo Enter bez izbora priloga ili veze; ST-010 US-02, konzola: kraj pregleda strukture bez izbora fascikle za novu podfasciklu, za pomeranje (US-09), za premeštanje (US-08) ili za uklanjanje (US-10); kraj pregleda strukture za studenta | — (samo konzola) |
-| `unos.prekinut` | US-01, US-03, US-04, US-07 i ST-010 US-01, US-02, US-03, US-06, US-08 i US-10, konzola: kraj ulaza pre unosa naziva materijala ili fascikle, veze, izbora datoteka ili izbora stavke (US-06 i US-08: i prazan red pri izboru odredišta; US-10: svaki odgovor koji nije potvrda uklanjanja) | — (samo konzola) |
+| `unos.prekinut` | US-01, US-03, US-04, US-07 i ST-010 US-01, US-02, US-03, US-06, US-08 i US-10, konzola: kraj ulaza pre unosa naziva materijala ili fascikle, veze, izbora datoteka ili izbora stavke (US-03 u ST-010: i prazan red umesto novog naziva fascikle; US-06 i US-08: i prazan red pri izboru odredišta; US-10: svaki odgovor koji nije potvrda uklanjanja) | — (samo konzola) |
 | `struktura.neispravna` | ST-010 US-04, fascikla ne može da se poveže sa korenom strukture (nepostojeća nadređena fascikla, ciklus, ponovljen identifikator); US-05, materijal je u nepostojećoj fascikli | 500 |
 | `konfiguracija.neispravna` | neispravna podešavanja | greška pri pokretanju |
 | `zahtev.otkazan` | `CancellationToken` je otkazan | otvoreno pitanje (trenutno 400) |

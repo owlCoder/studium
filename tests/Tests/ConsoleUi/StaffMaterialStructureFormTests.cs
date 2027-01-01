@@ -632,6 +632,23 @@ public sealed class StaffMaterialStructureFormTests
         });
     }
 
+    // Pogrešno uneto „i”: Enter vraća u prikaz, gde izbor može da se nastavi.
+    [Test]
+    public async Task RunAsync_RenameFolderCancelled_KeepsNameAndShowsViewAgain()
+    {
+        var (folders, _) = await CreateFoldersAsync();
+
+        var (result, output) = await RunFormAsync(new InMemoryMaterialRepository(), folders, "i 1\n\n2\n\n");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(output, Does.Contain("Preimenovanje je prekinuto. Fascikla nije preimenovana."));
+            Assert.That(LastScreen(output), Does.Contain("  1. [+] Vežbe"));
+            Assert.That(LastScreen(output), Does.Contain("  2. [-] Ispit"));
+        });
+    }
+
     [Test]
     public async Task RunAsync_RenameFolderToTakenNameAndInputEnds_ChangesNothing()
     {
@@ -644,7 +661,7 @@ public sealed class StaffMaterialStructureFormTests
         {
             Assert.That(result.IsSuccess, Is.True);
             Assert.That(output, Does.Contain("Fascikla sa tim nazivom već postoji na ovom nivou."));
-            Assert.That(output, Does.Contain("Unos je prekinut. Fascikla nije preimenovana."));
+            Assert.That(output, Does.Contain("Preimenovanje je prekinuto. Fascikla nije preimenovana."));
         });
     }
 
