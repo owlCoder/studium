@@ -56,9 +56,8 @@ public class CourseOfferingTests
         var result = await offeringHandler.HandleAsync(new CreateCourseOfferingCommand(Admin, ErsId, yearId));
 
         Assert.That(result.IsSuccess, Is.True, result.Error);
-        var saved = await offerings.GetByIdAsync(result.Value);
-        Assert.That(saved, Is.Not.Null);
-        Assert.That(saved!.State, Is.EqualTo(OfferingState.InPreparation));
+        var saved = (await offerings.ListByIdAsync(result.Value)).Single();
+        Assert.That(saved.State, Is.EqualTo(OfferingState.InPreparation));
     }
 
     [Test]

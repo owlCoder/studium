@@ -35,15 +35,24 @@ public sealed class SqliteCourseOfferingRepository
         return await command.ExecuteScalarAsync(cancellationToken) is not null;
     }
 
-    public async Task<CourseOffering?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<CourseOffering>> ListByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await using var connection = await _store.OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = $"SELECT {Columns} FROM CourseOfferings WHERE Id = $id;";
         command.Parameters.AddWithValue("$id", SqliteStore.ToText(id));
 
+        var offerings = new List<CourseOffering>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        return await reader.ReadAsync(cancellationToken) ? Read(reader) : null;
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            if (Read(reader) is { } offering)
+            {
+                offerings.Add(offering);
+            }
+        }
+
+        return offerings;
     }
 
     public async Task<IReadOnlyList<CourseOffering>> ListByYearAsync(Guid academicYearId, CancellationToken cancellationToken = default)
@@ -132,16 +141,22 @@ public sealed class SqliteCourseOfferingRepository
         return command.ExecuteScalar() is not null;
     }
 
-    // ST-006 i ostali: stanje izvođenja, ili null ako izvođenje ne postoji.
-    public async Task<OfferingState?> GetStateAsync(Guid offeringId, CancellationToken cancellationToken = default)
+    // ST-006 i ostali: stanje izvođenja. Prazna lista ako izvođenje ne postoji (nikad null).
+    public async Task<IReadOnlyList<OfferingState>> ListStateAsync(Guid offeringId, CancellationToken cancellationToken = default)
     {
         await using var connection = await _store.OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = "SELECT State FROM CourseOfferings WHERE Id = $id;";
         command.Parameters.AddWithValue("$id", SqliteStore.ToText(offeringId));
 
-        var value = await command.ExecuteScalarAsync(cancellationToken);
-        return value is null ? null : (OfferingState)Convert.ToInt32(value);
+        var states = new List<OfferingState>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            states.Add((OfferingState)Convert.ToInt32(reader.GetValue(0)));
+        }
+
+        return states;
     }
 
 

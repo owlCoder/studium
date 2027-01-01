@@ -30,7 +30,7 @@ public sealed class CreateCourseOfferingHandler
         CancellationToken cancellationToken = default)
     {
         // ST-002: izvođenje može otvoriti samo prijavljen administrator.
-        if (command.RequestedBy is null)
+        if (command.RequestedBy is null || !command.RequestedBy.IsValid)
         {
             return Result<Guid>.Failure("Korisnik nije prijavljen.");
         }

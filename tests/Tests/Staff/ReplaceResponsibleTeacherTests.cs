@@ -95,6 +95,14 @@ public sealed class ReplaceResponsibleTeacherTests
     }
 
     [Test]
+    public async Task RequesterWithoutIdentity_IsRejected()
+    {
+        var requester = new UserContext(Guid.Empty, UserRole.Administrator);
+
+        await AssertRejectedAsync(requester, _petar, _ana, ResponsibleTeacherErrorCodes.NotAdministrator);
+    }
+
+    [Test]
     public async Task UnknownOffering_IsRejected()
     {
         var result = await CreateHandler().HandleAsync(

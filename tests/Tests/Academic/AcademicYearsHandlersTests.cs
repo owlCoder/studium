@@ -46,7 +46,7 @@ public sealed class AcademicYearsHandlersTests
         await CreateYear("2027/2028", 2027);
         await CreateYear("2026/2027", 2026);
 
-        var result = await _list.HandleAsync();
+        var result = (await _list.HandleAsync(TestUsers.Admin)).Value;
 
         Assert.That(
             result.Select(y => y.Label),
@@ -59,7 +59,7 @@ public sealed class AcademicYearsHandlersTests
         await CreateYear("2026/2027", 2026);
         await CreateYear("2027/2028", 2027);
 
-        var result = await _list.HandleAsync("  2028 ");
+        var result = (await _list.HandleAsync(TestUsers.Admin, "  2028 ")).Value;
 
         Assert.That(
             result.Select(y => y.Label),
@@ -71,7 +71,7 @@ public sealed class AcademicYearsHandlersTests
     {
         await CreateYear("2026/2027", 2026);
 
-        var result = await _list.HandleAsync("1999");
+        var result = (await _list.HandleAsync(TestUsers.Admin, "1999")).Value;
 
         Assert.That(result, Is.Empty);
     }
@@ -224,8 +224,9 @@ public sealed class AcademicYearsHandlersTests
 
         Assert.That(results.Count(r => r), Is.EqualTo(1));
 
-        var all = await _list.HandleAsync("2030/2031");
+        var all = (await _list.HandleAsync(TestUsers.Admin, "2030/2031")).Value;
 
         Assert.That(all, Has.Count.EqualTo(1));
     }
+
 }

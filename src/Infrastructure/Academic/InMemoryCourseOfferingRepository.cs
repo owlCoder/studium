@@ -28,11 +28,12 @@ public sealed class InMemoryCourseOfferingRepository
         }
     }
 
-    public Task<CourseOffering?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<CourseOffering>> ListByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         lock (_lock)
         {
-            return Task.FromResult(_offerings.FirstOrDefault(o => o.Id == id));
+            IReadOnlyList<CourseOffering> result = _offerings.Where(o => o.Id == id).ToList();
+            return Task.FromResult(result);
         }
     }
 
@@ -96,13 +97,16 @@ public sealed class InMemoryCourseOfferingRepository
         }
     }
 
-    // ST-006 i ostali: stanje izvođenja, ili null ako izvođenje ne postoji.
-    public Task<OfferingState?> GetStateAsync(Guid offeringId, CancellationToken cancellationToken = default)
+    // ST-006 i ostali: stanje izvođenja. Prazna lista ako izvođenje ne postoji (nikad null).
+    public Task<IReadOnlyList<OfferingState>> ListStateAsync(Guid offeringId, CancellationToken cancellationToken = default)
     {
         lock (_lock)
         {
-            var offering = _offerings.FirstOrDefault(o => o.Id == offeringId);
-            return Task.FromResult(offering?.State);
+            IReadOnlyList<OfferingState> result = _offerings
+                .Where(o => o.Id == offeringId)
+                .Select(o => o.State)
+                .ToList();
+            return Task.FromResult(result);
         }
     }
 

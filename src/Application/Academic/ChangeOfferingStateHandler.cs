@@ -21,7 +21,7 @@ public sealed class ChangeOfferingStateHandler
         CancellationToken cancellationToken = default)
     {
         // ST-002: stanje izvođenja može menjati samo prijavljen administrator.
-        if (command.RequestedBy is null)
+        if (command.RequestedBy is null || !command.RequestedBy.IsValid)
         {
             return Result.Failure("Korisnik nije prijavljen.");
         }
@@ -31,11 +31,13 @@ public sealed class ChangeOfferingStateHandler
             return Result.Failure("Samo administrator može menjati stanje izvođenja.");
         }
 
-        var offering = await _offerings.GetByIdAsync(command.OfferingId, cancellationToken);
-        if (offering is null)
+        var found = await _offerings.ListByIdAsync(command.OfferingId, cancellationToken);
+        if (found.Count == 0)
         {
             return Result.Failure("Izvođenje ne postoji.");
         }
+
+        var offering = found[0];
 
         var result = offering.ChangeState(command.NewState);
         if (result.IsFailure)

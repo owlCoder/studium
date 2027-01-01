@@ -50,8 +50,8 @@ public class CourseOfferingArchiveTests
         var result = await _handler.HandleAsync(new ArchiveCourseOfferingCommand(Admin, offering.Id));
 
         Assert.That(result.IsSuccess, Is.True, result.Error);
-        var stored = await _repository.GetByIdAsync(offering.Id);
-        Assert.That(stored!.IsArchived, Is.True);
+        var stored = (await _repository.ListByIdAsync(offering.Id)).Single();
+        Assert.That(stored.IsArchived, Is.True);
     }
 
     [Test]
@@ -62,9 +62,8 @@ public class CourseOfferingArchiveTests
         await _handler.HandleAsync(new ArchiveCourseOfferingCommand(Admin, offering.Id));
 
         // Arhiviranje ne briše izvođenje niti menja njegove podatke
-        var stored = await _repository.GetByIdAsync(offering.Id);
-        Assert.That(stored, Is.Not.Null);
-        Assert.That(stored!.CourseId, Is.EqualTo(offering.CourseId));
+        var stored = (await _repository.ListByIdAsync(offering.Id)).Single();
+        Assert.That(stored.CourseId, Is.EqualTo(offering.CourseId));
         Assert.That(stored.AcademicYearId, Is.EqualTo(offering.AcademicYearId));
         Assert.That(stored.State, Is.EqualTo(OfferingState.Completed));
     }
@@ -78,8 +77,8 @@ public class CourseOfferingArchiveTests
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Does.Contain("samo završeno").And.Contain("U pripremi"));
-        var stored = await _repository.GetByIdAsync(offering.Id);
-        Assert.That(stored!.IsArchived, Is.False);
+        var stored = (await _repository.ListByIdAsync(offering.Id)).Single();
+        Assert.That(stored.IsArchived, Is.False);
     }
 
     [Test]
@@ -91,8 +90,8 @@ public class CourseOfferingArchiveTests
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Does.Contain("samo završeno").And.Contain("Aktivno"));
-        var stored = await _repository.GetByIdAsync(offering.Id);
-        Assert.That(stored!.IsArchived, Is.False);
+        var stored = (await _repository.ListByIdAsync(offering.Id)).Single();
+        Assert.That(stored.IsArchived, Is.False);
     }
 
     [Test]
@@ -126,7 +125,7 @@ public class CourseOfferingArchiveTests
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo("Samo administrator može arhivirati izvođenje."));
-        var stored = await _repository.GetByIdAsync(offering.Id);
-        Assert.That(stored!.IsArchived, Is.False);
+        var stored = (await _repository.ListByIdAsync(offering.Id)).Single();
+        Assert.That(stored.IsArchived, Is.False);
     }
 }

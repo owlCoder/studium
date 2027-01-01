@@ -74,11 +74,11 @@ public sealed class IntegrationContractsTests
     // ---------- ST-006: IOfferingStateReader ----------
 
     [Test]
-    public async Task GetState_UnknownOffering_ReturnsNull()
+    public async Task ListState_UnknownOffering_ReturnsEmptyList()
     {
-        var state = await _repository.GetStateAsync(Guid.NewGuid());
+        var states = await _repository.ListStateAsync(Guid.NewGuid());
 
-        Assert.That(state, Is.Null);
+        Assert.That(states, Is.Empty);
     }
 
     [Test]
@@ -86,7 +86,7 @@ public sealed class IntegrationContractsTests
     {
         var offering = await AddOffering();
 
-        var state = await _repository.GetStateAsync(offering.Id);
+        var state = (await _repository.ListStateAsync(offering.Id)).Single();
 
         Assert.That(state, Is.EqualTo(OfferingState.InPreparation));
     }
@@ -97,7 +97,7 @@ public sealed class IntegrationContractsTests
         var offering = await AddOffering();
         offering.ChangeState(OfferingState.Active);
 
-        var state = await _repository.GetStateAsync(offering.Id);
+        var state = (await _repository.ListStateAsync(offering.Id)).Single();
 
         Assert.That(state, Is.EqualTo(OfferingState.Active));
     }
