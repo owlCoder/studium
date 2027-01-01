@@ -26,6 +26,13 @@ public sealed class Material
     /// </summary>
     public Guid FolderId { get; private set; }
 
+    /// <summary>
+    /// Mesto među materijalima istog nivoa (isto izvođenje i ista fascikla), odvojeno od redosleda
+    /// fascikli (ST-010, US-09). Dodeljuje ga skladište, nedeljivo sa upisom; u brojevima smeju da
+    /// postoje rupe. Nov materijal ima 0 dok se ne sačuva.
+    /// </summary>
+    public int SortOrder { get; private set; }
+
     public string Name { get; private set; } = string.Empty;
     public string Description { get; private set; } = string.Empty;
     public MaterialPublicationState PublicationState { get; private set; }
@@ -96,13 +103,24 @@ public sealed class Material
 
     /// <summary>
     /// Premeštanje materijala u drugu fasciklu ili u koren izvođenja (ST-010, US-06).
-    /// Menja se samo fascikla: identifikator, izvođenje, naziv, opis, stanje objave i vreme
+    /// Menjaju se samo fascikla i mesto u njoj: identifikator, izvođenje, naziv, opis, stanje objave i vreme
     /// poslednje izmene ostaju isti, pa prilozi i spoljne veze (vezani za identifikator) ostaju
     /// uz materijal. Pravo korisnika proverava <c>MoveMaterialToFolderHandler</c>, a postojanje
     /// fascikle skladište, nedeljivo sa izmenom (ADR-0005).
     /// </summary>
     /// <param name="folderId">Odredišna fascikla; <see cref="MaterialFolder.RootId"/> znači koren izvođenja.</param>
-    public void MoveToFolder(Guid folderId) => FolderId = folderId;
+    /// <param name="sortOrder">Mesto na novom nivou (US-09); bira ga skladište.</param>
+    public void MoveToFolder(Guid folderId, int sortOrder)
+    {
+        FolderId = folderId;
+        SortOrder = sortOrder;
+    }
+
+    /// <summary>
+    /// Promena mesta na istom nivou (ST-010, US-09); ostala polja, i verzija, ostaju ista.
+    /// Da je mesto slobodno, obezbeđuje skladište zamenom sa susednim materijalom.
+    /// </summary>
+    public void ChangeSortOrder(int sortOrder) => SortOrder = sortOrder;
 
     /// <summary>
     /// Nezavisna kopija sa istim podacima i istim identifikatorom: izmena kopije ne menja original.

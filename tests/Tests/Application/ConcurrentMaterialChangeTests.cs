@@ -107,7 +107,7 @@ public sealed class ConcurrentMaterialChangeTests
             _materials,
             new InMemoryMaterialAttachmentRepository(),
             new Mock<IAttachmentFileStorage>(MockBehavior.Strict).Object,
-            StaffCheckerDuringWhich(m => m.MoveToFolder(MaterialFolder.RootId)));
+            StaffCheckerDuringWhich(m => m.MoveToFolder(MaterialFolder.RootId, sortOrder: 0)));
 
         var result = await handler.HandleAsync(new PublishMaterialCommand(TeacherId, _materialId));
 
@@ -124,7 +124,7 @@ public sealed class ConcurrentMaterialChangeTests
     {
         await AddMaterialAsync(published: true);
         var handler = new WithdrawMaterialHandler(
-            _materials, StaffCheckerDuringWhich(m => m.MoveToFolder(MaterialFolder.RootId)));
+            _materials, StaffCheckerDuringWhich(m => m.MoveToFolder(MaterialFolder.RootId, sortOrder: 0)));
 
         var result = await handler.HandleAsync(new WithdrawMaterialCommand(TeacherId, _materialId));
 

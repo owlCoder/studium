@@ -47,7 +47,9 @@ public sealed class InMemoryMaterialRepository : IMaterialRepository
             if (!_store.IsFolderOnOffering(material.FolderId, material.CourseOfferingId))
                 return Task.FromResult(FolderNotFound());
 
-            _store.Materials.Add(material.Id, material.Copy());
+            var added = material.Copy();
+            added.ChangeSortOrder(NextSortOrder(material.CourseOfferingId, material.FolderId));
+            _store.Materials.Add(material.Id, added);
         }
 
         return Task.FromResult(MaterialResult<Unit>.Success(new Unit()));
@@ -95,6 +97,47 @@ public sealed class InMemoryMaterialRepository : IMaterialRepository
         CancellationToken cancellationToken = default) =>
         SaveAsync(material, targetFolderId, cancellationToken);
 
+    public Task<MaterialResult<Unit>> ReorderAsync(
+        Guid id,
+        ReorderDirection direction,
+        CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromResult(Cancelled());
+
+        lock (_store.Gate)
+        {
+            if (!_store.Materials.TryGetValue(id, out var material))
+                return Task.FromResult(Failure("materijal.nije_pronadjen", "Materijal ne postoji."));
+
+            var level = OnLevel(material.CourseOfferingId, material.FolderId)
+                .OrderBy(m => m.SortOrder)
+                .ToArray();
+            var index = Array.FindIndex(level, m => m.Id == id);
+            var neighborIndex = direction == ReorderDirection.Up ? index - 1 : index + 1;
+
+            if (neighborIndex < 0 || neighborIndex >= level.Length)
+            {
+                return Task.FromResult(Failure(
+                    "materijal.na_granici_nivoa",
+                    direction == ReorderDirection.Up
+                        ? "Materijal je već prvi na svom nivou."
+                        : "Materijal je već poslednji na svom nivou."));
+            }
+
+            // Menjaju se samo dva mesta, pa rupe u brojevima (posle premeštanja) ne smetaju.
+            var neighbor = level[neighborIndex];
+            var moved = material.CopyWithNextVersion();
+            var movedNeighbor = neighbor.CopyWithNextVersion();
+            moved.ChangeSortOrder(neighbor.SortOrder);
+            movedNeighbor.ChangeSortOrder(material.SortOrder);
+            _store.Materials[moved.Id] = moved;
+            _store.Materials[movedNeighbor.Id] = movedNeighbor;
+        }
+
+        return Task.FromResult(MaterialResult<Unit>.Success(new Unit()));
+    }
+
     private Task<MaterialResult<Unit>> SaveAsync(
         Material material,
         Guid folderId,
@@ -125,13 +168,26 @@ public sealed class InMemoryMaterialRepository : IMaterialRepository
             if (!_store.IsFolderOnOffering(folderId, material.CourseOfferingId))
                 return Task.FromResult(FolderNotFound());
 
+            // Mesto uvek određuje skladište: u istoj fascikli ostaje isto, a u novoj je poslednje.
+            var sortOrder = existing.FolderId == folderId
+                ? existing.SortOrder
+                : NextSortOrder(material.CourseOfferingId, folderId);
+
             var saved = material.CopyWithNextVersion();
-            saved.MoveToFolder(folderId);
+            saved.MoveToFolder(folderId, sortOrder);
             _store.Materials[material.Id] = saved;
         }
 
         return Task.FromResult(MaterialResult<Unit>.Success(new Unit()));
     }
+
+    // Poziva se samo unutar zaključavanja.
+    private IEnumerable<Material> OnLevel(Guid courseOfferingId, Guid folderId) =>
+        _store.Materials.Values.Where(m => m.CourseOfferingId == courseOfferingId && m.FolderId == folderId);
+
+    // Najveći + 1, a ne broj materijala: posle premeštanja ostaju rupe u brojevima.
+    private int NextSortOrder(Guid courseOfferingId, Guid folderId) =>
+        OnLevel(courseOfferingId, folderId).Select(m => m.SortOrder).DefaultIfEmpty(-1).Max() + 1;
 
     private static MaterialResult<Unit> FolderNotFound() =>
         Failure(MaterialFolderErrors.TargetNotFoundCode, MaterialFolderErrors.TargetNotFoundMessage);

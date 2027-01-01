@@ -2,7 +2,7 @@ namespace Application.Materials;
 
 /// <summary>
 /// Premešta materijal u drugu fasciklu ili u koren izvođenja (ST-010, US-06).
-/// Menja se samo fascikla materijala: identifikator, stanje objave, prilozi i spoljne veze
+/// Menja se samo fascikla materijala (i mesto: poslednje na novom nivou, US-09): identifikator, stanje objave, prilozi i spoljne veze
 /// ostaju isti (poslovno pravilo ST-010: premeštanje ne menja identifikator materijala).
 /// Redosled provera: otkazan zahtev, zatim materijal mora postojati, zatim pravo pristupa
 /// (korisnik mora pripadati nastavnom osoblju izvođenja materijala, ST-005), pa premeštanje.

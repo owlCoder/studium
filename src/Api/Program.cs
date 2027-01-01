@@ -293,6 +293,7 @@ builder.Services.AddScoped<RemoveMaterialFolderHandler>();
 builder.Services.AddScoped<ReorderMaterialFolderHandler>();
 builder.Services.AddScoped<MoveMaterialFolderHandler>();
 builder.Services.AddScoped<MoveMaterialToFolderHandler>();
+builder.Services.AddScoped<ReorderMaterialHandler>();
 builder.Services.AddScoped<GetMaterialStructureForStaffHandler>();
 builder.Services.AddScoped<GetMaterialStructureForStudentHandler>();
 
