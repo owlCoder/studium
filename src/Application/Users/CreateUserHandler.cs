@@ -48,9 +48,8 @@ public sealed class CreateUserHandler
         }
 
         // 3) Upis. Repozitorijum je atomaran i sam vraća Result (UsernameTaken / UserIdTaken).
-        //    Napomena: Moq mock vraća null umesto Result-a, pa se null tretira kao uspeh.
         var added = await _userRepository.AddAsync(user, cancellationToken);
-        if (added is { IsSuccess: false })
+        if (added.IsFailure)
         {
             return Result<User>.Failure(added.Error);
         }
@@ -60,9 +59,12 @@ public sealed class CreateUserHandler
 
     /// <summary>
     /// PRELAZNI omotač za pozivaoce koji još očekuju izuzetke (UserEndpoint, UserEmailConfirmationTests).
-    /// Ponašanje je isto kao ranije. Novi kod koristi CreateAsync; kad poslednji pozivalac pređe na njega,
-    /// ova metoda se briše.
+    /// Ponašanje je isto kao ranije: neispravan unos je ArgumentException, a sve ostalo
+    /// (duplikat, bilo koja greška repozitorijuma) InvalidOperationException.
+    /// Novi kod koristi CreateAsync; kad poslednji pozivalac pređe na njega, ova metoda se briše.
     /// </summary>
+    // TODO: UserEndpoint (POST /users) i UserEmailConfirmationTests treba da pređu na CreateAsync
+    // (UsernameTaken/UserIdTaken -> 409, ostali kodovi iz User.Create -> 400). Posle toga obrisati ovaj omotač.
     public async Task<User> HandleAsync(CreateUserCommand command, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(command);
@@ -74,11 +76,21 @@ public sealed class CreateUserHandler
             return result.Value!;
         }
 
-        if (result.Error is UserErrorCodes.UsernameTaken or UserErrorCodes.UserIdTaken)
+        if (IsInputError(result.Error))
         {
-            throw new InvalidOperationException($"Unos {command.Username} se odbija kao duplikat naloga.");
+            throw new ArgumentException(result.Error);
         }
 
-        throw new ArgumentException(result.Error);
+        throw new InvalidOperationException($"Unos {command.Username} se odbija kao duplikat naloga.");
     }
+
+    // Kodovi koje vraća User.Create (neispravan unos). Ako User.Create dobije novi kod, dodati ga ovde.
+    private static bool IsInputError(string error) =>
+        error is CommandRequiredError
+            or UserErrorCodes.UserIdRequired
+            or UserErrorCodes.FirstNameRequired
+            or UserErrorCodes.LastNameRequired
+            or UserErrorCodes.UsernameRequired
+            or UserErrorCodes.RoleInvalid
+            or UserErrorCodes.EmailInvalid;
 }

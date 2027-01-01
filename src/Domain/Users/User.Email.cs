@@ -40,6 +40,8 @@ public sealed partial class User
     /// Zadržano zbog postojećeg pozivaoca (SetUserEmailHandler) koji očekuje izuzetak.
     /// Novi kod koristi TryUpdateEmail.
     /// </summary>
+    ///
+    // TODO(ST-001): SetUserEmailHandler treba da pređe na TryUpdateEmail; posle toga obrisati ovaj omotač.
     public void UpdateEmail(string? email)
     {
         var result = TryUpdateEmail(email);

@@ -8,9 +8,20 @@ using Infrastructure.Users;
 namespace Tests.Application;
 
 [TestFixture]
+
+
 public sealed class CreateUserHandlerTests
 {
     // ---------- CreateAsync: Result umesto izuzetaka ----------
+
+    // Pravi repozitorijum vraća Result; mock mora isto (inače bi vratio null).
+    private static Mock<IUserRepository> CreateRepoMock()
+    {
+        var repoMock = new Mock<IUserRepository>();
+        repoMock.Setup(x => x.AddAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Result.Success());
+        return repoMock;
+    }
 
     [Test]
     public async Task CreateAsync_CreatesUser_WhenDataIsValid()
@@ -307,5 +318,35 @@ public sealed class CreateUserHandlerTests
         var user = NewUser();
 
         Assert.Throws<ArgumentException>(() => user.UpdateEmail("bez-monkeya"));
+    }
+
+    [Test]
+    public void HandleAsync_ThrowsInvalidOperationException_WhenRepositoryRejectsAddWithAnyCode()
+    {
+        var repoMock = CreateRepoMock();
+        repoMock.Setup(x => x.AddAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Result.Failure("NekiDrugiKodRepozitorijuma"));
+        var handler = new CreateUserHandler(repoMock.Object);
+
+        Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await handler.HandleAsync(new CreateUserCommand("Ana", "Petrović", "ana", UserRole.Student)));
+    }
+
+    [TestCase("ana@example.com", true)]
+    [TestCase("  Ana@Example.COM  ", true)]
+    [TestCase("ana.petrovic+test@example.com", true)]
+    [TestCase("bez-monkeya", false)]
+    [TestCase("@pocetak.com", false)]
+    [TestCase("kraj@", false)]
+    [TestCase("dva@@monkeya.com", false)]
+    [TestCase("a@b@c.com", false)]
+    [TestCase("ima razmak@example.com", false)]
+    public void Create_And_TryUpdateEmail_AgreeOnEmailFormat(string email, bool expectedValid)
+    {
+        var created = User.Create(Guid.NewGuid(), "Ana", "Petrović", "ana", UserRole.Student, email);
+        var updated = NewUser().TryUpdateEmail(email);
+
+        Assert.That(created.IsSuccess, Is.EqualTo(expectedValid));
+        Assert.That(updated.IsSuccess, Is.EqualTo(expectedValid));
     }
 }
