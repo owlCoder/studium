@@ -2,6 +2,7 @@ using Application.Materials;
 using Domain.Materials;
 using Infrastructure.Access;
 using Infrastructure.Materials;
+using Moq;
 using NUnit.Framework;
 
 namespace Tests.Application;
@@ -20,14 +21,15 @@ public sealed class GetMaterialStructureForStudentHandlerTests
     private static readonly Guid OtherOfferingStudentId = Guid.NewGuid();
     private static readonly Guid TeacherId = Guid.NewGuid();
 
-    private InMemoryMaterialRepository _materials = null!;
+    private IMaterialRepository _materials = null!;
     private InMemoryMaterialFolderRepository _folders = null!;
 
     [SetUp]
     public void SetUp()
     {
-        _materials = new InMemoryMaterialRepository();
-        _folders = new InMemoryMaterialFolderRepository();
+        var store = new InMemoryMaterialStore();
+        _materials = new InMemoryMaterialRepository(store);
+        _folders = new InMemoryMaterialFolderRepository(store);
     }
 
     private Task<MaterialResult<MaterialFolderNode>> HandleAsync(
@@ -175,7 +177,13 @@ public sealed class GetMaterialStructureForStudentHandlerTests
     public async Task HandleAsync_HiddenMaterialInMissingFolder_DoesNotBreakTree()
     {
         await AddFolderAsync("Vežbe");
-        await AddMaterialAsync("Nacrt", Guid.NewGuid(), publish: false);
+        // Skladište ne prima materijal u nepostojećoj fascikli, pa neispravne podatke daje mock.
+        var materials = new Mock<IMaterialRepository>();
+        materials
+            .Setup(r => r.ListByOfferingAsync(OfferingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<IReadOnlyList<Material>>.Success(
+                [new Material(Guid.NewGuid(), OfferingId, "Nacrt", "", Guid.NewGuid())]));
+        _materials = materials.Object;
 
         var result = await HandleAsync(StudentId);
 

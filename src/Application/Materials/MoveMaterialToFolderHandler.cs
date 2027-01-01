@@ -1,5 +1,3 @@
-using Domain.Materials;
-
 namespace Application.Materials;
 
 /// <summary>
@@ -7,8 +5,8 @@ namespace Application.Materials;
 /// Menja se samo fascikla materijala: identifikator, stanje objave, prilozi i spoljne veze
 /// ostaju isti (poslovno pravilo ST-010: premeštanje ne menja identifikator materijala).
 /// Redosled provera: otkazan zahtev, zatim materijal mora postojati, zatim pravo pristupa
-/// (korisnik mora pripadati nastavnom osoblju izvođenja materijala, ST-005), zatim odredišna
-/// fascikla mora postojati (osim za koren) i pripadati istom izvođenju kao materijal, pa upis.
+/// (korisnik mora pripadati nastavnom osoblju izvođenja materijala, ST-005), pa premeštanje.
+/// Odredište (postoji i pripada istom izvođenju kao materijal) proverava repozitorijum, nedeljivo sa izmenom.
 /// Odbijen zahtev ne menja skladište.
 /// Greške se vraćaju kroz <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005):
 /// <c>zahtev.otkazan</c>, <c>materijal.nije_pronadjen</c>, <c>materijal.pristup_odbijen</c>,
@@ -17,16 +15,13 @@ namespace Application.Materials;
 public sealed class MoveMaterialToFolderHandler
 {
     private readonly IMaterialRepository _materials;
-    private readonly IMaterialFolderRepository _folders;
     private readonly IOfferingStaffChecker _staffChecker;
 
     public MoveMaterialToFolderHandler(
         IMaterialRepository materials,
-        IMaterialFolderRepository folders,
         IOfferingStaffChecker staffChecker)
     {
         _materials = materials;
-        _folders = folders;
         _staffChecker = staffChecker;
     }
 
@@ -55,27 +50,7 @@ public sealed class MoveMaterialToFolderHandler
         if (!isStaff)
             return Failure("materijal.pristup_odbijen", "Samo nastavno osoblje izvođenja može premestiti materijal.");
 
-        // Koren izvođenja uvek postoji; fascikla se traži samo kad je zadata.
-        if (command.TargetFolderId != MaterialFolder.RootId)
-        {
-            var target = await _folders.GetByIdAsync(command.TargetFolderId, cancellationToken);
-            if (target.IsFailure && target.Error.Code != "fascikla.nije_pronadjena")
-                return Failure(target.Error.Code, target.Error.Message);
-
-            // Fascikla drugog izvođenja se odbija, inače bi materijal otišao u strukturu drugog
-            // predmeta. Greška je ista kao za nepostojeću fasciklu, da odgovor ne otkriva da
-            // fascikla postoji na drugom izvođenju (isto kao CreateMaterialFolderHandler, US-02).
-            if (target.IsFailure || target.Value.CourseOfferingId != material.CourseOfferingId)
-                return Failure("fascikla.nije_pronadjena", "Odredišna fascikla ne postoji.");
-        }
-
-        material.MoveToFolder(command.TargetFolderId);
-
-        var saved = await _materials.UpdateAsync(material, cancellationToken);
-        if (saved.IsFailure)
-            return Failure(saved.Error.Code, saved.Error.Message);
-
-        return MaterialResult<Unit>.Success(new Unit());
+        return await _materials.MoveAsync(material, command.TargetFolderId, cancellationToken);
     }
 
     private static MaterialResult<Unit> Failure(string code, string message) =>

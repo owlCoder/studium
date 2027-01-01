@@ -2,6 +2,7 @@ using Application.Materials;
 using ConsoleUi.Materials;
 using Domain.Materials;
 using Infrastructure.Materials;
+using Moq;
 using NUnit.Framework;
 
 namespace Tests.ConsoleUi;
@@ -28,8 +29,9 @@ public sealed class MoveMaterialFormTests
     [SetUp]
     public async Task SetUp()
     {
-        _materials = new InMemoryMaterialRepository();
-        _folders = new InMemoryMaterialFolderRepository();
+        var store = new InMemoryMaterialStore();
+        _materials = new InMemoryMaterialRepository(store);
+        _folders = new InMemoryMaterialFolderRepository(store);
         _lectures = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Predavanja", 0);
         _exercises = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 1);
         _exercise1 = new MaterialFolder(Guid.NewGuid(), OfferingId, _exercises.Id, "Vežba 1", 0);
@@ -46,7 +48,7 @@ public sealed class MoveMaterialFormTests
         var output = new StringWriter();
         var form = new MoveMaterialForm(
             new GetMaterialStructureForStaffHandler(_materials, _folders, staff),
-            new MoveMaterialToFolderHandler(_materials, _folders, staff),
+            new MoveMaterialToFolderHandler(_materials, staff),
             new StringReader(userInput),
             output);
 
@@ -143,10 +145,18 @@ public sealed class MoveMaterialFormTests
     {
         var output = new StringWriter();
         var staff = new InMemoryOfferingStaffChecker([(TeacherId, OfferingId)]);
+        var removingStaff = new Mock<IOfferingStaffChecker>();
+        removingStaff
+            .Setup(s => s.IsStaffOnOfferingAsync(TeacherId, OfferingId, It.IsAny<CancellationToken>()))
+            .Returns(async () =>
+            {
+                Assert.That((await _folders.RemoveAsync(_exercise1.Id)).IsSuccess, Is.True);
+                return true;
+            });
         var form = new MoveMaterialForm(
             new GetMaterialStructureForStaffHandler(_materials, _folders, staff),
-            new MoveMaterialToFolderHandler(_materials, new InMemoryMaterialFolderRepository(), staff),
-            new StringReader("2\n"),
+            new MoveMaterialToFolderHandler(_materials, removingStaff.Object),
+            new StringReader("3\n"),
             output);
 
         var result = await form.RunAsync(TeacherId, OfferingId, _material.Id);

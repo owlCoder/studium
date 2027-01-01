@@ -36,11 +36,12 @@ public sealed class StudentMaterialFolderContentFormTests
         var first = new MaterialFolder(Guid.NewGuid(), OfferingId, exercises.Id, "Vežba 1", 0);
         var exam = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Ispit", 1);
         var foreign = new MaterialFolder(Guid.NewGuid(), OtherOfferingId, MaterialFolder.RootId, "Tuđa fascikla", 0);
-        var folders = new InMemoryMaterialFolderRepository();
+        var store = new InMemoryMaterialStore();
+        var folders = new InMemoryMaterialFolderRepository(store);
         foreach (var folder in new[] { exercises, first, exam, foreign })
             await folders.AddAsync(folder);
 
-        var materials = new InMemoryMaterialRepository();
+        var materials = new InMemoryMaterialRepository(store);
         await materials.AddAsync(Published("Plan rada", MaterialFolder.RootId));
         await materials.AddAsync(new Material(Guid.NewGuid(), OfferingId, "Beleške", ""));
         await materials.AddAsync(Published("Zadaci", first.Id));
@@ -92,10 +93,14 @@ public sealed class StudentMaterialFolderContentFormTests
         await materials.UpdateAsync(material);
     }
 
-    private static async Task RemoveFolderAsync(InMemoryMaterialFolderRepository folders, string name)
+    // Uklanja se samo prazna fascikla (US-10), pa se njeni materijali pre toga premeštaju u koren.
+    private static async Task RemoveFolderAsync(
+        InMemoryMaterialRepository materials, InMemoryMaterialFolderRepository folders, string name)
     {
-        var all = await folders.ListByOfferingAsync(OfferingId);
-        await folders.RemoveAsync(all.Value.Single(f => f.Name == name).Id);
+        var folder = (await folders.ListByOfferingAsync(OfferingId)).Value.Single(f => f.Name == name);
+        foreach (var material in (await materials.ListByOfferingAsync(OfferingId)).Value.Where(m => m.FolderId == folder.Id))
+            Assert.That((await materials.MoveAsync(material, MaterialFolder.RootId)).IsSuccess, Is.True);
+        Assert.That((await folders.RemoveAsync(folder.Id)).IsSuccess, Is.True);
     }
 
     private static Material Published(string name, Guid folderId)
@@ -263,7 +268,7 @@ public sealed class StudentMaterialFolderContentFormTests
     public async Task RunAsync_FolderRemovedWhileBrowsing_ShowsMessageAndRoot(string userInput)
     {
         var (result, output) = await RunFormAsync(userInput,
-            changeBeforeLastChoice: (_, folders) => RemoveFolderAsync(folders, "Ispit"));
+            changeBeforeLastChoice: (materials, folders) => RemoveFolderAsync(materials, folders, "Ispit"));
 
         Assert.Multiple(() =>
         {

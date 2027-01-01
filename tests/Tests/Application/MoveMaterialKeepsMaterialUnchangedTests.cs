@@ -27,13 +27,13 @@ public sealed class MoveMaterialKeepsMaterialUnchangedTests
     [SetUp]
     public async Task SetUp()
     {
-        _materials = new InMemoryMaterialRepository();
-        _folders = new InMemoryMaterialFolderRepository();
+        var store = new InMemoryMaterialStore();
+        _materials = new InMemoryMaterialRepository(store);
+        _folders = new InMemoryMaterialFolderRepository(store);
         _attachments = new InMemoryMaterialAttachmentRepository();
         _links = new InMemoryMaterialExternalLinkRepository();
         _handler = new MoveMaterialToFolderHandler(
             _materials,
-            _folders,
             new InMemoryOfferingStaffChecker([(TeacherId, OfferingId)]));
 
         _from = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Predavanja", 0);

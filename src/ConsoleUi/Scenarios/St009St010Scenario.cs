@@ -22,8 +22,10 @@ public static class St009St010Scenario
         // Podaci se ne čuvaju trajno; provera nastavnika izvođenja (ST-005) nije uključena.
         Console.WriteLine("STUDIUM | ST-009 + ST-010: nastavni materijali i njihova organizacija (sintetički podaci u memoriji)");
 
-        var materials = new InMemoryMaterialRepository();
-        var folders = new InMemoryMaterialFolderRepository();
+        // Materijali i fascikle dele skladište, pa se provera i izmena rade pod istim zaključavanjem (US-10).
+        var materialStore = new InMemoryMaterialStore();
+        var materials = new InMemoryMaterialRepository(materialStore);
+        var folders = new InMemoryMaterialFolderRepository(materialStore);
         var demoMaterial = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", "Uvod u predmet");
         // IMaterialRepository.AddAsync vraća MaterialResult (ADR-0005); neuspeh se ne sme prećutati.
         var demoAdded = await materials.AddAsync(demoMaterial);
@@ -174,7 +176,7 @@ public static class St009St010Scenario
         Console.WriteLine($"Premeštanje materijala „{materialToMove.Value.Name}”.");
         await new MoveMaterialForm(
             structureHandler,
-            new MoveMaterialToFolderHandler(materials, folders, folderStaffChecker),
+            new MoveMaterialToFolderHandler(materials, folderStaffChecker),
             Console.In,
             Console.Out)
             .RunAsync(demoTeacherId, demoMaterial.CourseOfferingId, demoMaterial.Id);
@@ -184,7 +186,7 @@ public static class St009St010Scenario
         // fascikle gore ili dole (US-09), za premeštanje fascikle sa sadržajem (US-08) i za uklanjanje prazne fascikle uz potvrdu (US-10, podrazumevano „ne”).
         Console.WriteLine();
         var removeFolderForm = new RemoveMaterialFolderForm(
-            new RemoveMaterialFolderHandler(materials, folders, folderStaffChecker),
+            new RemoveMaterialFolderHandler(folders, folderStaffChecker),
             Console.In,
             Console.Out);
         var reorderFolderForm = new ReorderMaterialFolderForm(

@@ -23,7 +23,13 @@ public sealed class ConcurrentMaterialChangeTests
     private Guid _materialId;
 
     [SetUp]
-    public void SetUp() => _materials = new InMemoryMaterialRepository();
+    public async Task SetUp()
+    {
+        var store = new InMemoryMaterialStore();
+        _materials = new InMemoryMaterialRepository(store);
+        var folder = new MaterialFolder(FolderId, OfferingId, MaterialFolder.RootId, "Predavanja", 0);
+        Assert.That((await new InMemoryMaterialFolderRepository(store).AddAsync(folder)).IsSuccess, Is.True);
+    }
 
     private async Task AddMaterialAsync(bool published)
     {
@@ -62,7 +68,7 @@ public sealed class ConcurrentMaterialChangeTests
     {
         await AddMaterialAsync(published: true);
         var handler = new MoveMaterialToFolderHandler(
-            _materials, new InMemoryMaterialFolderRepository(), StaffCheckerDuringWhich(m => m.Withdraw()));
+            _materials, StaffCheckerDuringWhich(m => m.Withdraw()));
 
         var result = await handler.HandleAsync(new MoveMaterialToFolderCommand(TeacherId, _materialId, MaterialFolder.RootId));
 

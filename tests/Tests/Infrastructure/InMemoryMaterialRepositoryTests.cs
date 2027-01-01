@@ -163,12 +163,20 @@ public sealed class InMemoryMaterialRepositoryTests
 
     // --- Istovremene izmene: zastarela kopija se odbija, da ne poništi tuđu izmenu ---
 
+    private static async Task<(InMemoryMaterialRepository Repository, MaterialFolder Folder)> RepositoryWithFolderAsync()
+    {
+        var store = new InMemoryMaterialStore();
+        var folder = new MaterialFolder(Guid.NewGuid(), Guid.NewGuid(), MaterialFolder.RootId, "Vežbe", 0);
+        Assert.That((await new InMemoryMaterialFolderRepository(store).AddAsync(folder)).IsSuccess, Is.True);
+        return (new InMemoryMaterialRepository(store), folder);
+    }
+
     [Test]
     public async Task UpdateAsync_MaterialWithdrawnAfterLoading_RejectsStaleCopyAndStaysWithdrawn()
     {
-        var repository = new InMemoryMaterialRepository();
-        var folderId = Guid.NewGuid();
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", string.Empty, folderId);
+        var (repository, folder) = await RepositoryWithFolderAsync();
+        var folderId = folder.Id;
+        var material = new Material(Guid.NewGuid(), folder.CourseOfferingId, "Naziv", string.Empty, folderId);
         material.Publish();
         await repository.AddAsync(material);
         var loadedByA = (await repository.GetByIdAsync(material.Id)).Value;
@@ -195,8 +203,8 @@ public sealed class InMemoryMaterialRepositoryTests
     [Test]
     public async Task UpdateAsync_AfterRejection_ReloadedMaterialIsSavedWithBothChanges()
     {
-        var repository = new InMemoryMaterialRepository();
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", string.Empty, Guid.NewGuid());
+        var (repository, folder) = await RepositoryWithFolderAsync();
+        var material = new Material(Guid.NewGuid(), folder.CourseOfferingId, "Naziv", string.Empty, folder.Id);
         material.Publish();
         await repository.AddAsync(material);
         var stale = (await repository.GetByIdAsync(material.Id)).Value;

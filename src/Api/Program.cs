@@ -275,14 +275,18 @@ builder.Services.AddSingleton<Application.Notifications.ISourceStateReader>(sp =
 builder.Services.AddScoped<Application.Notifications.OpenNotificationHandler>();
 
 // ST-009: memorijsko skladište materijala do odluke o bazi (ADR).
-builder.Services.AddSingleton<IMaterialRepository, InMemoryMaterialRepository>();
+// Isto skladište koriste i fascikle (ST-010), da se fascikla ne ukloni dok se u nju smešta materijal.
+builder.Services.AddSingleton<InMemoryMaterialStore>();
+builder.Services.AddSingleton<IMaterialRepository>(sp =>
+    new InMemoryMaterialRepository(sp.GetRequiredService<InMemoryMaterialStore>()));
 builder.Services.AddScoped<CreateMaterialHandler>();
 // ST-010 (US-07): nastavno osoblje izvođenja čita se iz evidencije angažovanja (ST-005, US-7.2).
 builder.Services.AddSingleton<IOfferingStaffChecker, EngagementOfferingStaffChecker>();
 
 // ST-010 (US-01): fascikle materijala; memorijsko skladište do odluke o bazi (ADR).
 // Pravo proverava isti IOfferingStaffChecker kao ST-009.
-builder.Services.AddSingleton<IMaterialFolderRepository, InMemoryMaterialFolderRepository>();
+builder.Services.AddSingleton<IMaterialFolderRepository>(sp =>
+    new InMemoryMaterialFolderRepository(sp.GetRequiredService<InMemoryMaterialStore>()));
 builder.Services.AddScoped<CreateMaterialFolderHandler>();
 builder.Services.AddScoped<RenameMaterialFolderHandler>();
 builder.Services.AddScoped<RemoveMaterialFolderHandler>();

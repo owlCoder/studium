@@ -98,8 +98,8 @@ public sealed class Material
     /// Premeštanje materijala u drugu fasciklu ili u koren izvođenja (ST-010, US-06).
     /// Menja se samo fascikla: identifikator, izvođenje, naziv, opis, stanje objave i vreme
     /// poslednje izmene ostaju isti, pa prilozi i spoljne veze (vezani za identifikator) ostaju
-    /// uz materijal. Postojanje fascikle i pravo korisnika proverava
-    /// <c>MoveMaterialToFolderHandler</c> pre poziva (ADR-0005).
+    /// uz materijal. Pravo korisnika proverava <c>MoveMaterialToFolderHandler</c>, a postojanje
+    /// fascikle skladište, nedeljivo sa izmenom (ADR-0005).
     /// </summary>
     /// <param name="folderId">Odredišna fascikla; <see cref="MaterialFolder.RootId"/> znači koren izvođenja.</param>
     public void MoveToFolder(Guid folderId) => FolderId = folderId;

@@ -24,9 +24,10 @@ public sealed class RemoveMaterialFolderHandlerTests
     [SetUp]
     public void SetUp()
     {
-        _materials = new InMemoryMaterialRepository();
-        _repository = new InMemoryMaterialFolderRepository();
-        _handler = new RemoveMaterialFolderHandler(_materials, _repository, Staff());
+        var store = new InMemoryMaterialStore();
+        _materials = new InMemoryMaterialRepository(store);
+        _repository = new InMemoryMaterialFolderRepository(store);
+        _handler = new RemoveMaterialFolderHandler(_repository, Staff());
     }
 
     private static InMemoryOfferingStaffChecker Staff() => new([(TeacherId, OfferingId)]);
@@ -149,7 +150,7 @@ public sealed class RemoveMaterialFolderHandlerTests
         var folder = await AddAsync("Vežbe", 0);
         var target = await AddAsync("Predavanja", 1);
         var material = await AddMaterialAsync(folder.Id);
-        var moved = await new MoveMaterialToFolderHandler(_materials, _repository, Staff())
+        var moved = await new MoveMaterialToFolderHandler(_materials, Staff())
             .HandleAsync(new MoveMaterialToFolderCommand(TeacherId, material.Id, target.Id));
         Assert.That(moved.IsSuccess, Is.True);
 
@@ -161,15 +162,17 @@ public sealed class RemoveMaterialFolderHandlerTests
     }
 
     // Neovlašćen korisnik ne sme iz odgovora da sazna da li fascikla ima sadržaj.
-    [Test]
-    public async Task HandleAsync_NonStaffOnNonEmptyFolder_GetsAccessDeniedWithoutReadingMaterials()
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task HandleAsync_NonStaffOnNonEmptyFolder_GetsAccessDenied(bool withMaterial)
     {
         var folder = await AddAsync("Vežbe");
-        await AddAsync("Vežba 1", parentId: folder.Id);
-        var materials = new Mock<IMaterialRepository>(MockBehavior.Strict);
-        var handler = new RemoveMaterialFolderHandler(materials.Object, _repository, Staff());
+        if (withMaterial)
+            await AddMaterialAsync(folder.Id);
+        else
+            await AddAsync("Vežba 1", parentId: folder.Id);
 
-        var result = await handler.HandleAsync(Command(folder, userId: Guid.NewGuid()));
+        var result = await _handler.HandleAsync(Command(folder, userId: Guid.NewGuid()));
 
         Assert.That(result.Error.Code, Is.EqualTo("fascikla.pristup_odbijen"));
         Assert.That(await ExistsAsync(folder), Is.True);
@@ -213,7 +216,7 @@ public sealed class RemoveMaterialFolderHandlerTests
     {
         var folder = await AddAsync("Vežbe");
         var checker = new Mock<IOfferingStaffChecker>();
-        var handler = new RemoveMaterialFolderHandler(_materials, _repository, checker.Object);
+        var handler = new RemoveMaterialFolderHandler(_repository, checker.Object);
 
         var result = await handler.HandleAsync(Command(folder, userId: Guid.Empty));
 
@@ -243,30 +246,12 @@ public sealed class RemoveMaterialFolderHandlerTests
         repository
             .Setup(x => x.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(MaterialResult<MaterialFolder>.Failure("zahtev.otkazan", "Zahtev je otkazan.", new MaterialFolder()));
-        var handler = new RemoveMaterialFolderHandler(_materials, repository.Object, Staff());
+        var handler = new RemoveMaterialFolderHandler(repository.Object, Staff());
 
         var result = await handler.HandleAsync(new RemoveMaterialFolderCommand(TeacherId, Guid.NewGuid()));
 
         AssertFailure(result, "zahtev.otkazan", "Zahtev je otkazan.");
         repository.Verify(x => x.RemoveAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    // Ako se materijali ne mogu pročitati, ne zna se da li je fascikla prazna, pa se ne uklanja.
-    [Test]
-    public async Task HandleAsync_PassesMaterialListFailureUpwardWithoutRemoving()
-    {
-        var folder = await AddAsync("Vežbe");
-        var materials = new Mock<IMaterialRepository>();
-        materials
-            .Setup(x => x.ListByOfferingAsync(OfferingId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(MaterialResult<IReadOnlyList<Material>>.Failure(
-                "zahtev.otkazan", "Zahtev je otkazan.", Array.Empty<Material>()));
-        var handler = new RemoveMaterialFolderHandler(materials.Object, _repository, Staff());
-
-        var result = await handler.HandleAsync(Command(folder));
-
-        AssertFailure(result, "zahtev.otkazan", "Zahtev je otkazan.");
-        Assert.That(await ExistsAsync(folder), Is.True);
     }
 
     // Istovremeni zahtev je uklonio fasciklu posle čitanja: greška uklanjanja se ne prijavljuje kao uspeh.
@@ -281,7 +266,7 @@ public sealed class RemoveMaterialFolderHandlerTests
         repository
             .Setup(x => x.RemoveAsync(folder.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(MaterialResult<Unit>.Failure("fascikla.nije_pronadjena", "Fascikla ne postoji.", new Unit()));
-        var handler = new RemoveMaterialFolderHandler(_materials, repository.Object, Staff());
+        var handler = new RemoveMaterialFolderHandler(repository.Object, Staff());
 
         var result = await handler.HandleAsync(Command(folder));
 

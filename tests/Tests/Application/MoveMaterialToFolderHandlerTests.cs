@@ -25,9 +25,10 @@ public sealed class MoveMaterialToFolderHandlerTests
     [SetUp]
     public void SetUp()
     {
-        _materials = new InMemoryMaterialRepository();
-        _folders = new InMemoryMaterialFolderRepository();
-        _handler = new MoveMaterialToFolderHandler(_materials, _folders, Staff());
+        var store = new InMemoryMaterialStore();
+        _materials = new InMemoryMaterialRepository(store);
+        _folders = new InMemoryMaterialFolderRepository(store);
+        _handler = new MoveMaterialToFolderHandler(_materials, Staff());
     }
 
     private static InMemoryOfferingStaffChecker Staff() => new([(TeacherId, OfferingId)]);
@@ -216,27 +217,12 @@ public sealed class MoveMaterialToFolderHandlerTests
         var material = await AddMaterialAsync();
         var handler = new MoveMaterialToFolderHandler(
             _materials,
-            _folders,
             new InMemoryOfferingStaffChecker([(TeacherId, OfferingId), (TeacherId, OtherOfferingId)]));
 
         var result = await handler.HandleAsync(Command(material, foreign.Id));
 
         Assert.That(result.Error.Code, Is.EqualTo("fascikla.nije_pronadjena"));
         Assert.That(await FolderOfAsync(material), Is.EqualTo(MaterialFolder.RootId));
-    }
-
-    // Koren uvek postoji, pa se skladište fascikli i ne pita.
-    [Test]
-    public async Task HandleAsync_MoveToRoot_DoesNotLookUpFolder()
-    {
-        var material = await AddMaterialAsync(Guid.NewGuid());
-        var folders = new Mock<IMaterialFolderRepository>();
-        var handler = new MoveMaterialToFolderHandler(_materials, folders.Object, Staff());
-
-        var result = await handler.HandleAsync(Command(material, targetFolderId: MaterialFolder.RootId));
-
-        Assert.That(result.IsSuccess, Is.True);
-        folders.Verify(x => x.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     // --- Postojanje materijala i pravo pristupa (ST-005) ---
@@ -279,7 +265,7 @@ public sealed class MoveMaterialToFolderHandlerTests
     {
         var material = await AddMaterialAsync();
         var checker = new Mock<IOfferingStaffChecker>();
-        var handler = new MoveMaterialToFolderHandler(_materials, _folders, checker.Object);
+        var handler = new MoveMaterialToFolderHandler(_materials, checker.Object);
 
         var result = await handler.HandleAsync(Command(material, targetFolderId: MaterialFolder.RootId, userId: Guid.Empty));
 
@@ -314,27 +300,7 @@ public sealed class MoveMaterialToFolderHandlerTests
     }
 
     [Test]
-    public async Task HandleAsync_PassesFolderLookupFailureUpwardWithoutSaving()
-    {
-        var material = new Material(Guid.NewGuid(), OfferingId, "Vežbe 1", string.Empty);
-        var materials = new Mock<IMaterialRepository>();
-        materials
-            .Setup(x => x.GetByIdAsync(material.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(MaterialResult<Material>.Success(material));
-        var folders = new Mock<IMaterialFolderRepository>();
-        folders
-            .Setup(x => x.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(MaterialResult<MaterialFolder>.Failure("zahtev.otkazan", "Zahtev je otkazan.", new MaterialFolder()));
-        var handler = new MoveMaterialToFolderHandler(materials.Object, folders.Object, Staff());
-
-        var result = await handler.HandleAsync(Command(material, Guid.NewGuid()));
-
-        AssertFailure(result, "zahtev.otkazan", "Zahtev je otkazan.");
-        materials.Verify(x => x.UpdateAsync(It.IsAny<Material>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Test]
-    public async Task HandleAsync_PassesUpdateFailureUpward()
+    public async Task HandleAsync_PassesMoveFailureUpward()
     {
         var material = new Material(Guid.NewGuid(), OfferingId, "Vežbe 1", string.Empty);
         var materials = new Mock<IMaterialRepository>();
@@ -342,9 +308,9 @@ public sealed class MoveMaterialToFolderHandlerTests
             .Setup(x => x.GetByIdAsync(material.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(MaterialResult<Material>.Success(material));
         materials
-            .Setup(x => x.UpdateAsync(material, It.IsAny<CancellationToken>()))
+            .Setup(x => x.MoveAsync(material, MaterialFolder.RootId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(MaterialResult<Unit>.Failure("materijal.nije_pronadjen", "Nema ga.", new Unit()));
-        var handler = new MoveMaterialToFolderHandler(materials.Object, _folders, Staff());
+        var handler = new MoveMaterialToFolderHandler(materials.Object, Staff());
 
         var result = await handler.HandleAsync(Command(material, targetFolderId: MaterialFolder.RootId));
 

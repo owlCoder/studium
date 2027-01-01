@@ -6,7 +6,7 @@ namespace Application.Materials;
 /// </summary>
 public static class MaterialFolderErrors
 {
-    /// <summary>US-10: fascikla ima materijale (proverava handler) ili podfascikle (proverava repozitorijum).</summary>
+    /// <summary>US-10: fascikla ima materijale ili podfascikle.</summary>
     public const string NotEmptyCode = "fascikla.nije_prazna";
     public const string NotEmptyMessage =
         "Fascikla nije prazna. Prvo premestite materijale i uklonite podfascikle.";
@@ -14,4 +14,8 @@ public static class MaterialFolderErrors
     /// <summary>US-02: nadređena fascikla ne postoji ili je uklonjena pre upisa podfascikle.</summary>
     public const string ParentNotFoundCode = "fascikla.nije_pronadjena";
     public const string ParentNotFoundMessage = "Nadređena fascikla ne postoji.";
+
+    /// <summary>US-05, US-06 i US-08: odredište ne postoji na tom izvođenju ili je u međuvremenu uklonjeno.</summary>
+    public const string TargetNotFoundCode = "fascikla.nije_pronadjena";
+    public const string TargetNotFoundMessage = "Odredišna fascikla ne postoji.";
 }

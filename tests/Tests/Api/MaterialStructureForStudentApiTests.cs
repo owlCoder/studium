@@ -32,8 +32,11 @@ public sealed class MaterialStructureForStudentApiTests
     [SetUp]
     public async Task SetUp()
     {
-        var materials = new InMemoryMaterialRepository();
+        var store = new InMemoryMaterialStore();
+        var materials = new InMemoryMaterialRepository(store);
+        var folders = new InMemoryMaterialFolderRepository(store);
         var folder = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0);
+        await folders.AddAsync(folder);
         var published = new Material(Guid.NewGuid(), OfferingId, "Zadaci", "", folder.Id);
         published.Publish();
         await materials.AddAsync(published);
@@ -55,13 +58,11 @@ public sealed class MaterialStructureForStudentApiTests
             builder.ConfigureTestServices(services =>
             {
                 services.AddSingleton<IMaterialRepository>(materials);
+                services.AddSingleton<IMaterialFolderRepository>(folders);
                 services.AddSingleton<IMembershipReader>(memberships);
                 services.AddSingleton<IOfferingStaffChecker>(
                     new InMemoryOfferingStaffChecker([(TeacherId, OfferingId)]));
             }));
-
-        var folders = _factory.Services.GetRequiredService<IMaterialFolderRepository>();
-        await folders.AddAsync(folder);
     }
 
     [TearDown]

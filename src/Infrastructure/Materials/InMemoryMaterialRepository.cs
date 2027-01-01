@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Application.Materials;
 using Domain.Materials;
 
@@ -10,23 +9,45 @@ namespace Infrastructure.Materials;
 /// Čuva i vraća kopije, kao što bi radila baza: izmena učitanog materijala ne menja skladište
 /// dok <see cref="UpdateAsync"/> ne uspe (npr. kada je zahtev u međuvremenu otkazan).
 /// Kopija učitana pre tuđe izmene se ne čuva (<see cref="Material.Version"/>), da se ta izmena ne izgubi.
+/// Postojanje fascikle se proverava pod istim zaključavanjem kao upis, zajedničkim sa fasciklama
+/// (<see cref="InMemoryMaterialStore"/>).
 /// Greške vraća kao <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005).
 /// </summary>
 public sealed class InMemoryMaterialRepository : IMaterialRepository
 {
-    private readonly ConcurrentDictionary<Guid, Material> _materials = new();
+    private readonly InMemoryMaterialStore _store;
+
+    /// <summary>Sopstveno skladište bez fascikli: materijali mogu biti samo u korenu izvođenja.</summary>
+    public InMemoryMaterialRepository()
+        : this(new InMemoryMaterialStore())
+    {
+    }
+
+    /// <param name="store">Isto skladište mora dobiti i <see cref="InMemoryMaterialFolderRepository"/>.</param>
+    public InMemoryMaterialRepository(InMemoryMaterialStore store)
+    {
+        _store = store;
+    }
 
     public Task<MaterialResult<Unit>> AddAsync(Material material, CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested)
             return Task.FromResult(Cancelled());
 
-        if (!_materials.TryAdd(material.Id, material.Copy()))
+        lock (_store.Gate)
         {
-            return Task.FromResult(MaterialResult<Unit>.Failure(
-                "materijal.duplikat",
-                $"Materijal sa identifikatorom '{material.Id}' već postoji.",
-                new Unit()));
+            if (_store.Materials.ContainsKey(material.Id))
+            {
+                return Task.FromResult(Failure(
+                    "materijal.duplikat",
+                    $"Materijal sa identifikatorom '{material.Id}' već postoji."));
+            }
+
+            // Fascikla je mogla biti uklonjena posle provere u slučaju upotrebe.
+            if (!_store.IsFolderOnOffering(material.FolderId, material.CourseOfferingId))
+                return Task.FromResult(FolderNotFound());
+
+            _store.Materials.Add(material.Id, material.Copy());
         }
 
         return Task.FromResult(MaterialResult<Unit>.Success(new Unit()));
@@ -37,15 +58,12 @@ public sealed class InMemoryMaterialRepository : IMaterialRepository
         if (cancellationToken.IsCancellationRequested)
             return Task.FromResult(MaterialResult<Material>.Failure("zahtev.otkazan", "Zahtev je otkazan.", new Material()));
 
-        if (!_materials.TryGetValue(id, out var material))
+        lock (_store.Gate)
         {
-            return Task.FromResult(MaterialResult<Material>.Failure(
-                "materijal.nije_pronadjen",
-                "Materijal ne postoji.",
-                new Material()));
+            return Task.FromResult(_store.Materials.TryGetValue(id, out var material)
+                ? MaterialResult<Material>.Success(material.Copy())
+                : MaterialResult<Material>.Failure("materijal.nije_pronadjen", "Materijal ne postoji.", new Material()));
         }
-
-        return Task.FromResult(MaterialResult<Material>.Success(material.Copy()));
     }
 
     public Task<MaterialResult<IReadOnlyList<Material>>> ListByOfferingAsync(
@@ -58,41 +76,68 @@ public sealed class InMemoryMaterialRepository : IMaterialRepository
                 "zahtev.otkazan", "Zahtev je otkazan.", Array.Empty<Material>()));
         }
 
-        IReadOnlyList<Material> result = _materials.Values
-            .Where(m => m.CourseOfferingId == courseOfferingId)
-            .Select(m => m.Copy())
-            .ToArray();
-
-        return Task.FromResult(MaterialResult<IReadOnlyList<Material>>.Success(result));
+        lock (_store.Gate)
+        {
+            return Task.FromResult(MaterialResult<IReadOnlyList<Material>>.Success(
+                _store.Materials.Values
+                    .Where(m => m.CourseOfferingId == courseOfferingId)
+                    .Select(m => m.Copy())
+                    .ToArray()));
+        }
     }
 
-    public Task<MaterialResult<Unit>> UpdateAsync(Material material, CancellationToken cancellationToken = default)
+    public Task<MaterialResult<Unit>> UpdateAsync(Material material, CancellationToken cancellationToken = default) =>
+        SaveAsync(material, material.FolderId, cancellationToken);
+
+    public Task<MaterialResult<Unit>> MoveAsync(
+        Material material,
+        Guid targetFolderId,
+        CancellationToken cancellationToken = default) =>
+        SaveAsync(material, targetFolderId, cancellationToken);
+
+    private Task<MaterialResult<Unit>> SaveAsync(
+        Material material,
+        Guid folderId,
+        CancellationToken cancellationToken)
     {
         if (cancellationToken.IsCancellationRequested)
             return Task.FromResult(Cancelled());
 
-        if (!_materials.TryGetValue(material.Id, out var existing))
+        lock (_store.Gate)
         {
-            return Task.FromResult(MaterialResult<Unit>.Failure(
-                "materijal.nije_pronadjen",
-                $"Materijal sa identifikatorom '{material.Id}' ne postoji.",
-                new Unit()));
-        }
+            if (!_store.Materials.TryGetValue(material.Id, out var existing))
+            {
+                return Task.FromResult(Failure(
+                    "materijal.nije_pronadjen",
+                    $"Materijal sa identifikatorom '{material.Id}' ne postoji."));
+            }
 
-        // TryUpdate ne uspeva ako je drugi zahtev sačuvao materijal posle provere verzije, pa je i tada
-        // kopija zastarela. Čuvanje se ne ponavlja, jer bi pregazilo tu izmenu.
-        if (existing.Version != material.Version
-            || !_materials.TryUpdate(material.Id, material.CopyWithNextVersion(), existing))
-        {
-            return Task.FromResult(MaterialResult<Unit>.Failure(
-                "materijal.zastarela_verzija",
-                "Materijal je u međuvremenu izmenjen. Učitajte ga ponovo, pa ponovite izmenu.",
-                new Unit()));
+            // Čuvanje se ne ponavlja nad novom verzijom, jer bi pregazilo tuđu izmenu.
+            if (existing.Version != material.Version)
+            {
+                return Task.FromResult(Failure(
+                    "materijal.zastarela_verzija",
+                    "Materijal je u međuvremenu izmenjen. Učitajte ga ponovo, pa ponovite izmenu."));
+            }
+
+            // Ista greška za nepostojeću fasciklu i fasciklu drugog izvođenja, da odgovor
+            // ne otkriva da fascikla postoji na drugom izvođenju.
+            if (!_store.IsFolderOnOffering(folderId, material.CourseOfferingId))
+                return Task.FromResult(FolderNotFound());
+
+            var saved = material.CopyWithNextVersion();
+            saved.MoveToFolder(folderId);
+            _store.Materials[material.Id] = saved;
         }
 
         return Task.FromResult(MaterialResult<Unit>.Success(new Unit()));
     }
 
-    private static MaterialResult<Unit> Cancelled() =>
-        MaterialResult<Unit>.Failure("zahtev.otkazan", "Zahtev je otkazan.", new Unit());
+    private static MaterialResult<Unit> FolderNotFound() =>
+        Failure(MaterialFolderErrors.TargetNotFoundCode, MaterialFolderErrors.TargetNotFoundMessage);
+
+    private static MaterialResult<Unit> Cancelled() => Failure("zahtev.otkazan", "Zahtev je otkazan.");
+
+    private static MaterialResult<Unit> Failure(string code, string message) =>
+        MaterialResult<Unit>.Failure(code, message, new Unit());
 }
