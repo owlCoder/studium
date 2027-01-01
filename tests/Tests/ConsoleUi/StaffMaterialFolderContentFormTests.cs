@@ -26,11 +26,12 @@ public sealed class StaffMaterialFolderContentFormTests
         var exercises = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0);
         var first = new MaterialFolder(Guid.NewGuid(), OfferingId, exercises.Id, "Vežba 1", 0);
         var exam = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Ispit", 1);
-        var folders = new InMemoryMaterialFolderRepository();
+        var store = new InMemoryMaterialStore();
+        var folders = new InMemoryMaterialFolderRepository(store);
         foreach (var folder in new[] { exercises, first, exam })
             await folders.AddAsync(folder);
 
-        var materials = new InMemoryMaterialRepository();
+        var materials = new InMemoryMaterialRepository(store);
         await materials.AddAsync(new Material(Guid.NewGuid(), OfferingId, "Plan rada", ""));
         await materials.AddAsync(new Material(Guid.NewGuid(), OfferingId, "Zadaci", "", first.Id));
 

@@ -238,6 +238,8 @@ public sealed class MoveMaterialToFolderApiTests
         using var client = factory.CreateClient();
         var materials = factory.Services.GetRequiredService<IMaterialRepository>();
         var folderId = Guid.NewGuid();
+        var folders = factory.Services.GetRequiredService<IMaterialFolderRepository>();
+        await folders.AddAsync(new MaterialFolder(folderId, OfferingId, MaterialFolder.RootId, "Predavanja", 0));
         var material = new Material(Guid.NewGuid(), OfferingId, "Vežbe 1", "Opis", folderId);
         material.Publish();
         await materials.AddAsync(material);

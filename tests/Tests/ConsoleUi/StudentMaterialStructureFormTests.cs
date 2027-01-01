@@ -27,10 +27,11 @@ public sealed class StudentMaterialStructureFormTests
         Func<InMemoryMaterialRepository, Material, TextReader>? createInput = null)
     {
         var folder = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0);
-        var folders = new InMemoryMaterialFolderRepository();
+        var store = new InMemoryMaterialStore();
+        var folders = new InMemoryMaterialFolderRepository(store);
         await folders.AddAsync(folder);
 
-        var materials = new InMemoryMaterialRepository();
+        var materials = new InMemoryMaterialRepository(store);
         var plan = new Material(Guid.NewGuid(), OfferingId, "Plan rada", "Opis plana");
         plan.Publish();
         await materials.AddAsync(plan);

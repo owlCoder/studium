@@ -23,8 +23,9 @@ public sealed class GetMaterialStructureForStaffHandlerTests
     [SetUp]
     public void SetUp()
     {
-        _materials = new InMemoryMaterialRepository();
-        _folders = new InMemoryMaterialFolderRepository();
+        var store = new InMemoryMaterialStore();
+        _materials = new InMemoryMaterialRepository(store);
+        _folders = new InMemoryMaterialFolderRepository(store);
     }
 
     private static MaterialFolder Folder(string name, int order = 1, Guid parentId = default) =>
@@ -33,7 +34,7 @@ public sealed class GetMaterialStructureForStaffHandlerTests
     private async Task<Material> AddMaterialAsync(string name, Guid folderId = default)
     {
         var material = new Material(Guid.NewGuid(), OfferingId, name, "", folderId);
-        await _materials.AddAsync(material);
+        Assert.That((await _materials.AddAsync(material)).IsSuccess, Is.True);
         return material;
     }
 
@@ -125,12 +126,14 @@ public sealed class GetMaterialStructureForStaffHandlerTests
     {
         var exercises = Folder("Vežbe");
         var first = Folder("Vežba 1", parentId: exercises.Id);
+        await _folders.AddAsync(exercises);
+        await _folders.AddAsync(first);
         await AddMaterialAsync("Plan rada");
         await AddMaterialAsync("Uputstvo", exercises.Id);
         await AddMaterialAsync("Zadaci", first.Id);
         await AddMaterialAsync("Primeri", first.Id);
 
-        var result = await HandleAsync(exercises, first);
+        var result = await HandleAsync();
 
         Assert.That(result.IsSuccess, Is.True);
         var exercisesNode = result.Value.Folders.Single();
@@ -185,9 +188,15 @@ public sealed class GetMaterialStructureForStaffHandlerTests
     [Test]
     public async Task HandleAsync_MaterialInUnknownFolder_ReturnsInvalidStructure()
     {
-        await AddMaterialAsync("Zadaci", Guid.NewGuid());
+        // Skladište ne prima materijal u nepostojećoj fascikli, pa neispravne podatke daje mock.
+        var materials = new Mock<IMaterialRepository>();
+        materials
+            .Setup(r => r.ListByOfferingAsync(OfferingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<IReadOnlyList<Material>>.Success(
+                [new Material(Guid.NewGuid(), OfferingId, "Zadaci", "", Guid.NewGuid())]));
+        await _folders.AddAsync(Folder("Vežbe"));
 
-        var result = await HandleAsync(Folder("Vežbe"));
+        var result = await HandleAsync(materials.Object, _folders);
 
         AssertFailure(result, "struktura.neispravna");
     }

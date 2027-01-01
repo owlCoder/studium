@@ -25,14 +25,15 @@ public sealed class StaffMaterialStructureFormTests
         var plan = new Material(Guid.NewGuid(), OfferingId, "Plan rada", "");
         var tasks = new Material(Guid.NewGuid(), OfferingId, "Zadaci", "");
         tasks.Withdraw();
-        var materials = new InMemoryMaterialRepository();
+        var store = new InMemoryMaterialStore();
+        var materials = new InMemoryMaterialRepository(store);
         await materials.AddAsync(plan);
         await materials.AddAsync(tasks);
 
         var exercises = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0);
         var first = new MaterialFolder(Guid.NewGuid(), OfferingId, exercises.Id, "Vežba 1", 0);
         var exam = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Ispit", 1);
-        var folders = new InMemoryMaterialFolderRepository();
+        var folders = new InMemoryMaterialFolderRepository(store);
         await folders.AddAsync(exercises);
         await folders.AddAsync(first);
         await folders.AddAsync(exam);
@@ -247,7 +248,7 @@ public sealed class StaffMaterialStructureFormTests
             new GetMaterialStructureForStaffHandler(materials, folders, staffChecker),
             new CreateMaterialFolderForm(new CreateMaterialFolderHandler(folders, staffChecker), input, output),
             new RemoveMaterialFolderForm(
-                new RemoveMaterialFolderHandler(materials, folders, staffChecker), input, output),
+                new RemoveMaterialFolderHandler(folders, staffChecker), input, output),
             new ReorderMaterialFolderForm(new ReorderMaterialFolderHandler(folders, staffChecker), output),
             new MoveMaterialFolderForm(new MoveMaterialFolderHandler(folders, staffChecker), input, output),
             input,

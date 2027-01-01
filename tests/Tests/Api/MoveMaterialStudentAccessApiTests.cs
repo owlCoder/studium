@@ -40,12 +40,16 @@ public sealed class MoveMaterialStudentAccessApiTests
     [SetUp]
     public async Task SetUp()
     {
-        var materials = new InMemoryMaterialRepository();
+        var store = new InMemoryMaterialStore();
+        var materials = new InMemoryMaterialRepository(store);
+        var folders = new InMemoryMaterialFolderRepository(store);
         var attachments = new InMemoryMaterialAttachmentRepository();
         var storage = new DownloadMaterialAttachmentHandlerTests.InMemoryAttachmentFileStorage();
 
         _from = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Predavanja", 0);
         _to = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 1);
+        await folders.AddAsync(_from);
+        await folders.AddAsync(_to);
 
         _published = new Material(Guid.NewGuid(), OfferingId, "Vežbe 1", "Zadaci", _from.Id);
         _published.Publish();
@@ -69,16 +73,13 @@ public sealed class MoveMaterialStudentAccessApiTests
             builder.ConfigureTestServices(services =>
             {
                 services.AddSingleton<IMaterialRepository>(materials);
+                services.AddSingleton<IMaterialFolderRepository>(folders);
                 services.AddSingleton<IMaterialAttachmentRepository>(attachments);
                 services.AddSingleton<IAttachmentFileStorage>(storage);
                 services.AddSingleton<IMembershipReader>(memberships);
                 services.AddSingleton<IOfferingStaffChecker>(
                     new InMemoryOfferingStaffChecker([(TeacherId, OfferingId)]));
             }));
-
-        var folders = _factory.Services.GetRequiredService<IMaterialFolderRepository>();
-        await folders.AddAsync(_from);
-        await folders.AddAsync(_to);
     }
 
     [TearDown]

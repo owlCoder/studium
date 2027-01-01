@@ -23,8 +23,9 @@ public sealed class CreateMaterialFormTests
     [SetUp]
     public void SetUp()
     {
-        _repository = new InMemoryMaterialRepository();
-        _folders = new InMemoryMaterialFolderRepository();
+        var store = new InMemoryMaterialStore();
+        _repository = new InMemoryMaterialRepository(store);
+        _folders = new InMemoryMaterialFolderRepository(store);
     }
 
     private async Task<(MaterialResult<Guid> Result, string Output)> RunFormAsync(string userInput, Guid? userId = null)

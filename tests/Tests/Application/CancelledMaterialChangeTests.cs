@@ -23,9 +23,12 @@ public sealed class CancelledMaterialChangeTests
     private IOfferingStaffChecker _staffChecker = null!;
 
     [SetUp]
-    public void SetUp()
+    public async Task SetUp()
     {
-        _materials = new InMemoryMaterialRepository();
+        var store = new InMemoryMaterialStore();
+        _materials = new InMemoryMaterialRepository(store);
+        var folder = new MaterialFolder(FolderId, OfferingId, MaterialFolder.RootId, "Predavanja", 0);
+        Assert.That((await new InMemoryMaterialFolderRepository(store).AddAsync(folder)).IsSuccess, Is.True);
         _cancellation = new CancellationTokenSource();
 
         // Korisnik ima pravo, ali se zahtev otkazuje baš tokom provere prava.
@@ -106,8 +109,7 @@ public sealed class CancelledMaterialChangeTests
     public async Task MoveToRoot_CancelledDuringProcessing_MaterialStaysInFolder()
     {
         var id = await AddMaterialAsync();
-        var handler = new MoveMaterialToFolderHandler(
-            _materials, new InMemoryMaterialFolderRepository(), _staffChecker);
+        var handler = new MoveMaterialToFolderHandler(_materials, _staffChecker);
 
         var result = await handler.HandleAsync(
             new MoveMaterialToFolderCommand(TeacherId, id, MaterialFolder.RootId), _cancellation.Token);

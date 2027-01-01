@@ -8,21 +8,33 @@ namespace Infrastructure.Materials;
 /// Služi do uvođenja baze (zahteva ADR, videti docs/architecture.md).
 /// Jedinstvenost naziva i mesta na istom nivou i postojanje nadređene fascikle proveravaju se pod
 /// istim zaključavanjem kao izmena, što bi u bazi radili <c>UNIQUE</c> ograničenja i strani ključ.
+/// Zaključavanje je zajedničko sa materijalima (<see cref="InMemoryMaterialStore"/>).
 /// Greške vraća kao <see cref="MaterialResult{TValue}"/>, bez izuzetaka (ADR-0005).
 /// </summary>
 public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
 {
-    private readonly object _lock = new();
-    private readonly Dictionary<Guid, MaterialFolder> _folders = new();
+    private readonly InMemoryMaterialStore _store;
+
+    /// <summary>Sopstveno skladište: dovoljno kada se koriste samo fascikle.</summary>
+    public InMemoryMaterialFolderRepository()
+        : this(new InMemoryMaterialStore())
+    {
+    }
+
+    /// <param name="store">Isto skladište mora dobiti i <see cref="InMemoryMaterialRepository"/>.</param>
+    public InMemoryMaterialFolderRepository(InMemoryMaterialStore store)
+    {
+        _store = store;
+    }
 
     public Task<MaterialResult<Unit>> AddAsync(MaterialFolder folder, CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested)
             return Task.FromResult(Failure("zahtev.otkazan", "Zahtev je otkazan."));
 
-        lock (_lock)
+        lock (_store.Gate)
         {
-            if (_folders.ContainsKey(folder.Id))
+            if (_store.Folders.ContainsKey(folder.Id))
             {
                 return Task.FromResult(Failure(
                     "fascikla.duplikat",
@@ -30,7 +42,7 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
             }
 
             // Nadređena fascikla je mogla biti uklonjena posle provere u slučaju upotrebe.
-            if (folder.ParentFolderId != MaterialFolder.RootId && !_folders.ContainsKey(folder.ParentFolderId))
+            if (folder.ParentFolderId != MaterialFolder.RootId && !_store.Folders.ContainsKey(folder.ParentFolderId))
             {
                 return Task.FromResult(Failure(
                     MaterialFolderErrors.ParentNotFoundCode,
@@ -53,7 +65,7 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
                     "Redosled fascikli je u međuvremenu promenjen. Pokušajte ponovo."));
             }
 
-            _folders.Add(folder.Id, folder);
+            _store.Folders.Add(folder.Id, folder);
         }
 
         return Task.FromResult(MaterialResult<Unit>.Success(new Unit()));
@@ -64,9 +76,9 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
         if (cancellationToken.IsCancellationRequested)
             return Task.FromResult(FolderFailure("zahtev.otkazan", "Zahtev je otkazan."));
 
-        lock (_lock)
+        lock (_store.Gate)
         {
-            return Task.FromResult(_folders.TryGetValue(id, out var folder)
+            return Task.FromResult(_store.Folders.TryGetValue(id, out var folder)
                 ? MaterialResult<MaterialFolder>.Success(folder)
                 : FolderFailure("fascikla.nije_pronadjena", "Fascikla ne postoji."));
         }
@@ -80,9 +92,9 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
         if (cancellationToken.IsCancellationRequested)
             return Task.FromResult(FolderFailure("zahtev.otkazan", "Zahtev je otkazan."));
 
-        lock (_lock)
+        lock (_store.Gate)
         {
-            if (!_folders.TryGetValue(id, out var folder))
+            if (!_store.Folders.TryGetValue(id, out var folder))
                 return Task.FromResult(FolderFailure("fascikla.nije_pronadjena", "Fascikla ne postoji."));
 
             // Sama fascikla se preskače: promena velikih i malih slova nije sukob sa samom sobom.
@@ -96,7 +108,7 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
             }
 
             var renamed = folder.Renamed(newName);
-            _folders[id] = renamed;
+            _store.Folders[id] = renamed;
             return Task.FromResult(MaterialResult<MaterialFolder>.Success(renamed));
         }
     }
@@ -109,9 +121,9 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
         if (cancellationToken.IsCancellationRequested)
             return Task.FromResult(Failure("zahtev.otkazan", "Zahtev je otkazan."));
 
-        lock (_lock)
+        lock (_store.Gate)
         {
-            if (!_folders.TryGetValue(id, out var folder))
+            if (!_store.Folders.TryGetValue(id, out var folder))
                 return Task.FromResult(Failure("fascikla.nije_pronadjena", "Fascikla ne postoji."));
 
             var level = OnLevel(folder.CourseOfferingId, folder.ParentFolderId)
@@ -131,8 +143,8 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
 
             // Menjaju se samo dva mesta, pa rupe u brojevima (posle uklanjanja) ne smetaju.
             var neighbor = level[neighborIndex];
-            _folders[folder.Id] = folder.Reordered(neighbor.SortOrder);
-            _folders[neighbor.Id] = neighbor.Reordered(folder.SortOrder);
+            _store.Folders[folder.Id] = folder.Reordered(neighbor.SortOrder);
+            _store.Folders[neighbor.Id] = neighbor.Reordered(folder.SortOrder);
         }
 
         return Task.FromResult(MaterialResult<Unit>.Success(new Unit()));
@@ -146,20 +158,21 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
         if (cancellationToken.IsCancellationRequested)
             return Task.FromResult(Failure("zahtev.otkazan", "Zahtev je otkazan."));
 
-        lock (_lock)
+        lock (_store.Gate)
         {
-            if (!_folders.TryGetValue(id, out var folder))
+            if (!_store.Folders.TryGetValue(id, out var folder))
                 return Task.FromResult(Failure("fascikla.nije_pronadjena", "Fascikla ne postoji."));
 
             // Ista greška za nepostojeću fasciklu i fasciklu drugog izvođenja, da odgovor
             // ne otkriva da fascikla postoji na drugom izvođenju.
-            var targetExists = targetFolderId == MaterialFolder.RootId
-                || (_folders.TryGetValue(targetFolderId, out var target)
-                    && target.CourseOfferingId == folder.CourseOfferingId);
-            if (!targetExists)
-                return Task.FromResult(Failure("fascikla.nije_pronadjena", "Odredišna fascikla ne postoji."));
+            if (!_store.IsFolderOnOffering(targetFolderId, folder.CourseOfferingId))
+            {
+                return Task.FromResult(Failure(
+                    MaterialFolderErrors.TargetNotFoundCode,
+                    MaterialFolderErrors.TargetNotFoundMessage));
+            }
 
-            if (MaterialFolderHierarchy.IsSelfOrDescendant(_folders.Values, id, targetFolderId))
+            if (MaterialFolderHierarchy.IsSelfOrDescendant(_store.Folders.Values, id, targetFolderId))
             {
                 return Task.FromResult(Failure(
                     "fascikla.ciklus",
@@ -180,7 +193,7 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
 
             // Najveći + 1, a ne broj fascikli: posle uklanjanja ostaju rupe u brojevima.
             var lastPlace = level.Length == 0 ? 0 : level.Max(f => f.SortOrder) + 1;
-            _folders[id] = folder.MovedTo(targetFolderId, lastPlace);
+            _store.Folders[id] = folder.MovedTo(targetFolderId, lastPlace);
         }
 
         return Task.FromResult(MaterialResult<Unit>.Success(new Unit()));
@@ -191,19 +204,21 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
         if (cancellationToken.IsCancellationRequested)
             return Task.FromResult(Failure("zahtev.otkazan", "Zahtev je otkazan."));
 
-        lock (_lock)
+        lock (_store.Gate)
         {
-            if (!_folders.ContainsKey(id))
+            if (!_store.Folders.ContainsKey(id))
                 return Task.FromResult(Failure("fascikla.nije_pronadjena", "Fascikla ne postoji."));
 
-            if (_folders.Values.Any(f => f.ParentFolderId == id))
+            // Materijal u bilo kom stanju objave je sadržaj, isto kao podfascikla.
+            if (_store.Folders.Values.Any(f => f.ParentFolderId == id)
+                || _store.Materials.Values.Any(m => m.FolderId == id))
             {
                 return Task.FromResult(Failure(
                     MaterialFolderErrors.NotEmptyCode,
                     MaterialFolderErrors.NotEmptyMessage));
             }
 
-            _folders.Remove(id);
+            _store.Folders.Remove(id);
         }
 
         return Task.FromResult(MaterialResult<Unit>.Success(new Unit()));
@@ -217,7 +232,7 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
         if (cancellationToken.IsCancellationRequested)
             return Task.FromResult(CancelledList());
 
-        lock (_lock)
+        lock (_store.Gate)
         {
             return Task.FromResult(MaterialResult<IReadOnlyList<MaterialFolder>>.Success(
                 OnLevel(courseOfferingId, parentFolderId)));
@@ -231,16 +246,16 @@ public sealed class InMemoryMaterialFolderRepository : IMaterialFolderRepository
         if (cancellationToken.IsCancellationRequested)
             return Task.FromResult(CancelledList());
 
-        lock (_lock)
+        lock (_store.Gate)
         {
             return Task.FromResult(MaterialResult<IReadOnlyList<MaterialFolder>>.Success(
-                _folders.Values.Where(f => f.CourseOfferingId == courseOfferingId).ToArray()));
+                _store.Folders.Values.Where(f => f.CourseOfferingId == courseOfferingId).ToArray()));
         }
     }
 
     // Poziva se samo unutar zaključavanja; vraća kopiju, pa se lista posle ne menja.
     private MaterialFolder[] OnLevel(Guid courseOfferingId, Guid parentFolderId) =>
-        _folders.Values
+        _store.Folders.Values
             .Where(f => f.CourseOfferingId == courseOfferingId && f.ParentFolderId == parentFolderId)
             .ToArray();
 

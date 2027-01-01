@@ -25,8 +25,9 @@ public sealed class RemoveMaterialFolderFormTests
     [SetUp]
     public async Task SetUp()
     {
-        _materials = new InMemoryMaterialRepository();
-        _folders = new InMemoryMaterialFolderRepository();
+        var store = new InMemoryMaterialStore();
+        _materials = new InMemoryMaterialRepository(store);
+        _folders = new InMemoryMaterialFolderRepository(store);
         _folder = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 0);
         await _folders.AddAsync(_folder);
     }
@@ -46,7 +47,6 @@ public sealed class RemoveMaterialFolderFormTests
         var output = new StringWriter();
         var form = new RemoveMaterialFolderForm(
             new RemoveMaterialFolderHandler(
-                _materials,
                 _folders,
                 new InMemoryOfferingStaffChecker([(TeacherId, OfferingId)])),
             new StringReader(userInput),

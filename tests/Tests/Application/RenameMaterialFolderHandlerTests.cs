@@ -17,13 +17,15 @@ public sealed class RenameMaterialFolderHandlerTests
     private static readonly Guid OfferingId = Guid.NewGuid();
     private static readonly Guid OtherOfferingId = Guid.NewGuid();
 
+    private InMemoryMaterialStore _store = null!;
     private InMemoryMaterialFolderRepository _repository = null!;
     private RenameMaterialFolderHandler _handler = null!;
 
     [SetUp]
     public void SetUp()
     {
-        _repository = new InMemoryMaterialFolderRepository();
+        _store = new InMemoryMaterialStore();
+        _repository = new InMemoryMaterialFolderRepository(_store);
         _handler = new RenameMaterialFolderHandler(_repository, Staff());
     }
 
@@ -91,7 +93,7 @@ public sealed class RenameMaterialFolderHandlerTests
     [Test]
     public async Task HandleAsync_StructureShowsNewNameWithSameChildren()
     {
-        var materials = new InMemoryMaterialRepository();
+        var materials = new InMemoryMaterialRepository(_store);
         var parent = await AddAsync("Vežbe");
         var material = new Material(Guid.NewGuid(), OfferingId, "Skripta", "", parent.Id);
         await materials.AddAsync(material);

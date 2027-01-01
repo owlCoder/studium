@@ -74,10 +74,12 @@ public interface IMaterialFolderRepository
 
     /// <summary>
     /// Uklanja fasciklu (ST-010, US-10). Redosled ostalih fascikli na nivou se ne menja.
-    /// Provera da nema podfascikli i uklanjanje su jedna nedeljiva operacija, kao kod <see cref="AddAsync"/>.
-    /// Materijale ne proverava, jer nisu u ovom skladištu; to pre poziva radi slučaj upotrebe.
+    /// Provera da nema podfascikli ni materijala i uklanjanje su jedna nedeljiva operacija, i u odnosu na
+    /// <see cref="IMaterialRepository.AddAsync"/> i <see cref="IMaterialRepository.MoveAsync"/>, pa materijal
+    /// ne može da ostane u uklonjenoj fascikli.
     /// Neuspeh (ništa se ne menja): <c>fascikla.nije_pronadjena</c> ako ne postoji (i kada ju je
-    /// istovremeni zahtev već uklonio), <c>fascikla.nije_prazna</c> ako ima podfascikle,
+    /// istovremeni zahtev već uklonio), <c>fascikla.nije_prazna</c> ako ima podfascikle
+    /// ili materijale u bilo kom stanju objave,
     /// <c>zahtev.otkazan</c> ako je zahtev otkazan.
     /// </summary>
     Task<MaterialResult<Unit>> RemoveAsync(

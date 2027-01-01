@@ -14,10 +14,15 @@ public sealed class CreateMaterialHandlerTests
     private static readonly Guid TeacherId = Guid.NewGuid();
     private static readonly Guid OfferingId = Guid.NewGuid();
 
+    private InMemoryMaterialStore _store = null!;
     private InMemoryMaterialFolderRepository _folders = null!;
 
     [SetUp]
-    public void SetUp() => _folders = new InMemoryMaterialFolderRepository();
+    public void SetUp()
+    {
+        _store = new InMemoryMaterialStore();
+        _folders = new InMemoryMaterialFolderRepository(_store);
+    }
 
     private static InMemoryOfferingStaffChecker StaffOnOffering() =>
         new([(TeacherId, OfferingId)]);
@@ -294,7 +299,7 @@ public sealed class CreateMaterialHandlerTests
     [TestCase(true)]
     public async Task HandleAsync_FolderOfSameOffering_CreatesMaterialInIt(bool isSubfolder)
     {
-        var repository = new InMemoryMaterialRepository();
+        var repository = new InMemoryMaterialRepository(_store);
         var folderId = await AddFolderAsync(OfferingId);
         if (isSubfolder)
             folderId = await AddFolderAsync(OfferingId, folderId);
