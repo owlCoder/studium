@@ -64,6 +64,8 @@ else if (first == "--demo-pretraga")
 // ST-004 (tim 5): dotnet run --project src/ConsoleUi -- --demo-st004 | --demo-godine | --sve
 else if (first is "--demo-st004" or "--demo-godine" or "--sve")
     return await RunSt004Async(first);
+else if (first == St019GroupSelectionScenario.Argument)
+    St019GroupSelectionScenario.Run(Console.In, Console.Out);
 else
     await CatalogDemo.RunAsync();
 
