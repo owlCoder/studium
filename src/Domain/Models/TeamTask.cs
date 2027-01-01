@@ -1,0 +1,31 @@
+using Domain.Enums;
+namespace Domain.Models;
+
+public sealed class TeamTask
+{
+    public Guid Id { get; } 
+    public Guid TeamID { get; }
+    public string Name { get; set; } = String.Empty;
+    public string Description { get; set; } = String.Empty;
+    public TeamTaskStatus Status { get; set; }
+    public Guid PhaseId { get; set; }
+    public Guid ResponsibleMemberId { get; set; }
+    public Guid LastChangedBy { get; set; }
+    public DateTime LastChangedAt { get; set; }
+
+    public TeamTask() { }
+    public TeamTask(Guid id, Guid teamId, string? name, string desc, TeamTaskStatus status, Guid phase, Guid respMemb, Guid lcby, DateTime lcat)
+    {
+        // generisanje unique id za interni id klase umesto prosledjivanja kroz parametre konstruktora
+        Id = id;
+        TeamID = teamId;
+        Name = name?.Trim() ?? string.Empty; 
+        Description = desc?.Trim() ?? string.Empty;
+        Status = status;
+        PhaseId = phase;
+        ResponsibleMemberId = respMemb;
+        LastChangedBy = lcby;
+        LastChangedAt = lcat;
+    }
+
+}
