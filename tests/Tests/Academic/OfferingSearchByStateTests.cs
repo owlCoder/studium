@@ -169,8 +169,8 @@ public class OfferingSearchByStateTests
 
         await SearchAsync(OfferingState.Active);
 
-        var stored = await _repository.GetByIdAsync(offering.Id);
-        Assert.That(stored!.State, Is.EqualTo(OfferingState.Active));
+        var stored = (await _repository.ListByIdAsync(offering.Id)).Single();
+        Assert.That(stored.State, Is.EqualTo(OfferingState.Active));
         Assert.That(stored.IsArchived, Is.False);
     }
 }

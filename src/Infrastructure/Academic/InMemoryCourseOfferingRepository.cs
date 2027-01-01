@@ -28,11 +28,12 @@ public sealed class InMemoryCourseOfferingRepository
         }
     }
 
-    public Task<CourseOffering?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<CourseOffering>> ListByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         lock (_lock)
         {
-            return Task.FromResult(_offerings.FirstOrDefault(o => o.Id == id));
+            IReadOnlyList<CourseOffering> result = _offerings.Where(o => o.Id == id).ToList();
+            return Task.FromResult(result);
         }
     }
 

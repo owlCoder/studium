@@ -31,11 +31,13 @@ public sealed class ChangeOfferingStateHandler
             return Result.Failure("Samo administrator može menjati stanje izvođenja.");
         }
 
-        var offering = await _offerings.GetByIdAsync(command.OfferingId, cancellationToken);
-        if (offering is null)
+        var found = await _offerings.ListByIdAsync(command.OfferingId, cancellationToken);
+        if (found.Count == 0)
         {
             return Result.Failure("Izvođenje ne postoji.");
         }
+
+        var offering = found[0];
 
         var result = offering.ChangeState(command.NewState);
         if (result.IsFailure)

@@ -41,7 +41,7 @@ public sealed class OfferingAuthorizationTests
 
         // Assert
         Assert.That(result.IsSuccess, Is.True);
-        Assert.That(await _offerings.GetByIdAsync(result.Value), Is.Not.Null);
+        Assert.That(await _offerings.ListByIdAsync(result.Value), Has.Count.EqualTo(1));
     }
 
     [TestCase(UserRole.Student)]

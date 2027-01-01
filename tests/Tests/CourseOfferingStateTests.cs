@@ -81,8 +81,8 @@ public class CourseOfferingStateTests
             new ChangeOfferingStateCommand(Admin, offering.Id, OfferingState.Active));
 
         Assert.That(result.IsSuccess, Is.True, result.Error);
-        var stored = await _repository.GetByIdAsync(offering.Id);
-        Assert.That(stored!.State, Is.EqualTo(OfferingState.Active));
+        var stored = (await _repository.ListByIdAsync(offering.Id)).Single();
+        Assert.That(stored.State, Is.EqualTo(OfferingState.Active));
     }
 
     [Test]
@@ -95,8 +95,8 @@ public class CourseOfferingStateTests
             new ChangeOfferingStateCommand(Admin, offering.Id, OfferingState.Completed));
 
         Assert.That(result.IsSuccess, Is.True, result.Error);
-        var stored = await _repository.GetByIdAsync(offering.Id);
-        Assert.That(stored!.State, Is.EqualTo(OfferingState.Completed));
+        var stored = (await _repository.ListByIdAsync(offering.Id)).Single();
+        Assert.That(stored.State, Is.EqualTo(OfferingState.Completed));
     }
 
     [Test]
@@ -119,8 +119,8 @@ public class CourseOfferingStateTests
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Does.Contain("nije dozvoljen"));
-        var stored = await _repository.GetByIdAsync(offering.Id);
-        Assert.That(stored!.State, Is.EqualTo(OfferingState.InPreparation));
+        var stored = (await _repository.ListByIdAsync(offering.Id)).Single();
+        Assert.That(stored.State, Is.EqualTo(OfferingState.InPreparation));
     }
 
     [Test]
@@ -134,8 +134,8 @@ public class CourseOfferingStateTests
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Does.Contain("nije dozvoljen"));
-        var stored = await _repository.GetByIdAsync(offering.Id);
-        Assert.That(stored!.State, Is.EqualTo(OfferingState.Active));
+        var stored = (await _repository.ListByIdAsync(offering.Id)).Single();
+        Assert.That(stored.State, Is.EqualTo(OfferingState.Active));
     }
 
     [Test]
@@ -162,8 +162,8 @@ public class CourseOfferingStateTests
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo("Samo administrator može menjati stanje izvođenja."));
-        var stored = await _repository.GetByIdAsync(offering.Id);
-        Assert.That(stored!.State, Is.EqualTo(OfferingState.InPreparation));
+        var stored = (await _repository.ListByIdAsync(offering.Id)).Single();
+        Assert.That(stored.State, Is.EqualTo(OfferingState.InPreparation));
     }
 
     [Test]

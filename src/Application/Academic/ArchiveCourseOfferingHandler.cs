@@ -31,11 +31,13 @@ public sealed class ArchiveCourseOfferingHandler
             return Result.Failure("Samo administrator može arhivirati izvođenje.");
         }
 
-        var offering = await _offerings.GetByIdAsync(command.OfferingId, cancellationToken);
-        if (offering is null)
+        var found = await _offerings.ListByIdAsync(command.OfferingId, cancellationToken);
+        if (found.Count == 0)
         {
             return Result.Failure("Izvođenje ne postoji.");
         }
+
+        var offering = found[0];
 
         var result = offering.Archive();
         if (result.IsFailure)

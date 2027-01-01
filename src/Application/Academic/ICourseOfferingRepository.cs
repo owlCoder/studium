@@ -8,7 +8,8 @@ namespace Application.Academic;
 public interface ICourseOfferingRepository
 {
     Task<bool> ExistsAsync(Guid courseId, Guid academicYearId, CancellationToken cancellationToken = default);
-    Task<CourseOffering?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>Izvođenje sa datim Id-jem. Lista je prazna ako ne postoji (nikad null).</summary>
+    Task<IReadOnlyList<CourseOffering>> ListByIdAsync(Guid id, CancellationToken cancellationToken = default);
     /// <summary>Sva izvođenja jedne akademske godine. Prazna lista ako ih nema (nikad null).</summary>
     Task<IReadOnlyList<CourseOffering>> ListByYearAsync(Guid academicYearId, CancellationToken cancellationToken = default);
     /// <summary>Izvođenja u zadatom stanju. Arhivirana se uključuju samo ako je includeArchived true. Prazna lista ako ih nema (nikad null).</summary>

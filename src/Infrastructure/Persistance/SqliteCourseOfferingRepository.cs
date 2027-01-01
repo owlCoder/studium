@@ -35,15 +35,24 @@ public sealed class SqliteCourseOfferingRepository
         return await command.ExecuteScalarAsync(cancellationToken) is not null;
     }
 
-    public async Task<CourseOffering?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<CourseOffering>> ListByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await using var connection = await _store.OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = $"SELECT {Columns} FROM CourseOfferings WHERE Id = $id;";
         command.Parameters.AddWithValue("$id", SqliteStore.ToText(id));
 
+        var offerings = new List<CourseOffering>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        return await reader.ReadAsync(cancellationToken) ? Read(reader) : null;
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            if (Read(reader) is { } offering)
+            {
+                offerings.Add(offering);
+            }
+        }
+
+        return offerings;
     }
 
     public async Task<IReadOnlyList<CourseOffering>> ListByYearAsync(Guid academicYearId, CancellationToken cancellationToken = default)
