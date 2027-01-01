@@ -117,15 +117,10 @@ public sealed class Material
     }
 
     /// <summary>
-    /// Kopija na drugom mestu istog nivoa (ST-010, US-09); ostala polja, i verzija, ostaju ista.
+    /// Promena mesta na istom nivou (ST-010, US-09); ostala polja, i verzija, ostaju ista.
     /// Da je mesto slobodno, obezbeđuje skladište zamenom sa susednim materijalom.
     /// </summary>
-    public Material Reordered(int sortOrder)
-    {
-        var copy = Copy();
-        copy.SortOrder = sortOrder;
-        return copy;
-    }
+    public void ChangeSortOrder(int sortOrder) => SortOrder = sortOrder;
 
     /// <summary>
     /// Nezavisna kopija sa istim podacima i istim identifikatorom: izmena kopije ne menja original.

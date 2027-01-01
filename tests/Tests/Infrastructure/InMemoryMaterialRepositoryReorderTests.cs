@@ -142,8 +142,9 @@ public sealed class InMemoryMaterialRepositoryReorderTests
     public async Task UpdateAsync_ChangedSortOrder_IsIgnored()
     {
         var level = await CreateLevelAsync();
+        level[0].ChangeSortOrder(9);
 
-        var result = await _materials.UpdateAsync(level[0].Reordered(9));
+        var result = await _materials.UpdateAsync(level[0]);
 
         Assert.That(result.IsSuccess, Is.True);
         Assert.That((await LoadAsync(level[0])).SortOrder, Is.Zero);

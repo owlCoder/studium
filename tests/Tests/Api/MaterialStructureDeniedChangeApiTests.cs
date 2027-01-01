@@ -40,6 +40,7 @@ public sealed class MaterialStructureDeniedChangeApiTests
     private MaterialFolder _lectures = null!;
     private MaterialFolder _emptyFolder = null!;
     private Material _material = null!;
+    private Material _secondMaterial = null!;
 
     [SetUp]
     public async Task SetUp()
@@ -67,16 +68,20 @@ public sealed class MaterialStructureDeniedChangeApiTests
             }));
         _client = _factory.CreateClient();
 
-        // Materijal je u jednoj fascikli, a druga je prazna, pa bi nastavniku uspela svaka operacija.
+        // Oba materijala su u jednoj fascikli, a druga je prazna, pa bi nastavniku uspela svaka operacija.
         _lectures = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Predavanja", 0);
         _emptyFolder = new MaterialFolder(Guid.NewGuid(), OfferingId, MaterialFolder.RootId, "Vežbe", 1);
         _material = new Material(Guid.NewGuid(), OfferingId, "Skripta", "", _lectures.Id);
         _material.Publish();
+        _secondMaterial = new Material(Guid.NewGuid(), OfferingId, "Primeri", "", _lectures.Id);
+        _secondMaterial.Publish();
 
         var folders = _factory.Services.GetRequiredService<IMaterialFolderRepository>();
         await folders.AddAsync(_lectures);
         await folders.AddAsync(_emptyFolder);
-        await _factory.Services.GetRequiredService<IMaterialRepository>().AddAsync(_material);
+        var materials = _factory.Services.GetRequiredService<IMaterialRepository>();
+        await materials.AddAsync(_material);
+        await materials.AddAsync(_secondMaterial);
     }
 
     [TearDown]
@@ -111,8 +116,10 @@ public sealed class MaterialStructureDeniedChangeApiTests
             Content = JsonContent.Create(new { name = "Ispiti" })
         };
 
-    private HttpRequestMessage MoveRequest() =>
-        new(HttpMethod.Put, $"/materials/{_material.Id}/folder")
+    private HttpRequestMessage MoveRequest() => MoveRequest(_material);
+
+    private HttpRequestMessage MoveRequest(Material material) =>
+        new(HttpMethod.Put, $"/materials/{material.Id}/folder")
         {
             Content = JsonContent.Create(new { folderId = _emptyFolder.Id })
         };
@@ -123,6 +130,13 @@ public sealed class MaterialStructureDeniedChangeApiTests
 
     private HttpRequestMessage MoveDownRequest() =>
         new(HttpMethod.Post, $"/material-folders/{_lectures.Id}/move-down");
+
+    // Isto za materijale: „Skripta” je prva, a „Primeri” drugi u fascikli.
+    private HttpRequestMessage MoveMaterialUpRequest() =>
+        new(HttpMethod.Post, $"/materials/{_secondMaterial.Id}/move-up");
+
+    private HttpRequestMessage MoveMaterialDownRequest() =>
+        new(HttpMethod.Post, $"/materials/{_material.Id}/move-down");
 
     private HttpRequestMessage RemoveRequest() =>
         new(HttpMethod.Delete, $"/material-folders/{_emptyFolder.Id}");
@@ -169,6 +183,14 @@ public sealed class MaterialStructureDeniedChangeApiTests
         AssertDeniedAsync(MoveDownRequest(), userId, "Samo nastavno osoblje izvođenja može menjati redosled fascikli.");
 
     [TestCaseSource(nameof(DeniedUsers))]
+    public Task MoveMaterialUp_Denied_Returns403AndStructureStaysSame(Guid userId) =>
+        AssertDeniedAsync(MoveMaterialUpRequest(), userId, "Samo nastavno osoblje izvođenja može menjati redosled materijala.");
+
+    [TestCaseSource(nameof(DeniedUsers))]
+    public Task MoveMaterialDown_Denied_Returns403AndStructureStaysSame(Guid userId) =>
+        AssertDeniedAsync(MoveMaterialDownRequest(), userId, "Samo nastavno osoblje izvođenja može menjati redosled materijala.");
+
+    [TestCaseSource(nameof(DeniedUsers))]
     public Task RemoveFolder_Denied_Returns403AndStructureStaysSame(Guid userId) =>
         AssertDeniedAsync(RemoveRequest(), userId, "Samo nastavno osoblje izvođenja može ukloniti fasciklu.");
 
@@ -193,10 +215,21 @@ public sealed class MaterialStructureDeniedChangeApiTests
         Assert.That(moveDown.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
         Assert.That(moveUp.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
 
+        // Drugo pomeranje vraća početni redosled, pa nijedan zahtev nije na granici nivoa.
+        var materialUp = await SendAsync(MoveMaterialUpRequest(), TeacherId);
+        var materialDown = await SendAsync(
+            new HttpRequestMessage(HttpMethod.Post, $"/materials/{_secondMaterial.Id}/move-down"), TeacherId);
+        var materialDownAgain = await SendAsync(MoveMaterialDownRequest(), TeacherId);
+        Assert.That(materialUp.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That(materialDown.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That(materialDownAgain.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+
         var create = await SendAsync(CreateRequest(), TeacherId);
         var move = await SendAsync(MoveRequest(), TeacherId);
+        var moveSecond = await SendAsync(MoveRequest(_secondMaterial), TeacherId);
         Assert.That(create.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         Assert.That(move.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That(moveSecond.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
 
         // Fascikla „Predavanja” je sada prazna, pa može da se preimenuje i ukloni.
         var rename = await SendAsync(

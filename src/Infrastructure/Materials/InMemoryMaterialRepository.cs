@@ -47,9 +47,9 @@ public sealed class InMemoryMaterialRepository : IMaterialRepository
             if (!_store.IsFolderOnOffering(material.FolderId, material.CourseOfferingId))
                 return Task.FromResult(FolderNotFound());
 
-            _store.Materials.Add(
-                material.Id,
-                material.Reordered(NextSortOrder(material.CourseOfferingId, material.FolderId)));
+            var added = material.Copy();
+            added.ChangeSortOrder(NextSortOrder(material.CourseOfferingId, material.FolderId));
+            _store.Materials.Add(material.Id, added);
         }
 
         return Task.FromResult(MaterialResult<Unit>.Success(new Unit()));
@@ -127,8 +127,12 @@ public sealed class InMemoryMaterialRepository : IMaterialRepository
 
             // Menjaju se samo dva mesta, pa rupe u brojevima (posle premeštanja) ne smetaju.
             var neighbor = level[neighborIndex];
-            _store.Materials[material.Id] = material.CopyWithNextVersion().Reordered(neighbor.SortOrder);
-            _store.Materials[neighbor.Id] = neighbor.CopyWithNextVersion().Reordered(material.SortOrder);
+            var moved = material.CopyWithNextVersion();
+            var movedNeighbor = neighbor.CopyWithNextVersion();
+            moved.ChangeSortOrder(neighbor.SortOrder);
+            movedNeighbor.ChangeSortOrder(material.SortOrder);
+            _store.Materials[moved.Id] = moved;
+            _store.Materials[movedNeighbor.Id] = movedNeighbor;
         }
 
         return Task.FromResult(MaterialResult<Unit>.Success(new Unit()));

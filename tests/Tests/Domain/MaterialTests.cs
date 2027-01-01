@@ -284,27 +284,28 @@ public sealed class MaterialTests
     // --- Mesto u fascikli (ST-010, US-09) ---
 
     [Test]
-    public void Reordered_ChangesOnlyPlaceOfCopy()
+    public void ChangeSortOrder_ChangesOnlyPlace()
     {
+        var id = Guid.NewGuid();
+        var offeringId = Guid.NewGuid();
         var folderId = Guid.NewGuid();
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", "Opis", folderId);
+        var material = new Material(id, offeringId, "Naziv", "Opis", folderId);
         material.UpdateDetails("Naziv", "Opis", EditTime);
         material.Publish();
 
-        var reordered = material.Reordered(4);
+        material.ChangeSortOrder(4);
 
         Assert.Multiple(() =>
         {
-            Assert.That(material.SortOrder, Is.Zero);
-            Assert.That(reordered.SortOrder, Is.EqualTo(4));
-            Assert.That(reordered.Id, Is.EqualTo(material.Id));
-            Assert.That(reordered.CourseOfferingId, Is.EqualTo(material.CourseOfferingId));
-            Assert.That(reordered.FolderId, Is.EqualTo(folderId));
-            Assert.That(reordered.Name, Is.EqualTo("Naziv"));
-            Assert.That(reordered.Description, Is.EqualTo("Opis"));
-            Assert.That(reordered.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
-            Assert.That(reordered.LastModifiedAt, Is.EqualTo(EditTime));
-            Assert.That(reordered.Version, Is.EqualTo(material.Version));
+            Assert.That(material.SortOrder, Is.EqualTo(4));
+            Assert.That(material.Id, Is.EqualTo(id));
+            Assert.That(material.CourseOfferingId, Is.EqualTo(offeringId));
+            Assert.That(material.FolderId, Is.EqualTo(folderId));
+            Assert.That(material.Name, Is.EqualTo("Naziv"));
+            Assert.That(material.Description, Is.EqualTo("Opis"));
+            Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
+            Assert.That(material.LastModifiedAt, Is.EqualTo(EditTime));
+            Assert.That(material.Version, Is.Zero);
         });
     }
 
