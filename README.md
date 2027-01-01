@@ -592,7 +592,31 @@ Administrator za izabranu akademsku godinu vidi sva njena izvođenja: predmet, s
 
 ### Pretraga izvođenja po stanju (ST-004, tim 5)
 
-Administrator bira stanje (U pripremi, Aktivno, Završeno) i vidi sva izvođenja u tom stanju. Arhivirana izvođenja uključuje ili izostavlja parametrom `IncludeArchived`. Kod: `SearchOfferingsByStateHandler` i `SearchOfferingsByStateQuery` (`src/Application/Academic`), čitanje preko `ICourseOfferingRepository.ListByStateAsync` (memorijski i SQLite repozitorijum). Greške idu kroz `Result`: korisnik nije prijavljen, korisnik nije administrator, nepoznato stanje (poruka navodi dozvoljena stanja). Stanje bez izvođenja daje praznu listu (nikad `null`), a poruku „Nema izvođenja u stanju ..." ispisuje prikaz u demou. Demo: `dotnet run --project src/ConsoleUi -- --demo-pretraga`. Testovi: `OfferingSearchByStateTests` (13, memorijski repozitorijum) i `SqliteOfferingSearchByStateTests` (3, nad SQLite fajlom), pokreću se sa `dotnet test`.
+Administrator bira stanje (U pripremi, Aktivno, Završeno) i vidi sva izvođenja u tom stanju. Arhivirana izvođenja uključuje ili izostavlja parametrom `IncludeArchived`. Kod: `SearchOfferingsByStateHandler` i `SearchOfferingsByStateQuery` (`src/Application/Academic`), čitanje preko `ICourseOfferingRepository.ListByStateAsync` (memorijski i SQLite repozitorijum). Greške idu kroz `Result`: korisnik nije prijavljen, korisnik nije administrator, nepoznato stanje (poruka navodi dozvoljena stanja). Stanje bez izvođenja daje praznu listu (nikad `null`), a poruku „Nema izvođenja u stanju ..." ispisuje prikaz u demou. Demo: `dotnet run --project src/ConsoleUi -- --demo-pretraga`. Testovi: `OfferingSearchByStateTests` (14, memorijski repozitorijum) i `SqliteOfferingSearchByStateTests` (3, nad SQLite fajlom), pokreću se sa `dotnet test`.
+
+### Pristup po ulogama (ST-004 i ST-005, tim 5)
+
+Šta ko sme da uradi. „Odgovorni nastavnik" i „saradnik" (nastavnik ili asistent) važe samo za izvođenje na kome su angažovani. Nastavnik drugog izvođenja tretira se kao student. „Nije prijavljen" je korisnik bez identiteta (`UserContext` sa praznim id-jem ili nepoznatom ulogom, odnosno prazan `ActorId`). Odbijena radnja vraća `Result` sa porukom i ne menja podatke.
+
+| Radnja | Administrator | Odgovorni nastavnik | Saradnik | Student | Nije prijavljen |
+|---|---|---|---|---|---|
+| Otvaranje akademske godine | sme | ne sme | ne sme | ne sme | ne sme |
+| Izmena akademske godine | sme | ne sme | ne sme | ne sme | ne sme |
+| Lista akademskih godina | sme | ne sme | ne sme | ne sme | ne sme |
+| Pregled izvođenja godine | sme | ne sme | ne sme | ne sme | ne sme |
+| Otvaranje izvođenja predmeta | sme | ne sme | ne sme | ne sme | ne sme |
+| Promena stanja izvođenja | sme | ne sme | ne sme | ne sme | ne sme |
+| Arhiviranje izvođenja | sme | ne sme | ne sme | ne sme | ne sme |
+| Pretraga izvođenja po stanju | sme | ne sme | ne sme | ne sme | ne sme |
+| Stanja više izvođenja (`GetOfferingStatuses`) | sme | ne sme | ne sme | ne sme | ne sme |
+| Dodela odgovornog nastavnika | sme | ne sme | ne sme | ne sme | ne sme |
+| Zamena odgovornog nastavnika | sme | ne sme | ne sme | ne sme | ne sme |
+| Dodavanje saradnika | ne sme | sme | ne sme | ne sme | ne sme |
+| Uklanjanje nastavnika ili asistenta | ne sme | sme | ne sme | ne sme | ne sme |
+| Uklanjanje odgovornog nastavnika | sme | ne sme | ne sme | ne sme | ne sme |
+| Spisak saradnika | ne sme | sme | sme | ne sme | ne sme |
+
+Testovi pristupa: `OfferingAccessTests`, `OfferingAuthorizationTests`, `AcademicYearsAuthorizationTests`, `AcademicYearOverviewTests`, `OfferingSearchByStateTests`, `OfferingStatusesHandlerTests` (Academic) i `StaffAccessTests`, `AssignResponsibleTeacherTests`, `ReplaceResponsibleTeacherTests`, `CollaboratorTests` (Staff). Svaki proverava i da odbijena radnja ne menja sačuvane podatke.
 
 ### Dijagrami
 
@@ -604,7 +628,7 @@ Administrator bira stanje (U pripremi, Aktivno, Završeno) i vidi sva izvođenja
 | Ugovor | Ko ga koristi | Šta vraća |
 | --- | --- | --- |
 | `ICourseOfferingLookup.HasActiveOfferings(courseId)` | ST-003 | da li predmet ima izvođenje u stanju Aktivno |
-| `IOfferingStateReader.GetStateAsync(offeringId)` | ST-006 | stanje izvođenja ili `null` ako ne postoji |
+| `IOfferingStateReader.ListStateAsync(offeringId)` | ST-006 | lista sa stanjem izvođenja; prazna lista ako ne postoji, nikad `null` |
 | `IOfferingStatusReader.ListStatusesAsync(offeringIds)` | ST-007 | za svako postojeće izvođenje: stanje i da li je arhivirano; nepostojeća se preskaču, nikad `null` |
 | `CourseOffering.Id` | ST-005, ST-006 | identifikator izvođenja |
 

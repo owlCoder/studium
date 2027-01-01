@@ -127,4 +127,44 @@ public sealed class AcademicYearsAuthorizationTests
         Assert.That(result.Error, Is.EqualTo("Korisnik nije prijavljen."));
         Assert.That((await _repository.ListAsync()).Single().Label, Is.EqualTo("2026/2027"));
     }
+
+    // ---------- pregled godina ----------
+
+    [Test]
+    public async Task List_AsAdministrator_ReturnsYears()
+    {
+        await CreateYearAsAdmin();
+
+        var result = await new ListAcademicYearsHandler(_repository).HandleAsync(TestUsers.Admin);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error);
+        Assert.That(result.Value, Has.Count.EqualTo(1));
+    }
+
+    [TestCase(UserRole.Student)]
+    [TestCase(UserRole.Teacher)]
+    [TestCase(UserRole.Assistant)]
+    public async Task List_AsNonAdministrator_IsRejected(UserRole role)
+    {
+        await CreateYearAsAdmin();
+
+        var result = await new ListAcademicYearsHandler(_repository).HandleAsync(As(role));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo("Samo administrator može pregledati akademske godine."));
+        Assert.That(result.Value, Is.Empty);
+    }
+
+    [Test]
+    public async Task List_InvalidUser_IsRejected()
+    {
+        await CreateYearAsAdmin();
+
+        var result = await new ListAcademicYearsHandler(_repository)
+            .HandleAsync(new UserContext(Guid.Empty, UserRole.Administrator));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo("Korisnik nije prijavljen."));
+        Assert.That(result.Value, Is.Empty);
+    }
 }

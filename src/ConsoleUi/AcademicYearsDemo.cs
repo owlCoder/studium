@@ -63,7 +63,7 @@ public static class AcademicYearsDemo
 
         Console.WriteLine("\n2) Lista");
 
-        PrintYears(await list.HandleAsync());
+        PrintYears((await list.HandleAsync(Admin)).Value);
 
         // 3. Odbijeni unosi pri kreiranju
 
@@ -98,7 +98,7 @@ public static class AcademicYearsDemo
 
         Console.WriteLine("\n4) Pretraga po oznaci: '2028'");
 
-        PrintYears(await list.HandleAsync("2028"));
+        PrintYears((await list.HandleAsync(Admin, "2028")).Value);
 
         // 5. Uspešna izmena akademske godine
 
@@ -121,7 +121,7 @@ public static class AcademicYearsDemo
             Console.WriteLine($"Greška pri izmeni: {updateResult.Error}");
         }
 
-        PrintYears(await list.HandleAsync());
+        PrintYears((await list.HandleAsync(Admin)).Value);
 
         // 6. Odbijene izmene
 
@@ -158,7 +158,7 @@ public static class AcademicYearsDemo
 
         Console.WriteLine("\n7) Stanje posle odbijenih izmena");
 
-        PrintYears(await list.HandleAsync());
+        PrintYears((await list.HandleAsync(Admin)).Value);
     }
 
     private static void PrintYears(IReadOnlyList<AcademicYear> years)

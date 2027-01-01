@@ -207,7 +207,7 @@ public class SqlitePersistenceTests
         Assert.That(await repository.UpdateAsync(offering), Is.True);
 
         var afterActive = new SqliteCourseOfferingRepository(Restart());
-        Assert.That(await afterActive.GetStateAsync(offering.Id), Is.EqualTo(OfferingState.Active));
+        Assert.That((await afterActive.ListStateAsync(offering.Id)).Single(), Is.EqualTo(OfferingState.Active));
         Assert.That(afterActive.HasActiveOfferings(ErsId), Is.True);
 
         Assert.That(offering.ChangeState(OfferingState.Completed).IsSuccess, Is.True);
@@ -284,7 +284,7 @@ public class SqlitePersistenceTests
     {
         var repository = new SqliteCourseOfferingRepository(Restart());
 
-        Assert.That(await repository.GetStateAsync(Guid.NewGuid()), Is.Null);
+        Assert.That(await repository.ListStateAsync(Guid.NewGuid()), Is.Empty);
         Assert.That(await repository.ListByIdAsync(Guid.NewGuid()), Is.Empty);
         Assert.That(repository.HasActiveOfferings(ErsId), Is.False);
     }
