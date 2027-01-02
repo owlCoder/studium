@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace Application.Courses;
 
-internal class CreateCourseErrorCodes
+public class CreateCourseErrorCodes
 {
     public const string InvalidCourseData = "InvalidCourseData";
 
