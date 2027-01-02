@@ -982,3 +982,96 @@ Kod: `src/Domain/Search`, `src/Application/Search`, `src/Application/Access`, `s
 ### Dijagrami
 
 Arhitektura i tok podataka za ST-017 i ST-018: `docs/6/`.
+
+## Tim 16: ST-034 Pregled prisustva studenta
+
+Student vidi svoje prisustvo po održanim terminima i procenat prisustva; nastavnik ili asistent angažovan na izvođenju vidi zbirni pregled grupe, uz filtere po grupi, periodu i vrsti termina. Pregled samo čita podatke (termini iz ST-031, prisustvo iz ST-032), ništa ne menja.
+
+### Poslovna pravila
+
+- Procenat = Prisutan / (Prisutan + Odsutan) × 100, najviše dve decimale (`MidpointRounding.AwayFromZero`), npr. `80%`, `83,33%`.
+- `Neevidentirano` se prikazuje posebno i **ne ulazi** u imenilac; bez nijednog unosa Prisutan/Odsutan prikazuje se `Nema evidencije`.
+- Računaju se samo termini u stanju Održan; otkazani i planirani se ne računaju.
+- Student se računa samo za termine na kojima je bio podoban (član grupe u vreme termina, ADR-0005).
+- Student vidi samo svoje podatke; identitet se uzima iz prijave, nikada iz parametra zahteva.
+- Očekivani neuspesi idu kroz `Result` i ishod handlera, bez izuzetaka (ADR-0006).
+
+### Pokretanje
+
+```powershell
+dotnet build Solution.sln --configuration Release
+dotnet run --project src/Api
+```
+
+API sluša na `http://localhost:49701` (`src/Api/Properties/launchSettings.json`, okruženje Development). Korisnik se bira zaglavljem `X-Demo-UserId` (demo prijava, samo Development).
+
+### Početni podaci (seed)
+
+ST-034 ne čuva ništa u fajlovima ni u bazi. Demo podaci se pri **svakom** pokretanju Api-ja prave iznova u memoriji (`AttendanceOverviewDemoData.Create()` u `src/Infrastructure/AttendanceOverview`), pa je stanje posle restarta uvek isto. Zajednička skripta `scripts/seed.ps1` / `seed.sh` za ST-034 nema šta da briše; dovoljno je da pokrene Api.
+
+Izvođenje `03403400-0000-0000-0000-000000000001` (grupe V1 i V2), termini Vežbe jednom nedeljno od 05.10.2026:
+
+| Korisnik | `X-Demo-UserId` | Šta vidi |
+|---|---|---|
+| Demo student (V1) | `aaaaaaaa-0000-0000-0000-000000000001` | 7 održanih termina: 4 Prisutan, 1 Odsutan, 2 Neevidentirano → **80%** |
+| Drugi student (V1) | `03403400-0000-0000-0000-0000000000b2` | 5 Prisutan, 1 Odsutan, 1 Neevidentirano → **83,33%** |
+| Student grupe V2 | `03403400-0000-0000-0000-0000000000b3` | 2 termina grupe V2, oba Prisutan → **100%** |
+| Nastavnik | `33333333-3333-3333-3333-333333333333` | pregled grupe: 9 održanih termina, 3 studenta |
+
+Otkazan termin grupe V1 (23.11.2026) se ne vidi ni kod koga. Demo student ne vidi termine grupe V2 jer na njima nije bio podoban.
+
+### Ručna provera (Api mora biti pokrenut)
+
+```powershell
+$api = "http://localhost:49701/offerings/03403400-0000-0000-0000-000000000001"
+
+# Student: lični pregled → 200, procenat 80%
+curl.exe -s "$api/attendance/me" -H "X-Demo-UserId: aaaaaaaa-0000-0000-0000-000000000001"
+
+# Nastavnik: pregled grupe V1 u periodu → 200
+curl.exe -s "$api/attendance?groupId=03403400-0000-0000-0000-0000000000a1&from=2026-10-01&to=2026-11-30" -H "X-Demo-UserId: 33333333-3333-3333-3333-333333333333"
+
+# Student traži pregled grupe → 403 "Nedovoljno ovlašćenje."
+curl.exe -s -i "$api/attendance" -H "X-Demo-UserId: aaaaaaaa-0000-0000-0000-000000000001"
+
+# Kraj perioda pre početka → 400
+curl.exe -s -i "$api/attendance?from=2026-11-30&to=2026-10-01" -H "X-Demo-UserId: 33333333-3333-3333-3333-333333333333"
+
+# Bez prijave → 401
+curl.exe -s -i "$api/attendance/me"
+```
+
+Na Linux/macOS isto, samo `curl` umesto `curl.exe` i `api=...` / `"$api/..."`.
+
+| Ruta | Ko | Odgovori |
+|---|---|---|
+| `GET /offerings/{offeringId}/attendance/me` | student upisan na izvođenje | 200, 401, 403 |
+| `GET /offerings/{offeringId}/attendance?groupId&from&to&kind` | nastavnik ili asistent angažovan na izvođenju | 200, 400, 401, 403 |
+
+### Testovi
+
+```powershell
+dotnet test Solution.sln --configuration Release --filter "FullyQualifiedName~AttendanceSummaryTests|FullyQualifiedName~GetMyAttendanceHandlerTests|FullyQualifiedName~GetGroupAttendanceHandlerTests|FullyQualifiedName~AttendanceOverviewApiTests"
+```
+
+- `tests/Tests/Domain/AttendanceSummaryTests.cs`: računanje procenta, zaokruživanje, `Nema evidencije`, neispravni brojevi.
+- `tests/Tests/Application/GetMyAttendanceHandlerTests.cs`: lični pregled, podobnost u vreme termina, zabrana pristupa.
+- `tests/Tests/Application/GetGroupAttendanceHandlerTests.cs`: pregled grupe, filteri, neispravan period, zabrana pristupa.
+- `tests/Tests/Api/AttendanceOverviewApiTests.cs`: HTTP statusi 200/400/401/403 nad demo podacima.
+
+### Kod
+
+- Domen: `src/Domain/AttendanceOverview/AttendanceSummary.cs`
+- Slučajevi upotrebe: `src/Application/AttendanceOverview` (`GetMyAttendanceHandler`, `GetGroupAttendanceHandler`, port `ITeachingSessionReader`)
+- Adapteri i demo podaci: `src/Infrastructure/AttendanceOverview`
+- HTTP ulaz i registracija: `src/Api/Attendance/AttendanceOverviewEndpoints.cs` (u `Program.cs`: `AddAttendanceOverview()` i `MapAttendanceOverviewEndpoints()`)
+
+### Integracija i ograničenja
+
+- Koristi portove ST-032 (`IAttendanceRepository`, `IEligibilityProvider`), ST-018 (`IMembershipReader`) i domen termina ST-031 (`TeachingSession`). Handlerima se predaju sopstveni demo adapteri, a ne zajednički iz kontejnera, da se ne mešaju sa podacima drugih timova; prelazak na prave podatke menja samo `AddAttendanceOverview`, handleri ostaju isti.
+- Sopstveni port `ITeachingSessionReader` postoji jer `ISessionRepository` (ST-031) vraća termine samo za jedan datum, a pregledu trebaju svi termini izvođenja.
+- Nema korisničkog interfejsa ni izvoza; pregled se proverava kroz API i testove.
+
+### Dijagrami
+
+[Arhitektura](docs/st-034/architecture.md) (`docs/st-034/st-034-arhitektura.png`) i [tok podataka](docs/st-034/dfd.md) (`docs/st-034/st-034-dfd.png`).

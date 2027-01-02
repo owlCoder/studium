@@ -17,6 +17,10 @@ if (Test-Path $tim5) {
     Get-ChildItem -Path $tim5 -Filter "studium.db*" | Remove-Item -Force
 }
 
+# --- Tim 16 (ST-034 Pregled prisustva): nema sacuvanih podataka za brisanje ---
+# Demo podaci se pri svakom pokretanju Api-ja prave iznova u memoriji
+# (AttendanceOverviewDemoData.Create u src/Infrastructure/AttendanceOverview).
+
 # --- Kraj (ostaje poslednji): jednom pokrenuti Api ---
 Set-Location (Join-Path $root "src/Api")
 dotnet run
