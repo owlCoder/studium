@@ -73,16 +73,16 @@ public sealed class ReplaceResponsibleTeacherHandler
             ? Result<TeachingAssignment>.Success(new TeachingAssignment(
                 Guid.NewGuid(), command.OfferingId, command.NewUserId, Responsibility.ResponsibleTeacher))
             : _service.PromoteToResponsible(existing[0]);
-        if (newResponsible.IsFailure)
+        if (newResponsible.IsFailure || newResponsible.Value is not TeachingAssignment promoted)
             return Fail(newResponsible.Error);
 
         // 6. Stari zapis se ne briše, nego se pamti ko ga je i kada uklonio.
         var removal = _service.Remove(current[0], command.RequestedBy.UserId, _time.GetUtcNow());
-        if (removal.IsFailure)
+        if (removal.IsFailure || removal.Value is not TeachingAssignment removed)
             return Fail(removal.Error);
 
         // 7. Uklanjanje i upis idu zajedno. False znači da je neko u međuvremenu promijenio osoblje.
-        return await _assignments.ReplaceAsync(removal.Value!, newResponsible.Value!, cancellationToken)
+        return await _assignments.ReplaceAsync(removed, promoted, cancellationToken)
             ? Result.Success()
             : Fail(ResponsibleTeacherErrorCodes.CurrentResponsibleNotFound);
     }

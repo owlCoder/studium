@@ -4,7 +4,6 @@ namespace Application.Staff;
 
 public interface ITeachingAssignmentRepository
 {
-    Task<TeachingAssignment?> GetActiveAsync(Guid offeringId, Guid userId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<TeachingAssignment>> ListActiveByOfferingAsync(Guid offeringId, CancellationToken cancellationToken = default);
 
     /// <summary>Atomično dodavanje: vraća false ako korisnik već ima aktivno angažovanje na izvođenju.</summary>
