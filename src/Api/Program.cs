@@ -483,6 +483,9 @@ app.MapActivationEndpoints();
 app.MapCourseEndpoints();
 app.MapOfferingStatusEndpoints();
 
+// ST-003: endpoint za kreiranje predmeta.
+app.MapCourseCreationEndpoints();
+
 // ST-007: endpointi početnog pregleda (US-7.1, 7.2, 7.4, 7.5, 7.6, 7.10) su u src/Api/Home/HomeEndpoints.cs.
 app.MapHomeEndpoints();
 app.MapStudentAssignmentEndpoints();
