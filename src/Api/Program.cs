@@ -1,6 +1,7 @@
 
 using Api.Users;
 using System.Security.Claims;
+using Api.Attendance;
 using Api.Home;
 using Api.Assignments;
 using Api.Identity;
@@ -399,6 +400,9 @@ builder.Services.AddScoped<ActivateWithCodeHandler>();
 // Skladište (memorija ili JSON) i demo podaci se biraju u sekciji "TeachingSessions" (ADR-0006).
 builder.Services.AddTeachingSessionsAndAttendance(builder.Configuration);
 
+// ST-034: pregled prisustva studenta (handleri i demo adapteri, src/Api/Attendance).
+builder.Services.AddAttendanceOverview();
+
 var app = builder.Build();
 
 // US-7.7: početna strana (wwwroot/index.html) i njeni statički fajlovi.
@@ -502,6 +506,9 @@ app.MapTeachingEndpoints();
 
 // ST-013 (tim 8): pregled pristiglih radova (src/Api/Submissions/SubmissionReviewEndpoints.cs).
 app.MapSubmissionReviewEndpoints();
+
+// ST-034: endpointi pregleda prisustva (src/Api/Attendance/AttendanceOverviewEndpoints.cs).
+app.MapAttendanceOverviewEndpoints();
 
 if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
     app.Configuration.GetValue<bool>("DemoSubmissions"))
