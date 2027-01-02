@@ -63,7 +63,7 @@ public sealed class CreateUserHandler
     /// (duplikat, bilo koja greška repozitorijuma) InvalidOperationException.
     /// Novi kod koristi CreateAsync; kad poslednji pozivalac pređe na njega, ova metoda se briše.
     /// </summary>
-    // TODO: UserEndpoint (POST /users) i UserEmailConfirmationTests treba da pređu na CreateAsync
+    // TODO(ST-001): UserEndpoint (POST /users) i UserEmailConfirmationTests treba da pređu na CreateAsync
     // (UsernameTaken/UserIdTaken -> 409, ostali kodovi iz User.Create -> 400). Posle toga obrisati ovaj omotač.
     public async Task<User> HandleAsync(CreateUserCommand command, CancellationToken cancellationToken = default)
     {
