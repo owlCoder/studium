@@ -27,6 +27,7 @@ za čitanje i provjeru. Ostale izmjene sam unosila i commitovala sama u Visual S
 **Sprint „Završetak projekta“ (osoblje iz korisničkih naloga)**
 - Predlog klase `UserAccountDirectory`, prevođenja uloga između naloga i ST-005, testova i izmene demoa `st-005-zamjena`.
 - Plan rada pročitan iz timskog dokumenta; odluka da stara metoda `GetByIdAsync` ostane dok se pregled godine ne prebaci.
+- Predlog izmjena kojima su iz Application/Staff uklonjeni `.Value!` i nekorištena metoda koja vraća null, po pravilu iz Tim5ConventionsTests.
 
 ## Šta sam radila i provjeravala sama
 - Unosila sam predložene izmjene, pokretala build i testove i commitovala po koracima.
@@ -44,3 +45,4 @@ za čitanje i provjeru. Ostale izmjene sam unosila i commitovala sama u Visual S
 ## Pravila koja poštujem
 - Za kod koji predajem treba da mogu samostalno objasniti šta radi i zašto.
 - Na kontrolnim tačkama i odbrani AI ne koristim, osim uz izričito odobrenje asistenta.
+- Pravila tima za rad uz AI: [pravila-za-ai.md](pravila-za-ai.md)

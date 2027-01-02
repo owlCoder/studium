@@ -8,17 +8,6 @@ public sealed class InMemoryTeachingAssignmentRepository : ITeachingAssignmentRe
     private readonly List<TeachingAssignment> _assignments = new();
     private readonly object _lock = new();
 
-    public Task<TeachingAssignment?> GetActiveAsync(
-        Guid offeringId, Guid userId, CancellationToken cancellationToken = default)
-    {
-        lock (_lock)
-        {
-            var found = _assignments.FirstOrDefault(a =>
-                a.IsActive && a.OfferingId == offeringId && a.UserId == userId);
-            return Task.FromResult(found);
-        }
-    }
-
     public Task<IReadOnlyList<TeachingAssignment>> ListActiveByOfferingAsync(
         Guid offeringId, CancellationToken cancellationToken = default)
     {
