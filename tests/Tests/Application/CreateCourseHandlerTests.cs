@@ -1,8 +1,8 @@
-
+using Application.Courses;
+using Domain.Common;
+using Domain.Courses;
 using Moq;
 using NUnit.Framework;
-using Application.Courses;
-using Domain.Courses;
 
 namespace Tests.Application;
 
@@ -17,115 +17,273 @@ public sealed class CreateCourseHandlerTests
             "Elementi razvoja softvera",
             "Opis predmeta");
 
-        var repository = new Mock<ICourseRepository>();
+        var repository = new Mock<ICourseCreationRepository>();
 
-        repository.Setup(x => x.ExistsByCodeAsync(
+        repository
+            .Setup(x => x.TryExistsByCodeAsync(
                 "ERS",
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
+            .ReturnsAsync(Result<bool>.Success(false));
 
-        repository.Setup(x => x.AddAsync(
+        repository
+            .Setup(x => x.TryAddAsync(
                 It.IsAny<Course>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
+            .ReturnsAsync(Result.Success());
 
         var handler = new CreateCourseHandler(repository.Object);
 
         var result = await handler.HandleAsync(command);
 
-        Assert.That(result, Is.Not.EqualTo(Guid.Empty));
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.Value, Is.Not.EqualTo(Guid.Empty));
 
-        repository.Verify(x => x.ExistsByCodeAsync(
-            "ERS",
-            It.IsAny<CancellationToken>()), Times.Once);
+        repository.Verify(
+            x => x.TryExistsByCodeAsync(
+                "ERS",
+                It.IsAny<CancellationToken>()),
+            Times.Once);
 
-        repository.Verify(x => x.AddAsync(
-            It.Is<Course>(c =>
-                c.Id == result &&
-                c.Code == "ERS" &&
-                c.Name == "Elementi razvoja softvera"),
-            It.IsAny<CancellationToken>()), Times.Once);
+        repository.Verify(
+            x => x.TryAddAsync(
+                It.Is<Course>(course =>
+                    course.Id == result.Value &&
+                    course.Code == "ERS" &&
+                    course.Name == "Elementi razvoja softvera" &&
+                    course.Description == "Opis predmeta"),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     [Test]
-    public async Task HandleAsync_ThrowsExceptionWhenCodeAlreadyExists()
+    public async Task HandleAsync_ReturnsFailureWhenCodeAlreadyExists()
     {
-        var command = new CreateCourseCommand(
-            "ERS",
-            "Elementi razvoja softvera",
-            "");
+        var repository = new Mock<ICourseCreationRepository>();
 
-        var repository = new Mock<ICourseRepository>();
-
-        repository.Setup(x => x.ExistsByCodeAsync(
+        repository
+            .Setup(x => x.TryExistsByCodeAsync(
                 "ERS",
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
+            .ReturnsAsync(Result<bool>.Success(true));
 
         var handler = new CreateCourseHandler(repository.Object);
 
-        Assert.ThrowsAsync<InvalidOperationException>(
-            async () => await handler.HandleAsync(command));
+        var result = await handler.HandleAsync(
+            new CreateCourseCommand(
+                "ERS",
+                "Elementi razvoja softvera",
+                "Opis predmeta"));
 
-        repository.Verify(x => x.ExistsByCodeAsync(
-            "ERS",
-            It.IsAny<CancellationToken>()), Times.Once);
+        Assert.That(result.IsFailure, Is.True);
 
-        repository.Verify(x => x.AddAsync(
-            It.IsAny<Course>(),
-            It.IsAny<CancellationToken>()), Times.Never);
+        Assert.That(
+            result.Error,
+            Is.EqualTo(CreateCourseErrorCodes.DuplicateCourseCode));
+
+        repository.Verify(
+            x => x.TryAddAsync(
+                It.IsAny<Course>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Test]
     public async Task HandleAsync_NormalizesCourseCode()
     {
-        var command = new CreateCourseCommand(
-            "  ers  ",
-            "Elementi razvoja softvera",
-            "");
+        var repository = new Mock<ICourseCreationRepository>();
 
-        var repository = new Mock<ICourseRepository>();
-
-        repository.Setup(x => x.ExistsByCodeAsync(
+        repository
+            .Setup(x => x.TryExistsByCodeAsync(
                 "ERS",
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
+            .ReturnsAsync(Result<bool>.Success(false));
 
-        repository.Setup(x => x.AddAsync(
+        repository
+            .Setup(x => x.TryAddAsync(
                 It.IsAny<Course>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
+            .ReturnsAsync(Result.Success());
 
         var handler = new CreateCourseHandler(repository.Object);
 
-        await handler.HandleAsync(command);
+        var result = await handler.HandleAsync(
+            new CreateCourseCommand(
+                "  ers  ",
+                " Elementi razvoja softvera ",
+                " Opis predmeta "));
 
-        repository.Verify(x => x.ExistsByCodeAsync(
-            "ERS",
-            It.IsAny<CancellationToken>()), Times.Once);
+        Assert.That(result.IsSuccess, Is.True);
+
+        repository.Verify(
+            x => x.TryExistsByCodeAsync(
+                "ERS",
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+
+        repository.Verify(
+            x => x.TryAddAsync(
+                It.Is<Course>(course =>
+                    course.Code == "ERS" &&
+                    course.Name == "Elementi razvoja softvera" &&
+                    course.Description == "Opis predmeta"),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     [TestCase("", "Valid name")]
     [TestCase("ERS", "")]
     [TestCase("ERS", "   ")]
-    public void HandleAsync_ThrowsExceptionWhenRequiredDataIsInvalid(
+    [TestCase("   ", "Valid name")]
+    public async Task HandleAsync_ReturnsFailureWhenRequiredDataIsInvalid(
         string code,
         string name)
     {
-        var command = new CreateCourseCommand(code, name, "");
+        var repository = new Mock<ICourseCreationRepository>();
 
-        var repository = new Mock<ICourseRepository>();
         var handler = new CreateCourseHandler(repository.Object);
 
-        Assert.ThrowsAsync<ArgumentException>(
-            async () => await handler.HandleAsync(command));
+        var result = await handler.HandleAsync(
+            new CreateCourseCommand(code, name, ""));
 
-        repository.Verify(x => x.ExistsByCodeAsync(
-            It.IsAny<string>(),
-            It.IsAny<CancellationToken>()), Times.Never);
+        Assert.That(result.IsFailure, Is.True);
 
-        repository.Verify(x => x.AddAsync(
-            It.IsAny<Course>(),
-            It.IsAny<CancellationToken>()), Times.Never);
+        Assert.That(
+            result.Error,
+            Is.EqualTo(CreateCourseErrorCodes.InvalidCourseData));
+
+        Assert.That(result.Value, Is.EqualTo(Guid.Empty));
+
+        repository.Verify(
+            x => x.TryExistsByCodeAsync(
+                It.IsAny<string>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+
+        repository.Verify(
+            x => x.TryAddAsync(
+                It.IsAny<Course>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Test]
+    public async Task HandleAsync_ReturnsFailureWhenCommandIsMissing()
+    {
+        var handler = new CreateCourseHandler(
+            new Mock<ICourseCreationRepository>().Object);
+
+        var result = await handler.HandleAsync(null);
+
+        Assert.That(result.IsFailure, Is.True);
+
+        Assert.That(
+            result.Error,
+            Is.EqualTo(CreateCourseErrorCodes.InvalidCourseData));
+    }
+
+    [Test]
+    public async Task HandleAsync_ReturnsFailureWhenRepositoryIsMissing()
+    {
+        var handler = new CreateCourseHandler(null);
+
+        var result = await handler.HandleAsync(
+            new CreateCourseCommand("ERS", "Predmet", ""));
+
+        Assert.That(result.IsFailure, Is.True);
+
+        Assert.That(
+            result.Error,
+            Is.EqualTo(CreateCourseErrorCodes.CourseStorageUnavailable));
+    }
+
+    [Test]
+    public async Task HandleAsync_PropagatesRepositoryFailure()
+    {
+        var repository = new Mock<ICourseCreationRepository>();
+
+        repository
+            .Setup(x => x.TryExistsByCodeAsync(
+                "ERS",
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(
+                Result<bool>.Failure(
+                    CreateCourseErrorCodes.CourseStorageUnavailable,
+                    false));
+
+        var handler = new CreateCourseHandler(repository.Object);
+
+        var result = await handler.HandleAsync(
+            new CreateCourseCommand("ERS", "Predmet", ""));
+
+        Assert.That(result.IsFailure, Is.True);
+
+        Assert.That(
+            result.Error,
+            Is.EqualTo(CreateCourseErrorCodes.CourseStorageUnavailable));
+
+        repository.Verify(
+            x => x.TryAddAsync(
+                It.IsAny<Course>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Test]
+    public async Task HandleAsync_ReturnsFailureWhenInsertIsRejected()
+    {
+        var repository = new Mock<ICourseCreationRepository>();
+
+        repository
+            .Setup(x => x.TryExistsByCodeAsync(
+                "ERS",
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<bool>.Success(false));
+
+        repository
+            .Setup(x => x.TryAddAsync(
+                It.IsAny<Course>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(
+                Result.Failure(
+                    CreateCourseErrorCodes.CourseStorageUnavailable));
+
+        var handler = new CreateCourseHandler(repository.Object);
+
+        var result = await handler.HandleAsync(
+            new CreateCourseCommand("ERS", "Predmet", ""));
+
+        Assert.That(result.IsFailure, Is.True);
+
+        Assert.That(
+            result.Error,
+            Is.EqualTo(CreateCourseErrorCodes.CourseStorageUnavailable));
+    }
+
+    [Test]
+    public async Task HandleAsync_ReturnsFailureWhenRequestIsCancelled()
+    {
+        var repository = new Mock<ICourseCreationRepository>();
+
+        using var source = new CancellationTokenSource();
+
+        source.Cancel();
+
+        var handler = new CreateCourseHandler(repository.Object);
+
+        var result = await handler.HandleAsync(
+            new CreateCourseCommand("ERS", "Predmet", ""),
+            source.Token);
+
+        Assert.That(result.IsFailure, Is.True);
+
+        Assert.That(
+            result.Error,
+            Is.EqualTo(CreateCourseErrorCodes.RequestCancelled));
+
+        repository.Verify(
+            x => x.TryExistsByCodeAsync(
+                It.IsAny<string>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 }
