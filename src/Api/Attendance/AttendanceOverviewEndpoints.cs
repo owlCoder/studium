@@ -25,21 +25,26 @@ public static class AttendanceOverviewEndpoints
     // ── Registracija zavisnosti ─────────────────────────────────────────────
 
     /// <summary>
-    /// Registruje handlere ST-034. Portove drugih timova registruje memorijskim demo
-    /// adapterima samo ako ih niko drugi nije registrovao (<c>TryAdd</c>), pa kasnija
-    /// prava implementacija ST-031/032/006 ne biva pregažena.
+    /// Registruje handlere ST-034 nad sopstvenim demo adapterima (izvođenje ERS ST-034 demo).
+    /// <para>
+    /// Portovi <see cref="IEligibilityProvider"/>, <see cref="IAttendanceRepository"/> i
+    /// <see cref="IMembershipReader"/> su zajednički i u <c>Program.cs</c> ih već registruju
+    /// ST-031/032 i ST-018 za svoje podatke. Zato se ovde NE registruju u kontejner (to bi
+    /// pregazilo tuđe ili bilo pregaženo), nego se demo adapteri predaju samo handlerima
+    /// ST-034. Zamena pravim podacima je izmena samo ove metode: handleri se ne menjaju.
+    /// </para>
     /// </summary>
     public static IServiceCollection AddAttendanceOverview(this IServiceCollection services)
     {
         var demo = AttendanceOverviewDemoData.Create();
 
+        // Sopstveni port ST-034: niko ga drugi ne registruje.
         services.TryAddSingleton<ITeachingSessionReader>(demo.Sessions);
-        services.TryAddSingleton<IEligibilityProvider>(demo.Eligibility);
-        services.TryAddSingleton<IAttendanceRepository>(demo.Attendance);
-        services.TryAddSingleton<IMembershipReader>(demo.Memberships);
 
-        services.AddScoped<GetMyAttendanceHandler>();
-        services.AddScoped<GetGroupAttendanceHandler>();
+        services.AddScoped(_ => new GetMyAttendanceHandler(
+            demo.Memberships, demo.Sessions, demo.Eligibility, demo.Attendance));
+        services.AddScoped(_ => new GetGroupAttendanceHandler(
+            demo.Memberships, demo.Sessions, demo.Eligibility, demo.Attendance));
 
         return services;
     }
