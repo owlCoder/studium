@@ -60,8 +60,18 @@ if (first == "--st-019")
 }
 else if (first == "st-031-032")
     await St031St032Scenario.RunAsync();
-else if (first == "st-009")
-    await St009Scenario.RunAsync();
+// ST-009 + ST-010 (tim 7): dotnet run --project src/ConsoleUi -- st-009-010
+// Raniji argument st-009 pokreće isti, zajednički scenario.
+else if (first is "st-009-010" or "st-009")
+    await St009St010Scenario.RunAsync();
+// ST-017 (tim 6): dotnet run --project src/ConsoleUi -- st-017
+else if (first == "st-017")
+    await St017Scenario.RunAsync();
+else if (first == "st-013")
+    await St013Scenario.RunAsync();
+// ST-018 (tim 6): dotnet run --project src/ConsoleUi -- st-018
+else if (first == "st-018")
+    await St018Scenario.RunAsync();
 else if (first == "st-007")
     PrintSupportedFeatures();
 else if (first == "st-011")
@@ -82,9 +92,26 @@ else if (first == "st-012")
     };
     await ViewOwnSubmissionScenario.RunAsync(client, Console.In, Console.Out);
 }
+else if (first == "--demo-baza")
+    await PersistenceDemo.RunAsync();
+// ST-005 (tim 5, saradnici): dotnet run --project src/ConsoleUi -- --demo-st005
+else if (first == "--demo-st005")
+    await St005Demo.RunAsync();
+// ST-005 (tim 5, saradnici): uklanjanje osoblja: dotnet run --project src/ConsoleUi -- st-005-uklanjanje
+else if (first == "st-005-uklanjanje")
+    await St005RemovalScenario.RunAsync();
 // ST-005 (tim 5): dotnet run --project src/ConsoleUi -- st-005
 else if (first == "st-005")
     St005Scenario.Run();
+// ST-005 (tim 5): dodjela i zamjena: dotnet run --project src/ConsoleUi -- st-005-zamjena
+else if (first == "st-005-zamjena")
+    await St005ReplacementScenario.RunAsync();
+// ST-004 + ST-005 (tim 5): ceo tok pripreme predmeta: dotnet run --project src/ConsoleUi -- --tok
+else if (first == "--tok")
+    await FullFlowDemo.RunAsync();
+// ST-004 (tim 5): pretraga izvođenja po stanju: dotnet run --project src/ConsoleUi -- --demo-pretraga
+else if (first == "--demo-pretraga")
+    await OfferingSearchDemo.RunAsync();
 // ST-004 (tim 5): dotnet run --project src/ConsoleUi -- --demo-st004 | --demo-godine | --sve
 else if (first is "--demo-st004" or "--demo-godine" or "--sve")
     return await RunSt004Async(first);
@@ -104,7 +131,7 @@ static void PrintSupportedFeatures()
         return;
     }
 
-    var registry = created.Value!;
+    var registry = created.Value is Domain.Dashboard.FeatureRegistry value ? value : new Domain.Dashboard.FeatureRegistry(Array.Empty<Domain.Dashboard.SupportedActivityType>());
     Console.WriteLine("STUDIUM | ST-007: registar podržanih funkcija");
     Console.WriteLine("Podržane vrste aktivnosti:");
     foreach (var type in registry.SupportedActivityTypes)

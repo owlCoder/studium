@@ -30,7 +30,7 @@ public sealed class UploadMaterialAttachmentsResultTests
         _root = Path.Combine(Path.GetTempPath(), "studium-us06-result-" + Guid.NewGuid().ToString("N"));
         _materials = new InMemoryMaterialRepository();
         _attachments = new InMemoryMaterialAttachmentRepository();
-        _material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", null);
+        _material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", string.Empty);
         await _materials.AddAsync(_material);
     }
 
@@ -110,7 +110,7 @@ public sealed class UploadMaterialAttachmentsResultTests
                 "Datoteka 'a.pdf' je sačuvana.",
                 "Datoteka 'b.pdf' je sačuvana."
             }));
-            Assert.That(files.All(r => r.Attachment is not null), Is.True);
+            Assert.That(files.All(r => r.Attachment.Id != Guid.Empty), Is.True);
         });
     }
 
@@ -142,7 +142,7 @@ public sealed class UploadMaterialAttachmentsResultTests
         Assert.Multiple(() =>
         {
             Assert.That(files.Select(r => r.Saved), Is.EqualTo(new[] { false, false }));
-            Assert.That(files.All(r => r.Attachment is null), Is.True);
+            Assert.That(files.All(r => r.Attachment.Id == Guid.Empty), Is.True);
             Assert.That(stored, Is.Empty);
             Assert.That(StoredFiles(), Is.Empty);
         });
@@ -186,6 +186,24 @@ public sealed class UploadMaterialAttachmentsResultTests
 
         Assert.That(files.Select(r => r.Saved), Is.EqualTo(new[] { true, false }));
         Assert.That(files[1].Message, Does.StartWith("Datoteka 'pokvarena.pdf' nije sačuvana"));
+    }
+
+    [Test]
+    public async Task HandleAsync_FileContentAccessDenied_IsReportedAsNotSaved()
+    {
+        var handler = CreateHandler();
+        var denied = new UploadedFile("zakljucana.pdf", "application/pdf", 1,
+            () => throw new UnauthorizedAccessException("Pristup sadržaju je odbijen."));
+
+        var files = FilesOf(await handler.HandleAsync(Command(File("dobra.pdf", "1"), denied)));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(files.Select(r => r.Saved), Is.EqualTo(new[] { true, false }));
+            Assert.That(files[1].Message, Does.StartWith("Datoteka 'zakljucana.pdf' nije sačuvana"));
+            Assert.That(files[1].Message, Does.Not.Contain("Pristup sadržaju je odbijen."));
+            Assert.That(StoredFiles(), Has.Length.EqualTo(1));
+        });
     }
 
     [Test]

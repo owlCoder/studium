@@ -1,3 +1,4 @@
+using Application.Staff;
 using Domain.Common;
 using Domain.Staff;
 
@@ -44,17 +45,22 @@ public static class St005Scenario
 
         Result Remove(Guid user, Guid removedBy)
         {
-            var assignment = assignments.FirstOrDefault(a => a.IsActive && a.UserId == user);
-            var check = ResponsibleTeacherRules.CheckRemoval(assignments, assignment, offeringIsActive: true);
+            // Prazna lista znači da korisnik nema aktivno angažovanje.
+            var matches = assignments.Where(a => a.IsActive && a.UserId == user).ToList();
+            if (matches.Count == 0)
+                return Result.Failure(ResponsibleTeacherErrorCodes.AssignmentRequired);
+
+            var assignment = matches[0];
+            var check = ResponsibleTeacherRules.CheckRemoval(assignments, assignment, offeringIsActive: true, requestedBy: removedBy);
             if (check.IsFailure)
                 return check;
 
-            var removal = service.Remove(assignment!, removedBy, removedAt);
+            var removal = service.Remove(assignment, removedBy, removedAt);
             if (removal.IsFailure)
                 return removal;
 
             // TeachingAssignment je nepromjenljiv: uklonjen zapis zamjenjuje stari, ali ostaje u spisku.
-            assignments[assignments.IndexOf(assignment!)] = removal.Value!;
+            assignments[assignments.IndexOf(assignment)] = removal.Value!;
             Console.Write($"{names[user]} je uklonjen. ");
             return Result.Success();
         }
@@ -63,7 +69,9 @@ public static class St005Scenario
         {
             Console.Write($"> {description}: ");
             var result = action();
-            Console.WriteLine(result.IsSuccess ? "OK" : $"ODBIJENO - {Message(result.Error)}");
+            Console.WriteLine(result.IsSuccess ? "OK" : "ODBIJENO");
+            if (result.IsFailure)
+                Console.WriteLine($"    Objašnjenje: {ResponsibleTeacherMessages.Explain(result.Error)}");
         }
 
         void List()
@@ -79,6 +87,7 @@ public static class St005Scenario
         List();
 
         Attempt("Petar pokušava ukloniti sebe", () => Remove(petar, petar));
+        Attempt("Admin pokušava ukloniti Petra", () => Remove(petar, admin));
         Attempt("Petar ponovo dodaje Marka", () => Assign(marko, Responsibility.Assistant));
 
         Attempt("Admin dodjeljuje Anu kao drugog odgovornog", () => Assign(ana, Responsibility.ResponsibleTeacher));
@@ -92,14 +101,5 @@ public static class St005Scenario
         Responsibility.Teacher => "nastavnik",
         Responsibility.Assistant => "asistent",
         _ => responsibility.ToString()
-    };
-
-    private static string Message(string errorCode) => errorCode switch
-    {
-        ResponsibleTeacherErrorCodes.LastResponsibleTeacher =>
-            "Aktivno izvođenje mora imati najmanje jednog odgovornog nastavnika. Prvo odredite drugog odgovornog.",
-        ResponsibleTeacherErrorCodes.AlreadyAssigned => "Korisnik je već angažovan na ovom izvođenju.",
-        ResponsibleTeacherErrorCodes.AssignmentNotActive => "Angažovanje je već uklonjeno.",
-        _ => errorCode
     };
 }

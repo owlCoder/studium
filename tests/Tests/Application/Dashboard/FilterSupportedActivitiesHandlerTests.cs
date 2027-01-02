@@ -24,7 +24,7 @@ public sealed class FilterSupportedActivitiesHandlerTests
             new DashboardActivity("announcement", offeringId, Guid.NewGuid(), "Pomeren termin")
         };
 
-        var result = CreateHandler().Handle(activities).Value!;
+        var result = ValueOf(CreateHandler().Handle(activities));
 
         Assert.Multiple(() =>
         {
@@ -47,7 +47,7 @@ public sealed class FilterSupportedActivitiesHandlerTests
             new DashboardActivity("announcement", offeringId, Guid.NewGuid(), "Obaveštenje")
         };
 
-        var result = CreateHandler().Handle(activities).Value!;
+        var result = ValueOf(CreateHandler().Handle(activities));
 
         Assert.Multiple(() =>
         {
@@ -65,7 +65,7 @@ public sealed class FilterSupportedActivitiesHandlerTests
             new DashboardActivity("", Guid.NewGuid(), Guid.NewGuid(), "Bez vrste")
         };
 
-        var result = CreateHandler().Handle(activities).Value!;
+        var result = ValueOf(CreateHandler().Handle(activities));
 
         Assert.Multiple(() =>
         {
@@ -78,7 +78,7 @@ public sealed class FilterSupportedActivitiesHandlerTests
     [Test]
     public void Handle_PraznaListaDajePrazanPregled()
     {
-        var result = CreateHandler().Handle(Array.Empty<DashboardActivity>()).Value!;
+        var result = ValueOf(CreateHandler().Handle(Array.Empty<DashboardActivity>()));
 
         Assert.That(result.TotalCount, Is.Zero);
     }
@@ -92,8 +92,12 @@ public sealed class FilterSupportedActivitiesHandlerTests
         {
             Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(DashboardActivityErrorCodes.ActivitiesRequired));
-            Assert.That(result.Value!.TotalCount, Is.Zero);
-            Assert.That(result.Value!.Items, Is.Empty);
+            Assert.That(result.Value, Has.Property("TotalCount").EqualTo(0));
+            Assert.That(result.Value, Has.Property("Items").Empty);
         });
     }
+
+    // Vrednost uspešnog rezultata; ako je nema, prazan pregled (bez null).
+    private static DashboardActivitySummaryDto ValueOf(global::Domain.Common.Result<DashboardActivitySummaryDto> result) =>
+        result.Value is DashboardActivitySummaryDto summary ? summary : new DashboardActivitySummaryDto(0, new Dictionary<string, int>(), Array.Empty<DashboardActivityItemDto>());
 }

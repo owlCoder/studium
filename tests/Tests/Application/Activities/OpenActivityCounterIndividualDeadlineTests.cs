@@ -25,8 +25,8 @@ public sealed class OpenActivityCounterIndividualDeadlineTests
 
     private Guid _student;
     private Guid _offering;
-    private InMemoryActivityStore _store = null!;
-    private OpenActivityCounter _counter = null!;
+    private InMemoryActivityStore _store = new();
+    private OpenActivityCounter _counter = new(new InMemoryActivityStore(), new InMemoryActivityStore(), new InMemoryActivityStore(), Registry(), new FixedTimeProvider(Now));
 
     [SetUp]
     public void SetUp()

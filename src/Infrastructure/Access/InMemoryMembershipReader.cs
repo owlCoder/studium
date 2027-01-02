@@ -4,15 +4,17 @@ namespace Infrastructure.Access;
 
 /// <summary>
 /// Memorijski adapter za članstva i angažovanja (ST-018, US-6); nema trajnog čuvanja podataka.
+/// Ne baca izuzetke: bez podataka niko nije član, a prazne (null) zapise preskače.
 /// </summary>
 public sealed class InMemoryMembershipReader : IMembershipReader
 {
     private readonly IReadOnlyList<OfferingMembership> _memberships;
 
-    public InMemoryMembershipReader(IEnumerable<OfferingMembership> memberships)
+    public InMemoryMembershipReader(IEnumerable<OfferingMembership?>? memberships)
     {
-        ArgumentNullException.ThrowIfNull(memberships);
-        _memberships = memberships.ToArray();
+        _memberships = (memberships ?? Array.Empty<OfferingMembership?>())
+            .OfType<OfferingMembership>()
+            .ToArray();
     }
 
     public Task<bool> IsActiveStudentAsync(
@@ -20,8 +22,6 @@ public sealed class InMemoryMembershipReader : IMembershipReader
         Guid offeringId,
         CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
         var result = _memberships.Any(m =>
             m.UserId == userId &&
             m.OfferingId == offeringId &&
@@ -36,8 +36,6 @@ public sealed class InMemoryMembershipReader : IMembershipReader
         Guid offeringId,
         CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
         var result = _memberships.Any(m =>
             m.UserId == userId &&
             m.OfferingId == offeringId &&

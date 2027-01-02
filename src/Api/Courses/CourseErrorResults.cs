@@ -1,3 +1,4 @@
+
 using Application.Courses;
 
 namespace Api.Courses;
@@ -12,10 +13,13 @@ public static class CourseErrorResults
     {
         CourseErrorCodes.CourseNotFound =>
             Results.NotFound(Body("Predmet ne postoji.", errorCode)),
+
         CourseErrorCodes.QueryTooLong =>
             Results.BadRequest(Body("Upit je predugačak.", errorCode)),
+
         CourseErrorCodes.RequestCancelled =>
             Results.StatusCode(499),
+
         _ =>
             Results.Json(
                 Body("Katalog predmeta trenutno nije dostupan.", errorCode),

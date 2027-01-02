@@ -9,7 +9,10 @@ public interface ICourseOfferingRepository
 {
     Task<bool> ExistsAsync(Guid courseId, Guid academicYearId, CancellationToken cancellationToken = default);
     Task<CourseOffering?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
-
+    /// <summary>Sva izvođenja jedne akademske godine. Prazna lista ako ih nema (nikad null).</summary>
+    Task<IReadOnlyList<CourseOffering>> ListByYearAsync(Guid academicYearId, CancellationToken cancellationToken = default);
+    /// <summary>Izvođenja u zadatom stanju. Arhivirana se uključuju samo ako je includeArchived true. Prazna lista ako ih nema (nikad null).</summary>
+    Task<IReadOnlyList<CourseOffering>> ListByStateAsync(OfferingState state, bool includeArchived, CancellationToken cancellationToken = default);
     /// <summary>Upisuje izvođenje ako par (predmet, godina) ne postoji. Vraća false za duplikat.</summary>
     Task<bool> TryAddAsync(CourseOffering offering, CancellationToken cancellationToken = default);
 

@@ -63,4 +63,26 @@ public sealed class InMemoryMaterialSearchSourceTests
     {
         Assert.That(CreateSource().Type, Is.EqualTo(ContentType.Material));
     }
+
+    [Test]
+    public async Task SearchAsync_SkipsIncompleteItemsWithoutException()
+    {
+        var source = new InMemoryMaterialSearchSource(new[]
+        {
+            new SearchableItem(Guid.NewGuid(), ContentType.Material, Ers, "", "kolokvijum bez naziva", ContentState.Published),
+            new SearchableItem(Guid.NewGuid(), ContentType.Material, Guid.Empty, "Kolokvijum bez predmeta", "", ContentState.Published)
+        });
+
+        var result = await source.SearchAsync("kolokvijum", null);
+
+        Assert.That(result, Is.Empty);
+    }
+
+    [Test]
+    public async Task Source_WithoutData_IsEmpty()
+    {
+        var result = await new InMemoryMaterialSearchSource(null).SearchAsync("kolokvijum", null);
+
+        Assert.That(result, Is.Empty);
+    }
 }

@@ -5,10 +5,19 @@ namespace Application.Materials;
 /// <summary>
 /// Zahtev za uklanjanje jednog priloga iz materijala (ST-009, US-07).
 /// </summary>
-public sealed record RemoveMaterialAttachmentCommand(
-    Guid RequestingUserId,
-    Guid MaterialId,
-    Guid AttachmentId);
+public sealed class RemoveMaterialAttachmentCommand
+{
+    public RemoveMaterialAttachmentCommand(Guid requestingUserId, Guid materialId, Guid attachmentId)
+    {
+        RequestingUserId = requestingUserId;
+        MaterialId = materialId;
+        AttachmentId = attachmentId;
+    }
+
+    public Guid RequestingUserId { get; }
+    public Guid MaterialId { get; }
+    public Guid AttachmentId { get; }
+}
 
 /// <summary>
 /// Slučaj upotrebe: nastavnik uklanja prilog iz materijala (ST-009, US-07, tačke 1 i 2).
@@ -46,9 +55,17 @@ public sealed class RemoveMaterialAttachmentHandler
         RemoveMaterialAttachmentCommand command,
         CancellationToken cancellationToken = default)
     {
-        var material = await _materials.GetByIdAsync(command.MaterialId, cancellationToken);
-        if (material is null)
+        if (cancellationToken.IsCancellationRequested)
+            return Failure("zahtev.otkazan", "Zahtev je otkazan.");
+
+        var foundMaterial = await _materials.GetByIdAsync(command.MaterialId, cancellationToken);
+        if (foundMaterial.IsFailure && foundMaterial.Error.Code != "materijal.nije_pronadjen")
+            return Failure(foundMaterial.Error.Code, foundMaterial.Error.Message);
+
+        if (foundMaterial.IsFailure)
             return Failure("materijal.nije_pronadjen", "Materijal ne postoji.");
+
+        var material = foundMaterial.Value;
 
         var isStaff = command.RequestingUserId != Guid.Empty
             && await _staffChecker.IsStaffOnOfferingAsync(

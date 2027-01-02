@@ -9,6 +9,37 @@ namespace Tests.Application;
 [TestFixture]
 public class SubmitWorkHandlerTests
 {
+    // Prilagođavanje postojećih scenarija obaveznoj zavisnosti iz Deanove grane.
+    // Posebni testovi pravila članstva i nove integracije ostaju sledeći korak.
+    private static IEnrollmentChecker ActiveMembership()
+    {
+        var checker = new Mock<IEnrollmentChecker>();
+        checker.Setup(x => x.IsActiveMemberAsync(It.IsAny<Guid>(), It.IsAny<Guid>()))
+            .ReturnsAsync(true);
+        return checker.Object;
+    }
+
+    [TestCase(AssignmentState.Draft, "AssignmentNotOpen")]
+    [TestCase(AssignmentState.Published, "AssignmentDeadlineMissing")]
+    public async Task MissingDeadline_RejectsBeforeSavingAndChecksStatusFirst(AssignmentState state, string expected)
+    {
+        var student = new Mock<ICurrentUser>();
+        student.Setup(x => x.GetStudentIdAsync()).ReturnsAsync(Guid.NewGuid());
+        var clock = new Mock<IClock>();
+        clock.SetupGet(x => x.UtcNow).Returns(DateTimeOffset.UtcNow);
+        var assignments = new Mock<IAssignmentReader>();
+        assignments.Setup(x => x.GetByIdAsync(It.IsAny<Guid>()))
+            .ReturnsAsync(new AssignmentInfo(Guid.NewGuid(), state, null));
+        var repository = new Mock<ISubmissionRepository>(MockBehavior.Strict);
+        var handler = new SubmitWorkHandler(student.Object, clock.Object, assignments.Object, ActiveMembership(), repository.Object);
+
+        var result = await handler.HandleAsync(new SubmitWorkCommand(Guid.NewGuid(), "Rad", null));
+
+        Assert.That(result.Success, Is.False);
+        Assert.That(result.ErrorCode, Is.EqualTo(expected));
+        repository.VerifyNoOtherCalls();
+    }
+
     [Test]
     public async Task HandleAsync_SavesSubmissionWithStudentFromLogin()
     {
@@ -31,7 +62,7 @@ public class SubmitWorkHandlerTests
         var repository = new Mock<ISubmissionRepository>();
         repository.Setup(x => x.AddAsync(It.IsAny<Submission>())).ReturnsAsync(Result.Success());
 
-        var handler = new SubmitWorkHandler(currentUser.Object, clock.Object, assignmentReader.Object, repository.Object);
+        var handler = new SubmitWorkHandler(currentUser.Object, clock.Object, assignmentReader.Object, ActiveMembership(), repository.Object);
         var command = new SubmitWorkCommand(assignmentId, "Moj rad", null);
 
         var result = await handler.HandleAsync(command);
@@ -65,7 +96,7 @@ public class SubmitWorkHandlerTests
         var repository = new Mock<ISubmissionRepository>();
         repository.Setup(x => x.AddAsync(It.IsAny<Submission>())).ReturnsAsync(Result.Success());
 
-        var handler = new SubmitWorkHandler(currentUser.Object, clock.Object, assignmentReader.Object, repository.Object);
+        var handler = new SubmitWorkHandler(currentUser.Object, clock.Object, assignmentReader.Object, ActiveMembership(), repository.Object);
         var command = new SubmitWorkCommand(Guid.NewGuid(), "Moj rad", null);
 
         var result = await handler.HandleAsync(command);
@@ -91,7 +122,7 @@ public class SubmitWorkHandlerTests
 
         var repository = new Mock<ISubmissionRepository>();
 
-        var handler = new SubmitWorkHandler(currentUser.Object, clock.Object, assignmentReader.Object, repository.Object);
+        var handler = new SubmitWorkHandler(currentUser.Object, clock.Object, assignmentReader.Object, ActiveMembership(), repository.Object);
         var command = new SubmitWorkCommand(Guid.NewGuid(), "   ", null);
 
         var result = await handler.HandleAsync(command);
@@ -117,7 +148,7 @@ public class SubmitWorkHandlerTests
         var repository = new Mock<ISubmissionRepository>();
         repository.Setup(x => x.AddAsync(It.IsAny<Submission>()))
             .ReturnsAsync(Result.Failure(new("DuplicateSubmission", "Važeća predaja već postoji.")));
-        var handler = new SubmitWorkHandler(student.Object, clock.Object, assignments.Object, repository.Object);
+        var handler = new SubmitWorkHandler(student.Object, clock.Object, assignments.Object, ActiveMembership(), repository.Object);
 
         var result = await handler.HandleAsync(new SubmitWorkCommand(assignmentId, "Moj rad", null));
 
@@ -148,7 +179,7 @@ public class SubmitWorkHandlerTests
 
         var repository = new Mock<ISubmissionRepository>();
 
-        var handler = new SubmitWorkHandler(currentUser.Object, clock.Object, assignmentReader.Object, repository.Object);
+        var handler = new SubmitWorkHandler(currentUser.Object, clock.Object, assignmentReader.Object, ActiveMembership(), repository.Object);
         var command = new SubmitWorkCommand(Guid.NewGuid(), "Moj rad", null);
 
         var result = await handler.HandleAsync(command);
@@ -179,7 +210,7 @@ public class SubmitWorkHandlerTests
 
         var repository = new Mock<ISubmissionRepository>();
 
-        var handler = new SubmitWorkHandler(currentUser.Object, clock.Object, assignmentReader.Object, repository.Object);
+        var handler = new SubmitWorkHandler(currentUser.Object, clock.Object, assignmentReader.Object, ActiveMembership(), repository.Object);
         var command = new SubmitWorkCommand(Guid.NewGuid(), "Moj rad", null);
 
         var result = await handler.HandleAsync(command);
@@ -210,7 +241,7 @@ public class SubmitWorkHandlerTests
         var repository = new Mock<ISubmissionRepository>();
         repository.Setup(x => x.AddAsync(It.IsAny<Submission>())).ReturnsAsync(Result.Success());
 
-        var handler = new SubmitWorkHandler(currentUser.Object, clock.Object, assignmentReader.Object, repository.Object);
+        var handler = new SubmitWorkHandler(currentUser.Object, clock.Object, assignmentReader.Object, ActiveMembership(), repository.Object);
         var command = new SubmitWorkCommand(Guid.NewGuid(), "Moj rad", null);
 
         var result = await handler.HandleAsync(command);
@@ -239,7 +270,7 @@ public class SubmitWorkHandlerTests
 
         var repository = new Mock<ISubmissionRepository>();
 
-        var handler = new SubmitWorkHandler(currentUser.Object, clock.Object, assignmentReader.Object, repository.Object);
+        var handler = new SubmitWorkHandler(currentUser.Object, clock.Object, assignmentReader.Object, ActiveMembership(), repository.Object);
         var command = new SubmitWorkCommand(Guid.NewGuid(), "Moj rad", null);
 
         var result = await handler.HandleAsync(command);

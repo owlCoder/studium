@@ -68,7 +68,7 @@ test("asistent u sekciji Predajem vidi oznaku Asistent, a upisani predmeti nemaj
     renderHomeSections(container, { teaching: [bp], enrolled: [ers] }, fakeDocument);
 
     assert.equal(section(container, "predajem").byClass("offering-card__role").textContent, "Asistent");
-    assert.equal(section(container, "upisan-sam").byClass("offering-card__role"), null);
+    assert.equal(section(container, "upisan-sam").byClass("offering-card__role").exists, false);
 });
 
 test("student koji nigde ne predaje ne vidi sekciju Predajem", () => {

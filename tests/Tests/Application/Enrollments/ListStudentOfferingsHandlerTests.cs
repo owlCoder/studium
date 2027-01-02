@@ -27,10 +27,11 @@ public sealed class ListStudentOfferingsHandlerTests
         var result = await new ListStudentOfferingsHandler(reader.Object).HandleAsync(studentId);
 
         // Assert
+        var names = result.Value is IReadOnlyList<EnrolledOfferingDto> offerings ? offerings.Select(x => x.CourseName) : Array.Empty<string>();
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
-            Assert.That(result.Value!.Select(x => x.CourseName), Is.EqualTo(new[]
+            Assert.That(names, Is.EqualTo(new[]
             {
                 "Elementi razvoja softvera",
                 "Osnove informacione bezbednosti",

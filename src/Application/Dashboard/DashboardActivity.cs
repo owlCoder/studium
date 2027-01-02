@@ -4,7 +4,7 @@ public sealed class DashboardActivity
 {
     public DashboardActivity(string activityType, Guid offeringId, Guid itemId, string title)
     {
-        ActivityType = activityType ?? string.Empty;
+        ActivityType = activityType;
         OfferingId = offeringId;
         ItemId = itemId;
         Title = title;

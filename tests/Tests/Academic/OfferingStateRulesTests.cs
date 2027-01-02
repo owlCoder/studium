@@ -97,7 +97,7 @@ public sealed class OfferingStateRulesTests
         var offerings = new InMemoryCourseOfferingRepository();
 
         var yearId = (await new CreateAcademicYearHandler(years).HandleAsync(
-            new CreateAcademicYearCommand("2026/2027", new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)))).Value;
+            new CreateAcademicYearCommand(TestUsers.Admin,"2026/2027", new DateTime(2026, 10, 1), new DateTime(2027, 9, 30)))).Value;
 
         var handler = new CreateCourseOfferingHandler(offerings, years, courses);
         var admin = new UserContext(Guid.NewGuid(), UserRole.Administrator);

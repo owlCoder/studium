@@ -4,6 +4,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Application.Users;
 using Domain.Users;
+using System.Linq;
+using Domain.Common;
 
 namespace Infrastructure.Users;
 
@@ -51,52 +53,123 @@ public sealed class InMemoryUserRepository : IUserRepository
         }
     }
 
-    public Task AddAsync(User user, CancellationToken cancellationToken = default)
+    public Task<Result> AddAsync(User user, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(user);
+        if (user is null)
+        {
+            return Task.FromResult(Result.Failure(UserErrorCodes.UserRequired));
+        }
 
         lock (_gate)
         {
-            AddCore(user);
+            return Task.FromResult(AddCore(user));
         }
-
-        return Task.CompletedTask;
     }
 
-    public Task UpdateAsync(User user, CancellationToken cancellationToken = default)
+    public Task<Result> UpdateAsync(User user, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(user);
+        if (user is null)
+        {
+            return Task.FromResult(Result.Failure(UserErrorCodes.UserRequired));
+        }
 
         lock (_gate)
         {
             if (!_usersById.TryGetValue(user.Id, out var existing))
             {
-                throw new InvalidOperationException("Korisnik ne postoji.");
+                return Task.FromResult(Result.Failure(UserErrorCodes.UserNotFound));
             }
             if (_idsByUsername.TryGetValue(user.Username, out var ownerId) && ownerId != user.Id)
             {
-                throw new InvalidOperationException("Korisničko ime je već zauzeto.");
+                return Task.FromResult(Result.Failure(UserErrorCodes.UsernameTaken));
             }
             _idsByUsername.Remove(existing.Username);
             _usersById[user.Id] = user;
             _idsByUsername[user.Username] = user.Id;
+            return Task.FromResult(Result.Success());
         }
-
-        return Task.CompletedTask;
     }
 
-    
-    private void AddCore(User user)
+    public Task<Result> TryDeactivateAsync(
+        Guid actorId,
+        Guid targetUserId,
+        CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromResult(
+                Result.Failure(UserErrors.RequestCancelled));
+        }
+
+        lock (_gate)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return Task.FromResult(
+                    Result.Failure(UserErrors.RequestCancelled));
+            }
+
+            if (actorId == Guid.Empty ||
+                !_usersById.TryGetValue(actorId, out var actor))
+            {
+                return Task.FromResult(
+                    Result.Failure(UserErrors.ActorNotAuthenticated));
+            }
+
+            if (actor.Role != UserRole.Administrator || !actor.IsActive)
+            {
+                return Task.FromResult(
+                    Result.Failure(UserErrors.ActorNotAuthorized));
+            }
+
+            if (targetUserId == Guid.Empty)
+            {
+                return Task.FromResult(
+                    Result.Failure(UserErrors.InvalidTargetUserId));
+            }
+
+            if (!_usersById.TryGetValue(targetUserId, out var target))
+            {
+                return Task.FromResult(
+                    Result.Failure(UserErrors.UserNotFound));
+            }
+
+            if (target.Status == UserStatus.Inactive)
+            {
+                return Task.FromResult(
+                    Result.Failure(UserErrors.UserAlreadyInactive));
+            }
+
+            if (target.Role == UserRole.Administrator && target.IsActive)
+            {
+                var activeAdministratorCount = _usersById.Values.Count(user =>
+                    user.Role == UserRole.Administrator && user.IsActive);
+
+                if (activeAdministratorCount <= 1)
+                {
+                    return Task.FromResult(
+                        Result.Failure(UserErrors.LastActiveAdministrator));
+                }
+            }
+
+            var deactivationResult = target.TryDeactivate();
+
+            return Task.FromResult(deactivationResult);
+        }
+    }
+
+    private Result AddCore(User user)
     {
         if (_usersById.ContainsKey(user.Id))
         {
-            throw new InvalidOperationException("Korisnik sa istim ID-em već postoji.");
+            return Result.Failure(UserErrorCodes.UserIdTaken);
         }
         if (_idsByUsername.ContainsKey(user.Username))
         {
-            throw new InvalidOperationException("Korisničko ime je već zauzeto.");
+            return Result.Failure(UserErrorCodes.UsernameTaken);
         }
         _usersById[user.Id] = user;
         _idsByUsername[user.Username] = user.Id;
+        return Result.Success();
     }
 }

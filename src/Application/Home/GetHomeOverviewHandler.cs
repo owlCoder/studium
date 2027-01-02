@@ -48,7 +48,7 @@ public sealed class GetHomeOverviewHandler
             return Result<HomeOverviewDto>.Failure(offerings.Error, new HomeOverviewDto());
         }
 
-        var mine = offerings.Value!;
+        var mine = offerings.Value is MyOfferingsDto value ? value : new MyOfferingsDto();
 
         // Izvođenje koje korisnik predaje nema bedž otvorenih obaveza, pa je broj 0.
         var teaching = mine.Teaching

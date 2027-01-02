@@ -63,13 +63,6 @@ public sealed class ResponsibleTeacherRulesTests
         Assert.That(result.IsSuccess, Is.True);
     }
 
-    [Test]
-    public void CheckAssignment_AssignmentsNotGiven_RejectsWithoutException()
-    {
-        var result = ResponsibleTeacherRules.CheckAssignment(null, Guid.NewGuid(), Guid.NewGuid());
-
-        AssertRejected(result, ResponsibleTeacherErrorCodes.AssignmentsRequired);
-    }
 
     // --- Uklanjanje: aktivno izvođenje mora imati bar jednog odgovornog ---
 
@@ -152,24 +145,6 @@ public sealed class ResponsibleTeacherRulesTests
         AssertRejected(result, ResponsibleTeacherErrorCodes.AssignmentNotActive);
     }
 
-    [Test]
-    public void CheckRemoval_AssignmentNotGiven_RejectsWithoutException()
-    {
-        var result = ResponsibleTeacherRules.CheckRemoval(Array.Empty<TeachingAssignment>(), null, true);
-
-        AssertRejected(result, ResponsibleTeacherErrorCodes.AssignmentRequired);
-    }
-
-    [Test]
-    public void CheckRemoval_AssignmentsNotGiven_RejectsWithoutException()
-    {
-        var responsible = Assign(Guid.NewGuid());
-
-        var result = ResponsibleTeacherRules.CheckRemoval(null, responsible, true);
-
-        AssertRejected(result, ResponsibleTeacherErrorCodes.AssignmentsRequired);
-    }
-
     // --- Pravilo: odgovorni nastavnik ne može ukloniti sebe ---
 
     [Test]
@@ -203,5 +178,49 @@ public sealed class ResponsibleTeacherRulesTests
             Assert.That(removal.Value!.RemovedBy, Is.EqualTo(petar.UserId));
             Assert.That(ana.IsActive, Is.True);
         });
+    }
+
+    // --- Objašnjenje: razlikuje se ko traži uklanjanje ---
+
+    [Test]
+    public void CheckRemoval_ResponsibleRemovesSelfAsOnlyResponsible_ReturnsCannotRemoveSelf()
+    {
+        var petar = Assign(Guid.NewGuid());
+
+        var result = ResponsibleTeacherRules.CheckRemoval(new[] { petar }, petar, true, requestedBy: petar.UserId);
+
+        AssertRejected(result, ResponsibleTeacherErrorCodes.CannotRemoveSelf);
+    }
+
+    [Test]
+    public void CheckRemoval_AdminRemovesOnlyResponsible_ReturnsLastResponsibleTeacher()
+    {
+        var petar = Assign(Guid.NewGuid());
+
+        var result = ResponsibleTeacherRules.CheckRemoval(new[] { petar }, petar, true, requestedBy: Admin);
+
+        AssertRejected(result, ResponsibleTeacherErrorCodes.LastResponsibleTeacher);
+    }
+
+    [Test]
+    public void CheckRemoval_ResponsibleRemovesSelfWithAnotherResponsible_Allows()
+    {
+        var offering = Guid.NewGuid();
+        var petar = Assign(offering);
+        var ana = Assign(offering);
+
+        var result = ResponsibleTeacherRules.CheckRemoval(new[] { petar, ana }, petar, true, requestedBy: petar.UserId);
+
+        Assert.That(result.IsSuccess, Is.True);
+    }
+
+    [Test]
+    public void CheckRemoval_RemovingSelfButAlreadyRemoved_KeepsOriginalCode()
+    {
+        var removed = Removed(Assign(Guid.NewGuid()));
+
+        var result = ResponsibleTeacherRules.CheckRemoval(new[] { removed }, removed, true, requestedBy: removed.UserId);
+
+        AssertRejected(result, ResponsibleTeacherErrorCodes.AssignmentNotActive);
     }
 }

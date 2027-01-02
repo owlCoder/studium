@@ -18,9 +18,9 @@ public sealed class GetHomeOverviewHandlerTests
     private readonly Guid _oib = Guid.NewGuid();
     private readonly Guid _bp = Guid.NewGuid();
 
-    private Mock<IStaffOfferingsReader> _staff = null!;
-    private Mock<IStudentOfferingsReader> _student = null!;
-    private Mock<IOpenActivityCounter> _counter = null!;
+    private Mock<IStaffOfferingsReader> _staff = new();
+    private Mock<IStudentOfferingsReader> _student = new();
+    private Mock<IOpenActivityCounter> _counter = new();
 
 
     private static readonly FeatureRegistry AssignmentsOnly = new(new[]
@@ -53,9 +53,10 @@ public sealed class GetHomeOverviewHandlerTests
         _counter.Setup(x => x.CountOpenAsync(_userId, offeringId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<int>.Success(count));
 
-    private GetHomeOverviewHandler Handler(FeatureRegistry? registry = null) =>
-        new(new ListMyOfferingsHandler(_staff.Object, _student.Object), _counter.Object,
-            registry ?? AssignmentsOnly);
+    private GetHomeOverviewHandler Handler() => Handler(AssignmentsOnly);
+
+    private GetHomeOverviewHandler Handler(FeatureRegistry registry) =>
+        new(new ListMyOfferingsHandler(_staff.Object, _student.Object), _counter.Object, registry);
 
     [Test]
     public async Task SpajaIzvodjenjaUloguIBrojOtvorenihAktivnostiUJedanOdgovor()
@@ -67,7 +68,7 @@ public sealed class GetHomeOverviewHandlerTests
         SetupOpen(_ers, 2);
         SetupOpen(_oib, 0);
 
-        var result = (await Handler().HandleAsync(_userId)).Value!;
+        var result = ValueOf(await Handler().HandleAsync(_userId));
 
         var teaching = result.Teaching.Single();
         var ers = result.Enrolled.Single(x => x.OfferingId == _ers);
@@ -94,7 +95,7 @@ public sealed class GetHomeOverviewHandlerTests
         SetupStaff(new TeachingOfferingDto(_bp, "Baze podataka", "2026/27", Responsibility.Teacher));
         SetupStudent(new EnrolledOfferingDto(_ers, "Elementi razvoja softvera", "2026/27"));
 
-        var result = (await Handler().HandleAsync(_userId)).Value!;
+        var result = ValueOf(await Handler().HandleAsync(_userId));
 
         Assert.Multiple(() =>
         {
@@ -118,7 +119,7 @@ public sealed class GetHomeOverviewHandlerTests
     {
         SetupStudent(new EnrolledOfferingDto(_ers, "Elementi razvoja softvera", "2026/27"));
 
-        var result = (await Handler(AssignmentsOnly).HandleAsync(_userId)).Value!;
+        var result = ValueOf(await Handler(AssignmentsOnly).HandleAsync(_userId));
 
         var rels = result.Enrolled.Single().Links.Select(link => link.Rel).ToArray();
         Assert.Multiple(() =>
@@ -136,7 +137,7 @@ public sealed class GetHomeOverviewHandlerTests
             new EnrolledOfferingDto(_oib, "Osnove informacione bezbednosti", "2026/27"),
             new EnrolledOfferingDto(_ers, "Elementi razvoja softvera", "2026/27"));
 
-        var result = (await Handler().HandleAsync(_userId)).Value!;
+        var result = ValueOf(await Handler().HandleAsync(_userId));
 
         var all = result.Teaching.Select(x => x.OfferingId)
             .Concat(result.Enrolled.Select(x => x.OfferingId))
@@ -159,13 +160,13 @@ public sealed class GetHomeOverviewHandlerTests
         SetupOpen(_ers, 1);
         var handler = Handler();
 
-        var first = (await handler.HandleAsync(_userId)).Value!;
+        var first = ValueOf(await handler.HandleAsync(_userId));
 
 
         SetupStudent(new EnrolledOfferingDto(_oib, "Osnove informacione bezbednosti", "2026/27"));
         SetupOpen(_oib, 3);
 
-        var second = (await handler.HandleAsync(_userId)).Value!;
+        var second = ValueOf(await handler.HandleAsync(_userId));
 
         Assert.Multiple(() =>
         {
@@ -197,7 +198,7 @@ public sealed class GetHomeOverviewHandlerTests
     [Test]
     public async Task KorisnikBezIzvodjenja_DobijaPrazanPregled()
     {
-        var result = (await Handler().HandleAsync(_userId)).Value!;
+        var result = ValueOf(await Handler().HandleAsync(_userId));
 
         Assert.Multiple(() =>
         {
@@ -217,8 +218,8 @@ public sealed class GetHomeOverviewHandlerTests
         {
             Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error, Is.EqualTo(HomeErrorCodes.UserRequired));
-            Assert.That(result.Value!.Teaching, Is.Empty);
-            Assert.That(result.Value!.Enrolled, Is.Empty);
+            Assert.That(result.Value, Has.Property("Teaching").Empty);
+            Assert.That(result.Value, Has.Property("Enrolled").Empty);
         });
 
         _staff.Verify(x => x.ListActiveForUserAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -244,4 +245,8 @@ public sealed class GetHomeOverviewHandlerTests
             Assert.That(result.Error, Is.EqualTo("RequestCancelled"));
         });
     }
+
+    // Vrednost uspešnog rezultata; ako je nema, prazan pregled (bez null).
+    private static HomeOverviewDto ValueOf(Result<HomeOverviewDto> result) =>
+        result.Value is HomeOverviewDto value ? value : new HomeOverviewDto();
 }

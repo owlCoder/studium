@@ -1,22 +1,8 @@
 using Domain.Users;
+using Result = Domain.Common.Result;
 
 namespace Application.Users;
 
-/// Akter nije identifikovan ili ne postoji. HTTP 401.
-public sealed class ActorNotAuthenticatedException : Exception
-{
-    public ActorNotAuthenticatedException()
-        : base("Akter nije identifikovan.") { }
-}
-
-/// Akter postoji, ali nije administrator. HTTP 403.
-public sealed class ActorNotAuthorizedException : Exception
-{
-    public ActorNotAuthorizedException()
-        : base("Samo administrator može da izvrši ovu radnju.") { }
-}
-
-/// Server-side provera da je akter administrator. Ne zavisi od tuđih fajlova.
 public sealed class AdministratorGuard
 {
     private readonly IUserRepository _users;
@@ -26,13 +12,51 @@ public sealed class AdministratorGuard
         _users = users;
     }
 
-    public async Task EnsureAdministratorAsync(Guid actorId, CancellationToken cancellationToken = default)
+    public async Task<Domain.Results.Result> CheckAdministratorAsync(Guid actorId, CancellationToken cancellationToken = default)
     {
         var actor = await _users.GetByIdAsync(actorId, cancellationToken);
         if (actor is null)
-            throw new ActorNotAuthenticatedException();
+        {
+            return Domain.Results.Result.Failure(new Domain.Results.Error(ActivationErrorCodes.NotAuthenticated, "Akter nije identifikovan."));
+        }
+        if (actor.Role != UserRole.Administrator || !actor.IsActive)
+        {
+            return Domain.Results.Result.Failure(new Domain.Results.Error(ActivationErrorCodes.NotAuthorized, "Samo administrator može da izvrši ovu radnju."));
+        }
+        return Domain.Results.Result.Success();
+    }
 
-        if (actor.Role != UserRole.Administrator)
-            throw new ActorNotAuthorizedException();
+    public async Task<Result> AuthorizeAdministratorAsync(
+        Guid actorId,
+        CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Result.Failure(UserErrors.RequestCancelled);
+        }
+
+        if (actorId == Guid.Empty)
+        {
+            return Result.Failure(UserErrors.ActorNotAuthenticated);
+        }
+
+        var actor = await _users.GetByIdAsync(actorId, cancellationToken);
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Result.Failure(UserErrors.RequestCancelled);
+        }
+
+        if (actor is null)
+        {
+            return Result.Failure(UserErrors.ActorNotAuthenticated);
+        }
+
+        if (actor.Role != UserRole.Administrator || !actor.IsActive)
+        {
+            return Result.Failure(UserErrors.ActorNotAuthorized);
+        }
+
+        return Result.Success();
     }
 }

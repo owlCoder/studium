@@ -25,7 +25,7 @@ public sealed class AddMaterialExternalLinkHandlerTests
     {
         _materials = new InMemoryMaterialRepository();
         _links = new InMemoryMaterialExternalLinkRepository();
-        _material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", null);
+        _material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", string.Empty);
         await _materials.AddAsync(_material);
     }
 
@@ -56,10 +56,10 @@ public sealed class AddMaterialExternalLinkHandlerTests
         var result = await AddAsync(TeacherId, "https://example.org/video-1");
 
         Assert.That(result.IsSuccess, Is.True);
-        var saved = await _links.GetByIdAsync(result.Value);
+        var saved = (await _links.GetByIdAsync(result.Value)).Value;
         Assert.Multiple(() =>
         {
-            Assert.That(saved!.MaterialId, Is.EqualTo(_material.Id));
+            Assert.That(saved.MaterialId, Is.EqualTo(_material.Id));
             Assert.That(saved.Url.AbsoluteUri, Is.EqualTo("https://example.org/video-1"));
         });
     }
@@ -82,8 +82,8 @@ public sealed class AddMaterialExternalLinkHandlerTests
     {
         var result = await AddAsync(TeacherId, "  https://example.org/a  ");
 
-        var saved = await _links.GetByIdAsync(result.Value);
-        Assert.That(saved!.Url.AbsoluteUri, Is.EqualTo("https://example.org/a"));
+        var saved = (await _links.GetByIdAsync(result.Value)).Value;
+        Assert.That(saved.Url.AbsoluteUri, Is.EqualTo("https://example.org/a"));
     }
 
     // Negativno ponašanje
@@ -111,7 +111,7 @@ public sealed class AddMaterialExternalLinkHandlerTests
     [Test]
     public async Task HandleAsync_TeacherOfAnotherOffering_IsDenied()
     {
-        var otherMaterial = new Material(Guid.NewGuid(), Guid.NewGuid(), "Drugi predmet", null);
+        var otherMaterial = new Material(Guid.NewGuid(), Guid.NewGuid(), "Drugi predmet", string.Empty);
         await _materials.AddAsync(otherMaterial);
 
         var result = await AddAsync(TeacherId, "https://example.org/video", otherMaterial.Id);

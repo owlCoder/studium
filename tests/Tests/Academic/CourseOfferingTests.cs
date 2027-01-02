@@ -28,7 +28,7 @@ public class CourseOfferingTests
     }
 
     private static CreateAcademicYearCommand Year(string label) =>
-        new(label, new DateTime(2026, 10, 1), new DateTime(2027, 9, 30));
+                new(Admin, label, new DateTime(2026, 10, 1), new DateTime(2027, 9, 30));
 
     // Kreiranje akademske godine preko Result<Guid>.
     private static async Task<Guid> CreateYear(CreateAcademicYearHandler handler, string label)

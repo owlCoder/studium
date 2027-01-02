@@ -1,4 +1,5 @@
 using System.Text;
+using Application.Materials;
 using Infrastructure.Materials;
 using NUnit.Framework;
 
@@ -34,11 +35,12 @@ public sealed class LocalDiskAttachmentFileStorageTests
 
         var saved = await storage.SaveAsync(new MemoryStream(bytes));
         Assert.That(saved.IsSuccess, Is.True);
-        await using var stream = await storage.OpenReadAsync(saved.Value);
+        var opened = await storage.OpenReadAsync(saved.Value);
+        Assert.That(opened.IsSuccess, Is.True);
+        await using var stream = opened.Value;
 
-        Assert.That(stream, Is.Not.Null);
         using var copy = new MemoryStream();
-        await stream!.CopyToAsync(copy);
+        await stream.CopyToAsync(copy);
         Assert.That(copy.ToArray(), Is.EqualTo(bytes));
     }
 
@@ -56,11 +58,18 @@ public sealed class LocalDiskAttachmentFileStorageTests
     }
 
     [Test]
-    public void Constructor_CreatesMissingRootDirectory()
+    public async Task SaveAsync_CreatesMissingRootDirectory()
     {
-        _ = new LocalDiskAttachmentFileStorage(_root);
+        var storage = new LocalDiskAttachmentFileStorage(_root);
+        Assert.That(Directory.Exists(_root), Is.False, "Konstruktor ne sme da dira disk.");
 
-        Assert.That(Directory.Exists(_root), Is.True);
+        var saved = await storage.SaveAsync(new MemoryStream(new byte[] { 1 }));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved.IsSuccess, Is.True);
+            Assert.That(Directory.Exists(_root), Is.True);
+        });
     }
 
     // Granično ponašanje
@@ -71,10 +80,11 @@ public sealed class LocalDiskAttachmentFileStorageTests
         var storage = new LocalDiskAttachmentFileStorage(_root);
 
         var saved = await storage.SaveAsync(new MemoryStream());
-        await using var stream = await storage.OpenReadAsync(saved.Value);
+        var opened = await storage.OpenReadAsync(saved.Value);
+        await using var stream = opened.Value;
 
-        Assert.That(stream, Is.Not.Null);
-        Assert.That(stream!.Length, Is.EqualTo(0));
+        Assert.That(opened.IsSuccess, Is.True);
+        Assert.That(stream.Length, Is.EqualTo(0));
     }
 
     [Test]
@@ -84,21 +94,32 @@ public sealed class LocalDiskAttachmentFileStorageTests
         var source = new MemoryStream(new byte[] { 9, 8, 7, 6 }) { Position = 2 };
 
         var saved = await storage.SaveAsync(source);
-        await using var stream = await storage.OpenReadAsync(saved.Value);
+        await using var stream = (await storage.OpenReadAsync(saved.Value)).Value;
 
-        Assert.That(stream!.Length, Is.EqualTo(2));
+        Assert.That(stream.Length, Is.EqualTo(2));
     }
 
     // Negativno ponašanje
 
+    // Nezadat koren ne obara konstruktor, nego svaka operacija vraća neuspeh (ADR-0005).
     [TestCase(null)]
     [TestCase("")]
     [TestCase("   ")]
-    public void Constructor_WithoutRootPath_Throws(string? rootPath)
+    public async Task WithoutRootPath_OperationsReturnFailure(string? rootPath)
     {
-        Assert.That(
-            () => new LocalDiskAttachmentFileStorage(rootPath!),
-            Throws.TypeOf<ArgumentException>());
+        var storage = new LocalDiskAttachmentFileStorage(rootPath!);
+
+        var saved = await storage.SaveAsync(new MemoryStream(new byte[] { 1 }));
+        var opened = await storage.OpenReadAsync(Guid.NewGuid().ToString("N"));
+        var deleted = await storage.DeleteAsync(Guid.NewGuid().ToString("N"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved.Error.Code, Is.EqualTo("prilog.cuvanje_neuspesno"));
+            Assert.That(opened.Error.Code, Is.EqualTo("prilog.citanje_neuspesno"));
+            Assert.That(opened.Value, Is.SameAs(Stream.Null));
+            Assert.That(deleted.Error.Code, Is.EqualTo("prilog.cuvanje_neuspesno"));
+        });
     }
 
     [Test]
@@ -141,11 +162,12 @@ public sealed class LocalDiskAttachmentFileStorageTests
 
         var saved = await storage.SaveAsync(new MemoryStream(new byte[] { 1 }), source.Token);
 
+        // Otkazan zahtev ne dira disk, pa se ni direktorijum ne pravi.
         Assert.Multiple(() =>
         {
             Assert.That(saved.IsFailure, Is.True);
             Assert.That(saved.Error.Code, Is.EqualTo("zahtev.otkazan"));
-            Assert.That(Directory.GetFiles(_root), Is.Empty);
+            Assert.That(Directory.Exists(_root), Is.False);
         });
     }
 
@@ -166,13 +188,53 @@ public sealed class LocalDiskAttachmentFileStorageTests
     }
 
     [Test]
-    public async Task OpenReadAsync_UnknownKey_ReturnsNull()
+    public async Task OpenReadAsync_UnknownKey_ReturnsContentMissing()
     {
         var storage = new LocalDiskAttachmentFileStorage(_root);
 
-        var stream = await storage.OpenReadAsync(Guid.NewGuid().ToString("N"));
+        var opened = await storage.OpenReadAsync(Guid.NewGuid().ToString("N"));
 
-        Assert.That(stream, Is.Null);
+        AssertContentMissing(opened);
+    }
+
+    [Test]
+    public async Task OpenReadAsync_WhenCancelled_ReturnsCancelledWithoutThrowing()
+    {
+        var storage = new LocalDiskAttachmentFileStorage(_root);
+        var saved = await storage.SaveAsync(new MemoryStream(new byte[] { 1 }));
+        using var source = new CancellationTokenSource();
+        await source.CancelAsync();
+
+        var opened = await storage.OpenReadAsync(saved.Value, source.Token);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(opened.Error.Code, Is.EqualTo("zahtev.otkazan"));
+            Assert.That(opened.Value, Is.SameAs(Stream.Null));
+        });
+    }
+
+    // Datoteka postoji, ali je drugi proces drži zaključanu, pa je disk ne da na čitanje.
+    [Test]
+    public async Task OpenReadAsync_WhenFileIsLocked_ReturnsReadFailedWithoutRevealingPath()
+    {
+        var storage = new LocalDiskAttachmentFileStorage(_root);
+        var saved = await storage.SaveAsync(new MemoryStream(new byte[] { 1 }));
+        var path = Path.Combine(_root, saved.Value);
+
+        MaterialResult<Stream> opened;
+        await using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            opened = await storage.OpenReadAsync(saved.Value);
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(opened.Error.Code, Is.EqualTo("prilog.citanje_neuspesno"));
+            Assert.That(opened.Error.Message, Is.EqualTo("Sadržaj priloga nije pročitan."));
+            Assert.That(opened.Error.Message, Does.Not.Contain(_root));
+            Assert.That(opened.Value, Is.SameAs(Stream.Null));
+        });
     }
 
     [TestCase(null)]
@@ -180,13 +242,13 @@ public sealed class LocalDiskAttachmentFileStorageTests
     [TestCase("..\\..\\secret.txt")]
     [TestCase("../../secret.txt")]
     [TestCase("not-a-storage-key")]
-    public async Task OpenReadAsync_InvalidKey_ReturnsNull(string? key)
+    public async Task OpenReadAsync_InvalidKey_ReturnsContentMissing(string? key)
     {
         var storage = new LocalDiskAttachmentFileStorage(_root);
 
-        var stream = await storage.OpenReadAsync(key!);
+        var opened = await storage.OpenReadAsync(key!);
 
-        Assert.That(stream, Is.Null);
+        AssertContentMissing(opened);
     }
 
     [Test]
@@ -195,17 +257,28 @@ public sealed class LocalDiskAttachmentFileStorageTests
         var storage = new LocalDiskAttachmentFileStorage(_root);
         var outsideKey = Guid.NewGuid().ToString("N");
         var outsidePath = Path.Combine(Path.GetDirectoryName(_root)!, outsideKey);
+        Directory.CreateDirectory(Path.GetDirectoryName(_root)!);
         await File.WriteAllTextAsync(outsidePath, "van skladista");
 
         try
         {
-            var stream = await storage.OpenReadAsync(outsideKey);
-            Assert.That(stream, Is.Null);
+            var opened = await storage.OpenReadAsync(outsideKey);
+            AssertContentMissing(opened);
         }
         finally
         {
             File.Delete(outsidePath);
         }
+    }
+
+    private static void AssertContentMissing(MaterialResult<Stream> opened)
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(opened.IsFailure, Is.True);
+            Assert.That(opened.Error.Code, Is.EqualTo("prilog.sadrzaj_nedostaje"));
+            Assert.That(opened.Value, Is.SameAs(Stream.Null));
+        });
     }
 
     /// <summary>Tok koji pri prvom čitanju otkaže zahtev i vrati deo sadržaja.</summary>

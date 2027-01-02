@@ -210,4 +210,56 @@ public sealed class SearchCoursesHandlerTests
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CourseErrorCodes.RequestCancelled));
     }
+
+    [Test]
+    public async Task HandleAsync_ReturnsAllMatchingCourses()
+    {
+        var (handler, _) = Create(
+            CourseOf("ERS", "Razvoj softvera"),
+            CourseOf("PRS", "Razvoj sistema"),
+            CourseOf("OIB", "Bezbednost"));
+
+        var result = await SearchAsync(handler, "razvoj");
+
+        Assert.That(result.Select(x => x.Code), Is.EqualTo(new[] { "ERS", "PRS" }));
+    }
+
+    [Test]
+    public async Task HandleAsync_ReturnsActiveAndDeactivatedCourses_Together()
+    {
+        var (handler, _) = Create(
+            new Course(Guid.NewGuid(), "ERS", "Razvoj softvera", ""),
+            new Course(Guid.NewGuid(), "BP", "Razvoj baza", "") { IsActive = false });
+
+        var result = await SearchAsync(handler, "razvoj");
+
+        Assert.That(result, Has.Count.EqualTo(2));
+        Assert.That(result.Single(x => x.Code == "BP").IsActive, Is.False);
+        Assert.That(result.Single(x => x.Code == "ERS").IsActive, Is.True);
+    }
+
+    [Test]
+    public async Task HandleAsync_PassesCancellationToken_ToReader()
+    {
+        var (handler, reader) = Create(CourseOf("ERS", "Razvoj softvera"));
+        using var source = new CancellationTokenSource();
+
+        await handler.HandleAsync("ers", source.Token);
+
+        reader.Verify(x => x.ListAsync(source.Token), Times.Once);
+    }
+
+    [Test]
+    public async Task HandleAsync_TreatsCancellationWithoutCancelledToken_AsUnavailable()
+    {
+        var reader = new Mock<ICourseReader>();
+        reader.Setup(x => x.ListAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new OperationCanceledException());
+
+        var result = await new SearchCoursesHandler(reader.Object).HandleAsync("ers");
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(CourseErrorCodes.CoursesUnavailable));
+        Assert.That(result.Value, Is.Empty);
+    }
 }

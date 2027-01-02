@@ -1,5 +1,5 @@
 // Minimalan zamenski DOM za testove kartice, bez pregledača i bez paketa.
-// Postavljanje innerHTML baca grešku, pa test pada ako kartica ikad upiše HTML.
+// Nema innerHTML: ako ga kartica postavi, nastaje obično polje koje test kartice prepoznaje (bez izuzetka).
 
 export class FakeElement {
   constructor(tagName) {
@@ -8,19 +8,21 @@ export class FakeElement {
     this.id = "";
     this.children = [];
     this.attributes = new Map();
-    this._text = null;
+    this._text = "";
+    this._hasText = false;
     this.hidden = false;
     this.listeners = new Map();
   }
 
   addEventListener(type, listener) {
-    const list = this.listeners.get(type) ?? [];
+    const list = this.listeners.has(type) ? this.listeners.get(type) : [];
     list.push(listener);
     this.listeners.set(type, list);
   }
 
   click() {
-    for (const listener of this.listeners.get("click") ?? []) {
+    const listeners = this.listeners.has("click") ? this.listeners.get("click") : [];
+    for (const listener of listeners) {
       listener({ type: "click", target: this });
     }
   }
@@ -29,7 +31,11 @@ export class FakeElement {
   }
 
   getAttribute(name) {
-    return this.attributes.has(name) ? this.attributes.get(name) : null;
+    return this.attributes.has(name) ? this.attributes.get(name) : "";
+  }
+
+  hasAttribute(name) {
+    return this.attributes.has(name);
   }
 
   append(...nodes) {
@@ -41,16 +47,13 @@ export class FakeElement {
   }
 
   get textContent() {
-    return this._text ?? this.children.map(child => child.textContent).join("");
+    return this._hasText ? this._text : this.children.map(child => child.textContent).join("");
   }
 
   set textContent(value) {
     this._text = String(value);
+    this._hasText = true;
     this.children = [];
-  }
-
-  set innerHTML(_) {
-    throw new Error("Kartica ne sme da koristi innerHTML.");
   }
 
   find(predicate) {
@@ -59,17 +62,24 @@ export class FakeElement {
         return child;
       }
       const nested = child.find(predicate);
-      if (nested) {
+      if (nested.exists) {
         return nested;
       }
     }
-    return null;
+    return NOT_FOUND;
+  }
+
+  get exists() {
+    return this !== NOT_FOUND;
   }
 
   byClass(className) {
     return this.find(element => element.className === className);
   }
 }
+
+// Prazan element: find ga vraća kad ništa ne nađe (umesto null).
+const NOT_FOUND = new FakeElement("");
 
 export const fakeDocument = {
   createElement: tagName => new FakeElement(tagName)

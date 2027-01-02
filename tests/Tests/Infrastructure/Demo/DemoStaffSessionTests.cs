@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using Infrastructure.Demo;
 using Infrastructure.Identity;
+using Tests.Infrastructure.Identity;
 using NUnit.Framework;
 
 namespace Tests.Infrastructure.Demo;
@@ -17,8 +18,8 @@ public sealed class DemoStaffSessionTests
     {
         // Arrange
 
-        var sessions = new InMemorySessionReader();
-        var accounts = new InMemoryAccountStatusReader();
+        var sessions = IdentityTestFiles.Sessions();
+        var accounts = IdentityTestFiles.Accounts();
 
 
         // Act
@@ -39,8 +40,8 @@ public sealed class DemoStaffSessionTests
     public async Task StartForDemoAssistant_WhenCalled_SessionPointsToActiveDemoAssistant()
     {
         // Arrange
-        var sessions = new InMemorySessionReader();
-        var accounts = new InMemoryAccountStatusReader();
+        var sessions = IdentityTestFiles.Sessions();
+        var accounts = IdentityTestFiles.Accounts();
 
         // Act
         var token = DemoSession.StartForDemoAssistant(sessions, accounts);
@@ -61,8 +62,8 @@ public sealed class DemoStaffSessionTests
     public void StartForEachDemoUser_WhenCalled_ReturnsDifferentTokens()
     {
         // Arrange
-        var sessions = new InMemorySessionReader();
-        var accounts = new InMemoryAccountStatusReader();
+        var sessions = IdentityTestFiles.Sessions();
+        var accounts = IdentityTestFiles.Accounts();
 
         // Act
         var student = DemoSession.StartForDemoStudent(sessions, accounts);

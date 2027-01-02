@@ -15,8 +15,10 @@ public class InMemoryUserRepositoryTests
         var repo = new InMemoryUserRepository();
         await repo.AddAsync(NewUser("marko"));
 
-        Assert.ThrowsAsync<InvalidOperationException>(
-            () => repo.AddAsync(NewUser("  MARKO ")));
+        var result = await repo.AddAsync(NewUser("  MARKO "));
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error, Is.EqualTo(UserErrorCodes.UsernameTaken));
     }
 
     [Test]
@@ -26,15 +28,8 @@ public class InMemoryUserRepositoryTests
 
         var tasks = Enumerable.Range(0, 50).Select(_ => Task.Run(async () =>
         {
-            try
-            {
-                await repo.AddAsync(NewUser("Marko"));
-                return true;
-            }
-            catch (InvalidOperationException)
-            {
-                return false;
-            }
+            var result = await repo.AddAsync(NewUser("Marko"));
+            return result.IsSuccess;
         }));
 
         var results = await Task.WhenAll(tasks);
@@ -65,6 +60,8 @@ public class InMemoryUserRepositoryTests
 
         var conflicting = new User(second.Id, "Ime", "Prezime", "marko", UserRole.Student);
 
-        Assert.ThrowsAsync<InvalidOperationException>(() => repo.UpdateAsync(conflicting));
+        var result = await repo.UpdateAsync(conflicting);
+
+        Assert.That(result.Error, Is.EqualTo(UserErrorCodes.UsernameTaken));
     }
 }
