@@ -16,7 +16,7 @@ public sealed class ListMyNotificationsHandlerTests
             new SourceReference(SourceType.Material, Guid.NewGuid()),
             summary,
             $"content-published:{Guid.NewGuid()}",
-            createdAt);
+            createdAt).Value!;
 
     [Test]
     public async Task HandleAsync_ReturnsOnlyRecipientsNotifications()
@@ -34,7 +34,7 @@ public sealed class ListMyNotificationsHandlerTests
 
         var result = await new ListMyNotificationsHandler(reader.Object).HandleAsync(me);
 
-        Assert.That(result.Select(x => x.Summary), Is.EqualTo(new[] { "Moje" }));
+        Assert.That(result.Items.Select(x => x.Summary), Is.EqualTo(new[] { "Moje" }));
         reader.Verify(x => x.ListForRecipientAsync(me, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -54,7 +54,7 @@ public sealed class ListMyNotificationsHandlerTests
 
         var result = await new ListMyNotificationsHandler(reader.Object).HandleAsync(me);
 
-        Assert.That(result.Select(x => x.Summary), Is.EqualTo(new[] { "Najnovije", "Srednje", "Starije" }));
+        Assert.That(result.Items.Select(x => x.Summary), Is.EqualTo(new[] { "Najnovije", "Srednje", "Starije" }));
     }
 
     [Test]
@@ -67,16 +67,46 @@ public sealed class ListMyNotificationsHandlerTests
 
         var result = await new ListMyNotificationsHandler(reader.Object).HandleAsync(me);
 
-        Assert.That(result, Is.Empty);
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Items, Is.Empty);
+            Assert.That(result.UnreadCount, Is.EqualTo(0));
+        });
     }
 
     [Test]
-    public void HandleAsync_RejectsEmptyRecipient()
+    public async Task HandleAsync_EmptyRecipient_ReturnsEmptyListWithoutException()
     {
         var reader = new Mock<INotificationReader>();
 
-        Assert.That(
-            () => new ListMyNotificationsHandler(reader.Object).HandleAsync(Guid.Empty),
-            Throws.TypeOf<ArgumentException>());
+        var result = await new ListMyNotificationsHandler(reader.Object).HandleAsync(Guid.Empty);
+
+        Assert.That(result.Items, Is.Empty);
+        reader.Verify(x => x.ListForRecipientAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
+    public async Task HandleAsync_CountsOnlyUnread()
+    {
+        var me = Guid.NewGuid();
+        var read = CreateNotification(me, "Procitano", new DateTimeOffset(2026, 11, 8, 9, 0, 0, TimeSpan.Zero));
+        read.MarkAsRead();
+        IReadOnlyList<Notification> stored = new[]
+        {
+            read,
+            CreateNotification(me, "Novo 1", new DateTimeOffset(2026, 11, 9, 9, 0, 0, TimeSpan.Zero)),
+            CreateNotification(me, "Novo 2", new DateTimeOffset(2026, 11, 10, 9, 0, 0, TimeSpan.Zero))
+        };
+        var reader = new Mock<INotificationReader>();
+        reader.Setup(x => x.ListForRecipientAsync(me, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(stored);
+
+        var result = await new ListMyNotificationsHandler(reader.Object).HandleAsync(me);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Items, Has.Count.EqualTo(3));
+            Assert.That(result.UnreadCount, Is.EqualTo(2));
+        });
     }
 }

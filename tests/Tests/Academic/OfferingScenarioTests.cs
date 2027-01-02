@@ -26,7 +26,7 @@ public sealed class OfferingScenarioTests
     }
 
     private static CreateAcademicYearCommand ValidYear(string label = "2026/2027") =>
-        new(label, new DateTime(2026, 10, 1), new DateTime(2027, 9, 30));
+                new(TestUsers.Admin, label, new DateTime(2026, 10, 1), new DateTime(2027, 9, 30));
 
     private static CreateCourseOfferingCommand AsAdmin(Guid courseId, Guid yearId) =>
         new(new UserContext(Guid.NewGuid(), UserRole.Administrator), courseId, yearId);
@@ -58,7 +58,7 @@ public sealed class OfferingScenarioTests
     [Test]
     public async Task CreateYear_RejectsStartAfterEnd()
     {
-        var command = new CreateAcademicYearCommand(
+        var command = new CreateAcademicYearCommand(TestUsers.Admin,
             "2030/2031", new DateTime(2031, 9, 30), new DateTime(2030, 10, 1));
 
         var result = await _createYear.HandleAsync(command);

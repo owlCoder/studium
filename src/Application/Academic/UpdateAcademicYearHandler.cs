@@ -1,6 +1,7 @@
 
 using Domain.Academic;
 using Domain.Common;
+using Application.Access;   
 
 namespace Application.Academic;
 
@@ -17,6 +18,16 @@ public sealed class UpdateAcademicYearHandler
         UpdateAcademicYearCommand command,
         CancellationToken cancellationToken = default)
     {
+        
+        if (command.RequestedBy is null)
+        {
+            return Result.Failure("Korisnik nije prijavljen.");
+        }
+
+        if (command.RequestedBy.Role != UserRole.Administrator)
+        {
+            return Result.Failure("Samo administrator može izmeniti akademsku godinu.");
+        }
         var existing = await _repository.GetByIdAsync(
             command.Id, cancellationToken);
 

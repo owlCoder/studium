@@ -5,10 +5,12 @@ using System.Text;
 using System.Text.Json;
 using Api.Authentication;
 using Application.Materials;
+using Domain.Materials;
 using Infrastructure.Materials;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
 using NUnit.Framework;
 
 namespace Tests.Api;
@@ -124,13 +126,79 @@ public sealed class MaterialEndpointsApiTests
             Is.EqualTo("Samo nastavno osoblje izvođenja može kreirati materijal."));
     }
 
-    [Test]
-    public async Task CreateMaterial_EmptyName_Returns400WithCleanMessageUnderName()
+    [TestCase("   ")]
+    [TestCase(null)]
+    public async Task CreateMaterial_EmptyOrNullName_Returns400WithCleanMessageUnderName(string? name)
     {
-        var response = await CreateMaterialAsync(TeacherId, OfferingId, "   ");
+        var response = await CreateMaterialAsync(TeacherId, OfferingId, name);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         Assert.That(await ValidationErrorAsync(response, "name"), Is.EqualTo("Naziv materijala je obavezan."));
+    }
+
+    private static IEnumerable<object> BodiesWithoutDescription() =>
+        [new { name = "Zadaci", description = (string?)null }, new { name = "Zadaci" }];
+
+    // Opis nije obavezan: null iz JSON-a ili izostavljeno polje je materijal bez opisa, a ne greška servera.
+    [TestCaseSource(nameof(BodiesWithoutDescription))]
+    public async Task CreateMaterial_NullOrMissingDescription_Returns201WithEmptyDescriptionInRoot(object body)
+    {
+        var response = await _client.SendAsync(Request(
+            HttpMethod.Post, $"/offerings/{OfferingId}/materials", TeacherId, JsonContent.Create(body)));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var saved = await _factory.Services.GetRequiredService<IMaterialRepository>().ListByOfferingAsync(OfferingId);
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved.Value.Single().Description, Is.Empty);
+            Assert.That(saved.Value.Single().FolderId, Is.EqualTo(MaterialFolder.RootId));
+        });
+    }
+
+    // null nije oznaka korena: koren je izostavljeno polje ili MaterialFolder.RootId.
+    [Test]
+    public async Task CreateMaterial_NullFolderId_Returns400AndSavesNothing()
+    {
+        var response = await _client.SendAsync(Request(
+            HttpMethod.Post, $"/offerings/{OfferingId}/materials", TeacherId,
+            JsonContent.Create(new { name = "Zadaci", folderId = (Guid?)null })));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        var saved = await _factory.Services.GetRequiredService<IMaterialRepository>().ListByOfferingAsync(OfferingId);
+        Assert.That(saved.Value, Is.Empty);
+    }
+
+    // ST-010, US-05: opciona fascikla materijala
+    private async Task<(HttpStatusCode Status, IReadOnlyList<Material> Saved, Guid FolderId)> CreateInFolderAsync(
+        Guid folderOfferingId)
+    {
+        var folder = new MaterialFolder(Guid.NewGuid(), folderOfferingId, MaterialFolder.RootId, "Vežbe", 0);
+        await _factory.Services.GetRequiredService<IMaterialFolderRepository>().AddAsync(folder);
+
+        var response = await _client.SendAsync(Request(
+            HttpMethod.Post, $"/offerings/{OfferingId}/materials", TeacherId,
+            JsonContent.Create(new { name = "Zadaci", folderId = folder.Id })));
+
+        var saved = await _factory.Services.GetRequiredService<IMaterialRepository>().ListByOfferingAsync(OfferingId);
+        return (response.StatusCode, saved.Value, folder.Id);
+    }
+
+    [Test]
+    public async Task CreateMaterial_FolderOfSameOffering_Returns201AndSavesFolder()
+    {
+        var (status, saved, folderId) = await CreateInFolderAsync(OfferingId);
+
+        Assert.That(status, Is.EqualTo(HttpStatusCode.Created));
+        Assert.That(saved.Single().FolderId, Is.EqualTo(folderId));
+    }
+
+    [Test]
+    public async Task CreateMaterial_FolderOfOtherOffering_Returns404AndSavesNothing()
+    {
+        var (status, saved, _) = await CreateInFolderAsync(OtherOfferingId);
+
+        Assert.That(status, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(saved, Is.Empty);
     }
 
     [Test]
@@ -222,6 +290,40 @@ public sealed class MaterialEndpointsApiTests
         });
     }
 
+    // Nesačuvana datoteka u JSON-u ima prazan prilog, a ne null (ADR-0005); ishod se čita iz "saved".
+    [Test]
+    public async Task Upload_StorageFails_Returns200WithEmptyAttachmentInsteadOfNull()
+    {
+        var storage = new Mock<IAttachmentFileStorage>();
+        storage
+            .Setup(s => s.SaveAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MaterialResult<string>.Failure(
+                "prilog.cuvanje_neuspesno", "Disk je pun.", string.Empty));
+        await using var factory = _factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton(storage.Object)));
+        using var client = factory.CreateClient();
+        var material = new Material(Guid.NewGuid(), OfferingId, "Predavanje 1", string.Empty);
+        await factory.Services.GetRequiredService<IMaterialRepository>().AddAsync(material);
+
+        var response = await client.SendAsync(Request(
+            HttpMethod.Post, $"/materials/{material.Id}/attachments", TeacherId, Files(("a.pdf", "x"))));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var body = await ReadJsonAsync(response);
+        var result = body.RootElement.EnumerateArray().Single();
+        var attachment = result.GetProperty("attachment");
+        Assert.That(attachment.ValueKind, Is.EqualTo(JsonValueKind.Object));
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.GetProperty("saved").GetBoolean(), Is.False);
+            Assert.That(result.GetProperty("originalFileName").GetString(), Is.EqualTo("a.pdf"));
+            Assert.That(attachment.GetProperty("id").GetGuid(), Is.EqualTo(Guid.Empty));
+            Assert.That(attachment.GetProperty("originalFileName").GetString(), Is.Empty);
+            Assert.That(attachment.GetProperty("contentType").GetString(), Is.Empty);
+            Assert.That(attachment.GetProperty("sizeInBytes").GetInt64(), Is.Zero);
+        });
+    }
+
     // Uklanjanje: DELETE /materials/{materialId}/attachments/{attachmentId}
 
     private async Task<(Guid MaterialId, Guid AttachmentId)> UploadOneAsTeacherAsync()
@@ -270,6 +372,63 @@ public sealed class MaterialEndpointsApiTests
     public async Task Remove_UnknownMaterial_Returns404()
     {
         var response = await RemoveAsync(TeacherId, Guid.NewGuid(), Guid.NewGuid());
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    // Uklanjanje veze: DELETE /materials/{materialId}/links/{linkId} (US-07)
+
+    // HTTP endpoint za dodavanje veze još ne postoji, pa se veza upisuje direktno u repozitorijum API-ja.
+    private async Task<(Guid MaterialId, Guid LinkId)> AddLinkAsTeacherAsync()
+    {
+        var materialId = await CreateMaterialAsTeacherAsync();
+        var links = _factory.Services.GetRequiredService<IMaterialExternalLinkRepository>();
+        var link = new MaterialExternalLink(Guid.NewGuid(), materialId, "https://example.org/video");
+        await links.AddAsync(link);
+        return (materialId, link.Id);
+    }
+
+    private Task<HttpResponseMessage> RemoveLinkAsync(Guid? userId, Guid materialId, Guid linkId) =>
+        _client.SendAsync(Request(HttpMethod.Delete, $"/materials/{materialId}/links/{linkId}", userId));
+
+    [Test]
+    public async Task RemoveLink_WithoutUser_Returns401()
+    {
+        var (materialId, linkId) = await AddLinkAsTeacherAsync();
+
+        var response = await RemoveLinkAsync(null, materialId, linkId);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task RemoveLink_UserNotStaff_Returns403AndLinkStays()
+    {
+        var (materialId, linkId) = await AddLinkAsTeacherAsync();
+
+        var response = await RemoveLinkAsync(OtherUserId, materialId, linkId);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        var links = _factory.Services.GetRequiredService<IMaterialExternalLinkRepository>();
+        Assert.That((await links.GetByIdAsync(linkId)).IsSuccess, Is.True);
+    }
+
+    [Test]
+    public async Task RemoveLink_Staff_Returns204ThenSecondRemoveReturns404()
+    {
+        var (materialId, linkId) = await AddLinkAsTeacherAsync();
+
+        var first = await RemoveLinkAsync(TeacherId, materialId, linkId);
+        var second = await RemoveLinkAsync(TeacherId, materialId, linkId);
+
+        Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [Test]
+    public async Task RemoveLink_UnknownMaterial_Returns404()
+    {
+        var response = await RemoveLinkAsync(TeacherId, Guid.NewGuid(), Guid.NewGuid());
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }

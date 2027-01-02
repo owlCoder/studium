@@ -29,7 +29,7 @@ test("asistent vidi oznaku Asistent na kartici", () => {
     const card = createOfferingCard(bpAsistent, fakeDocument).byClass("offering-card");
     const role = card.byClass("offering-card__role");
 
-    assert.notEqual(role, null);
+    assert.equal(role.exists, true);
     assert.equal(role.textContent, "Asistent");
     assert.equal(card.getAttribute("data-role"), "Asistent");
 });
@@ -45,13 +45,13 @@ test("svaka uloga se prikazuje onako kako je stigla iz /pocetna", () => {
 test("kartica izvođenja na koje je korisnik upisan nema oznaku uloge", () => {
     const card = createOfferingCard(ersUpisan, fakeDocument).byClass("offering-card");
 
-    assert.equal(card.byClass("offering-card__role"), null);
-    assert.equal(card.getAttribute("data-role"), null);
+    assert.equal(card.byClass("offering-card__role").exists, false);
+    assert.equal(card.hasAttribute("data-role"), false);
 });
 
 test("prazna ili nedostajuća oznaka se ne prikazuje", () => {
     for (const bad of [undefined, null, "", "   ", 42]) {
-        assert.equal(toOfferingCardModel({ ...bpAsistent, roleLabel: bad }).roleLabel, null);
+        assert.equal(toOfferingCardModel({ ...bpAsistent, roleLabel: bad }).roleLabel, "");
     }
 });
 

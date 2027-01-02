@@ -6,33 +6,39 @@
 //
 //  Ostali treba da dodaju svoje elemente u tijelo kartice (.offering-card__body):
 //  US-7.8 oznaka uloge, US-7.9 bedž otvorenih aktivnosti i US-7.10 veze ka sadržaju su urađeni.
-import { createOfferingLinks } from "./offering-links.js";
+import { createOfferingLinks, hasOfferingLinks } from "./offering-links.js";
 
 const CARD_CLASS = "offering-card";
+const INVALID_OFFERING = Object.freeze({ ok: false, error: "OfferingInvalid" });
 
 /**
  * Proverava podatke jednog izvođenja i priprema tekst koji kartica prikazuje.
  * Ne zavisi od DOM-a, pa se testira bez pregledača.
+ * Za neispravne podatke vraća { ok: false, error } (bez null i bez izuzetaka), pa se ta kartica samo preskače.
  *
  * @param {{ offeringId: string, courseName: string, academicYear: string }} offering
- * @returns {{ id: string, title: string, yearLabel: string, ariaLabel: string }}
+ * @returns {{ ok: true, id: string, title: string, yearLabel: string, ariaLabel: string } | {ok: false, error: string}}
  */
 export function toOfferingCardModel(offering) {
-    if (offering === null || typeof offering !== "object") {
-        throw new TypeError("Izvođenje mora biti zadato.");
+    if (!offering || typeof offering !== "object") {
+        return INVALID_OFFERING;
     }
 
-    const id = requireText(offering.offeringId, "offeringId");
-    const title = requireText(offering.courseName, "courseName");
-    const academicYear = requireText(offering.academicYear, "academicYear");
+    const id = requireText(offering.offeringId);
+    const title = requireText(offering.courseName);
+    const academicYear = requireText(offering.academicYear);
 
+    if (id === "" || title === "" || academicYear === "") {
+        return INVALID_OFFERING;
+    }
     return {
+        ok: true,
         id,
         title,
         yearLabel: `Akademska godina ${academicYear}`,
         ariaLabel: `${title}, akademska godina ${academicYear}`,
         roleLabel: optionalText(offering.roleLabel),
-        // US-7.9: broj otvorenih obaveza za bedž; null znači da se bedž ne prikazuje (0 ili nema broja).
+        // US-7.9: broj otvorenih obaveza za bedž; 0 znači da se bedž ne prikazuje (0 ili nema broja).
         openActivities: badgeCount(offering.openActivities)
     };
 }
@@ -60,10 +66,13 @@ export function openActivitiesLabel(count) {
  *
  * @param {object} offering jedan element liste "enrolled" iz GET /pocetna
  * @param {Document} doc dokument u kom se pravi element (u testovima zamenski)
- * @returns {HTMLElement} element <li> spreman za listu kartica
+ * @returns {HTMLElement} element <li> spreman za listu kartica, za neispravne podatke prazan <li>
  */
 export function createOfferingCard(offering, doc = globalThis.document) {
     const model = toOfferingCardModel(offering);
+    if (!model.ok) {
+        return doc.createElement("li");
+    }
     const titleId = `offering-${model.id}-title`;
 
     const item = doc.createElement("li");
@@ -87,7 +96,7 @@ export function createOfferingCard(offering, doc = globalThis.document) {
     year.textContent = model.yearLabel;
 
     body.append(title, year);
-    if (model.roleLabel !== null)
+    if (model.roleLabel !== "")
     {
         const role = doc.createElement("p");
         role.className = `${CARD_CLASS}__role`;
@@ -96,14 +105,13 @@ export function createOfferingCard(offering, doc = globalThis.document) {
         card.setAttribute("data-role", model.roleLabel);
     }
 
-        // US-7.10: veze ka stranici izvođenja i ka svakom otvorenom zadatku.
-    const links = createOfferingLinks(offering, doc);
-    if (links !== null) {
-        body.append(links);
+    // US-7.10: veze ka stranici izvođenja i ka svakom otvorenom zadatku.
+    if (hasOfferingLinks(offering)) {
+        body.append(createOfferingLinks(offering, doc));
     }
 
     // US-7.9: bedž sa brojem otvorenih obaveza; kada je broj 0, bedža nema.
-    if (model.openActivities !== null) {
+    if (model.openActivities > 0) {
         const label = openActivitiesLabel(model.openActivities);
         const badge = doc.createElement("span");
         badge.className = `${CARD_CLASS}__badge`;
@@ -121,7 +129,7 @@ export function createOfferingCard(offering, doc = globalThis.document) {
 
 /**
  * Prikazuje kartice u listi. Postojeći sadržaj liste se zamenjuje,
- * pa ponovno učitavanje ne pravi duplikate.
+ * pa ponovno učitavanje ne pravi duplikate. Neispravna izvodjenja se preskacu, vrijednost koja nije niz se tretira kao prazna lista (bez izuzetaka).
  *
  * @param {HTMLElement} list element <ul> za kartice
  * @param {object[]} offerings lista "enrolled" iz GET /pocetna
@@ -129,26 +137,22 @@ export function createOfferingCard(offering, doc = globalThis.document) {
  * @returns {number} broj prikazanih kartica
  */
 export function renderOfferingCards(list, offerings, doc = globalThis.document) {
-    if (!Array.isArray(offerings)) {
-        throw new TypeError("Lista izvođenja mora biti niz.");
-    }
-
-    const cards = offerings.map(offering => createOfferingCard(offering, doc));
+    const items = Array.isArray(offerings) ? offerings : [];
+    const cards = items
+        .filter(offering => toOfferingCardModel(offering).ok)
+        .map(offering => createOfferingCard(offering, doc));
     list.replaceChildren(...cards);
     return cards.length;
 }
 
 function badgeCount(value) {
-    return Number.isInteger(value) && value > 0 ? value : null;
+    return Number.isInteger(value) && value > 0 ? value : 0;
 }
 function optionalText(value)
 {
-    return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
+    return typeof value === "string" && value.trim().length > 0 ? value.trim() : "";
 }
 
-function requireText(value, field) {
-    if (typeof value !== "string" || value.trim().length === 0) {
-        throw new TypeError(`Polje "${field}" je obavezno.`);
-    }
-    return value.trim();
+function requireText(value) {
+    return typeof value === "string" ? value.trim() : "";
 }

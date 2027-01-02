@@ -1,0 +1,206 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="Arhitektura ST-007" id="0">
+    <mxGraphModel dx="1373" dy="1305" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="c3" parent="1" style="text;html=1;fontSize=16;fontStyle=1;" value="STUDIUM - ST-007 Početni pregled korisnika - arhitektura (stanje koda na main)" vertex="1">
+          <mxGeometry height="30" width="900" x="20" y="10" as="geometry" />
+        </mxCell>
+        <mxCell id="c4" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Korisnik&lt;br&gt;(student / nastavno osoblje)" vertex="1">
+          <mxGeometry height="60" width="170" x="20" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="c5" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Pregledač - src/Api/wwwroot&lt;br&gt;index.html, pocetna.js, home-api.js, home-page.js, home-sections.js,&lt;br&gt;offering-card.js, offering-links.js, home-status.js, date-format.js&lt;br&gt;(US-7.7 kartice, US-7.8 sekcije, US-7.11 stanja)" vertex="1">
+          <mxGeometry height="80" width="560" x="250" y="50" as="geometry" />
+        </mxCell>
+        <mxCell id="c6" edge="1" parent="1" source="c4" style="endArrow=block;html=1;rounded=0;" target="c5" value="otvara početnu stranu">
+          <mxGeometry relative="1" y="20" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c7" parent="1" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=6;fontStyle=1;fillColor=none;" value="Api (ulazni adapteri)" vertex="1">
+          <mxGeometry height="120" width="1600" x="20" y="170" as="geometry" />
+        </mxCell>
+        <mxCell id="c8" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="HomeEndpoints (src/Api/Home)&lt;br&gt;GET /pocetna · GET /api/student/izvodjenja · GET /api/moja-izvodjenja&lt;br&gt;GET /offerings/{id} · /offerings/{id}/{area} · /offerings/{id}/assignments/{aid}&lt;br&gt;GET /api/ja" vertex="1">
+          <mxGeometry height="75" width="560" x="40" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="c9" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="SessionAuthenticationHandler (src/Api/Identity)&lt;br&gt;čita Bearer token, poziva ResolveSessionUserHandler,&lt;br&gt;ID korisnika samo iz sesije (US-7.5)" vertex="1">
+          <mxGeometry height="75" width="420" x="640" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="c10" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Program.cs&lt;br&gt;povezivanje portova sa adapterima (DI),&lt;br&gt;SupportedFeatures.CreateRegistry() - neispravan registar zaustavlja pokretanje" vertex="1">
+          <mxGeometry height="75" width="500" x="1100" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="c11" edge="1" parent="1" source="c5" style="endArrow=block;html=1;rounded=0;" target="c8" value="HTTP + Authorization: Bearer (JSON)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c12" edge="1" parent="1" source="c8" style="endArrow=block;html=1;rounded=0;" target="c9" value="[Authorize]">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c13" parent="1" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=6;fontStyle=1;fillColor=none;" value="Application (slučajevi upotrebe i portovi)" vertex="1">
+          <mxGeometry height="250" width="1600" x="20" y="330" as="geometry" />
+        </mxCell>
+        <mxCell id="c14" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="GetHomeOverviewHandler&lt;br&gt;US-7.4 početni pregled" vertex="1">
+          <mxGeometry height="60" width="240" x="40" y="360" as="geometry" />
+        </mxCell>
+        <mxCell id="c15" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="ListMyOfferingsHandler&lt;br&gt;(IMyOfferingsQuery) US-7.2" vertex="1">
+          <mxGeometry height="60" width="240" x="300" y="360" as="geometry" />
+        </mxCell>
+        <mxCell id="c16" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="ListStudentOfferingsHandler&lt;br&gt;US-7.1 izvođenja studenta" vertex="1">
+          <mxGeometry height="60" width="240" x="560" y="360" as="geometry" />
+        </mxCell>
+        <mxCell id="c17" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="CheckContentAccessHandler&lt;br&gt;US-7.4 / US-7.10 pristup vezi" vertex="1">
+          <mxGeometry height="60" width="240" x="820" y="360" as="geometry" />
+        </mxCell>
+        <mxCell id="c18" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="ResolveSessionUserHandler&lt;br&gt;US-7.5 sesija + aktivan nalog" vertex="1">
+          <mxGeometry height="60" width="240" x="1080" y="360" as="geometry" />
+        </mxCell>
+        <mxCell id="wfVbg9vU_uID8Ys-Q24v-5" edge="1" parent="1" source="c19" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0;entryDx=0;entryDy=0;fontSize=12;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endSize=8;" target="c40">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c19" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="FilterSupportedActivitiesHandler&lt;br&gt;US-7.6 samo podržane vrste" vertex="1">
+          <mxGeometry height="60" width="260" x="1340" y="360" as="geometry" />
+        </mxCell>
+        <mxCell id="c20" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="OpenActivityCounter&lt;br&gt;US-7.3 / US-7.9 broj otvorenih" vertex="1">
+          <mxGeometry height="55" width="240" x="40" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="c21" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="OpenTaskLinkReader&lt;br&gt;US-7.10 veza ka zadatku" vertex="1">
+          <mxGeometry height="55" width="240" x="300" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="c22" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;spacingLeft=8;" value="Portovi (interfejsi):&lt;br&gt;IStudentOfferingsReader · IStaffOfferingsReader · IOpenActivityCounter · IOpenTaskLinkReader&lt;br&gt;IActivityReader · IActivitySubmissionReader · IIndividualDeadlineReader&lt;br&gt;ISessionReader · IAccountStatusReader&lt;br&gt;Neuspeh se vraća kao Result / Result&amp;lt;T&amp;gt; sa kodom greške, bez izuzetaka i null" vertex="1">
+          <mxGeometry height="120" width="1040" x="560" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="c23" edge="1" parent="1" source="c8" style="endArrow=block;html=1;rounded=0;" target="c14" value="/pocetna">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c24" edge="1" parent="1" source="c8" style="endArrow=block;html=1;rounded=0;" target="c16" value="/api/student/izvodjenja">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c25" edge="1" parent="1" source="c8" style="endArrow=block;html=1;rounded=0;" target="c17" value="/offerings/...">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c26" edge="1" parent="1" source="c9" style="endArrow=block;html=1;rounded=0;" target="c18" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c27" edge="1" parent="1" source="c14" style="endArrow=block;html=1;rounded=0;" target="c15" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c28" edge="1" parent="1" source="c14" style="endArrow=block;html=1;rounded=0;" target="c20" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c29" edge="1" parent="1" source="c14" style="endArrow=block;html=1;rounded=0;" target="c21" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c30" edge="1" parent="1" source="c15" style="endArrow=block;html=1;rounded=0;" target="c22" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c31" edge="1" parent="1" source="c16" style="endArrow=block;html=1;rounded=0;" target="c22" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c32" edge="1" parent="1" source="c17" style="endArrow=block;html=1;rounded=0;" target="c22" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c33" edge="1" parent="1" source="c18" style="endArrow=block;html=1;rounded=0;" target="c22" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c34" edge="1" parent="1" style="endArrow=block;html=1;rounded=0;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="280" y="485.10913043478274" as="sourcePoint" />
+            <mxPoint x="560" y="495.00043478260875" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c35" edge="1" parent="1" source="c21" style="endArrow=block;html=1;rounded=0;" target="c22" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c36" parent="1" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=6;fontStyle=1;fillColor=none;" value="Domain (model i pravila)" vertex="1">
+          <mxGeometry height="170" width="780" x="20" y="620" as="geometry" />
+        </mxCell>
+        <mxCell id="c37" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Offering, Membership&lt;br&gt;(Validate)" vertex="1">
+          <mxGeometry height="55" width="230" x="40" y="650" as="geometry" />
+        </mxCell>
+        <mxCell id="c38" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="TeachingAssignment, Responsibility&lt;br&gt;TeachingAssignmentService" vertex="1">
+          <mxGeometry height="55" width="230" x="290" y="650" as="geometry" />
+        </mxCell>
+        <mxCell id="c39" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Activity, ActivitySubmission,&lt;br&gt;IndividualDeadline, OpenActivityRule" vertex="1">
+          <mxGeometry height="55" width="240" x="540" y="650" as="geometry" />
+        </mxCell>
+        <mxCell id="c40" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="FeatureRegistry&lt;br&gt;SupportedActivityType (US-7.6)" vertex="1">
+          <mxGeometry height="55" width="230" x="40" y="720" as="geometry" />
+        </mxCell>
+        <mxCell id="c41" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Result / Result&amp;lt;T&amp;gt;&lt;br&gt;(Domain.Common, ST-004)" vertex="1">
+          <mxGeometry height="55" width="230" x="290" y="720" as="geometry" />
+        </mxCell>
+        <mxCell id="c42" parent="1" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=6;fontStyle=1;fillColor=none;" value="Infrastructure (izlazni adapteri, memorija)" vertex="1">
+          <mxGeometry height="170" width="790" x="820" y="620" as="geometry" />
+        </mxCell>
+        <mxCell id="c43" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="InMemoryStudentOfferingsReader&lt;br&gt;(članstva i izvođenja)" vertex="1">
+          <mxGeometry height="55" width="240" x="850" y="650" as="geometry" />
+        </mxCell>
+        <mxCell id="c44" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="InMemoryStaffOfferingsReader&lt;br&gt;(angažovanja)" vertex="1">
+          <mxGeometry height="55" width="240" x="1110" y="650" as="geometry" />
+        </mxCell>
+        <mxCell id="c45" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="InMemoryActivityStore&lt;br&gt;(aktivnosti, predaje, rokovi)" vertex="1">
+          <mxGeometry height="55" width="230" x="1370" y="650" as="geometry" />
+        </mxCell>
+        <mxCell id="c46" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="InMemorySessionReader&lt;br&gt;(SHA-256 heš tokena)" vertex="1">
+          <mxGeometry height="55" width="240" x="850" y="720" as="geometry" />
+        </mxCell>
+        <mxCell id="c47" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="InMemoryAccountStatusReader" vertex="1">
+          <mxGeometry height="55" width="240" x="1110" y="720" as="geometry" />
+        </mxCell>
+        <mxCell id="c48" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="SupportedFeatures, DemoData" vertex="1">
+          <mxGeometry height="55" width="230" x="1370" y="720" as="geometry" />
+        </mxCell>
+        <mxCell id="c49" edge="1" parent="1" source="c43" style="endArrow=block;html=1;rounded=0;dashed=1;" target="c22" value="implementira">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c50" edge="1" parent="1" source="c44" style="endArrow=block;html=1;rounded=0;dashed=1;" target="c22" value="implementira">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c51" edge="1" parent="1" source="c45" style="endArrow=block;html=1;rounded=0;dashed=1;" target="c22" value="implementira">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c52" edge="1" parent="1" source="c46" style="endArrow=block;html=1;rounded=0;dashed=1;" target="c22" value="implementira">
+          <mxGeometry relative="1" x="-0.0477" y="-15" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c53" edge="1" parent="1" source="c47" style="endArrow=block;html=1;rounded=0;dashed=1;" target="c22" value="implementira">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c54" edge="1" parent="1" source="c22" style="endArrow=block;html=1;rounded=0;" target="c37" value="koristi model">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c55" edge="1" parent="1" style="endArrow=block;html=1;rounded=0;" value="pravi registar">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1100" y="785.98" />
+            </Array>
+            <mxPoint x="1370" y="777.2137662337664" as="sourcePoint" />
+            <mxPoint x="270" y="775.0011640211642" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c56" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;" value="ST-002 prijava i sesije&lt;br&gt;(zamenjuje InMemorySessionReader)" vertex="1">
+          <mxGeometry height="55" width="240" x="850" y="830" as="geometry" />
+        </mxCell>
+        <mxCell id="c57" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;" value="ST-001 nalozi&lt;br&gt;(zamenjuje InMemoryAccountStatusReader)" vertex="1">
+          <mxGeometry height="55" width="240" x="1110" y="830" as="geometry" />
+        </mxCell>
+        <mxCell id="c58" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;" value="ST-005 / ST-006&lt;br&gt;angažovanja i članstva" vertex="1">
+          <mxGeometry height="55" width="230" x="1370" y="830" as="geometry" />
+        </mxCell>
+        <mxCell id="c59" edge="1" parent="1" source="c56" style="endArrow=block;html=1;rounded=0;dashed=1;" target="c46" value="planirano">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c60" edge="1" parent="1" source="c57" style="endArrow=block;html=1;rounded=0;dashed=1;" target="c47" value="planirano">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c61" edge="1" parent="1" source="c58" style="endArrow=block;html=1;rounded=0;dashed=1;" target="c44" value="izvorni podaci">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c62" parent="1" style="text;html=1;align=left;" value="Isprekidano = planirana integracija sa drugim timovima." vertex="1">
+          <mxGeometry height="55" width="780" x="20" y="830" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

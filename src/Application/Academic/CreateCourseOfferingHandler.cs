@@ -49,7 +49,8 @@ public sealed class CreateCourseOfferingHandler
 
         if (!course.IsActive)
         {
-            return Result<Guid>.Failure("Deaktiviran predmet ne može imati novo izvođenje.");
+            return Result<Guid>.Failure(
+                $"Predmet {course.Code} je deaktiviran i ne može imati novo izvođenje.");
         }
 
         var year = await _years.GetByIdAsync(command.AcademicYearId, cancellationToken);
@@ -67,7 +68,8 @@ public sealed class CreateCourseOfferingHandler
         var offering = created.Value!;
         if (!await _offerings.TryAddAsync(offering, cancellationToken))
         {
-            return Result<Guid>.Failure("Izvođenje tog predmeta u toj akademskoj godini već postoji.");
+            return Result<Guid>.Failure(
+                $"Izvođenje predmeta {course.Code} za godinu {year.Label} već postoji.");
         }
 
         return Result<Guid>.Success(offering.Id);

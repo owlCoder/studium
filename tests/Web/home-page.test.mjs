@@ -39,7 +39,7 @@ function setup(fetchFn, { token = "tok-1" } = {}) {
     const page = createHomePage({
         ...dom,
         fetchOverview: t => fetchHomeOverview(t, fetchFn),
-        tokenStore: { get: () => stored, clear: () => { stored = null; } },
+        tokenStore: { get: () => stored, clear: () => { stored = ""; } },
         now: () => new Date("2026-11-22T15:32:00Z"),
         doc: fakeDocument
     });
@@ -58,7 +58,7 @@ const cards = container => {
 
 test("bez tokena: traži se prijava, server se ne poziva", async () => {
     const { fetchFn, calls } = scriptedFetch(response(200, ONE_OFFERING));
-    const view = setup(fetchFn, { token: null });
+    const view = setup(fetchFn, { token: "" });
 
     const state = await view.page.load();
 
@@ -79,7 +79,7 @@ test("stanje 1, učitavanje: dok odgovor ne stigne vidi se poruka, a ne prazna l
     assert.equal(view.status.textContent, "Učitavanje predmeta…");
     assert.equal(view.status.hidden, false);
     assert.equal(view.container.getAttribute("aria-busy"), "true");
-    assert.equal(view.status.byClass("home-status__retry"), null);
+    assert.equal(view.status.byClass("home-status__retry").exists, false);
 
     release(response(200, ONE_OFFERING));
     assert.equal(await loading, HomeState.READY);
@@ -95,14 +95,14 @@ test("stanje 2, prazno: korisnik bez izvođenja dobija poruku, bez kartica i bez
     assert.equal(state, HomeState.EMPTY);
     assert.equal(view.status.getAttribute("data-state"), "empty");
     assert.match(view.status.textContent, /^Nemate nijedan predmet\./);
-    assert.equal(view.status.byClass("home-status__retry"), null);
+    assert.equal(view.status.byClass("home-status__retry").exists, false);
     assert.equal(cards(view.container).length, 0);
     assert.equal(view.updated.hidden, false);
     assert.equal(view.updated.textContent, "Ažurirano: 22.11.2026. 16:32");
 });
 
 test("stanje 3, greška: server vrati 500, prikazuje se greška sa dugmetom, a ne prazna lista", async () => {
-    const { fetchFn } = scriptedFetch(response(500, null));
+    const { fetchFn } = scriptedFetch(response(500, {}));
     const view = setup(fetchFn);
 
     const state = await view.page.load();
@@ -143,15 +143,15 @@ test("odgovor koji nije JSON je greška sa razumljivom porukom, ne prazna lista"
 });
 
 test("istekla sesija (401): token se briše i traži nova prijava, bez dugmeta za ponovni pokušaj", async () => {
-    const { fetchFn } = scriptedFetch(response(401, null));
+    const { fetchFn } = scriptedFetch(response(401, {}));
     const view = setup(fetchFn);
 
     const state = await view.page.load();
 
     assert.equal(state, HomeState.SIGNED_OUT);
-    assert.equal(view.token(), null);
+    assert.equal(view.token(), "");
     assert.equal(view.status.textContent, "Sesija ne važi. Prijavite se ponovo.");
-    assert.equal(view.status.byClass("home-status__retry"), null);
+    assert.equal(view.status.byClass("home-status__retry").exists, false);
 });
 
 test("zakasneli odgovor starijeg zahteva ne prepisuje novije stanje", async () => {

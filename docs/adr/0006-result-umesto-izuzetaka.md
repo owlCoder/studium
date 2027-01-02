@@ -65,7 +65,7 @@ Tip je u `Domain` sloju jer ga koriste i domen i aplikacioni sloj, a `Domain` ne
 
 - **Kompromisi:** pozivalac mora da proveri `IsSuccess` (rezultat se može zanemariti); `Value` se čita samo pri uspehu.
 
-- **Rizici:** delovi koda koji još bacaju izuzetke (akademske godine) moraju se prebaciti na `Result`; zajednički ugovor `UserContext` sa `main` grane i dalje baca izuzetak za prazan Id.
+- **Rizici:** zajednički ugovor `UserContext` sa `main` grane i dalje baca izuzetak za prazan Id; akademske godine su u međuvremenu prebačene na `Result`.
 
 
 
@@ -79,7 +79,7 @@ Tip je u `Domain` sloju jer ga koriste i domen i aplikacioni sloj, a `Domain` ne
 
 - **Uticaj na čuvanje i migraciju podataka:** nema.
 
-- **Testovi koji proveravaju odluku:** `ResultTests`, `CourseOfferingTests`, `OfferingScenarioTests`, `OfferingAuthorizationTests`, `St004DemoSmokeTests`.
+- **Testovi koji proveravaju odluku:** `ResultTests`, `CourseOfferingTests`, `CourseOfferingStateTests`, `CourseOfferingArchiveTests`, `OfferingScenarioTests`, `OfferingAuthorizationTests`, `St004DemoSmokeTests`.
 
 
 

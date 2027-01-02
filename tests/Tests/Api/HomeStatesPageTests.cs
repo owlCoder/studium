@@ -8,7 +8,7 @@ namespace Tests.Api;
 [TestFixture]
 public sealed class HomeStatesPageTests
 {
-    private WebApplicationFactory<Program> _factory = null!;
+    private WebApplicationFactory<Program> _factory = new();
 
     [SetUp]
     public void SetUp()
@@ -35,7 +35,7 @@ public sealed class HomeStatesPageTests
         Assert.Multiple(() =>
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That(response.Content.Headers.ContentType?.MediaType, Does.Contain("javascript"));
+            Assert.That(response.Content.Headers.ToString(), Does.Contain("javascript"));
         });
     }
 

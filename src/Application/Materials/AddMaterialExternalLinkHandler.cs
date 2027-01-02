@@ -5,10 +5,19 @@ namespace Application.Materials;
 /// <summary>
 /// Zahtev za dodavanje spoljne veze materijalu (ST-009, US-03).
 /// </summary>
-public sealed record AddMaterialExternalLinkCommand(
-    Guid RequestingUserId,
-    Guid MaterialId,
-    string Url);
+public sealed class AddMaterialExternalLinkCommand
+{
+    public AddMaterialExternalLinkCommand(Guid requestingUserId, Guid materialId, string url)
+    {
+        RequestingUserId = requestingUserId;
+        MaterialId = materialId;
+        Url = url;
+    }
+
+    public Guid RequestingUserId { get; }
+    public Guid MaterialId { get; }
+    public string Url { get; }
+}
 
 /// <summary>
 /// Slučaj upotrebe: nastavnik dodaje spoljnu vezu materijalu (ST-009, US-03).
@@ -51,14 +60,19 @@ public sealed class AddMaterialExternalLinkHandler
         if (cancellationToken.IsCancellationRequested)
             return MaterialResult<Guid>.Failure("zahtev.otkazan", "Zahtev je otkazan.", Guid.Empty);
 
-        var material = await _materials.GetByIdAsync(command.MaterialId, cancellationToken);
-        if (material is null)
+        var foundMaterial = await _materials.GetByIdAsync(command.MaterialId, cancellationToken);
+        if (foundMaterial.IsFailure && foundMaterial.Error.Code != "materijal.nije_pronadjen")
+            return MaterialResult<Guid>.Failure(foundMaterial.Error.Code, foundMaterial.Error.Message, Guid.Empty);
+
+        if (foundMaterial.IsFailure)
         {
             return MaterialResult<Guid>.Failure(
                 "materijal.nije_pronadjen",
                 "Materijal ne postoji.",
                 Guid.Empty);
         }
+
+        var material = foundMaterial.Value;
 
         var isStaff = command.RequestingUserId != Guid.Empty
             && await _staffChecker.IsStaffOnOfferingAsync(

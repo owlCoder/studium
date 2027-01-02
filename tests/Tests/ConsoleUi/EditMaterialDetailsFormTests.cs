@@ -2,6 +2,7 @@ using Application.Materials;
 using ConsoleUi.Materials;
 using Domain.Materials;
 using Infrastructure.Materials;
+using Moq;
 using NUnit.Framework;
 
 namespace Tests.ConsoleUi;
@@ -27,34 +28,106 @@ public sealed class EditMaterialDetailsFormTests
         await _repository.AddAsync(_material);
     }
 
+    private async Task<Material> StoredAsync() => (await _repository.GetByIdAsync(_material.Id)).Value;
+
     private async Task<(bool Saved, string Output)> RunFormAsync(
-        string userInput, Guid? materialId = null, Guid? userId = null)
+        string userInput,
+        Guid? materialId = null,
+        Guid? userId = null,
+        IOfferingStaffChecker? readStaff = null,
+        CancellationToken cancellationToken = default)
     {
+        var staff = new InMemoryOfferingStaffChecker([(TeacherId, _material.CourseOfferingId)]);
         var output = new StringWriter();
         var form = new EditMaterialDetailsForm(
-            _repository,
+            new GetMaterialForStaffHandler(
+                _repository,
+                new InMemoryMaterialExternalLinkRepository(),
+                new InMemoryMaterialAttachmentRepository(),
+                readStaff ?? staff),
             new UpdateMaterialDetailsHandler(
                 _repository,
-                new InMemoryOfferingStaffChecker([(TeacherId, _material.CourseOfferingId)]),
+                staff,
                 new FixedTimeProvider(Now)),
             new StringReader(userInput),
             output);
 
-        var saved = await form.RunAsync(userId ?? TeacherId, materialId ?? _material.Id);
+        var saved = await form.RunAsync(userId ?? TeacherId, materialId ?? _material.Id, cancellationToken);
         return (saved, output.ToString());
     }
 
+    // Korisnik bez prava ne sme da sazna ni naziv ni opis materijala.
     [Test]
-    public async Task RunAsync_UserNotStaff_ChangeIsNotSaved()
+    public async Task RunAsync_UserNotStaff_IsDeniedWithoutSeeingNameAndDescription()
     {
         var (saved, output) = await RunFormAsync("Novi naziv\n\n", userId: OtherUserId);
 
-        var stored = await _repository.GetByIdAsync(_material.Id);
+        var stored = await StoredAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved, Is.False);
+            Assert.That(output.Trim(), Is.EqualTo(
+                "Izmena nije sačuvana: Podatke materijala vidi samo nastavno osoblje izvođenja."));
+            Assert.That(output, Does.Not.Contain("Predavanje 1"));
+            Assert.That(output, Does.Not.Contain("Uvod"));
+            Assert.That(stored.Name, Is.EqualTo("Predavanje 1"));
+            Assert.That(stored.LastModifiedAt, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_CancelledRequest_ReportsCancelledAndAsksNothing()
+    {
+        var (saved, output) = await RunFormAsync(
+            "Novi naziv\n\n", cancellationToken: new CancellationToken(canceled: true));
+
+        var stored = await StoredAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved, Is.False);
+            Assert.That(output.Trim(), Is.EqualTo("Izmena nije sačuvana: Zahtev je otkazan."));
+            Assert.That(stored.LastModifiedAt, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_SavedDetailsUnavailable_ChangeIsStillReportedAsSaved()
+    {
+        // Pravo čitanja je izgubljeno između čuvanja i ponovnog čitanja.
+        var readStaff = new Mock<IOfferingStaffChecker>();
+        readStaff
+            .SetupSequence(s => s.IsStaffOnOfferingAsync(
+                TeacherId, _material.CourseOfferingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true)
+            .ReturnsAsync(false);
+
+        var (saved, output) = await RunFormAsync("Predavanje 2\n\n", readStaff: readStaff.Object);
+
+        var stored = await StoredAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved, Is.True);
+            Assert.That(stored.Name, Is.EqualTo("Predavanje 2"));
+            Assert.That(output, Does.Contain("Izmena je sačuvana."));
+            Assert.That(output, Does.Contain(
+                "Izmenjeni podaci nisu prikazani: Podatke materijala vidi samo nastavno osoblje izvođenja."));
+        });
+    }
+
+    // Čitanje je dozvoljeno, ali pravo izmene handler proverava ponovo.
+    [Test]
+    public async Task RunAsync_AccessLostBeforeSaving_ChangeIsNotSaved()
+    {
+        var readStaff = new InMemoryOfferingStaffChecker([(OtherUserId, _material.CourseOfferingId)]);
+
+        var (saved, output) = await RunFormAsync("Novi naziv\n\n", userId: OtherUserId, readStaff: readStaff);
+
+        var stored = (await _repository.GetByIdAsync(_material.Id)).Value;
         Assert.Multiple(() =>
         {
             Assert.That(saved, Is.False);
             Assert.That(output, Does.Contain("Izmena nije sačuvana: Samo nastavno osoblje izvođenja može menjati materijal."));
-            Assert.That(stored!.Name, Is.EqualTo("Predavanje 1"));
+            Assert.That(stored.Name, Is.EqualTo("Predavanje 1"));
             Assert.That(stored.LastModifiedAt, Is.Null);
         });
     }
@@ -78,12 +151,13 @@ public sealed class EditMaterialDetailsFormTests
     {
         var (saved, output) = await RunFormAsync("Predavanje 2\nNovi opis\n");
 
+        var stored = await StoredAsync();
         Assert.Multiple(() =>
         {
             Assert.That(saved, Is.True);
-            Assert.That(_material.Name, Is.EqualTo("Predavanje 2"));
-            Assert.That(_material.Description, Is.EqualTo("Novi opis"));
-            Assert.That(_material.LastModifiedAt, Is.EqualTo(Now));
+            Assert.That(stored.Name, Is.EqualTo("Predavanje 2"));
+            Assert.That(stored.Description, Is.EqualTo("Novi opis"));
+            Assert.That(stored.LastModifiedAt, Is.EqualTo(Now));
             Assert.That(output, Does.Contain("Izmena je sačuvana."));
             Assert.That(output, Does.Contain("Poslednja izmena: 10.11.2026. 10:00:00 UTC"));
         });
@@ -94,11 +168,12 @@ public sealed class EditMaterialDetailsFormTests
     {
         var (saved, _) = await RunFormAsync("\nNovi opis\n");
 
+        var stored = await StoredAsync();
         Assert.Multiple(() =>
         {
             Assert.That(saved, Is.True);
-            Assert.That(_material.Name, Is.EqualTo("Predavanje 1"));
-            Assert.That(_material.Description, Is.EqualTo("Novi opis"));
+            Assert.That(stored.Name, Is.EqualTo("Predavanje 1"));
+            Assert.That(stored.Description, Is.EqualTo("Novi opis"));
         });
     }
 
@@ -107,10 +182,11 @@ public sealed class EditMaterialDetailsFormTests
     {
         var (saved, _) = await RunFormAsync($"\n{EditMaterialDetailsForm.ClearDescriptionMarker}\n");
 
+        var stored = await StoredAsync();
         Assert.Multiple(() =>
         {
             Assert.That(saved, Is.True);
-            Assert.That(_material.Description, Is.Empty);
+            Assert.That(stored.Description, Is.Empty);
         });
     }
 
@@ -122,11 +198,12 @@ public sealed class EditMaterialDetailsFormTests
     {
         var (saved, output) = await RunFormAsync(userInput);
 
+        var stored = await StoredAsync();
         Assert.Multiple(() =>
         {
             Assert.That(saved, Is.False);
             Assert.That(output, Does.Contain("Nema izmena."));
-            Assert.That(_material.LastModifiedAt, Is.Null);
+            Assert.That(stored.LastModifiedAt, Is.Null);
         });
     }
 

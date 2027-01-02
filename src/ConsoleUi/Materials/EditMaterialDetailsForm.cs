@@ -1,5 +1,4 @@
 using Application.Materials;
-using Domain.Materials;
 
 namespace ConsoleUi.Materials;
 
@@ -7,6 +6,8 @@ namespace ConsoleUi.Materials;
 /// Konzolna forma za izmenu naziva i opisa materijala (ST-009, US-02).
 /// Prikazuje postojeće podatke; prazan unos (Enter) zadržava postojeću vrednost,
 /// a <see cref="ClearDescriptionMarker"/> briše opis.
+/// Podatke čita samo preko <see cref="GetMaterialForStaffHandler"/>, pa korisnik koji nije nastavno
+/// osoblje izvođenja ne vidi ni naziv ni opis materijala.
 /// Ovo je prezentacija, ne bezbednosna kontrola: pravo izmene (nastavno osoblje izvođenja,
 /// ST-005) proverava <see cref="UpdateMaterialDetailsHandler"/>.
 /// </summary>
@@ -14,18 +15,18 @@ public sealed class EditMaterialDetailsForm
 {
     public const string ClearDescriptionMarker = "-";
 
-    private readonly IMaterialRepository _repository;
+    private readonly GetMaterialForStaffHandler _getMaterial;
     private readonly UpdateMaterialDetailsHandler _handler;
     private readonly TextReader _input;
     private readonly TextWriter _output;
 
     public EditMaterialDetailsForm(
-        IMaterialRepository repository,
+        GetMaterialForStaffHandler getMaterial,
         UpdateMaterialDetailsHandler handler,
         TextReader input,
         TextWriter output)
     {
-        _repository = repository;
+        _getMaterial = getMaterial;
         _handler = handler;
         _input = input;
         _output = output;
@@ -39,13 +40,16 @@ public sealed class EditMaterialDetailsForm
         Guid materialId,
         CancellationToken cancellationToken = default)
     {
-        var material = await _repository.GetByIdAsync(materialId, cancellationToken);
-        if (material is null)
+        // Greške se ne hvataju izuzetkom, nego se čitaju iz rezultata (ADR-0005).
+        var query = new GetMaterialForStaffQuery(requestingUserId, materialId);
+        var loaded = await _getMaterial.HandleAsync(query, cancellationToken);
+        if (loaded.IsFailure)
         {
-            _output.WriteLine("Materijal nije pronađen.");
+            _output.WriteLine(DescribeFailure(loaded.Error));
             return false;
         }
 
+        var material = loaded.Value;
         _output.WriteLine("Izmena materijala");
         PrintDetails(material);
 
@@ -69,26 +73,39 @@ public sealed class EditMaterialDetailsForm
             return false;
         }
 
-        // Greška se ne hvata izuzetkom, nego se čita iz rezultata (ADR-0005).
         var result = await _handler.HandleAsync(
             new UpdateMaterialDetailsCommand(requestingUserId, materialId, newName, newDescription),
             cancellationToken);
 
         if (result.IsFailure)
         {
-            _output.WriteLine(result.Error.Code == "materijal.nije_pronadjen"
-                ? "Materijal nije pronađen."
-                : $"Izmena nije sačuvana: {result.Error.Message}");
+            _output.WriteLine(DescribeFailure(result.Error));
             return false;
         }
 
-        var saved = await _repository.GetByIdAsync(materialId, cancellationToken);
         _output.WriteLine("Izmena je sačuvana.");
-        PrintDetails(saved!);
+        PrintSaved(await _getMaterial.HandleAsync(query, cancellationToken));
         return true;
     }
 
-    private void PrintDetails(Material material)
+    // Izmena je već sačuvana, pa greška čitanja ne menja ishod, nego se samo prijavljuje.
+    private void PrintSaved(MaterialResult<StaffMaterialDetails> saved)
+    {
+        if (saved.IsFailure)
+        {
+            _output.WriteLine($"Izmenjeni podaci nisu prikazani: {saved.Error.Message}");
+            return;
+        }
+
+        PrintDetails(saved.Value);
+    }
+
+    private static string DescribeFailure(MaterialError error) =>
+        error.Code == "materijal.nije_pronadjen"
+            ? "Materijal nije pronađen."
+            : $"Izmena nije sačuvana: {error.Message}";
+
+    private void PrintDetails(StaffMaterialDetails material)
     {
         _output.WriteLine($"  Naziv: {material.Name}");
         _output.WriteLine($"  Opis: {DisplayDescription(material.Description)}");

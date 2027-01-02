@@ -1,37 +1,47 @@
+using Domain.Common;
+
 namespace Domain.Enrollments;
 
+/// <summary>
+/// Članstvo studenta na izvođenju (US-7.1). Prekid ne briše zapis, već menja status,
+/// da bi istorija ostala sačuvana. Ispravnost proverava <see cref="Validate"/>; čitač preskače neispravne zapise.
+/// </summary>
 public sealed class Membership
 {
     public Guid Id { get; }
-    public Guid StudentId { get; }    
-    public Guid OfferingId { get; }   
-    public MembershipStatus Status { get; private set; } 
+    public Guid StudentId { get; }
+    public Guid OfferingId { get; }
+    public MembershipStatus Status { get; private set; }
 
-    public bool IsActive => Status == MembershipStatus.Active; 
+    public bool IsActive => Status == MembershipStatus.Active;
 
-    public Membership(Guid id, Guid studentId, Guid offeringId,
-                      MembershipStatus status = MembershipStatus.Active)
+    public Membership(Guid id, Guid studentId, Guid offeringId, MembershipStatus status = MembershipStatus.Active)
     {
-        if (id == Guid.Empty)
-        {
-            throw new ArgumentException("Identifikator članstva mora biti zadat.", nameof(id));
-        }
-        if (studentId == Guid.Empty)
-        {
-            throw new ArgumentException("Student mora biti zadat.", nameof(studentId));
-        }
-        if (offeringId == Guid.Empty)
-        {
-            throw new ArgumentException("Izvođenje mora biti zadato.", nameof(offeringId));
-        }
-
         Id = id;
         StudentId = studentId;
         OfferingId = offeringId;
         Status = status;
     }
 
-    public void Terminate()   
+    public Result Validate()
+    {
+        if (Id == Guid.Empty)
+        {
+            return Result.Failure(MembershipErrorCodes.MembershipRequired);
+        }
+        if (StudentId == Guid.Empty)
+        {
+            return Result.Failure(MembershipErrorCodes.StudentRequired);
+        }
+        if (OfferingId == Guid.Empty)
+        {
+            return Result.Failure(MembershipErrorCodes.OfferingRequired);
+        }
+
+        return Result.Success();
+    }
+
+    public void Terminate()
     {
         Status = MembershipStatus.Terminated;
     }

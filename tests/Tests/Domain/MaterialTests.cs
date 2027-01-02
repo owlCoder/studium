@@ -24,10 +24,9 @@ public sealed class MaterialTests
         });
     }
 
-    [TestCase(null)]
     [TestCase("")]
     [TestCase("   ")]
-    public void Constructor_AllowsMissingDescription(string? description)
+    public void Constructor_AllowsMissingDescription(string description)
     {
         var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", description);
 
@@ -41,9 +40,89 @@ public sealed class MaterialTests
     [Test]
     public void Constructor_AcceptsSingleCharacterName()
     {
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "A", null);
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "A", string.Empty);
 
         Assert.That(material.Name, Is.EqualTo("A"));
+    }
+
+    // ST-010, US-05: veza materijal → fascikla
+
+    [Test]
+    public void Constructor_WithoutFolder_MaterialIsInRoot()
+    {
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", string.Empty);
+
+        Assert.That(material.FolderId, Is.EqualTo(MaterialFolder.RootId));
+    }
+
+    [Test]
+    public void FolderId_StaysTheSameAfterEditPublishAndWithdraw()
+    {
+        var folderId = Guid.NewGuid();
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", string.Empty, folderId);
+
+        material.UpdateDetails("Predavanje 2", "Opis", EditTime);
+        material.Publish();
+        material.Withdraw();
+
+        Assert.That(material.FolderId, Is.EqualTo(folderId));
+    }
+
+    // ST-010, US-06: premeštanje materijala u drugu fasciklu ili u koren
+
+    [Test]
+    public void MoveToFolder_FromFolderToAnotherFolder_ChangesFolder()
+    {
+        var target = Guid.NewGuid();
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", string.Empty, Guid.NewGuid());
+
+        material.MoveToFolder(target);
+
+        Assert.That(material.FolderId, Is.EqualTo(target));
+    }
+
+    [Test]
+    public void MoveToFolder_FromRootToFolder_ChangesFolder()
+    {
+        var target = Guid.NewGuid();
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", string.Empty);
+
+        material.MoveToFolder(target);
+
+        Assert.That(material.FolderId, Is.EqualTo(target));
+    }
+
+    [Test]
+    public void MoveToFolder_RootId_MovesMaterialToRoot()
+    {
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Predavanje 1", string.Empty, Guid.NewGuid());
+
+        material.MoveToFolder(MaterialFolder.RootId);
+
+        Assert.That(material.FolderId, Is.EqualTo(MaterialFolder.RootId));
+    }
+
+    // Premeštanje ne menja identifikator materijala (poslovno pravilo ST-010), pa ni ostala polja.
+    [Test]
+    public void MoveToFolder_DoesNotChangeOtherFields()
+    {
+        var id = Guid.NewGuid();
+        var offeringId = Guid.NewGuid();
+        var material = new Material(id, offeringId, "Naziv", "Opis", Guid.NewGuid());
+        material.UpdateDetails("Naziv", "Opis", EditTime);
+        material.Publish();
+
+        material.MoveToFolder(Guid.NewGuid());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(material.Id, Is.EqualTo(id));
+            Assert.That(material.CourseOfferingId, Is.EqualTo(offeringId));
+            Assert.That(material.Name, Is.EqualTo("Naziv"));
+            Assert.That(material.Description, Is.EqualTo("Opis"));
+            Assert.That(material.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
+            Assert.That(material.LastModifiedAt, Is.EqualTo(EditTime));
+        });
     }
 
     // ST-009, US-02: izmena naziva i opisa i vreme poslednje izmene
@@ -68,7 +147,7 @@ public sealed class MaterialTests
     [Test]
     public void Constructor_NewMaterialHasNoLastModifiedTime()
     {
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", null);
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", string.Empty);
 
         Assert.That(material.LastModifiedAt, Is.Null);
     }
@@ -76,9 +155,9 @@ public sealed class MaterialTests
     [Test]
     public void UpdateDetails_StoresLastModifiedTime()
     {
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Staro", null);
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Staro", string.Empty);
 
-        material.UpdateDetails("Novo", null, EditTime);
+        material.UpdateDetails("Novo", string.Empty, EditTime);
 
         Assert.That(material.LastModifiedAt, Is.EqualTo(EditTime));
     }
@@ -86,11 +165,11 @@ public sealed class MaterialTests
     [Test]
     public void UpdateDetails_RepeatedEditOverwritesLastModifiedTime()
     {
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Staro", null);
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Staro", string.Empty);
         var later = EditTime.AddMinutes(5);
 
-        material.UpdateDetails("Prvo", null, EditTime);
-        material.UpdateDetails("Drugo", null, later);
+        material.UpdateDetails("Prvo", string.Empty, EditTime);
+        material.UpdateDetails("Drugo", string.Empty, later);
 
         Assert.That(material.LastModifiedAt, Is.EqualTo(later));
     }
@@ -98,10 +177,10 @@ public sealed class MaterialTests
     [Test]
     public void UpdateDetails_StoresLastModifiedTimeInUtc()
     {
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Staro", null);
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Staro", string.Empty);
         var localTime = new DateTimeOffset(2026, 11, 10, 11, 0, 0, TimeSpan.FromHours(1));
 
-        material.UpdateDetails("Novo", null, localTime);
+        material.UpdateDetails("Novo", string.Empty, localTime);
 
         Assert.Multiple(() =>
         {
@@ -118,7 +197,7 @@ public sealed class MaterialTests
     {
         var id = Guid.NewGuid();
         var offeringId = Guid.NewGuid();
-        var material = new Material(id, offeringId, "Staro", null);
+        var material = new Material(id, offeringId, "Staro", string.Empty);
 
         material.UpdateDetails("Novo", "Opis", EditTime);
 
@@ -130,10 +209,9 @@ public sealed class MaterialTests
         });
     }
 
-    [TestCase(null)]
     [TestCase("")]
     [TestCase("   ")]
-    public void UpdateDetails_AllowsClearingDescription(string? description)
+    public void UpdateDetails_AllowsClearingDescription(string description)
     {
         var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", "Opis");
 
@@ -145,9 +223,9 @@ public sealed class MaterialTests
     [Test]
     public void UpdateDetails_AcceptsSingleCharacterName()
     {
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", null);
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", string.Empty);
 
-        material.UpdateDetails("B", null, EditTime);
+        material.UpdateDetails("B", string.Empty, EditTime);
 
         Assert.That(material.Name, Is.EqualTo("B"));
     }
@@ -157,7 +235,7 @@ public sealed class MaterialTests
     [Test]
     public void Publish_ChangesDraftToPublished()
     {
-        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", null);
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", string.Empty);
 
         material.Publish();
 
@@ -199,6 +277,67 @@ public sealed class MaterialTests
             Assert.That(material.Name, Is.EqualTo("Naziv"));
             Assert.That(material.Description, Is.EqualTo("Opis"));
             Assert.That(material.LastModifiedAt, Is.Null);
+        });
+    }
+
+    // --- Broj verzije (za istovremene izmene) ---
+
+    [Test]
+    public void Version_NewMaterial_IsZeroAndModelChangesKeepIt()
+    {
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", string.Empty);
+
+        material.UpdateDetails("Drugo", string.Empty, EditTime);
+        material.Publish();
+        material.Withdraw();
+        material.MoveToFolder(Guid.NewGuid());
+
+        Assert.That(material.Version, Is.Zero);
+    }
+
+    [Test]
+    public void CopyWithNextVersion_IncreasesVersionOfCopyOnly()
+    {
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", "Opis");
+
+        var next = material.CopyWithNextVersion();
+        var afterNext = next.CopyWithNextVersion();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(material.Version, Is.Zero);
+            Assert.That(next.Version, Is.EqualTo(1));
+            Assert.That(afterNext.Version, Is.EqualTo(2));
+            Assert.That(afterNext.Copy().Version, Is.EqualTo(2));
+            Assert.That(afterNext.Id, Is.EqualTo(material.Id));
+            Assert.That(afterNext.Name, Is.EqualTo("Naziv"));
+        });
+    }
+
+    // --- Kopija (za memorijsko skladište) ---
+
+    [Test]
+    public void Copy_HasSameDataAndDoesNotShareChanges()
+    {
+        var folderId = Guid.NewGuid();
+        var material = new Material(Guid.NewGuid(), Guid.NewGuid(), "Naziv", "Opis", folderId);
+        material.UpdateDetails("Naziv", "Opis", EditTime);
+        material.Publish();
+
+        var copy = material.Copy();
+        material.UpdateDetails("Drugo", string.Empty, EditTime.AddDays(1));
+        material.Withdraw();
+        material.MoveToFolder(MaterialFolder.RootId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(copy.Id, Is.EqualTo(material.Id));
+            Assert.That(copy.CourseOfferingId, Is.EqualTo(material.CourseOfferingId));
+            Assert.That(copy.Name, Is.EqualTo("Naziv"));
+            Assert.That(copy.Description, Is.EqualTo("Opis"));
+            Assert.That(copy.LastModifiedAt, Is.EqualTo(EditTime));
+            Assert.That(copy.PublicationState, Is.EqualTo(MaterialPublicationState.Published));
+            Assert.That(copy.FolderId, Is.EqualTo(folderId));
         });
     }
 }

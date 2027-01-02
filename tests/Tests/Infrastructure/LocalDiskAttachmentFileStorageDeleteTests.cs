@@ -50,7 +50,7 @@ public sealed class LocalDiskAttachmentFileStorageDeleteTests
         {
             Assert.That(deleted.IsSuccess, Is.True);
             Assert.That(deleted.Value, Is.True);
-            Assert.That(reopened, Is.Null);
+            Assert.That(reopened.Error.Code, Is.EqualTo("prilog.sadrzaj_nedostaje"));
             Assert.That(Directory.GetFiles(_root), Is.Empty);
         });
     }
@@ -64,11 +64,12 @@ public sealed class LocalDiskAttachmentFileStorageDeleteTests
 
         var deleted = await storage.DeleteAsync(first);
 
-        await using var remaining = await storage.OpenReadAsync(second);
+        var remaining = await storage.OpenReadAsync(second);
+        await using var remainingContent = remaining.Value;
         Assert.Multiple(() =>
         {
             Assert.That(deleted.IsSuccess, Is.True);
-            Assert.That(remaining, Is.Not.Null);
+            Assert.That(remaining.IsSuccess, Is.True);
         });
     }
 
@@ -129,6 +130,7 @@ public sealed class LocalDiskAttachmentFileStorageDeleteTests
     {
         var storage = new LocalDiskAttachmentFileStorage(Path.Combine(_root, "skladiste"));
         var outside = Path.Combine(_root, "van-skladista.txt");
+        Directory.CreateDirectory(_root);
         await File.WriteAllTextAsync(outside, "ne sme biti obrisano");
 
         var deleted = await storage.DeleteAsync("../van-skladista.txt");

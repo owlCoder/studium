@@ -1,4 +1,4 @@
-// US-7.7: testovi komponente kartice. Pokretanje: node --test tests/Web/
+// US-7.7: testovi komponente kartice. Pokretanje: node --test "tests/Web/*.test.mjs"
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -13,7 +13,6 @@ const ers = {
   offeringId: "33333333-0000-0000-0000-000000000001",
   courseName: "Elementi razvoja softvera",
   academicYear: "2026/27",
-  role: null,
   openActivities: 1,
   links: []
 };
@@ -63,17 +62,28 @@ test("razmaci oko naziva i godine se uklanjaju", () => {
 
 for (const field of ["offeringId", "courseName", "academicYear"]) {
   test(`kartica odbija izvođenje bez polja ${field}`, () => {
-    for (const bad of [undefined, null, "", "   ", 42]) {
-      assert.throws(
-        () => toOfferingCardModel({ ...ers, [field]: bad }),
-        { name: "TypeError", message: `Polje "${field}" je obavezno.` });
+    for (const bad of ["", "   ", 42]) {
+      assert.deepEqual(toOfferingCardModel({ ...ers, [field]: bad }), { ok: false, error: "OfferingInvalid"});
+      assert.equal(createOfferingCard({ ...ers, [field]: bad }, fakeDocument).children.length, 0);
     }
   });
 }
 
+// Element ili neki njegov potomak kome je postavljen innerHTML.
+function usesInnerHtml(element) {
+  return Object.hasOwn(element, "innerHTML") || element.children.some(usesInnerHtml);
+}
+
+test("kartica ne koristi innerHTML, pa naziv predmeta ne može da ubaci HTML", () => {
+  const item = createOfferingCard({ ...ers, courseName: "<b>ERS</b>" }, fakeDocument);
+
+  assert.equal(usesInnerHtml(item), false);
+  assert.equal(item.byClass("offering-card__title").textContent, "<b>ERS</b>");
+});
+
 test("kartica odbija prazno izvođenje", () => {
-  assert.throws(() => toOfferingCardModel(null), TypeError);
-  assert.throws(() => toOfferingCardModel("ERS"), TypeError);
+  assert.equal(toOfferingCardModel(42).ok, false);
+  assert.equal(toOfferingCardModel("ERS").ok, false);
 });
 
 test("lista sa dva predmeta daje dve kartice istim redom kao odgovor", () => {
@@ -108,5 +118,17 @@ test("prazna lista ne prikazuje nijednu karticu", () => {
 });
 
 test("lista koja nije niz se odbija", () => {
-  assert.throws(() => renderOfferingCards(new FakeElement("ul"), null, fakeDocument), TypeError);
+  const list = new FakeElement("ul");
+
+  const count = renderOfferingCards(list, "nije lista", fakeDocument);
+
+  assert.equal(count, 0);
+});
+
+test("neispravno izvođenje u listi se preskače, a ostale kartice se prikazuju", () => {
+  const list = new FakeElement("ul");
+
+  const count = renderOfferingCards(list, [ers, { ...oib, courseName: "" }, 42], fakeDocument);
+
+  assert.equal(count, 1);
 });

@@ -75,8 +75,8 @@ public sealed class AssignmentsApiTests
     {
         var userId = isTeacher ? DemoData.DemoTeacherId : DemoData.DemoAssistantId;
         var session = Guid.NewGuid().ToString("N");
-        _factory.Services.GetRequiredService<InMemoryAccountStatusReader>().Activate(userId);
-        _factory.Services.GetRequiredService<InMemorySessionReader>().Register(session, userId);
+        _factory.Services.GetRequiredService<JsonAccountStatusReader>().Activate(userId);
+        _factory.Services.GetRequiredService<JsonSessionReader>().Register(session, userId);
         _client.DefaultRequestHeaders.Authorization = new("Bearer", session);
 
         using var response = await _client.PostAsJsonAsync(

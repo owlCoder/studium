@@ -6,6 +6,8 @@ namespace Application.Search;
 /// <summary>
 /// Zajednički oblik sadržaja koji se pretražuje: izvođenje, obaveštenje,
 /// materijal ili zadatak, sa stanjem Nacrt/Objavljeno/Povučeno (ST-018, US-5).
+/// Ne baca izuzetke: nepotpuna stavka (bez id-a, izvođenja ili naziva) ima
+/// <see cref="IsComplete"/> = false i izvori je ne vraćaju u rezultatima.
 /// </summary>
 public sealed record SearchableItem
 {
@@ -16,25 +18,24 @@ public sealed record SearchableItem
     public string Description { get; }
     public ContentState State { get; }
 
+    /// <summary>
+    /// Da li stavka ima sve što pretraga traži: id, izvođenje i naziv.
+    /// </summary>
+    public bool IsComplete =>
+        Id != Guid.Empty && OfferingId != Guid.Empty && Title.Length > 0;
+
     public SearchableItem(
         Guid id,
         ContentType type,
         Guid offeringId,
-        string title,
-        string description,
+        string? title,
+        string? description,
         ContentState state)
     {
-        if (id == Guid.Empty)
-            throw new ArgumentException("Identifikator sadržaja mora biti zadat.", nameof(id));
-        if (offeringId == Guid.Empty)
-            throw new ArgumentException("Izvođenje mora biti zadato.", nameof(offeringId));
-        if (string.IsNullOrWhiteSpace(title))
-            throw new ArgumentException("Naziv sadržaja je obavezan.", nameof(title));
-
         Id = id;
         Type = type;
         OfferingId = offeringId;
-        Title = title.Trim();
+        Title = title?.Trim() ?? string.Empty;
         Description = description?.Trim() ?? string.Empty;
         State = state;
     }

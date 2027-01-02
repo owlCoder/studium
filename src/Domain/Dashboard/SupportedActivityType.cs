@@ -10,20 +10,23 @@ public sealed class SupportedActivityType
     {
         if (string.IsNullOrWhiteSpace(code))
         {
-            throw new ArgumentException("Oznaka vrste aktivnosti je obavezna.", nameof(code));
+            Code = "";
         }
-        if (!Enum.IsDefined(area))
+        else
         {
-            throw new ArgumentException("Funkcionalna oblast nije poznata.", nameof(area));
-        }
-        if (string.IsNullOrWhiteSpace(linkTemplate) || !linkTemplate.Trim().StartsWith('/'))
-        {
-            throw new ArgumentException("Šablon veze mora biti relativna putanja koja počinje sa '/'.", nameof(linkTemplate));
+            Code = code.Trim().ToLowerInvariant();
         }
 
-        Code = Normalize(code)!;
         Area = area;
-        LinkTemplate = linkTemplate.Trim();
+
+        if (linkTemplate == null)
+        {
+            LinkTemplate = "";
+        }
+        else
+        {
+            LinkTemplate = linkTemplate.Trim();
+        }
     }
 
     public string BuildLink(Guid offeringId, Guid itemId)
@@ -33,8 +36,13 @@ public sealed class SupportedActivityType
             .Replace("{itemId}", itemId.ToString(), StringComparison.Ordinal);
     }
 
-    internal static string? Normalize(string? code)
+    internal static string Normalize(string? code)
     {
-        return string.IsNullOrWhiteSpace(code) ? null : code.Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            return "";
+        }
+
+        return code.Trim().ToLowerInvariant();
     }
 }

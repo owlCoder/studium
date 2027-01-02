@@ -19,7 +19,7 @@ test("učitavanje: poruka je vidljiva, region je zauzet, nema dugmeta", () => {
     assert.equal(status.getAttribute("data-state"), "loading");
     assert.equal(status.getAttribute("aria-busy"), "true");
     assert.equal(status.textContent, DEFAULT_MESSAGES.loading);
-    assert.equal(retryButton(status), null);
+    assert.equal(retryButton(status).exists, false);
 });
 
 test("prazno stanje: poruka da korisnik nema izvođenja, bez dugmeta", () => {
@@ -30,7 +30,7 @@ test("prazno stanje: poruka da korisnik nema izvođenja, bez dugmeta", () => {
     assert.equal(status.getAttribute("data-state"), "empty");
     assert.equal(status.getAttribute("aria-busy"), "false");
     assert.match(status.textContent, /^Nemate nijedan predmet\./);
-    assert.equal(retryButton(status), null);
+    assert.equal(retryButton(status).exists, false);
 });
 
 test("greška: poruka i dugme za ponovni pokušaj koje poziva onRetry", () => {
@@ -75,6 +75,10 @@ test("tri stanja imaju tri različite poruke", () => {
     assert.equal(messages.size, 3);
 });
 
-test("nepoznato stanje se odbija", () => {
-    assert.throws(() => renderHomeStatus(new FakeElement("p"), "nesto", { doc: fakeDocument }), TypeError);
+test("nepoznato stanje vraća false i ne menja poruku", () => {
+    const status = new FakeElement("p");
+    renderHomeStatus(status, HomeState.EMPTY, { doc: fakeDocument });
+
+    assert.equal(renderHomeStatus(status, "nesto", { doc: fakeDocument }), false);
+    assert.equal(status.getAttribute("data-state"), "empty");
 });

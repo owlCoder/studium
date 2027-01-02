@@ -1,12 +1,6 @@
-namespace Domain.Users;
+using Domain.Common;
 
-public enum UserRole
-{
-    Administrator,
-    Nastavnik,
-    Asistent,
-    Student
-}
+namespace Domain.Users;
 
 public sealed partial class User
 {
@@ -17,35 +11,61 @@ public sealed partial class User
     public string? Email { get; private set; }
     public UserRole Role { get; private set; }
 
-    public User(Guid id, string firstName, string lastName, string username, UserRole role)
+   
+    internal User(
+        Guid id,
+        string firstName,
+        string lastName,
+        string username,
+        UserRole role,
+        string? email = null)
     {
-        if (id == Guid.Empty)
-        {
-            throw new ArgumentException("ID korisnika ne smije biti prazan.", nameof(id));
-        }
-        if (string.IsNullOrWhiteSpace(firstName))
-        {
-            throw new ArgumentException("Ime je obavezno.", nameof(firstName));
-        }
-        if (string.IsNullOrWhiteSpace(lastName))
-        {
-            throw new ArgumentException("Prezime je obavezno.", nameof(lastName));
-        }
-        if (string.IsNullOrWhiteSpace(username))
-        {
-            throw new ArgumentException("Korisničko ime je obavezno.", nameof(username));
-        }
-        if (!Enum.IsDefined(role))
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(role),
-                "Nepoznata uloga korisnika.");
-        }
-
         Id = id;
         FirstName = firstName.Trim();
         LastName = lastName.Trim();
-        Username = username.Trim().ToLowerInvariant(); // Normalizacija
+        Username = NormalizeUsername(username);
         Role = role;
+        Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim().ToLowerInvariant();
+    }
+
+    public static Result<User> Create(
+        Guid id,
+        string firstName,
+        string lastName,
+        string username,
+        UserRole role,
+        string? email = null)
+    {
+        if (id == Guid.Empty)
+        {
+            return Result<User>.Failure(UserErrorCodes.UserIdRequired);
+        }
+        if (string.IsNullOrWhiteSpace(firstName))
+        {
+            return Result<User>.Failure(UserErrorCodes.FirstNameRequired);
+        }
+        if (string.IsNullOrWhiteSpace(lastName))
+        {
+            return Result<User>.Failure(UserErrorCodes.LastNameRequired);
+        }
+        if (!Enum.IsDefined(role))
+        {
+            return Result<User>.Failure(UserErrorCodes.RoleInvalid);
+        }
+        if (string.IsNullOrWhiteSpace(username))
+        {
+            return Result<User>.Failure(UserErrorCodes.UsernameRequired);
+        }
+        if (!string.IsNullOrWhiteSpace(email) && !EmailFormat.IsValid(email.Trim().ToLowerInvariant()))
+        {
+            return Result<User>.Failure(UserErrorCodes.EmailInvalid);
+        }
+
+        return Result<User>.Success(new User(id, firstName, lastName, username, role, email));
+    }
+
+    public static string NormalizeUsername(string username)
+    {
+        return username.Trim().ToLowerInvariant();
     }
 }

@@ -6,15 +6,17 @@ namespace Infrastructure.Search;
 /// <summary>
 /// Memorijski izvor nastavnih materijala za pretragu (ST-018, US-5);
 /// nema trajnog čuvanja podataka.
+/// Ne baca izuzetke: bez podataka je prazan, a nepotpune stavke preskače.
 /// </summary>
 public sealed class InMemoryMaterialSearchSource : ISearchableContentSource
 {
     private readonly IReadOnlyList<SearchableItem> _materials;
 
-    public InMemoryMaterialSearchSource(IEnumerable<SearchableItem> materials)
+    public InMemoryMaterialSearchSource(IEnumerable<SearchableItem>? materials)
     {
-        ArgumentNullException.ThrowIfNull(materials);
-        _materials = materials.Where(m => m.Type == ContentType.Material).ToArray();
+        _materials = (materials ?? Array.Empty<SearchableItem>())
+            .Where(m => m.Type == ContentType.Material && m.IsComplete)
+            .ToArray();
     }
 
     public ContentType Type => ContentType.Material;
@@ -24,8 +26,6 @@ public sealed class InMemoryMaterialSearchSource : ISearchableContentSource
         Guid? offeringId,
         CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
         var term = text?.Trim() ?? string.Empty;
         if (term.Length == 0)
             return Task.FromResult<IReadOnlyList<SearchableItem>>(Array.Empty<SearchableItem>());

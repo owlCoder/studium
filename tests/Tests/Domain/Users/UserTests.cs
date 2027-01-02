@@ -8,16 +8,14 @@ namespace Tests.Domain.Users;
 public sealed class UserTests
 {
     [Test]
-    public void Constructor_SetsPropertiesAndNormalizesValues()
+    public void Create_SetsPropertiesAndNormalizesValues()
     {
         var id = Guid.NewGuid();
 
-        var user = new User(
-            id,
-            "  Petar ",
-            " Petrović  ",
-            " PETAR ",
-            UserRole.Student);
+        var result = User.Create(id, "  Petar ", " Petrović  ", " PETAR ", UserRole.Student);
+
+        Assert.That(result.IsSuccess, Is.True);
+        var user = result.Value!;
 
         Assert.Multiple(() =>
         {
@@ -30,50 +28,46 @@ public sealed class UserTests
     }
 
     [Test]
-    public void Constructor_RejectsEmptyId()
+    public void Create_RejectsEmptyId()
     {
-        Assert.That(
-            () => new User(Guid.Empty, "Petar", "Petrović", "petar", UserRole.Student),
-            Throws.TypeOf<ArgumentException>());
+        var result = User.Create(Guid.Empty, "Petar", "Petrović", "petar", UserRole.Student);
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error, Is.EqualTo(UserErrorCodes.UserIdRequired));
     }
 
     [TestCase("")]
     [TestCase(" ")]
-    public void Constructor_RejectsBlankFirstName(string firstName)
+    public void Create_RejectsBlankFirstName(string firstName)
     {
-        Assert.That(
-            () => new User(Guid.NewGuid(), firstName, "Petrović", "petar", UserRole.Student),
-            Throws.TypeOf<ArgumentException>());
+        var result = User.Create(Guid.NewGuid(), firstName, "Petrović", "petar", UserRole.Student);
+
+        Assert.That(result.Error, Is.EqualTo(UserErrorCodes.FirstNameRequired));
     }
 
     [TestCase("")]
     [TestCase(" ")]
-    public void Constructor_RejectsBlankLastName(string lastName)
+    public void Create_RejectsBlankLastName(string lastName)
     {
-        Assert.That(
-            () => new User(Guid.NewGuid(), "Petar", lastName, "petar", UserRole.Student),
-            Throws.TypeOf<ArgumentException>());
+        var result = User.Create(Guid.NewGuid(), "Petar", lastName, "petar", UserRole.Student);
+
+        Assert.That(result.Error, Is.EqualTo(UserErrorCodes.LastNameRequired));
     }
 
     [TestCase("")]
     [TestCase(" ")]
-    public void Constructor_RejectsBlankUsername(string username)
+    public void Create_RejectsBlankUsername(string username)
     {
-        Assert.That(
-            () => new User(Guid.NewGuid(), "Petar", "Petrović", username, UserRole.Student),
-            Throws.TypeOf<ArgumentException>());
+        var result = User.Create(Guid.NewGuid(), "Petar", "Petrović", username, UserRole.Student);
+
+        Assert.That(result.Error, Is.EqualTo(UserErrorCodes.UsernameRequired));
     }
 
     [Test]
-    public void Constructor_RejectsUndefinedRole()
+    public void Create_RejectsUndefinedRole()
     {
-        Assert.That(
-            () => new User(
-                Guid.NewGuid(),
-                "Petar",
-                "Petrović",
-                "petar",
-                (UserRole)999),
-            Throws.TypeOf<ArgumentOutOfRangeException>());
+        var result = User.Create(Guid.NewGuid(), "Petar", "Petrović", "petar", (UserRole)999);
+
+        Assert.That(result.Error, Is.EqualTo(UserErrorCodes.RoleInvalid));
     }
 }

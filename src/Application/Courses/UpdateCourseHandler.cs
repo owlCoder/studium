@@ -1,39 +1,98 @@
-
-using System;
-using System.Threading;
-using System.Threading.Tasks;
+using Domain.Common;
 using Domain.Courses;
 
 namespace Application.Courses;
 
+/// <summary>
+/// Menja podatke postojećeg kataloškog predmeta.
+/// </summary>
 public sealed class UpdateCourseHandler
 {
-    private readonly ICourseRepository _repository;
+    private readonly ICourseManagementRepository _repository;
     private readonly ICourseOfferingLookup _offeringLookup;
 
-    public UpdateCourseHandler(ICourseRepository repository, ICourseOfferingLookup offeringLookup)
+    public UpdateCourseHandler(
+        ICourseManagementRepository repository,
+        ICourseOfferingLookup offeringLookup)
     {
-        _repository = repository;
-        _offeringLookup = offeringLookup;
+        _repository = repository
+            ?? throw new ArgumentNullException(nameof(repository));
+
+        _offeringLookup = offeringLookup
+            ?? throw new ArgumentNullException(nameof(offeringLookup));
     }
 
-    public async Task HandleAsync(UpdateCourseCommand command, CancellationToken cancellationToken = default)
+    public async Task<Result> HandleAsync(
+        UpdateCourseCommand command,
+        CancellationToken cancellationToken = default)
     {
-        var course = await _repository.GetByIdAsync(command.CourseId, cancellationToken);
+        ArgumentNullException.ThrowIfNull(command);
 
-        if (course == null)
-            throw new KeyNotFoundException($"Predmet sa ID {command.CourseId} nije pronađen.");
+        Course? course;
 
-        string normalizedCode = command.Code.Trim().ToUpperInvariant();
-
-        if (!string.Equals(course.Code, normalizedCode, StringComparison.OrdinalIgnoreCase) &&
-            await _repository.ExistsByCodeAsync(normalizedCode, cancellationToken))
+        try
         {
-            throw new InvalidOperationException($"Predmet sa oznakom {normalizedCode} već postoji.");
+            course = await _repository.GetByIdAsync(
+                command.CourseId,
+                cancellationToken);
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            return Result.Failure(UpdateCourseErrorCodes.RequestCancelled);
+        }
+        catch (Exception)
+        {
+            return Result.Failure(UpdateCourseErrorCodes.CoursesUnavailable);
         }
 
-        course.Update(command.Code, command.Name, command.Description, _offeringLookup);
+        if (course is null)
+        {
+            return Result.Failure(UpdateCourseErrorCodes.CourseNotFound);
+        }
 
-        await _repository.UpdateAsync(course, cancellationToken);
+        try
+        {
+            course.Update(
+                command.Code,
+                command.Name,
+                command.Description,
+                _offeringLookup);
+        }
+        catch (ArgumentException)
+        {
+            return Result.Failure(UpdateCourseErrorCodes.InvalidCourseData);
+        }
+        catch (InvalidOperationException)
+        {
+            // Course.Update baca ovaj izuzetak kada postoje aktivna izvođenja
+            // i pokušava se promena oznake predmeta.
+            return Result.Failure(UpdateCourseErrorCodes.CourseCodeLocked);
+        }
+
+        try
+        {
+            await _repository.UpdateAsync(course, cancellationToken);
+
+            return Result.Success();
+        }
+        catch (KeyNotFoundException)
+        {
+            return Result.Failure(UpdateCourseErrorCodes.CourseNotFound);
+        }
+        catch (InvalidOperationException)
+        {
+            // Repozitorijum odbija oznaku koja već pripada drugom predmetu.
+            return Result.Failure(UpdateCourseErrorCodes.DuplicateCourseCode);
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            return Result.Failure(UpdateCourseErrorCodes.RequestCancelled);
+        }
+        catch (Exception)
+        {
+            return Result.Failure(UpdateCourseErrorCodes.CoursesUnavailable);
+        }
     }
 }

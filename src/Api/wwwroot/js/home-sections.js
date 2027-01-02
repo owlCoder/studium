@@ -19,7 +19,7 @@ export const SECTIONS = [
  * @param {{ key: string, id: string, title: string }} section
  * @param {object[]} offerings izvođenja te sekcije iz GET /pocetna
  * @param {Document} doc
- * @returns {HTMLElement} element <section>
+ * @returns {{ element: HTMLElement, count: number }} element <section> i broj prikazanih kartica
  */
 export function createHomeSection(section, offerings, doc = globalThis.document) {
     const headingId = `sekcija-${section.id}`;
@@ -36,41 +36,43 @@ export function createHomeSection(section, offerings, doc = globalThis.document)
 
     const list = doc.createElement("ul");
     list.className = "home-section__list";
-    renderOfferingCards(list, offerings, doc);
+    const count = renderOfferingCards(list, offerings, doc);
 
     element.append(heading, list);
-    return element;
+    return { element, count };
 }
+
 
 /**
  * Prikazuje sekcije „Predajem” i „Upisan sam” u zadatom kontejneru.
  * Postojeći sadržaj kontejnera se zamenjuje, pa ponovno učitavanje ne pravi duplikate.
+ * Ne baca izuzetke: odgovor koji nije objekat i polje koje nije niz tretiraju se kao prazna lista.
  *
  * @param {HTMLElement} container element u koji idu sekcije
  * @param {{ teaching?: object[], enrolled?: object[] }} overview odgovor GET /pocetna
  * @param {Document} doc
- * @returns {{ teaching: number, enrolled: number }} broj kartica po sekciji
+ * @returns {{ teaching: number, enrolled: number }} broj prikazanih kartica po sekciji
  */
-export function renderHomeSections(container, overview, doc = globalThis.document) {
-    if (overview === null || typeof overview !== "object") {
-        throw new TypeError("Početni pregled mora biti zadat.");
-    }
 
+export function renderHomeSections(container, overview, doc = globalThis.document) {
+    const source = overview !== null && typeof overview === "object" ? overview : {};
     const counts = {};
     const sections = [];
 
+
     for (const section of SECTIONS) {
-        const offerings = overview[section.key] ?? [];
-        if (!Array.isArray(offerings)) {
-            throw new TypeError(`Polje "${section.key}" mora biti niz.`);
+        const offerings = Array.isArray(source[section.key]) ? source[section.key] : [];
+
+        const { element, count } = createHomeSection(section, offerings, doc);
+
+        counts[section.key] = count;
+        if (count > 0) {
+            sections.push(element);
         }
 
-        counts[section.key] = offerings.length;
-        if (offerings.length > 0) {
-            sections.push(createHomeSection(section, offerings, doc));
-        }
     }
 
     container.replaceChildren(...sections);
     return counts;
+
 }

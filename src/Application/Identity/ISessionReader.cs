@@ -1,9 +1,10 @@
+using Domain.Common;
 namespace Application.Identity;
 
 
 public interface ISessionReader
 {
-    Task<Guid?> FindUserIdAsync(
+    Task<Result<Guid>> FindUserIdAsync(
         string sessionToken,
         CancellationToken cancellationToken = default);
 }

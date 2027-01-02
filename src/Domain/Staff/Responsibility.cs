@@ -10,5 +10,6 @@ public enum Responsibility
 {
     ResponsibleTeacher,
     Teacher,
-    Assistant
+    Assistant,
+    Unknown
 }
