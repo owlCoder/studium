@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Domain.Results;
+using GroupErrors = Domain.Entities.GroupErrors;
 
 namespace Application.Groups;
 
@@ -9,7 +11,8 @@ public record AddStudentToGroupCommand(Guid GroupId, Guid StudentId, DateTime St
 
 public interface IGroupMembershipRepository
 {
-    Task AddAsync(Domain.Entities.GroupMembership membership, CancellationToken cancellationToken);
+    /// <summary>Dodaje članstvo; ako student već ima aktivno članstvo u grupi, vraća grešku (bez izuzetka).</summary>
+    Task<Result> AddAsync(Domain.Entities.GroupMembership membership, CancellationToken cancellationToken);
     Task<Domain.Entities.GroupMembership?> GetActiveAsync(Guid groupId, Guid studentId, CancellationToken cancellationToken);
     Task<IReadOnlyList<Domain.Entities.GroupMembership>> GetActiveByStudentIdAsync(Guid studentId, CancellationToken cancellationToken);
     Task SaveChangesAsync(CancellationToken cancellationToken);
@@ -17,7 +20,8 @@ public interface IGroupMembershipRepository
     Task<IReadOnlyList<Domain.Entities.GroupMembership>> GetByGroupIdAsync(Guid groupId, CancellationToken cancellationToken);
     Task<IReadOnlyList<Domain.Entities.GroupMembership>> GetByStudentIdAsync(Guid studentId, CancellationToken cancellationToken);
 
-     Task MoveAsync(
+    /// <summary>Završava članstvo u izvornoj grupi i otvara novo; pri grešci ništa se ne menja.</summary>
+    Task<Result> MoveAsync(
         Guid fromGroupId,
         Guid studentId,
         DateTime endDate,
@@ -52,58 +56,52 @@ public class AddStudentToGroupHandler
         _studentLookup = studentLookup;
     }
 
-    public async Task Handle(AddStudentToGroupCommand request, CancellationToken cancellationToken = default)
+    public async Task<Result> Handle(AddStudentToGroupCommand request, CancellationToken cancellationToken = default)
     {
-        if (request == null) throw new ArgumentNullException(nameof(request));
-        if (request.GroupId == Guid.Empty) throw new ArgumentException("ID grupe ne moze biti prazan!");
-        if (request.StudentId == Guid.Empty) throw new ArgumentException("ID studenta ne moze biti prazan!");
-        if (request.StartDate == default) throw new ArgumentException("Datum pocetka clanstva mora biti validan!");
+        if (request == null) return Result.Failure(GroupErrors.Invalid("Zahtev ne moze biti prazan!"));
+        if (request.GroupId == Guid.Empty) return Result.Failure(GroupErrors.Invalid("ID grupe ne moze biti prazan!"));
+        if (request.StudentId == Guid.Empty) return Result.Failure(GroupErrors.Invalid("ID studenta ne moze biti prazan!"));
+        if (request.StartDate == default) return Result.Failure(GroupErrors.Invalid("Datum pocetka clanstva mora biti validan!"));
 
-        
         var targetGroup = await _groupLookup.GetByIdAsync(request.GroupId, cancellationToken);
         if (targetGroup == null)
         {
             var exists = await _groupLookup.ExistsAsync(request.GroupId, cancellationToken);
-            if (!exists) throw new KeyNotFoundException("Navedena grupa ne postoji.");
-            
+            if (!exists) return Result.Failure(GroupErrors.NotFound("Navedena grupa ne postoji."));
+
             targetGroup = new Domain.Entities.Group { Id = request.GroupId };
         }
 
-        
         var studentActive = await _studentLookup.IsActiveAsync(request.StudentId, cancellationToken);
         if (!studentActive)
         {
-            throw new InvalidOperationException("Student ne postoji ili nije aktivan.");
+            return Result.Failure(GroupErrors.Conflict("Student ne postoji ili nije aktivan."));
         }
 
-        
         var activeMemberships = await _repository.GetActiveByStudentIdAsync(request.StudentId, cancellationToken);
 
         foreach (var membership in activeMemberships)
         {
             if (membership.GroupId == request.GroupId)
             {
-                throw new InvalidOperationException("Student je vec u ovoj grupi.");
+                return Result.Failure(GroupErrors.Conflict("Student je vec u ovoj grupi."));
             }
 
             var existingGroup = await _groupLookup.GetByIdAsync(membership.GroupId, cancellationToken);
             if (existingGroup != null)
             {
-                
                 if (targetGroup.CourseId != Guid.Empty && existingGroup.CourseId != targetGroup.CourseId)
                 {
-                    throw new InvalidOperationException("Student ne moze pripadati grupama razlicitih izvodjenja.");
+                    return Result.Failure(GroupErrors.Conflict("Student ne moze pripadati grupama razlicitih izvodjenja."));
                 }
 
-                
                 if (existingGroup.Type == targetGroup.Type)
                 {
-                    throw new InvalidOperationException("Student vec ima aktivno clanstvo iste vrste.");
+                    return Result.Failure(GroupErrors.Conflict("Student vec ima aktivno clanstvo iste vrste."));
                 }
             }
         }
 
-        
         var membershipEntity = new Domain.Entities.GroupMembership
         {
             Id = Guid.NewGuid(),
@@ -112,7 +110,14 @@ public class AddStudentToGroupHandler
             StartDate = request.StartDate
         };
 
-        await _repository.AddAsync(membershipEntity, cancellationToken);
+        // Repozitorijum ponovo proverava duplikat pod katancem, pa istovremeni zahtevi ne mogu da prodju oba.
+        var added = await _repository.AddAsync(membershipEntity, cancellationToken);
+        if (!added.IsSuccess)
+        {
+            return added;
+        }
+
         await _repository.SaveChangesAsync(cancellationToken);
+        return Result.Success();
     }
 }

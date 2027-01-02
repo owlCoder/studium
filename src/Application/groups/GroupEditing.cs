@@ -1,3 +1,6 @@
+using Domain.Results;
+using GroupErrors = Domain.Entities.GroupErrors;
+
 namespace Application.Groups;
 
 public record UpdateGroupCommand(Guid GroupId, string Name);
@@ -8,30 +11,41 @@ public class UpdateGroupHandler
 
     public UpdateGroupHandler(IGroupRepository groups)
     {
-        _groups = groups ?? throw new ArgumentNullException(nameof(groups));
+        _groups = groups;
     }
 
-    public async Task<Domain.Entities.Group> Handle(
+    public async Task<Result<Domain.Entities.Group>> Handle(
         UpdateGroupCommand request,
         CancellationToken cancellationToken = default)
     {
-        if (request == null) throw new ArgumentNullException(nameof(request));
-        if (request.GroupId == Guid.Empty) throw new ArgumentException("ID grupe ne moze biti prazan!");
+        if (request == null)
+        {
+            return Result<Domain.Entities.Group>.Failure(GroupErrors.Invalid("Zahtev ne moze biti prazan!"));
+        }
+
+        if (request.GroupId == Guid.Empty)
+        {
+            return Result<Domain.Entities.Group>.Failure(GroupErrors.Invalid("ID grupe ne moze biti prazan!"));
+        }
 
         var group = await _groups.GetByIdAsync(request.GroupId, cancellationToken);
         if (group == null)
         {
-            throw new KeyNotFoundException("Navedena grupa ne postoji.");
+            return Result<Domain.Entities.Group>.Failure(GroupErrors.NotFound("Navedena grupa ne postoji."));
         }
 
-        group.Rename(request.Name);
+        var renamed = group.Rename(request.Name);
+        if (!renamed.IsSuccess)
+        {
+            return Result<Domain.Entities.Group>.Failure(renamed.Error);
+        }
 
         if (!await _groups.UpdateAsync(group, cancellationToken))
         {
-            throw new KeyNotFoundException("Navedena grupa ne postoji.");
+            return Result<Domain.Entities.Group>.Failure(GroupErrors.NotFound("Navedena grupa ne postoji."));
         }
 
-        return group;
+        return Result<Domain.Entities.Group>.Success(group);
     }
 }
 
@@ -44,21 +58,21 @@ public class DeleteGroupHandler
 
     public DeleteGroupHandler(IGroupRepository groups, IGroupMembershipRepository memberships)
     {
-        _groups = groups ?? throw new ArgumentNullException(nameof(groups));
-        _memberships = memberships ?? throw new ArgumentNullException(nameof(memberships));
+        _groups = groups;
+        _memberships = memberships;
     }
 
-    public async Task Handle(
+    public async Task<Result> Handle(
         DeleteGroupCommand request,
         CancellationToken cancellationToken = default)
     {
-        if (request == null) throw new ArgumentNullException(nameof(request));
-        if (request.GroupId == Guid.Empty) throw new ArgumentException("ID grupe ne moze biti prazan!");
+        if (request == null) return Result.Failure(GroupErrors.Invalid("Zahtev ne moze biti prazan!"));
+        if (request.GroupId == Guid.Empty) return Result.Failure(GroupErrors.Invalid("ID grupe ne moze biti prazan!"));
 
         var group = await _groups.GetByIdAsync(request.GroupId, cancellationToken);
         if (group == null)
         {
-            throw new KeyNotFoundException("Navedena grupa ne postoji.");
+            return Result.Failure(GroupErrors.NotFound("Navedena grupa ne postoji."));
         }
 
         var memberships = await _memberships.GetByGroupIdAsync(request.GroupId, cancellationToken);
@@ -66,13 +80,15 @@ public class DeleteGroupHandler
 
         if (activeCount > 0)
         {
-            throw new InvalidOperationException(
-                $"Grupa ima aktivnih clanstava ({activeCount}) i ne moze se obrisati.");
+            return Result.Failure(GroupErrors.Conflict(
+                $"Grupa ima aktivnih clanstava ({activeCount}) i ne moze se obrisati."));
         }
 
         if (!await _groups.DeleteAsync(request.GroupId, cancellationToken))
         {
-            throw new KeyNotFoundException("Navedena grupa ne postoji.");
+            return Result.Failure(GroupErrors.NotFound("Navedena grupa ne postoji."));
         }
+
+        return Result.Success();
     }
 }

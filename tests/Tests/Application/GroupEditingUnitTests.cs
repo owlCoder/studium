@@ -12,19 +12,23 @@ public class GroupDomainTests
     {
         var group = new Group { Id = Guid.NewGuid(), Name = "Stari" };
 
-        group.Rename("  Novi  ");
+        var result = group.Rename("  Novi  ");
 
+        Assert.That(result.IsSuccess, Is.True);
         Assert.That(group.Name, Is.EqualTo("Novi"));
     }
 
     [TestCase(null)]
     [TestCase("")]
     [TestCase("   ")]
-    public void Rename_BlankName_Throws_AndKeepsName(string? name)
+    public void Rename_BlankName_ReturnsError_AndKeepsName(string? name)
     {
         var group = new Group { Id = Guid.NewGuid(), Name = "Stari" };
 
-        Assert.Throws<ArgumentException>(() => group.Rename(name!));
+        var result = group.Rename(name!);
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error!.Code, Is.EqualTo(GroupErrors.InvalidCode));
         Assert.That(group.Name, Is.EqualTo("Stari"));
     }
 }

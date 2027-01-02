@@ -17,7 +17,7 @@ public class StudentGroupChangeController : GroupControllerBase
         _handler = handler;
     }
 
-    
+
     [HttpPost("students/{studentId:guid}/move")]
     public async Task<IActionResult> MoveStudent(
         Guid studentId,
@@ -28,14 +28,14 @@ public class StudentGroupChangeController : GroupControllerBase
             !GroupAccess.CanManageGroup(User, request.ToGroupId))
             return Forbid();
 
-        return await RunAsync(async () =>
-        {
-            await _handler.Handle(
-                new MoveStudentToGroupCommand(studentId, request.FromGroupId, request.ToGroupId, request.EffectiveDate),
-                cancellationToken);
+        var result = await _handler.Handle(
+            new MoveStudentToGroupCommand(studentId, request.FromGroupId, request.ToGroupId, request.EffectiveDate),
+            cancellationToken);
 
-            return Ok(new { Message = "Student je uspešno prebačen u novu grupu." });
-        });
+        if (!result.IsSuccess)
+            return Failure(result.Error);
+
+        return Ok(new { Message = "Student je uspešno prebačen u novu grupu." });
     }
 }
 public record MoveStudentRequest(Guid FromGroupId, Guid ToGroupId, DateTime EffectiveDate);

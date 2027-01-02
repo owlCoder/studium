@@ -88,12 +88,11 @@ public class RealAuthenticationHostTests
         }
     }
 
+    // /courses nije na spisku javnih ruta: ST-003 ga je zastitio (samo prijavljen administrator).
     [TestCase("Development", "/health")]
     [TestCase("Development", "/demo/courses")]
-    [TestCase("Development", "/courses")]
     [TestCase("Production", "/health")]
     [TestCase("Production", "/demo/courses")]
-    [TestCase("Production", "/courses")]
     public async Task PublicRoutes_StayAnonymousOnRealHost(string environment, string url)
     {
         using var factory = ApiTestHost.CreateWithApplicationAuthentication(environment);

@@ -18,8 +18,6 @@ public sealed class DemoStudentLookup : IStudentLookup
 
     public Task<bool> IsActiveAsync(Guid studentId, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
         var isActive = _students.TryGetValue(studentId, out var active) && active;
         return Task.FromResult(isActive);
     }

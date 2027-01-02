@@ -29,14 +29,15 @@ public class GroupManagementController : GroupControllerBase
         if (!GroupAccess.CanManageGroup(User, groupId))
             return Forbid();
 
-        return await RunAsync(async () =>
-        {
-            var group = await _updateHandler.Handle(
-                new UpdateGroupCommand(groupId, request.Name),
-                cancellationToken);
+        var result = await _updateHandler.Handle(
+            new UpdateGroupCommand(groupId, request.Name),
+            cancellationToken);
 
-            return Ok(new GroupResponse(group.Id, group.Name, group.Type.ToString(), group.CourseId));
-        });
+        if (!result.IsSuccess)
+            return Failure(result.Error);
+
+        var group = result.Value;
+        return Ok(new GroupResponse(group.Id, group.Name, group.Type.ToString(), group.CourseId));
     }
 
     [HttpDelete("{groupId:guid}")]
@@ -47,11 +48,12 @@ public class GroupManagementController : GroupControllerBase
         if (!GroupAccess.CanManageGroup(User, groupId))
             return Forbid();
 
-        return await RunAsync(async () =>
-        {
-            await _deleteHandler.Handle(new DeleteGroupCommand(groupId), cancellationToken);
-            return Ok(new { Message = "Grupa je uspešno obrisana." });
-        });
+        var result = await _deleteHandler.Handle(new DeleteGroupCommand(groupId), cancellationToken);
+
+        if (!result.IsSuccess)
+            return Failure(result.Error);
+
+        return Ok(new { Message = "Grupa je uspešno obrisana." });
     }
 }
 

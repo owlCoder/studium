@@ -20,8 +20,6 @@ public class InMemoryGroupRepository : Application.IGroupRepository
         Guid id,
         CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
         lock (_lock)
         {
             var group = _groups.FirstOrDefault(g => g.Id == id);
@@ -34,8 +32,6 @@ public class InMemoryGroupRepository : Application.IGroupRepository
         Domain.Entities.Group group,
         CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
         lock (_lock)
         {
             _groups.Add(group);
@@ -47,8 +43,6 @@ public class InMemoryGroupRepository : Application.IGroupRepository
         Guid courseId,
         CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
         lock (_lock)
         {
             IReadOnlyList<Domain.Entities.Group> result = _groups
@@ -64,8 +58,6 @@ public class InMemoryGroupRepository : Application.IGroupRepository
         Domain.Entities.Group group,
         CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
         lock (_lock)
         {
             var index = _groups.FindIndex(g => g.Id == group.Id);
@@ -83,8 +75,6 @@ public class InMemoryGroupRepository : Application.IGroupRepository
         Guid id,
         CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
         lock (_lock)
         {
             var removed = _groups.RemoveAll(g => g.Id == id) > 0;

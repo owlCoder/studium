@@ -1,3 +1,5 @@
+using Domain.Results;
+
 namespace Domain.Entities;
 
 public class GroupMembership
@@ -10,18 +12,20 @@ public class GroupMembership
 
     public bool IsActive => EndDate == null;
 
-    public void Remove(DateTime endDate)
+    public Result Remove(DateTime endDate)
     {
-        if(EndDate != null)
+        if (EndDate != null)
         {
-            throw new InvalidOperationException("Clanstvo je vec zavrseno!");
+            return Result.Failure(GroupErrors.Conflict("Clanstvo je vec zavrseno!"));
         }
 
-        if(endDate < StartDate)
+        if (endDate < StartDate)
         {
-            throw new ArgumentException("Ne moze biti pre datuma pocetka!");
+            return Result.Failure(GroupErrors.Invalid("Ne moze biti pre datuma pocetka!"));
         }
+
         EndDate = endDate;
+        return Result.Success();
     }
 }
 
@@ -31,23 +35,24 @@ public enum GroupType
     Vezbe
 }
 
-public class Group 
+public class Group
 {
     public Guid Id { get; set; }
 
     public string Name { get; set; } = string.Empty;
 
-    public GroupType Type { get; set; } 
+    public GroupType Type { get; set; }
 
     public Guid CourseId { get; set; }
 
-    public void Rename(string name)
+    public Result Rename(string name)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
-            throw new ArgumentException("Naziv grupe ne sme biti prazan.");
+            return Result.Failure(GroupErrors.Invalid("Naziv grupe ne sme biti prazan."));
         }
 
         Name = name.Trim();
+        return Result.Success();
     }
 }

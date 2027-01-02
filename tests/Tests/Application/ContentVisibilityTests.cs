@@ -28,18 +28,29 @@ public class ContentVisibilityTests
         _service = new ContentVisibilityService(_audiences, _memberships);
     }
 
+    private static ContentTargetAudience NewAudience(Guid contentId, bool wholeExecution, params Guid[] groups)
+    {
+        var created = ContentTargetAudience.Create(contentId, wholeExecution, groups.ToList());
+
+        Assert.That(created.IsSuccess, Is.True);
+        return created.Value!;
+    }
+
     private async Task<Guid> ContentForGroupsAsync(params Guid[] groups)
     {
         var contentId = Guid.NewGuid();
-        await _audiences.AddOrUpdateAsync(
-            new ContentTargetAudience(contentId, false, groups.ToList()), CancellationToken.None);
+        await _audiences.AddOrUpdateAsync(NewAudience(contentId, false, groups), CancellationToken.None);
         return contentId;
     }
 
-    private Task JoinAsync(Guid group) =>
-        _memberships.AddAsync(
+    private async Task JoinAsync(Guid group)
+    {
+        var added = await _memberships.AddAsync(
             new GroupMembership { Id = Guid.NewGuid(), GroupId = group, StudentId = Student, StartDate = Start },
             CancellationToken.None);
+
+        Assert.That(added.IsSuccess, Is.True);
+    }
 
     [Test]
     public async Task ContentWithoutAudience_IsVisibleToEveryone()
@@ -53,7 +64,7 @@ public class ContentVisibilityTests
     public async Task ContentForWholeExecution_IsVisibleEvenToStudentWithoutGroups()
     {
         var contentId = Guid.NewGuid();
-        await _audiences.AddOrUpdateAsync(new ContentTargetAudience(contentId, true), CancellationToken.None);
+        await _audiences.AddOrUpdateAsync(NewAudience(contentId, true), CancellationToken.None);
 
         Assert.That(await _service.IsVisibleToStudentAsync(contentId, Student, CancellationToken.None), Is.True);
     }
@@ -78,7 +89,7 @@ public class ContentVisibilityTests
         await JoinAsync(G1);
         var membership = (await _memberships.GetActiveByStudentIdAsync(Student, CancellationToken.None)).Single();
 
-        membership.Remove(Start.AddDays(30));
+        Assert.That(membership.Remove(Start.AddDays(30)).IsSuccess, Is.True);
 
         Assert.That(await _service.IsVisibleToStudentAsync(contentId, Student, CancellationToken.None), Is.False);
     }
@@ -93,10 +104,11 @@ public class ContentVisibilityTests
         Assert.That(await _service.IsVisibleToStudentAsync(forOld, Student, CancellationToken.None), Is.True);
         Assert.That(await _service.IsVisibleToStudentAsync(forNew, Student, CancellationToken.None), Is.False);
 
-        await _memberships.MoveAsync(
+        var moved = await _memberships.MoveAsync(
             G1, Student, Start.AddDays(30),
             new GroupMembership { Id = Guid.NewGuid(), GroupId = G2, StudentId = Student, StartDate = Start.AddDays(30) },
             CancellationToken.None);
+        Assert.That(moved.IsSuccess, Is.True);
 
         Assert.That(await _service.IsVisibleToStudentAsync(forOld, Student, CancellationToken.None), Is.False);
         Assert.That(await _service.IsVisibleToStudentAsync(forNew, Student, CancellationToken.None), Is.True);
@@ -118,8 +130,8 @@ public class ContentVisibilityTests
     [Test]
     public void IsVisible_Rule_IsPureAndDoesNotNeedStorage()
     {
-        var groups = new ContentTargetAudience(Guid.NewGuid(), false, new List<Guid> { G1, G2 });
-        var whole = new ContentTargetAudience(Guid.NewGuid(), true);
+        var groups = NewAudience(Guid.NewGuid(), false, G1, G2);
+        var whole = NewAudience(Guid.NewGuid(), true);
 
         Assert.That(ContentVisibilityService.IsVisible(null, new Guid[0]), Is.True);
         Assert.That(ContentVisibilityService.IsVisible(whole, new Guid[0]), Is.True);
@@ -134,8 +146,7 @@ public class ContentVisibilityTests
         var course = Guid.NewGuid();
         var general = new CourseContent(Guid.NewGuid(), course, "Opsti materijal");
         var forGroup = new CourseContent(Guid.NewGuid(), course, "Materijal za grupu 1");
-        await _audiences.AddOrUpdateAsync(
-            new ContentTargetAudience(forGroup.Id, false, new List<Guid> { G1 }), CancellationToken.None);
+        await _audiences.AddOrUpdateAsync(NewAudience(forGroup.Id, false, G1), CancellationToken.None);
 
         var reader = new FixedContentReader(general, forGroup);
         var withVisibility = new GetStudentContentHandler(reader, new NoLegacyGroupsReader(), _service);

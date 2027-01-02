@@ -1,4 +1,6 @@
+using Domain.Results;
 using Domain.TeachingGroups;
+using GroupErrors = Domain.Entities.GroupErrors;
 
 namespace Application.TeachingGroups;
 
@@ -11,24 +13,30 @@ public class CreateTeachingGroupHandler
         _repository = repository;
     }
 
-    public async Task<TeachingGroupResponse> HandleAsync(
-        CreateTeachingGroupRequest request, 
+    public async Task<Result<TeachingGroupResponse>> HandleAsync(
+        CreateTeachingGroupRequest request,
         CancellationToken cancellationToken = default)
     {
-       if (!Enum.TryParse<GroupType>(request.Type, true, out var groupType))
+        if (!Enum.TryParse<GroupType>(request.Type, true, out var groupType))
         {
-            throw new ArgumentException($"Nepoznat tip grupe: {request.Type}");
+            return Result<TeachingGroupResponse>.Failure(
+                GroupErrors.Invalid($"Nepoznat tip grupe: {request.Type}"));
         }
 
-        var group = new TeachingGroup(
+        var group = TeachingGroup.Create(
             Guid.NewGuid(),
             request.CourseExecutionId,
             request.Code,
             request.Name,
             groupType,
-            request.Capacity // <-- ovde na kraju dodaješ zarez i ovo
-        );
+            request.Capacity);
 
-        return await _repository.CreateAsync(group, cancellationToken);
+        if (!group.IsSuccess)
+        {
+            return Result<TeachingGroupResponse>.Failure(group.Error);
+        }
+
+        var response = await _repository.CreateAsync(group.Value, cancellationToken);
+        return Result<TeachingGroupResponse>.Success(response);
     }
 }

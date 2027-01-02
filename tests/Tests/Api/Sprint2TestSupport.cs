@@ -7,6 +7,7 @@ using Infrastructure;
 using Infrastructure.Demo;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using NUnit.Framework;
 
 namespace Tests.Api;
 
@@ -144,11 +145,12 @@ internal static class Sprint2TestSupport
             StartDate = start
         };
 
-        await repository.AddAsync(membership, CancellationToken.None);
+        var added = await repository.AddAsync(membership, CancellationToken.None);
+        Assert.That(added.IsSuccess, Is.True);
 
         if (end != null)
         {
-            membership.Remove(end.Value);
+            Assert.That(membership.Remove(end.Value).IsSuccess, Is.True);
         }
 
         return membership;

@@ -28,8 +28,8 @@ public sealed class ContentVisibilityService : IContentVisibility
         IContentTargetAudienceRepository audiences,
         IGroupMembershipRepository memberships)
     {
-        _audiences = audiences ?? throw new ArgumentNullException(nameof(audiences));
-        _memberships = memberships ?? throw new ArgumentNullException(nameof(memberships));
+        _audiences = audiences;
+        _memberships = memberships;
     }
 
     /// <summary>Čisto pravilo vidljivosti, bez pristupa podacima (lako se testira).</summary>

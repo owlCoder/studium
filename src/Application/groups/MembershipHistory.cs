@@ -1,3 +1,6 @@
+using Domain.Results;
+using GroupErrors = Domain.Entities.GroupErrors;
+
 namespace Application.Groups;
 
 public class GetStudentMembershipHistoryHandler
@@ -6,21 +9,27 @@ public class GetStudentMembershipHistoryHandler
 
     public GetStudentMembershipHistoryHandler(IGroupMembershipRepository memberships)
     {
-        _memberships = memberships ?? throw new ArgumentNullException(nameof(memberships));
+        _memberships = memberships;
     }
 
-    public async Task<IReadOnlyList<GroupMembershipInfo>> HandleAsync(
+    public async Task<Result<IReadOnlyList<GroupMembershipInfo>>> HandleAsync(
         Guid studentId,
         CancellationToken cancellationToken = default)
     {
-        if (studentId == Guid.Empty) throw new ArgumentException("ID studenta ne moze biti prazan!");
+        if (studentId == Guid.Empty)
+        {
+            return Result<IReadOnlyList<GroupMembershipInfo>>.Failure(
+                GroupErrors.Invalid("ID studenta ne moze biti prazan!"));
+        }
 
         var all = await _memberships.GetByStudentIdAsync(studentId, cancellationToken);
 
-        return all
+        var history = all
             .OrderBy(m => m.StartDate)
             .ThenBy(m => m.EndDate ?? DateTime.MaxValue)
             .Select(GroupMembershipInfo.From)
             .ToList();
+
+        return Result<IReadOnlyList<GroupMembershipInfo>>.Success(history);
     }
 }

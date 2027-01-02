@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Domain.Results;
+using GroupErrors = Domain.Entities.GroupErrors;
 
 namespace Application.ContentAudience;
 
@@ -26,42 +28,46 @@ public class GetContentTargetAudienceHandler
         IContentTargetAudienceRepository repository,
         IContentLookupForAudience contentLookup)
     {
-        _repository = repository ?? throw new ArgumentNullException(nameof(repository));
-        _contentLookup = contentLookup ?? throw new ArgumentNullException(nameof(contentLookup));
+        _repository = repository;
+        _contentLookup = contentLookup;
     }
 
-    public async Task<ContentTargetAudienceView> Handle(
+    public async Task<Result<ContentTargetAudienceView>> Handle(
         Guid contentId,
         Guid instructorId,
         CancellationToken cancellationToken)
     {
         if (contentId == Guid.Empty)
         {
-            throw new ArgumentException("ID sadržaja ne može biti prazan!", nameof(contentId));
+            return Result<ContentTargetAudienceView>.Failure(
+                GroupErrors.Invalid("ID sadržaja ne može biti prazan!"));
         }
 
         if (!await _contentLookup.ExistsAsync(contentId, cancellationToken))
         {
-            throw new KeyNotFoundException("Navedeni nastavni sadržaj ne postoji.");
+            return Result<ContentTargetAudienceView>.Failure(
+                GroupErrors.NotFound("Navedeni nastavni sadržaj ne postoji."));
         }
 
         if (!await _contentLookup.CanInstructorEditContentAsync(contentId, instructorId, cancellationToken))
         {
-            throw new UnauthorizedAccessException("Nastavnik nema ovlašćenje da uređuje ovaj sadržaj ili izvođenje kursa.");
+            return Result<ContentTargetAudienceView>.Failure(
+                GroupErrors.Forbidden("Nastavnik nema ovlašćenje da uređuje ovaj sadržaj ili izvođenje kursa."));
         }
 
         var audience = await _repository.GetByContentIdAsync(contentId, cancellationToken);
 
         if (audience == null)
         {
-            return new ContentTargetAudienceView(contentId, true, new List<Guid>(), false);
+            return Result<ContentTargetAudienceView>.Success(
+                new ContentTargetAudienceView(contentId, true, new List<Guid>(), false));
         }
 
-        return new ContentTargetAudienceView(
-            contentId,
-            audience.IsForWholeCourseExecution,
-            audience.TargetGroupIds.ToList(),
-            true);
+        return Result<ContentTargetAudienceView>.Success(
+            new ContentTargetAudienceView(
+                contentId,
+                audience.IsForWholeCourseExecution,
+                audience.TargetGroupIds.ToList(),
+                true));
     }
 }
-

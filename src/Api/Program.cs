@@ -633,27 +633,14 @@ app.MapPost("/groups/{groupId}/students", async (
         return Results.Forbid();
     }
 
-    try
-    {
-        var command = new AddStudentToGroupCommand(
-            groupId, request.StudentId, request.StartDate);
+    var command = new AddStudentToGroupCommand(
+        groupId, request.StudentId, request.StartDate);
 
-        await handler.Handle(command, ct);
+    var result = await handler.Handle(command, ct);
 
-        return Results.Ok(new { message = "Student je uspešno dodat u grupu." });
-    }
-    catch (ArgumentException ex)
-    {
-        return Results.BadRequest(ex.Message);
-    }
-    catch (KeyNotFoundException ex)
-    {
-        return Results.NotFound(ex.Message);
-    }
-    catch (InvalidOperationException ex)
-    {
-        return Results.Conflict(ex.Message);
-    }
+    return result.IsSuccess
+        ? Results.Ok(new { message = "Student je uspešno dodat u grupu." })
+        : GroupHttp.ToHttpResult(result.Error);
 }).RequireAuthorization("GroupOwnerPolicy");
 
 app.MapDelete("/groups/{groupId}/students/{studentId}", async (
@@ -669,27 +656,14 @@ app.MapDelete("/groups/{groupId}/students/{studentId}", async (
         return Results.Forbid();
     }
 
-    try
-    {
-        var command = new RemoveStudentFromGroupCommand(
-            groupId, studentId, request.EndDate);
+    var command = new RemoveStudentFromGroupCommand(
+        groupId, studentId, request.EndDate);
 
-        await handler.Handle(command, ct);
+    var result = await handler.Handle(command, ct);
 
-        return Results.Ok(new { message = "Članstvo studenta u grupi je uspešno završeno." });
-    }
-    catch (ArgumentException ex)
-    {
-        return Results.BadRequest(ex.Message);
-    }
-    catch (KeyNotFoundException ex)
-    {
-        return Results.NotFound(ex.Message);
-    }
-    catch (InvalidOperationException ex)
-    {
-        return Results.Conflict(ex.Message);
-    }
+    return result.IsSuccess
+        ? Results.Ok(new { message = "Članstvo studenta u grupi je uspešno završeno." })
+        : GroupHttp.ToHttpResult(result.Error);
 }).RequireAuthorization("GroupOwnerPolicy");
 
 /* ---------- ST-020: endpoint (samo Development / demo) ---------- */
@@ -717,15 +691,11 @@ if (app.Environment.IsDevelopment())
             TargetGroupIds: request.TargetGroupIds ?? new List<Guid>()
         );
 
-        try
-        {
-            await handler.Handle(command, ct);
-            return Results.Ok();
-        }
-        catch (ArgumentException ex) { return Results.BadRequest(ex.Message); }                      // 400
-        catch (KeyNotFoundException ex) { return Results.NotFound(ex.Message); }                        // 404
-        catch (UnauthorizedAccessException) { return Results.StatusCode(StatusCodes.Status403Forbidden); } // 403
-        catch (InvalidOperationException ex) { return Results.Conflict(ex.Message); }                        // 409
+        var result = await handler.Handle(command, ct);
+
+        return result.IsSuccess
+            ? Results.Ok()                                  // 200
+            : GroupHttp.ToHttpResult(result.Error);         // 400 / 403 / 404 / 409
     })
     .RequireAuthorization();
 

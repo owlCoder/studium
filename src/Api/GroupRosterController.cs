@@ -27,8 +27,12 @@ public class GroupRosterController : GroupControllerBase
         if (!GroupAccess.CanManageGroup(User, groupId))
             return Forbid();
 
-        return await RunAsync(async () =>
-            Ok(await _handler.HandleAsync(groupId, activeOnly, cancellationToken)));
+        var result = await _handler.HandleAsync(groupId, activeOnly, cancellationToken);
+
+        if (!result.IsSuccess)
+            return Failure(result.Error);
+
+        return Ok(result.Value);
     }
 
     /// <summary>
@@ -41,15 +45,15 @@ public class GroupRosterController : GroupControllerBase
         [FromQuery] bool activeOnly,
         CancellationToken cancellationToken)
     {
-        return await RunAsync(async () =>
-        {
-            var rosters = await _handler.HandleByCourseAsync(courseId, activeOnly, cancellationToken);
+        var result = await _handler.HandleByCourseAsync(courseId, activeOnly, cancellationToken);
 
-            var visible = rosters
-                .Where(roster => GroupAccess.CanManageGroup(User, roster.GroupId))
-                .ToList();
+        if (!result.IsSuccess)
+            return Failure(result.Error);
 
-            return Ok(visible);
-        });
+        var visible = result.Value
+            .Where(roster => GroupAccess.CanManageGroup(User, roster.GroupId))
+            .ToList();
+
+        return Ok(visible);
     }
 }

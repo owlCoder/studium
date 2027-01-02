@@ -9,7 +9,7 @@ public sealed class RepositoryGroupLookupForAudience : IGroupLookupForAudience
 
     public RepositoryGroupLookupForAudience(IGroupRepository groupRepository)
     {
-        _groupRepository = groupRepository ?? throw new ArgumentNullException(nameof(groupRepository));
+        _groupRepository = groupRepository;
     }
 
     public async Task<bool> AllGroupsBelongToCourseExecutionAsync(

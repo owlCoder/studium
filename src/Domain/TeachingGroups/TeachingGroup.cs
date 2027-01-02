@@ -1,3 +1,6 @@
+using Domain.Results;
+using GroupErrors = Domain.Entities.GroupErrors;
+
 namespace Domain.TeachingGroups;
 
 public enum GroupType
@@ -16,25 +19,38 @@ public class TeachingGroup
     public GroupType Type { get; private set; }
     public int? Capacity { get; private set; }
 
-    public TeachingGroup(Guid id, Guid courseExecutionId, string code, string name, GroupType type, int? capacity = null)
+    private TeachingGroup(Guid id, Guid courseExecutionId, string code, string name, GroupType type, int? capacity)
     {
-        if (courseExecutionId == Guid.Empty)
-            throw new ArgumentException("Id izvođenja predmeta je obavezan.", nameof(courseExecutionId));
-
-        if (string.IsNullOrWhiteSpace(code))
-            throw new ArgumentException("Oznaka grupe ne sme biti prazna.", nameof(code));
-
-        if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("Naziv grupe ne sme biti prazan.", nameof(name));
-
-        if (capacity.HasValue && capacity.Value <= 0)
-            throw new ArgumentException("Kapacitet grupe mora biti veći od nule.", nameof(capacity));
-
         Id = id;
         CourseExecutionId = courseExecutionId;
-        Code = code.Trim();
-        Name = name.Trim();
+        Code = code;
+        Name = name;
         Type = type;
         Capacity = capacity;
+    }
+
+    /// <summary>Neispravna grupa ne može da nastane: pri grešci se vraća <see cref="Result{T}"/> sa razlogom.</summary>
+    public static Result<TeachingGroup> Create(
+        Guid id,
+        Guid courseExecutionId,
+        string code,
+        string name,
+        GroupType type,
+        int? capacity = null)
+    {
+        if (courseExecutionId == Guid.Empty)
+            return Result<TeachingGroup>.Failure(GroupErrors.Invalid("Id izvođenja predmeta je obavezan."));
+
+        if (string.IsNullOrWhiteSpace(code))
+            return Result<TeachingGroup>.Failure(GroupErrors.Invalid("Oznaka grupe ne sme biti prazna."));
+
+        if (string.IsNullOrWhiteSpace(name))
+            return Result<TeachingGroup>.Failure(GroupErrors.Invalid("Naziv grupe ne sme biti prazan."));
+
+        if (capacity.HasValue && capacity.Value <= 0)
+            return Result<TeachingGroup>.Failure(GroupErrors.Invalid("Kapacitet grupe mora biti veći od nule."));
+
+        return Result<TeachingGroup>.Success(
+            new TeachingGroup(id, courseExecutionId, code.Trim(), name.Trim(), type, capacity));
     }
 }

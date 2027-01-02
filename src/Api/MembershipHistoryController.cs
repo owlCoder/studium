@@ -24,7 +24,11 @@ public class MembershipHistoryController : GroupControllerBase
         if (!GroupAccess.CanViewStudent(User, studentId))
             return Forbid();
 
-        return await RunAsync(async () =>
-            Ok(await _handler.HandleAsync(studentId, cancellationToken)));
+        var result = await _handler.HandleAsync(studentId, cancellationToken);
+
+        if (!result.IsSuccess)
+            return Failure(result.Error);
+
+        return Ok(result.Value);
     }
 }

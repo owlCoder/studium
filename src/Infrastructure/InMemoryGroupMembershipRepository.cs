@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Domain.Entities;
+using Domain.Results;
 
 namespace Infrastructure;
 
@@ -12,23 +13,24 @@ public class InMemoryGroupMembershipRepository : Application.Groups.IGroupMember
     private readonly List<Domain.Entities.GroupMembership> _memberships = new();
     private readonly object _lock = new();
 
-    public Task AddAsync(Domain.Entities.GroupMembership membership, CancellationToken cancellationToken)
+    public Task<Result> AddAsync(Domain.Entities.GroupMembership membership, CancellationToken cancellationToken)
     {
         lock (_lock)
         {
-            var existingActive = _memberships.FirstOrDefault(m => 
-                m.GroupId == membership.GroupId && 
-                m.StudentId == membership.StudentId && 
+            var existingActive = _memberships.FirstOrDefault(m =>
+                m.GroupId == membership.GroupId &&
+                m.StudentId == membership.StudentId &&
                 m.EndDate == null);
 
             if (existingActive != null)
             {
-                throw new InvalidOperationException("Student je vec u ovoj grupi.");
+                return Task.FromResult(Result.Failure(GroupErrors.Conflict("Student je vec u ovoj grupi.")));
             }
 
             _memberships.Add(membership);
         }
-        return Task.CompletedTask;
+
+        return Task.FromResult(Result.Success());
     }
 
     public Task<Domain.Entities.GroupMembership?> GetActiveAsync(Guid groupId, Guid studentId, CancellationToken cancellationToken)
@@ -41,11 +43,9 @@ public class InMemoryGroupMembershipRepository : Application.Groups.IGroupMember
     }
 
     public Task<IReadOnlyList<Domain.Entities.GroupMembership>> GetActiveByStudentIdAsync(
-    Guid studentId,
-    CancellationToken cancellationToken)
+        Guid studentId,
+        CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
         lock (_lock)
         {
             var activeMemberships = _memberships
@@ -66,8 +66,6 @@ public class InMemoryGroupMembershipRepository : Application.Groups.IGroupMember
         Guid groupId,
         CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
         lock (_lock)
         {
             IReadOnlyList<Domain.Entities.GroupMembership> result = _memberships
@@ -83,8 +81,6 @@ public class InMemoryGroupMembershipRepository : Application.Groups.IGroupMember
         Guid studentId,
         CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
         lock (_lock)
         {
             IReadOnlyList<Domain.Entities.GroupMembership> result = _memberships
@@ -96,15 +92,13 @@ public class InMemoryGroupMembershipRepository : Application.Groups.IGroupMember
         }
     }
 
-    public Task MoveAsync(
+    public Task<Result> MoveAsync(
         Guid fromGroupId,
         Guid studentId,
         DateTime endDate,
         Domain.Entities.GroupMembership newMembership,
         CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
         lock (_lock)
         {
             var current = _memberships.FirstOrDefault(m =>
@@ -112,7 +106,8 @@ public class InMemoryGroupMembershipRepository : Application.Groups.IGroupMember
 
             if (current == null)
             {
-                throw new KeyNotFoundException("Aktivno clanstvo studenta u izvornoj grupi nije pronadjeno.");
+                return Task.FromResult(Result.Failure(
+                    GroupErrors.NotFound("Aktivno clanstvo studenta u izvornoj grupi nije pronadjeno.")));
             }
 
             var alreadyInTarget = _memberships.Any(m =>
@@ -120,12 +115,19 @@ public class InMemoryGroupMembershipRepository : Application.Groups.IGroupMember
 
             if (alreadyInTarget)
             {
-                throw new InvalidOperationException("Student je vec u ovoj grupi.");
+                return Task.FromResult(Result.Failure(GroupErrors.Conflict("Student je vec u ovoj grupi.")));
             }
-            current.Remove(endDate);
+
+            // Ako završetak nije dozvoljen (npr. pre početka), članstvo ostaje nepromenjeno i novo se ne dodaje.
+            var ended = current.Remove(endDate);
+            if (!ended.IsSuccess)
+            {
+                return Task.FromResult(ended);
+            }
+
             _memberships.Add(newMembership);
         }
 
-        return Task.CompletedTask;
+        return Task.FromResult(Result.Success());
     }
 }

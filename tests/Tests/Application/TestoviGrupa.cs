@@ -114,26 +114,15 @@ public class TestoviGrupa
  
     private async Task SeedActiveMembership(Guid groupId, Guid studentId)
     {
-        await _repository.AddAsync(new GroupMembership
+        var seeded = await _repository.AddAsync(new GroupMembership
         {
             Id = Guid.NewGuid(),
             GroupId = groupId,
             StudentId = studentId,
             StartDate = DateTime.UtcNow.AddDays(-5)
         }, CancellationToken.None);
-    }
- 
-    private static async Task<Exception?> Capture(Func<Task> action)
-    {
-        try
-        {
-            await action();
-            return null;
-        }
-        catch (Exception ex)
-        {
-            return ex;
-        }
+
+        Assert.That(seeded.IsSuccess, Is.True);
     }
  
     [Test]
@@ -142,32 +131,35 @@ public class TestoviGrupa
         var groupId = Guid.NewGuid();
         var studentId = Guid.NewGuid();
  
-        await _addHandler.Handle(
+        var added = await _addHandler.Handle(
             new AddStudentToGroupCommand(groupId, studentId, DateTime.UtcNow.AddDays(-5)),
             CancellationToken.None);
- 
+
+        Assert.That(added.IsSuccess, Is.True);
         Assert.That(await _repository.GetActiveAsync(groupId, studentId, CancellationToken.None), Is.Not.Null);
  
-        await _removeHandler.Handle(
+        var removed = await _removeHandler.Handle(
             new RemoveStudentFromGroupCommand(groupId, studentId, DateTime.UtcNow),
             CancellationToken.None);
- 
+
+        Assert.That(removed.IsSuccess, Is.True);
         Assert.That(await _repository.GetActiveAsync(groupId, studentId, CancellationToken.None), Is.Null);
     }
  
     [Test]
-    public async Task AddStudent_WhenAlreadyActive_ThrowsInvalidOperationException()
+    public async Task AddStudent_WhenAlreadyActive_ReturnsConflictError()
     {
         var groupId = Guid.NewGuid();
         var studentId = Guid.NewGuid();
         var command = new AddStudentToGroupCommand(groupId, studentId, DateTime.UtcNow);
  
-        await _addHandler.Handle(command, CancellationToken.None);
- 
-        var ex = Assert.ThrowsAsync<InvalidOperationException>(
-            () => _addHandler.Handle(command, CancellationToken.None));
- 
-        Assert.That(ex!.Message, Does.Contain("Student je vec u ovoj grupi"));
+        var first = await _addHandler.Handle(command, CancellationToken.None);
+        var second = await _addHandler.Handle(command, CancellationToken.None);
+
+        Assert.That(first.IsSuccess, Is.True);
+        Assert.That(second.IsSuccess, Is.False);
+        Assert.That(second.Error!.Code, Is.EqualTo(GroupErrors.ConflictCode));
+        Assert.That(second.Error.Message, Does.Contain("Student je vec u ovoj grupi"));
     }
  
     [Test]
@@ -178,66 +170,77 @@ public class TestoviGrupa
         var command = new AddStudentToGroupCommand(groupId, studentId, DateTime.UtcNow);
  
         var results = await Task.WhenAll(
-            Capture(() => _addHandler.Handle(command, CancellationToken.None)),
-            Capture(() => _addHandler.Handle(command, CancellationToken.None)));
+            _addHandler.Handle(command, CancellationToken.None),
+            _addHandler.Handle(command, CancellationToken.None));
  
-        var failures = results.Where(e => e != null).ToList();
+        var failures = results.Where(r => !r.IsSuccess).ToList();
  
         Assert.That(failures, Has.Count.EqualTo(1), "Tacno jedan poziv mora da propadne.");
-        Assert.That(failures[0], Is.TypeOf<InvalidOperationException>());
+        Assert.That(failures[0].Error!.Code, Is.EqualTo(GroupErrors.ConflictCode));
  
         var active = await _repository.GetActiveByStudentIdAsync(studentId, CancellationToken.None);
         Assert.That(active, Has.Count.EqualTo(1), "Student mora imati tacno jedno aktivno clanstvo.");
     }
  
     [Test]
-    public void AddStudent_WhenGroupNotExists_ThrowsKeyNotFoundException()
+    public async Task AddStudent_WhenGroupNotExists_ReturnsNotFoundError()
     {
         _groupLookup.ExistsResult = false;
  
-        var ex = Assert.ThrowsAsync<KeyNotFoundException>(() => _addHandler.Handle(
+        var result = await _addHandler.Handle(
             new AddStudentToGroupCommand(Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow),
-            CancellationToken.None));
- 
-        Assert.That(ex!.Message, Does.Contain("Navedena grupa ne postoji"));
+            CancellationToken.None);
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error!.Code, Is.EqualTo(GroupErrors.NotFoundCode));
+        Assert.That(result.Error.Message, Does.Contain("Navedena grupa ne postoji"));
     }
  
     [Test]
-    public void AddStudent_WhenStudentNotActive_ThrowsInvalidOperationException()
+    public async Task AddStudent_WhenStudentNotActive_ReturnsConflictError()
     {
         _studentLookup.IsActiveResult = false;
  
-        var ex = Assert.ThrowsAsync<InvalidOperationException>(() => _addHandler.Handle(
+        var result = await _addHandler.Handle(
             new AddStudentToGroupCommand(Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow),
-            CancellationToken.None));
- 
-        Assert.That(ex!.Message, Does.Contain("Student ne postoji ili nije aktivan"));
+            CancellationToken.None);
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error!.Code, Is.EqualTo(GroupErrors.ConflictCode));
+        Assert.That(result.Error.Message, Does.Contain("Student ne postoji ili nije aktivan"));
     }
  
     [Test]
-    public void RemoveStudent_WhenNotExists_ThrowsKeyNotFoundException()
+    public async Task RemoveStudent_WhenNotExists_ReturnsNotFoundError()
     {
-        var ex = Assert.ThrowsAsync<KeyNotFoundException>(() => _removeHandler.Handle(
+        var result = await _removeHandler.Handle(
             new RemoveStudentFromGroupCommand(Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow),
-            CancellationToken.None));
- 
-        Assert.That(ex!.Message, Does.Contain("Aktivno clanstvo studenta u ovoj grupi nije pronadjeno"));
+            CancellationToken.None);
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error!.Code, Is.EqualTo(GroupErrors.NotFoundCode));
+        Assert.That(result.Error.Message, Does.Contain("Aktivno clanstvo studenta u ovoj grupi nije pronadjeno"));
     }
  
     [Test]
-    public async Task RemoveStudent_EndDateBeforeStartDate_ThrowsArgumentException()
+    public async Task RemoveStudent_EndDateBeforeStartDate_ReturnsInvalidError_AndKeepsMembership()
     {
         var groupId = Guid.NewGuid();
         var studentId = Guid.NewGuid();
         var startDate = DateTime.UtcNow;
  
-        await _addHandler.Handle(new AddStudentToGroupCommand(groupId, studentId, startDate), CancellationToken.None);
+        var added = await _addHandler.Handle(
+            new AddStudentToGroupCommand(groupId, studentId, startDate), CancellationToken.None);
+        Assert.That(added.IsSuccess, Is.True);
  
-        var ex = Assert.ThrowsAsync<ArgumentException>(() => _removeHandler.Handle(
+        var result = await _removeHandler.Handle(
             new RemoveStudentFromGroupCommand(groupId, studentId, startDate.AddDays(-1)),
-            CancellationToken.None));
- 
-        Assert.That(ex!.Message, Does.Contain("Datum zavrsetka clanstva ne moze biti pre datuma pocetka"));
+            CancellationToken.None);
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error!.Code, Is.EqualTo(GroupErrors.InvalidCode));
+        Assert.That(result.Error.Message, Does.Contain("Datum zavrsetka clanstva ne moze biti pre datuma pocetka"));
+        Assert.That(await _repository.GetActiveAsync(groupId, studentId, CancellationToken.None), Is.Not.Null);
     }
  
     [Test]

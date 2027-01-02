@@ -1,4 +1,5 @@
-using Domain.Entities;
+using Domain.Results;
+using GroupErrors = Domain.Entities.GroupErrors;
 
 namespace Application.Groups;
 
@@ -13,20 +14,21 @@ public class RemoveStudentFromGroupHandler
         _repository = repository;
     }
 
-    public async Task Handle(RemoveStudentFromGroupCommand request, CancellationToken cancellationToken = default)
+    public async Task<Result> Handle(RemoveStudentFromGroupCommand request, CancellationToken cancellationToken = default)
     {
         var membership = await _repository.GetActiveAsync(request.GroupId, request.StudentId, cancellationToken);
         if (membership == null)
         {
-            throw new KeyNotFoundException("Aktivno clanstvo studenta u ovoj grupi nije pronadjeno");
+            return Result.Failure(GroupErrors.NotFound("Aktivno clanstvo studenta u ovoj grupi nije pronadjeno"));
         }
 
         if (request.EndDate < membership.StartDate)
         {
-            throw new ArgumentException("Datum zavrsetka clanstva ne moze biti pre datuma pocetka");
+            return Result.Failure(GroupErrors.Invalid("Datum zavrsetka clanstva ne moze biti pre datuma pocetka"));
         }
 
         membership.EndDate = request.EndDate;
         await _repository.SaveChangesAsync(cancellationToken);
+        return Result.Success();
     }
 }

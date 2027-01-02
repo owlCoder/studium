@@ -32,13 +32,11 @@ public static partial class Sprint2Registration
                 return Results.Unauthorized();
             }
 
-            try
-            {
-                return Results.Ok(await handler.Handle(contentId, instructorId, ct));
-            }
-            catch (ArgumentException ex) { return Results.BadRequest(ex.Message); }                      // 400
-            catch (KeyNotFoundException ex) { return Results.NotFound(ex.Message); }                        // 404
-            catch (UnauthorizedAccessException) { return Results.StatusCode(StatusCodes.Status403Forbidden); } // 403
+            var result = await handler.Handle(contentId, instructorId, ct);
+
+            return result.IsSuccess
+                ? Results.Ok(result.Value)                  // 200
+                : GroupHttp.ToHttpResult(result.Error);     // 400 / 403 / 404
         })
         .RequireAuthorization();
     }

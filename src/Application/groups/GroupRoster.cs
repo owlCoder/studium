@@ -1,3 +1,6 @@
+using Domain.Results;
+using GroupErrors = Domain.Entities.GroupErrors;
+
 namespace Application.Groups;
 
 /* ---------- Priča KG: pregled spiskova studenata po grupama ----------
@@ -17,33 +20,39 @@ public class GetGroupRosterHandler
 
     public GetGroupRosterHandler(IGroupRepository groups, IGroupMembershipRepository memberships)
     {
-        _groups = groups ?? throw new ArgumentNullException(nameof(groups));
-        _memberships = memberships ?? throw new ArgumentNullException(nameof(memberships));
+        _groups = groups;
+        _memberships = memberships;
     }
 
-    public async Task<GroupRoster> HandleAsync(
+    public async Task<Result<GroupRoster>> HandleAsync(
         Guid groupId,
         bool activeOnly,
         CancellationToken cancellationToken = default)
     {
-        if (groupId == Guid.Empty) throw new ArgumentException("ID grupe ne moze biti prazan!");
+        if (groupId == Guid.Empty)
+        {
+            return Result<GroupRoster>.Failure(GroupErrors.Invalid("ID grupe ne moze biti prazan!"));
+        }
 
         var group = await _groups.GetByIdAsync(groupId, cancellationToken);
         if (group == null)
         {
-            throw new KeyNotFoundException("Navedena grupa ne postoji.");
+            return Result<GroupRoster>.Failure(GroupErrors.NotFound("Navedena grupa ne postoji."));
         }
 
-        return await BuildAsync(group, activeOnly, cancellationToken);
+        return Result<GroupRoster>.Success(await BuildAsync(group, activeOnly, cancellationToken));
     }
 
     /// <summary>Spiskovi svih grupa jednog izvođenja (po jedan za svaku grupu).</summary>
-    public async Task<IReadOnlyList<GroupRoster>> HandleByCourseAsync(
+    public async Task<Result<IReadOnlyList<GroupRoster>>> HandleByCourseAsync(
         Guid courseId,
         bool activeOnly,
         CancellationToken cancellationToken = default)
     {
-        if (courseId == Guid.Empty) throw new ArgumentException("ID izvodjenja ne moze biti prazan!");
+        if (courseId == Guid.Empty)
+        {
+            return Result<IReadOnlyList<GroupRoster>>.Failure(GroupErrors.Invalid("ID izvodjenja ne moze biti prazan!"));
+        }
 
         var groups = await _groups.ListByCourseAsync(courseId, cancellationToken);
         var rosters = new List<GroupRoster>();
@@ -53,7 +62,7 @@ public class GetGroupRosterHandler
             rosters.Add(await BuildAsync(group, activeOnly, cancellationToken));
         }
 
-        return rosters;
+        return Result<IReadOnlyList<GroupRoster>>.Success(rosters);
     }
 
     private async Task<GroupRoster> BuildAsync(

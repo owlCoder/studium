@@ -1,26 +1,21 @@
+using Domain.Results;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;
 
 public abstract class GroupControllerBase : ControllerBase
 {
-    protected async Task<IActionResult> RunAsync(Func<Task<IActionResult>> action)
+    /// <summary>Greška pravila grupe → HTTP odgovor (400/403/404/409), bez izuzetaka.</summary>
+    protected IActionResult Failure(Error error)
     {
-        try
+        var status = GroupHttp.StatusOf(error);
+
+        if (status == StatusCodes.Status403Forbidden)
         {
-            return await action();
+            return StatusCode(status);
         }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(ex.Message);
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(ex.Message);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Conflict(ex.Message);
-        }
+
+        return StatusCode(status, error.Message);
     }
 }
